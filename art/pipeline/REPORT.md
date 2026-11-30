@@ -1,5 +1,407 @@
 # Raport konfiguracji — 19.10.2026
 
+**30.11.2026 — stałe proporcje dolnej części płaszcza Dzwonnika**
+
+Cały płaszcz pochyla się jednym obrotem i przesunięciem. Osobne mocowania nóg pozostawiają stopy na podłożu, a podudzia obracają się pod dolną krawędzią płaszcza i zachowują długość. Eksport parametrów Blendera trwał 0,044 s, a render kontrolny 0,006 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-sztywny-plaszcz-20261130-012143/Dzwonnik-ostry-plaszcz.blend)
+
+Pomiar całego płaszcza w 128 kierunkach wykazał maksymalną zmianę skali 0,00013%. Stopy zachowały położenie, a każde z 5120 sprawdzonych połączeń podudzia zachowało zakrycie przez płaszcz. Dolna faktura zachowała 96,2% kontrastu na 4149 parach próbek z renderera przy trafieniu. Obejrzano pochylenie w czterech ujęciach rozgrywki. Zaliczono 1716 kontroli grafiki i 1006 kontroli cieni. Przechwycenie ujęć trwało 25,73 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-sztywny-plaszcz-20261130-012143/Dzwonnik-ostry-plaszcz.webp) · [Kontrole grafiki](C:/AI2D/pipeline/runs/dzwonnik-sztywny-plaszcz-20261130-012143/graphics.txt)
+
+**30.11.2026 — pochylenie tułowia Dzwonnika bez rozciągania faktury**
+
+Górna część tułowia pochyla się przez wspólny obrót i przesunięcie. Ugięcie przy podparciu stóp rozkłada się na dole płaszcza. Parametry pochylenia wyeksportowano z Blendera w 0,042 s. Render kontrolny w Blenderze trwał 0,006 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-obrot-tulowia-20261130-010136/Dzwonnik-obrot-tulowia.blend)
+
+W 128 kierunkach maksymalna zmiana skali faktury górnej części płaszcza wyniosła 0,00013%. Dolna część siatki zachowała dodatnie pole trójkątów, a stopy pozostały w miejscu w próbach podparcia. Obejrzano trafienie z czterech stron w rozgrywce. Zaliczono 1714 kontroli grafiki i 1006 kontroli cieni. Przechwycenie ujęć z gry trwało 25,71 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-obrot-tulowia-20261130-010136/Dzwonnik-obrot-tulowia.webp) · [Kontrole grafiki](C:/AI2D/pipeline/runs/dzwonnik-obrot-tulowia-20261130-010136/graphics.txt)
+
+**30.11.2026 — mech przykrywa bark po uderzeniu Dzwonnika**
+
+Pod koniec cofania ręki brzeg mchu opada na bark i stopniowo przykrywa górę rękawa przez około ćwierć sekundy. Krzywe Blendera doprowadzają brzeg płaszcza i kolejność warstw do pozy spoczynkowej. Eksport trwał 0,042 s, a render kontrolny 0,005 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-mech-przy-opuszczaniu-20261130-005417/Dzwonnik-mech-przy-opuszczaniu.blend)
+
+W 12 kierunkach końcowa klatka pasowała do pozy spoczynkowej. Kontrola renderera zarejestrowała 6266 przesuniętych pikseli mchu i 1165 pikseli pośrednich na przykrywanym rękawie. Obejrzano przejście z gry. Zaliczono 1713 kontroli grafiki i 1006 kontroli cieni. Przechwycenie ujęć trwało 25,70 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-mech-przy-opuszczaniu-20261130-005417/Dzwonnik-mech-przy-opuszczaniu.webp) · [Kontrole grafiki](C:/AI2D/pipeline/runs/dzwonnik-mech-przy-opuszczaniu-20261130-005417/graphics.txt)
+
+**30.11.2026 — przeniesienie ciężaru przy uderzeniu Dzwonnika**
+
+Krzywa w Blenderze obniża barki w chwili kontaktu i pozwala im opaść jeszcze nieco po trafieniu. Tułów odzyskuje wyprost, gdy ramię już opada. Prowadzenie łokcia zachowuje lekkie ugięcie ręki, a mocowanie stóp utrzymuje podporę podczas pochylenia. Eksport Blendera trwał 0,043 s, a kontrolne złożenie warstw 0,006 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-ciezar-uderzenia-20261130-004601/Dzwonnik-ciezar-uderzenia.blend)
+
+W próbie bark obniżył się o 10,06 px przy trafieniu i o 11,50 px tuż po nim. Stopy zachowały położenie we wszystkich próbach podparcia. Najmniejszy odczyt zgięcia łokcia w testowanych profilach wyniósł 21,0 stopnia. Obejrzano animację z czterech stron w grze. Zaliczono 1711 kontroli grafiki i 1006 kontroli cieni. Przechwycenie ujęć trwało 25,72 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-ciezar-uderzenia-20261130-004601/Dzwonnik-ciezar-uderzenia.webp) · [Kontrole grafiki](C:/AI2D/pipeline/runs/dzwonnik-ciezar-uderzenia-20261130-004601/graphics.txt)
+
+**30.11.2026 — odgarnianie mchu przy podnoszeniu ręki Dzwonnika**
+
+Krzywe z Blendera prowadzą dwa ruchy. Brzeg mchu unosi się i odsuwa przy barku, a rękaw przechodzi stopniowo przed płaszcz. Przejście trwa około 0,3 s. Namalowane włókna i przesłaniająca je krawędź poruszają się razem w okolicy jednego barku. Eksport Blendera trwał 0,043 s, a kontrolny render warstw 0,006 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-odgarnianie-mchu-20261130-003528/Dzwonnik-odgarnianie-mchu.blend)
+
+Sprawdzono 12 kierunków na początku zamachu. Pierwsza klatka zachowała pozę i kolejność warstw spoczynku. Kontrola renderera zarejestrowała 6517 przesuniętych pikseli mchu i 1634 piksele pośrednie na odsłanianej krawędzi. Obejrzano początek zamachu w rozgrywce. Zaliczono 1709 kontroli grafiki i 1006 kontroli cieni. Przechwycenie ujęć trwało 25,66 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-odgarnianie-mchu-20261130-003528/Dzwonnik-odgarnianie-mchu.webp) · [Kontrole grafiki](C:/AI2D/pipeline/runs/dzwonnik-odgarnianie-mchu-20261130-003528/graphics.txt)
+
+**30.11.2026 — ustawienie przedramienia Dzwonnika przy trafieniu**
+
+Krzywa z Blendera stopniowo ustawia łokieć względem linii od barku do pięści. Łuk dojścia utrzymuje długość widoczną obu części rękawa i kieruje pięść do celu. Przejście do cofnięcia wydłużono o około dwie klatki symulacji i powiązano kierunek obrotu z pozycją ręki w chwili kontaktu. Eksport Blendera trwał 0,040 s, a kontrolne złożenie warstw 0,006 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-ustawienie-przedramienia-20261130-000810/Dzwonnik-ustawienie-przedramienia.blend)
+
+Sprawdzono pozycję trafienia i powrót w 128 kierunkach. Największe zgięcie łokcia przy kontakcie wyniosło 31,3 stopnia, a najkrótszy widoczny odcinek ręki w końcowej fazie ciosu mierzył 15,19 px przy skali testu. Obejrzano cztery ujęcia rozgrywki. Zaliczono 1706 kontroli grafiki i 1006 kontroli cieni. Przechwycenie ujęć trwało 25,14 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-ustawienie-przedramienia-20261130-000810/final/Dzwonnik-ustawienie-przedramienia.webp) · [Kontrole grafiki](C:/AI2D/pipeline/runs/dzwonnik-ustawienie-przedramienia-20261130-000810/final/graphics.txt)
+
+**30.11.2026 — widoczny bark Dzwonnika podczas cofania ręki**
+
+Bark pozostaje na wierzchu płaszcza. Przy nasadzie rękawa zachowano cień kontaktowy, który zmienia jasność materiału. Osobna krzywa Blendera prowadzi łokieć w dół wzdłuż boku i dopiero przy biodrze sprowadza rękę do spoczynku. Powrót zaczyna się od ustalonej pozy po trafieniu. Eksport Blendera trwał 0,042 s, a kontrolne złożenie warstw 0,006 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-powrot-reki-20261129-235301/Dzwonnik-powrot-reki.blend)
+
+Sprawdzono powrót łokcia i nadgarstka w 128 kierunkach. Na ujęciach złożonych przez silnik wszystkie 43 108 sprawdzonych pikseli barku zachowało widoczność nad płaszczem. Obejrzano powrót ręki z czterech stron w rozgrywce. Zaliczono 1704 kontrole grafiki i 1006 kontroli cieni. Render i przechwycenie ujęć trwały 25,94 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-powrot-reki-20261129-235301/final/Dzwonnik-powrot-reki.webp) · [Kontrole grafiki](C:/AI2D/pipeline/runs/dzwonnik-powrot-reki-20261129-235301/final/graphics.txt)
+
+**29.11.2026 — stałe mocowanie barku Dzwonnika podczas zamachu**
+
+Nasada prawego rękawa jest przypięta do tego samego punktu płaszcza w spoczynku i przez cały zamach. Łokieć trzyma wysokość zamachu, a krzywa nadgarstka prowadzi dłoń łukiem do trafienia i podczas opuszczania. Krawędź rękawa przy barku miękko przechodzi w pigment płaszcza. Rękaw i pięść zachowują kolejność przed dzwonem. Eksport Blendera trwał 0,040 s, a kontrolne złożenie warstw 0,005 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-bark-staly-20261129-204135/Dzwonnik-bark-staly.blend)
+
+Sprawdzono 3136 prób mocowania oraz 149 308 pikseli łączenia rękawa z płaszczem. Obejrzano uniesienie ręki, trafienie i powrót z trzech stron w rozgrywce. Zaliczono 1701 kontroli grafiki i 1006 kontroli cieni. Render i przechwycenie ujęć trwały 19,89 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-bark-staly-20261129-204135/Dzwonnik-bark-staly.webp) · [Kontrole grafiki](C:/AI2D/pipeline/runs/dzwonnik-bark-staly-20261129-204135/graphics.txt)
+
+**29.11.2026 — całe ramię Dzwonnika przed tułowiem i dzwonem**
+
+Kompozycja 2D Blendera ma dwa kanały. Tułów i dzwon są na kanale 1, a prawe ramię atakujące jest na kanale 2. Gra pobiera priorytet z eksportu Blendera i rysuje rękaw z pięścią w ostatnim przebiegu postaci, podczas unoszenia, trafienia i opuszczania ręki. W projekcie Blendera zapisano 51 klatek referencyjnych z renderera gry na kanał. Eksport trwał 0,046 s, a kontrolny render nakładania warstw 0,007 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-ramie-na-przedzie-20261129-201905/Dzwonnik-ramie-na-przedzie.blend)
+
+W dwunastu kierunkach renderer zachował wszystkie z 248 999 sprawdzonych pikseli ręki na tle płaszcza oraz wszystkie z 64 165 na tle dzwonu. Zweryfikowano trafienie w trzech ujęciach rozgrywki. Zaliczono 1700 kontroli grafiki i 1006 kontroli cieni. Render i przechwycenie ujęć trwały 19,87 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-ramie-na-przedzie-20261129-201905/Dzwonnik-ramie-na-przedzie.webp) · [Kontrole grafiki](C:/AI2D/pipeline/runs/dzwonnik-ramie-na-przedzie-20261129-201905/graphics.txt)
+
+**29.11.2026 — tor łokcia Dzwonnika przy zamachu i opadaniu ręki**
+
+Łokieć prowadzi rękaw po zewnętrznym obrysie płaszcza i omija obręcz dzwonu. Pięść wznosi się nad kaptur i opada po łuku wokół łokcia do punktu trafienia. Eksport krzywych przez MCP Blendera trwał 0,039 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-lokiec-po-boku-20261129-195144/Dzwonnik-lokiec-i-luk.blend)
+
+W dziewięciu kierunkach wszystkie 2025 próbek łokcia ominęły płaszcz i dzwon. Sprawdzono klatki unoszenia ręki, trafienia i powrotu w trzech ujęciach z gry. Zaliczono 1699 kontroli grafiki i 1006 kontroli cieni. Render i przechwycenie ujęć trwały 19,94 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-lokiec-po-boku-20261129-195144/Dzwonnik-lokiec-po-boku.webp) · [Wyniki przechwycenia](C:/AI2D/pipeline/runs/dzwonnik-lokiec-po-boku-20261129-195144/report.json) · [Kontrole grafiki](C:/AI2D/pipeline/runs/dzwonnik-lokiec-po-boku-20261129-195144/graphics.txt)
+
+**29.11.2026 — przedni łuk ciosu Dzwonnika znad głowy**
+
+Niezależne krzywe barku i nadgarstka prowadzą pięść przed obręczą i nad kapturem. Obie części rękawa dzielą tę samą głębokość na łokciu, dzięki czemu sposób przesłaniania przez tułów wynika z ustawienia ręki. Obręcz zachowuje własną maskę. Eksport krzywych przez MCP Blendera trwał 0,039 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-zamach-nad-glowa-20261129-192105/Dzwonnik-zamach-nad-glowa-final.blend)
+
+Zweryfikowano kolejność rysowania rękawa w siedmiu kierunkach, trafienie z trzech stron i klatki z każdego kroku symulacji podczas ciosu. Zaliczono 1697 kontroli grafiki i 1006 kontroli cieni. Render i przechwycenie ujęć trwały 20,14 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-zamach-nad-glowa-20261129-192105/Dzwonnik-zamach-nad-glowa.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-zamach-nad-glowa-20261129-192105/report.json)
+
+**29.11.2026 — tempo i grubość ramienia Dzwonnika**
+
+Czas przygotowania zwykłego ciosu wzrósł z 0,78 s do 1,10 s, a powrót ręki trwa 0,56 s. Krzywa tempa przeznacza około 0,11 s na zejście pięści ze szczytu zamachu do trafienia. Ramię poszerzono o 23%, przedramię o 20%. Cieniowanie przebiega w poprzek rękawa i podkreśla jego obłość. Eksport krzywych przez MCP Blendera trwał 0,035 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-tempo-i-ramie-20261129-190940/Dzwonnik-tempo-i-ramie.blend)
+
+W grze potwierdzono trafienie po 67 krokach symulacji w trzech ujęciach. Zaliczono 1699 kontroli grafiki i 1006 kontroli cieni, w tym ochronę pikseli obręczy i kołnierza. Render i przechwycenie ujęć trwały 11,46 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-tempo-i-ramie-20261129-190940/Dzwonnik-tempo-i-ramie.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-tempo-i-ramie-20261129-190940/report.json)
+
+**29.11.2026 — zamach Dzwonnika wzdłuż prawego boku**
+
+Łokieć i przedramię wznoszą się przy prawym boku płaszcza. Pięść pozostaje nad kapturem podczas skrętu w stronę celu. Kołnierz osłania nasadę rękawa w tej fazie. Wyeksportowano 181 próbek krzywej przez MCP Blendera w 0,036 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-reka-z-boku-20261129-184852/Dzwonnik-zamach-boczny.blend)
+
+Sprawdzono obrys łokcia w pięciu kierunkach, widoczność pięści w ostatniej fazie przygotowania i trafienie bohatera w trzech ujęciach. Zaliczono 1698 kontroli grafiki i 1006 kontroli cieni. Render i przechwycenie ujęć trwały 11,44 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-reka-z-boku-20261129-184852/Dzwonnik-zamach-z-boku.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-reka-z-boku-20261129-184852/report.json)
+
+**29.11.2026 — ramię Dzwonnika i obręcz dzwonu**
+
+Krzywa barku prowadzi łokieć wyżej nad obręczą w profilu. Metal przesłania obie części rękawa w miejscu nałożenia sylwetek. Przezroczystość atlasu dzwonu wyznacza dokładną krawędź przesłaniania. Dzwon pozostaje na uchwycie, a pięść unosi się przed tułowiem. Eksport 61 próbek przez MCP Blendera trwał 0,045 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-ramie-i-dzwon-20261129-182955/Dzwonnik-ramie-i-dzwon.blend)
+
+Sprawdzono 514 pikseli metalu w miejscu nałożenia rękawa i trafienie w trzech ujęciach z gry. Zaliczono 1696 kontroli grafiki i 1006 kontroli cieni. Render i przechwycenie ujęć trwały 11,50 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-ramie-i-dzwon-20261129-182955/Dzwonnik-ramie-i-dzwon.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-ramie-i-dzwon-20261129-182955/report.json)
+
+**29.11.2026 — przedni zamach Dzwonnika znad głowy**
+
+Dzwonnik wysuwa prawy bark i łokieć przed tułów. Zgina przedramię, unosi pięść nad głowę po stronie bohatera, a potem uderza w dół. W widoku pod skosem tor trzyma przedramię obok kaptura i dzwonu. Eksport 61 próbek przez MCP Blendera trwał 0,037 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-zamach-z-przodu-20261129-181526/Dzwonnik-zamach-z-przodu.blend)
+
+Sprawdzono tor ręki, połączenie barku i trafienie w grze z trzech kierunków. Zaliczono 1695 kontroli grafiki i 1006 kontroli cieni. Render i przechwycenie ujęć trwały 11,50 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-zamach-z-przodu-20261129-181526/Dzwonnik-zamach-znad-glowy.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-zamach-z-przodu-20261129-181526/report.json)
+
+**29.11.2026 — zamach Dzwonnika ponad kapturem**
+
+Ręka zaczyna łuk za barkiem. Przedramię unosi się poza obrysem płaszcza, a pięść przechodzi ponad kapturem przed zejściem do ciosu. W ujęciach, w których ręka wypada za głową, kaptur i dzwon przesłaniają rękaw. Przeprojektowano łuk w Blenderze i wyeksportowano 61 próbek przez MCP w 0,052 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-luk-ciecia-20261129-173854/Dzwonnik-zamach-nad-kapturem.blend)
+
+Próba potwierdziła trafienie z trzech kierunków. W teście kompozycji 3701 pikseli kaptura i dzwonu zachowało kolor w miejscu rzutowania rękawa. Zaliczono 1695 kontroli grafiki i 1006 kontroli cieni. Render i przechwycenie ujęć trwały 11,52 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-luk-ciecia-20261129-173854/Dzwonnik-zamach-znad-glowy.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-luk-ciecia-20261129-173854/report.json)
+
+**29.11.2026 — tor ręki Dzwonnika przy zamachu**
+
+Łokieć prowadzi pięść od boku płaszcza do pozycji nad głową. Rękaw i przedramię mają osobne płaszczyzny przesłaniania, więc płaszcz przykrywa nasadę rękawa, a uniesiony łokieć i nadgarstek pozostają czytelne od strony kamery. Eksport krzywych przez MCP Blendera trwał 0,036 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-tor-ramienia-20261129-173100/Dzwonnik-tor-ramienia.blend)
+
+Zaliczono 1693 kontrole grafiki i 1006 kontroli cieni. Sprawdzono kompozycję łokcia i pięści od bliższej strony oraz trafienie bohatera z trzech kierunków. Render i przechwycenie ujęć trwały 10,76 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-tor-ramienia-20261129-173100/Dzwonnik-zamach.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-tor-ramienia-20261129-173100/report.json)
+
+**29.11.2026 — zamach znad głowy Dzwonnika Topieli**
+
+Prawy bark unosi ramię przed tułowiem, łokieć prowadzi przedramię nad głowę, a po krótkim zawieszeniu pięść schodzi do punktu trafienia. Sprawdzenie pozy kontroluje wysokość łokcia i pięści w przygotowaniu oraz zejście ręki w czasie ciosu. Eksport 61 próbek przez MCP Blendera trwał 0,036 s. [Krzywe w Blenderze](C:/AI2D/animations/dzwonnik-cios-znad-glowy-20261129-171811/Dzwonnik-cios-znad-glowy.blend)
+
+W próbie rozgrywki Dzwonnik trafił bohatera. Zaliczono 1691 kontroli grafiki i 1006 kontroli cieni. Render i przechwycenie ujęć trwały 5,42 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-cios-znad-glowy-20261129-171811/Dzwonnik-cios-znad-glowy.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-cios-znad-glowy-20261129-171811/report.json)
+
+**29.11.2026 — doskok Pijawki dennej i cios Dzwonnika Topieli**
+
+Prędkość pełzania spadła z 2,85 do 2,05 jednostki na sekundę. Animacja ataku Pijawki prowadzi segmenty ku przyssawce ogonowej, a po skurczu wysuwa pysk w kierunku gracza. Ruch w świecie następuje w ostatnich 0,13 s przygotowania, a sprawdzenie trafienia uwzględnia pozycję po doskoku.
+
+Zwykły cios Dzwonnika ma osobną krzywą zamachu prawą ręką. Łokieć cofa się, po czym przedramię prostuje się wraz z pochyleniem tułowia. Zasięg zwykłego ciosu wynosi 1,72 jednostki, a pięść schodzi do wysokości górnej części sylwetki bohatera. Silnik odczytuje po 61 próbek obu klipów z Blendera. Eksport trwał 0,037 s. [Krzywe w Blenderze](C:/AI2D/animations/mokradla-ataki-20261129-170322/Mokradla-ataki-kontakt.blend)
+
+W próbie rozgrywki Pijawka stała w miejscu w fazie skurczu i przebyła 0,45 jednostki w ostatniej fazie przygotowania. Obaj przeciwnicy trafili bohatera zwykłym atakiem. Zaliczono 1691 kontroli grafiki i 1006 kontroli cieni. Render i przechwycenie ujęć trwały 5,42 s. [Podgląd z gry](C:/AI2D/pipeline/runs/mokradla-ataki-20261129-170322/Pijawka-i-Dzwonnik.webp) · [Wyniki](C:/AI2D/pipeline/runs/mokradla-ataki-20261129-170322/report.json)
+
+**29.11.2026 — dolna krawędź naramienników Dzwonnika**
+
+Krawędź warstwy płaszcza przy barku zakrywa szerszy fragment górnego rękawa. Węższe przejście krycia ogranicza widoczność rękawa przez brzeg naramiennika podczas skrętu. Kontrola renderera obejmuje dodatkowo dolną krawędź po obu stronach.
+
+Eksport przez MCP Blendera trwał 0,722 s, a render siedmiu klatek 1,226 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-krawedz-barkow-20261129-155910/Dzwonnik-krawedz-barkow.blend)
+
+W teście złożonej klatki dolna krawędź zachowała kolor płaszcza w 135 punktach prawego i 123 punktach lewego naramiennika. Zaliczono 1689 kontroli grafiki, 1006 kontroli cieni, cichy start Mokradeł i domknięcie pętli. Render i przechwycenie klatek z gry trwały 3,68 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-krawedz-barkow-20261129-155910/Dzwonnik-Topieli.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-krawedz-barkow-20261129-155910/report.json)
+
+**29.11.2026 — malowane naramienniki Dzwonnika nad rękawami**
+
+W bliższych profilach malowana część płaszcza przy barku trafia na własną warstwę przed rękawem. Maska jest określona we współrzędnych tekstury tułowia. Podąża wraz z jego siatką i zostawia zaokrągloną krawędź nad rękawem. Test grafiki porównuje piksele obu naramienników z renderem samego płaszcza w miejscach wcześniej przykrywanych przez górę rękawa.
+
+Eksport przez MCP Blendera trwał 0,734 s, a render siedmiu klatek 1,908 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-naramienniki-20261129-155029/Dzwonnik-naramienniki.blend)
+
+Kontrola renderera potwierdziła zgodność 114 punktów prawego naramiennika i 102 punktów lewego z osobnym renderem płaszcza. Zaliczono 1689 kontroli grafiki, 1006 kontroli cieni, cichy start Mokradeł i domknięcie pętli. Render i przechwycenie klatek z gry trwały 3,61 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-naramienniki-20261129-155029/Dzwonnik-Topieli.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-naramienniki-20261129-155029/report.json)
+
+**29.11.2026 — ramiona Dzwonnika i neutralny chwyt**
+
+Barki przesuwają się z profilem płaszcza, a prowadzenie obu łokci odnosi się do obrysu tułowia w bieżącej pozie. Oba rękawy korzystają ze wspólnej zasady przechodzenia pod naramiennikiem. Osobne zarysy grzbietu i kciuka z Krity utrzymują dłonie w pozycji pośredniej, z lekko zgiętymi palcami. Wypiek zachowuje oryginalny pigment i obrys rękawów do nadgarstka, a używa 64 widoków dłoni zsynchronizowanych z kierunkiem tułowia.
+
+Wypiek atlasu trwał 0,365 s. Eksport przez MCP Blendera trwał 0,601 s, a render siedmiu klatek 1,302 s. [Warstwy Krity](C:/AI2D/sprites/dzwonnik-neutralne-dlonie-20261129-151953/Dzwonnik-dlonie.kra) · [Projekt Blendera](C:/AI2D/animations/dzwonnik-neutralne-dlonie-20261129-151953/Odbior/Dzwonnik-dlonie-i-ramiona.blend)
+
+W próbie 128 kierunków i 16 faz kroku maksymalny ruch nadgarstka między sąsiednimi kierunkami wyniósł 8,15 piksela logicznego. Każdy z 128 widoków dłoni zachował ciągłość z nadgarstkiem. Wszystkie 1688 kontroli grafiki, 1006 kontroli cieni, domknięcie pętli i cichy start Mokradeł przeszły. Render i przechwycenie klatek z gry trwały 3,59 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-neutralne-dlonie-20261129-151953/Dzwonnik-Topieli.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-neutralne-dlonie-20261129-151953/report.json)
+
+**29.11.2026 — połączenie lewego rękawa Dzwonnika przy barku**
+
+Przedramię i ramię dzielą przesłonę w układzie lewego barku. W bliższym profilu widoczna część zaczyna się pod naramiennikiem i biegnie bez przerwy przez łokieć. W dalszym profilu płaszcz przysłania rękaw swoim właściwym obrysem. Uzupełniające się warstwy zachowują krycie źródłowe na krawędzi przesłony. Próba przy stałych fazach kroku mierzy osobno ciągłość rękawa i zasłonięcie dalszego ramienia.
+
+Eksport przez MCP Blendera trwał 0,603 s, a render siedmiu klatek kontrolnych 2,123 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-spojny-rekaw-mcp-20261129-035441/Dzwonnik-spojny-rekaw.blend)
+
+Render i przechwycenie klatek z gry trwały 3,54 s. Zaliczono 1687 kontroli grafiki, 1006 kontroli cieni, domknięcie pętli i cichy start Mokradeł. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-przeslanianie-rekawa-20261129-035228/Dzwonnik-Topieli.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-przeslanianie-rekawa-20261129-035228/report.json)
+
+**29.11.2026 — widoczność lewego rękawa Dzwonnika podczas skrętu**
+
+Kolejność warstw ukrywała lewe przedramię w bliższym profilu. W przeciwnym profilu cały rękaw tracił widoczność przez osiem kolejnych klatek chodu. Maska zależna od kierunku odsłania przedramię przed płaszczem po stronie kamery, a w przeciwnym profilu zachowuje zacieniony mankiet w dolnych fałdach. Powierzchnia przy barku pozostaje pod naramiennikiem. Próbkowanie obu profili mierzy widoczność przedramienia i mankietu osobno.
+
+W ośmiu problematycznych klatkach porównanie z poprzednim nagraniem wykazało od 21 do 72 zmienionych pikseli w obszarze mankietu. W bliższym profilu przedramię pozostaje czytelne przez pełny krok. Eksport przez MCP Blendera trwał 0,659 s, a render siedmiu ujęć 2,074 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-widocznosc-reki-mcp-20261129-034408/Dzwonnik-widocznosc-reki.blend)
+
+Ponowiony test objął fragment mankietu razem z przezroczystymi przerwami między palcami. Zaliczono 1687 kontroli grafiki, 1006 kontroli cieni, domknięcie pętli i cichy start Mokradeł. Render i przechwycenie 166 klatek z gry trwały 3,62 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-widoczny-rekaw-20261129-034027/Dzwonnik-Topieli.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-widoczny-rekaw-20261129-034027/report.json)
+
+**29.11.2026 — anatomiczny tor lewej ręki Dzwonnika**
+
+Lewy bark wyznacza stronę, po której rękaw wychodzi spod płaszcza. Przy profilu wymach stopniowo maleje. Gdy barki pokrywają się w rzucie kamery, płaszcz na chwilę zasłania lewy rękaw. W próbie 128 kierunków i 32 faz kroku liczba widocznych przypadków po niewłaściwej stronie spadła ze 160 do 0 dla przedramienia i ze 112 do 0 dla mankietu.
+
+Eksport przez MCP Blendera trwał 0,512 s, a render czterech klatek kontrolnych 0,832 s. Render i przechwycenie klatek w grze trwały 3,60 s. Zaliczono 1685 kontroli grafiki, 1006 kontroli cieni, domknięcie pętli i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/dzwonnik-lewa-strona-mcp-20261129-033420/Dzwonnik-lewa-strona.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-ciagly-tor-reki-20261129-033206/Dzwonnik-Topieli.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-ciagly-tor-reki-20261129-033206/report.json)
+
+**29.11.2026 — tor lewej ręki względem płaszcza Dzwonnika**
+
+Renderer odczytuje krawędź płaszcza z malowanej sylwetki i przenosi ją przez siatkę bieżącej pozy. Lewy łokieć oraz mankiet prowadzą ruch wzdłuż tej krawędzi. Lewy rękaw jest rysowany pod płaszczem, więc w fazie przejścia między stronami sylwetka płaszcza zasłania rękę. W próbie 2048 póz lewego profilu i skosów liczba środków przedramienia trafiających na kryjący płaszcz spadła z 948 do 119. Wszystkie dziewięć wcześniej problematycznych póz przeszło kontrolę przedramienia i mankietu w silniku.
+
+Eksport przez MCP Blendera trwał 0,513 s, a render czterech klatek kontrolnych 0,844 s. Render i przechwycenie klatek z gry zajęły 3,53 s. Zaliczono 1684 kontrole grafiki, 1006 kontroli cieni i domknięcie pętli. [Projekt Blendera](C:/AI2D/animations/dzwonnik-lewa-reka-mcp-20261129-032016/Dzwonnik-lewa-reka.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-lewa-reka-20261129-031509/Dzwonnik-Topieli.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-lewa-reka-20261129-031509/report.json)
+
+**29.11.2026 — prowadzenie rękawów Dzwonnika podczas chodu**
+
+Przy powrocie z wymachu łokcie i mankiety łagodnie odchylają się na zewnątrz, zależnie od kierunku tułowia. Barki pozostają w tych samych punktach mocowania, a oba segmenty utrzymują stałą długość. Płaszcz odsłania bliższy rękaw od dołu podczas skrętu. W próbkach ukośnych liczba środków przedramienia wypadających wewnątrz obrysu płaszcza spadła z 947 do 470 na 1792 pozy. W grze sprawdzono chód od przodu, z profilu i w skosach.
+
+Eksport przez MCP Blendera trwał 0,274 s, a render trzech klatek kontrolnych 1,184 s. Render i przechwycenie klatek z gry trwały 3,54 s. Zaliczono 1683 kontrole grafiki, 1006 kontroli cieni, domknięcie pętli i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/dzwonnik-rekawy-mcp-20261129-025935/Dzwonnik-rekawy.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-rekawy-20261129-025657/Dzwonnik-Topieli.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-rekawy-20261129-025657/report.json)
+
+**29.11.2026 — pięty Dzwonnika w tylnych ujęciach**
+
+Kierunkowy atlas stóp chowa zarys palców pod zaokrągloną piętą podczas obrotu od kamery. Punkt oparcia cienia przesuwa się razem z widoczną częścią stopy. Kontrola tylnych kierunków potwierdziła pełne krycie pięty i przezroczyste miejsce po dawnych palcach. Ujęcia z gry pokazują stopy prosto od tyłu i w obu tylnych skosach. Wypiek atlasu trwał 0,144 s, a eksport projektu przez MCP Blendera 0,211 s. Render trzech klatek kontrolnych zajął 1,049 s.
+
+Render i przechwycenie 166 klatek z gry trwały 3,64 s. Zaliczono 1681 kontroli grafiki i 1006 kontroli cieni. [Projekt Blendera](C:/AI2D/animations/dzwonnik-piety-mcp-20261129-024901/Dzwonnik-piety.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-podeszwy-20261129-024739/Dzwonnik-Topieli.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-podeszwy-20261129-024739/report.json)
+
+**29.11.2026 — domknięcie chodu i stabilny cień Dzwonnika**
+
+Pełne okrążenie ma stałą wagę chodu i zawija fazę kroku razem z kierunkiem. Renderer porównał początek z wirtualną klatką domykającą pętlę i potwierdził zgodność piksel w piksel. W grze cień korzysta ze wspólnego oparcia, kiedy stopy mijają się w rzucie kamery. Gdy znów się rozchodzą, wpływ obu stóp powraca płynnie. Przy przejściu między ostatnią a pierwszą klatką zmiana koloru w obszarze cienia spadła z 11,44 do 2,15 jednostki RGB8 w średnim maksimum kanałów.
+
+Render i przechwycenie klatek z gry trwały 3,59 s. Podgląd zawiera 102 klatki chodu bez powtórzonej klatki domknięcia. Zaliczono 1680 kontroli grafiki, 1006 kontroli cieni i cichy start Mokradeł. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-stabilny-cien-20261129-022001/Dzwonnik-Topieli.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-stabilny-cien-20261129-022001/report.json)
+
+**29.11.2026 — stopniowe zasłanianie dzwonu podczas skrętu**
+
+Krawędź płaszcza przesuwa się od zawieszenia i korpusu aż za obręcz dzwonu. Wygładzanie obejmuje jedynie linię styku, a odsłonięty metal zachowuje swoje krycie. W sześciu próbach z fazami chodu i zamachu test znalazł co najmniej osiem kolejnych częściowych odsłonięć z obu stron. Nagranie z gry potwierdziło stopniowe zwężanie widocznej obręczy.
+
+Render i przechwycenie 166 klatek z gry trwały 3,58 s. Podgląd zawiera 102 klatki pełnego okrążenia podczas chodu. Zaliczono 1680 kontroli grafiki, 1005 kontroli cieni i cichy start Mokradeł. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-przeslanianie-20261129-020015/Dzwonnik-Topieli.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-przeslanianie-20261129-020015/report.json)
+
+**29.11.2026 — bryła i obrót dzwonu Dzwonnika Topieli**
+
+Dzwon ma wypukły korpus, grubą krawędź, głębsze wnętrze i cień kontaktowy na płaszczu. Silnik interpoluje 24 rzuty kierunkowe i 12 ujęć otworu. Kierunek pochodzi bezpośrednio z obrotu tułowia. Zaczep podąża za płaszczem, a obręcz może wystawać poza jego profil. Próbki kierunkowe sprawdzono przy tym samym otwarciu obręczy oraz w ujęciach chodu i zamachu z gry.
+
+Wypiek 288 komórek trwał 5,30 s. Eksport przez MCP Blendera trwał 0,205 s, a render trzech klatek kontrolnych 0,788 s. Render i przechwycenie 166 klatek z gry trwały 3,55 s. Zaliczono 1679 kontroli grafiki, 1005 kontroli cieni i cichy start Mokradeł. [Warstwy Krity](C:/AI2D/sprites/dzwonnik-bryla-20261129-014716/Dzwon-bryla.kra) · [Projekt Blendera](C:/AI2D/animations/dzwonnik-zaczep-final-20261129-015031/Dzwonnik-zaczep-kierunek.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-obrot-i-bryla-20261129-014627/Dzwonnik-Topieli.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-obrot-i-bryla-20261129-014627/report.json)
+
+**29.11.2026 — zawieszenie dzwonu Dzwonnika Topieli**
+
+Zaczep podąża za animowaną siatką płaszcza w każdym kierunku. Dzwon zachowuje sztywną sylwetkę i kołysze się wokół zaczepu zgodnie z kluczami chodu, zamachu i reakcji na trafienie. Podczas obrotu płaszcz stopniowo go zasłania. Kontrole obejmują położenie zawieszenia w 128 kierunkach, ciągłość na granicach kierunków i zamknięcie cyklu chodu.
+
+Eksport przez MCP Blendera trwał 0,153 s, a render trzech klatek kontrolnych 1,183 s. Render i przechwycenie 166 klatek z gry zajęły 3,53 s. Zaliczono 1678 kontroli grafiki, 1005 kontroli cieni i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/dzwonnik-zaczep-20261129-013847/Dzwonnik-zaczep.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-zawieszenie-20261129-013635/Dzwonnik-Topieli.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-zawieszenie-20261129-013635/report.json)
+
+**29.11.2026 — widoczny cień Pijawki i bestiariusz Mokradeł**
+
+Miękki cień Pijawki wystaje spod sylwetki w kierunku padania światła i podąża za pierścieniami oraz przyssawkami. Porównanie klatek z rozgrywki wykazało co najmniej 366 widocznych pikseli przyciemnionego gruntu w ośmiu kierunkach podczas postoju i pełzania. Pokrycie maski zmieniało się o 0,046% przy przesunięciach mniejszych niż piksel.
+
+Render i przechwycenie 166 klatek z gry trwały 11,87 s. Podgląd obejmuje okrążenie w ruchu, atak i śmierć Ropuchy torfowej, Pijawki dennej, Błędnika trzcinowego i Dzwonnika Topieli. Zaliczono 1678 kontroli grafiki, 1005 kontroli cieni i cichy start Mokradeł. [Podgląd z gry](C:/AI2D/pipeline/runs/bestiariusz-mokradel-20261129-011921/Przeciwnicy-Mokradel.webp) · [Wyniki](C:/AI2D/pipeline/runs/bestiariusz-mokradel-20261129-011921/report.json)
+
+**29.11.2026 — cienie Pijawki dennej i Błędnika trzcinowego**
+
+Ciągły, miękki cień Pijawki podąża za pierścieniami tułowia i przyssawkami. Cień Błędnika płynnie podąża za latarnią, także przy zmianie kierunku. Przy przesunięciach mniejszych niż piksel pokrycie maski cienia zmieniało się o 0,32% dla Pijawki i 0,49% dla Błędnika.
+
+Render i przechwycenie 192 klatek z gry trwały 10,18 s. Zaliczono 1677 kontroli grafiki, 1005 kontroli cieni i cichy start Mokradeł. [Podgląd z gry](C:/AI2D/pipeline/runs/cienie-pijawki-i-blednika-20261129-005856/Cienie-Pijawki-i-Blednika.webp) · [Wyniki](C:/AI2D/pipeline/runs/cienie-pijawki-i-blednika-20261129-005856/report.json)
+
+**29.11.2026 — prowadzenie tyłu Pijawki dennej podczas skrętu**
+
+Pierścienie podążają po łuku wyznaczonym przez niedawne kierunki ruchu przodu. Odległość wzdłuż ciała określa opóźnienie obrotu każdego pierścienia. Podczas wysuwania przodu tylna przyssawka utrzymuje własny punkt oparcia. Podczas podciągania tyłu opiera się przednia. Cień korzysta z tego samego położenia pierścieni i obu przyssawek. W teście skrętu z lewego profilu w kierunek od kamery obrót ogona był rozłożony w czasie, a obie przyssawki utrzymały kontakt z tolerancją 0,004 piksela między próbkami fazy podparcia.
+
+Eksport z Blendera przez MCP trwał 6,84 s, a render pięciu klatek kontrolnych 1,42 s. Przechwycenie 192 klatek z gry trwało 5,64 s. Zaliczono 1677 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/pijawka-tyl-po-sladzie-20261129-004339/Pijawka-chwyt.blend) · [Okrążenie z gry](C:/AI2D/pipeline/runs/pijawka-tyl-po-sladzie-20261129-004339/Pijawka-tyl-po-sladzie.webp) · [Wyniki](C:/AI2D/pipeline/runs/pijawka-tyl-po-sladzie-20261129-004339/report.json)
+
+**29.11.2026 — chwyt przyssawki i cień Pijawki dennej**
+
+Przednia przyssawka utrzymuje punkt oparcia przez pięć ósmych cyklu podczas podciągania tyłu. Obliczenia uwzględniają rzeczywistą skalę modelu i zmianę kierunku w świecie gry. Test skrętu sprawdzał przesunięcie przyssawki z tolerancją 0,004 piksela między próbkami. Silnik interpoluje położenie i obrót 29 sztywnych części między 128 kierunkami i 24 fazami. Wspólny rysunek pierścieni przefiltrowano w skali gry. Cień pod tułowiem i przyssawkami korzysta z ciągłych pozycji i płynnej zmiany siły kontaktu.
+
+Eksport z Blendera przez MCP trwał 6,83 s, a render czterech klatek kontrolnych 1,11 s. Przechwycenie 192 klatek z gry trwało 5,67 s. Zaliczono 1675 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/pijawka-chwyt-i-cien-20261129-001413/Pijawka-chwyt.blend) · [Okrążenie z gry](C:/AI2D/pipeline/runs/pijawka-chwyt-i-cien-20261129-001413/Pijawka-chwyt-w-kolko.webp) · [Wyniki](C:/AI2D/pipeline/runs/pijawka-chwyt-i-cien-20261129-001413/report.json)
+
+**29.11.2026 — model i pełzanie Pijawki dennej**
+
+Obniżono tułów, zwężono tył i ograniczono odsunięcie cienia od sylwetki. Przednia przyssawka wysuwa się, gdy tylna trzyma podłoże. Potem przód przejmuje oparcie, a tył podciąga się za nim. Malowane pierścienie zachowują rozmiary, kiedy wzdłuż grzbietu przechodzi łagodne wygięcie. Wypieczono 512 widoków modelu i 1536 klatek pełzania. W każdej klatce ruchu test potwierdził co najmniej jeden widoczny punkt oparcia.
+
+Render Blendera przez MCP trwał 30,96 s. Przechwycenie 192 klatek w grze zajęło 5,62 s. Zaliczono 1673 kontrole grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Blender](C:/AI2D/animations/pijawka-pelzanie-20261129-000159/Mokradla-chod-1.blend) · [Pełne okrążenie z gry](C:/AI2D/pipeline/runs/pijawka-pelzanie-20261129-000159/Pijawka-pelza-w-kolko.webp) · [Wyniki](C:/AI2D/pipeline/runs/pijawka-pelzanie-20261129-000159/report.json)
+
+**28.11.2026 — podparcie i widoczność tylnych stóp Ropuchy**
+
+Przy lądowaniu cała stopa rzutuje się na płaszczyznę gruntu. W tylnym ujęciu obrys pokazuje piętę, a rysunek palców odsłania się stopniowo przy skręcie. Punkt podparcia sprawdzono w 5376 próbkach. Schowanie palców od tyłu sprawdzono w 1152 próbkach obejmujących wybicie, lot i lądowanie. Scena 270° w Blenderze pokazuje ten sam układ tylnych stóp co renderer gry.
+
+Wypiek w Blenderze przez MCP trwał 5,33 s. Render pięciu klatek kontrolnych trwał 0,85 s. Przechwycenie 492 klatek w grze zajęło 21,84 s. Zaliczono 1672 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Blender](C:/AI2D/animations/ropucha-plaskie-palce-20261128-234153/Ropucha-tylne-lapy.blend) · [Pełne okrążenie z gry](C:/AI2D/pipeline/runs/ropucha-plaskie-palce-20261128-234153/Ropucha-w-kolko.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-plaskie-palce-20261128-234153/report.json)
+
+**28.11.2026 — kierunek palców tylnych łap Ropuchy**
+
+Przy skoku od kamery palce tylnych stóp wskazują ukośnie do przodu. W pełnym podparciu i tylnych ujęciach kąt względem kierunku ruchu wynosi 25–26°. Płaszczyznę podparcia i położenie punktu oparcia sprawdzono w 5376 próbkach dla 128 kierunków. Porównano tylne ujęcia klatka po klatce oraz zmianę kierunku w jednym okrążeniu z gry.
+
+Wypiek w Blenderze przez MCP trwał 5,12 s. Render pięciu kontrolnych klatek Blendera trwał 0,85 s. Przechwycenie 492 klatek w grze zajęło 21,78 s. Zaliczono 1671 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Blender](C:/AI2D/animations/ropucha-ulozenie-palcow-20261128-233240/Ropucha-tylne-lapy.blend) · [Pełne okrążenie z gry](C:/AI2D/pipeline/runs/ropucha-ulozenie-palcow-20261128-233240/Ropucha-w-kolko.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-ulozenie-palcow-20261128-233240/report.json)
+
+**28.11.2026 — tylne łapy Ropuchy w widoku od tyłu**
+
+Kostki rozchodzą się na boki podczas lądowania i wybicia. Podeszwy opierają się płasko, a palce wychodzą poza obrys podudzi. Przy skoku prosto od kamery środkowy palec wystaje poza środek kolana o co najmniej 4,12 piksela w skali zasobu. Sprawdzono 5376 próbek pełnego podparcia w 128 kierunkach. Klatki z renderera gry porównano podczas skoku od kamery i przy zmianie kierunku.
+
+Wypiek w Blenderze przez MCP trwał 5,20 s. Render pięciu kontrolnych klatek Blendera trwał 1,04 s. Przechwycenie 492 klatek w grze zajęło 21,63 s. Zaliczono 1671 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Blender](C:/AI2D/animations/ropucha-oparcie-tylnych-lap-20261128-231625/Ropucha-tylne-lapy.blend) · [Skok z gry](C:/AI2D/pipeline/runs/ropucha-oparcie-tylnych-lap-20261128-231625/Ropucha-od-tylu.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-oparcie-tylnych-lap-20261128-231625/report.json)
+
+**28.11.2026 — podparcie tylnych łap Ropuchy od kamery**
+
+Grzbiet tylnej łapy pochodzi z malowanego widoku od tyłu pod skosem. Łapy obracają się w płaszczyźnie podłoża, a podczas podparcia punkt pod palcami kompensuje przesunięcie ropuchy. Ujęcia z tyłu mają szerszy rozstaw palców. Sprawdzono 5376 próbek pełnego podparcia w 128 kierunkach. Długości uda i podudzia podczas wybicia, lotu i lądowania wynoszą 18 i 21 pikseli w skali zasobu. W rendererze gry porównano ruch prosto od kamery i skręt pod skosem.
+
+Wypiek przez MCP Blendera trwał 4,97 s. Render pięciu klatek kontrolnych zajął 1,11 s. Przechwycenie 492 klatek z gry trwało 21,58 s. Zaliczono 1671 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Krita](C:/AI2D/sprites/ropucha-tylne-podparcie-20261128-225045/Ropucha-tylne-grzbiety.kra) · [Blender](C:/AI2D/animations/ropucha-tylne-podparcie-20261128-225045/Ropucha-tylne-podparcie.blend) · [Skok od kamery](C:/AI2D/pipeline/runs/ropucha-tylne-podparcie-20261128-225045/Ropucha-od-kamery.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-tylne-podparcie-20261128-225045/report.json)
+
+**28.11.2026 — przednie łapy Ropuchy w widoku do kamery i w lewo**
+
+Rysunek grzbietu łapy pochodzi z przedniego widoku malowanej Ropuchy. Podczas podparcia renderer rzutuje go w płaszczyźnie ziemi. Palce lewej i prawej nogi zachowują swoją stronę w całym obrocie. Do kamery obie łapy rozstawiają palce. W lewym profilu wskazują kierunek ruchu. Punkt podparcia pod środkowym palcem sprawdzono w 3840 próbkach ze 128 kierunków. Oceniono oddzielne ujęcia ruchu do kamery i w lewo z renderera gry.
+
+Wypiek przez MCP Blendera trwał 4,88 s. Render pięciu klatek kontrolnych zajął 0,84 s. Przechwycenie 432 klatek z gry trwało 19,16 s. Zaliczono 1670 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Krita](C:/AI2D/sprites/ropucha-kierunkowe-lapy-20261128-215420/Ropucha-lapy-kierunkowe.kra) · [Blender](C:/AI2D/animations/ropucha-kierunkowe-lapy-20261128-215420/Ropucha-kierunkowe-lapy.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/ropucha-kierunkowe-lapy-20261128-215420/Ropucha-przod-i-lewo.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-kierunkowe-lapy-20261128-215420/report.json)
+
+**28.11.2026 — podparcie przednich łap Ropuchy**
+
+Przy lądowaniu każda przednia łapa ustawia palce na zewnątrz i opiera podeszwę w rzucie podłoża. Długości ramienia i przedramienia pozostają stałe także podczas ugięcia po kontakcie. W 128 kierunkach sprawdzono 3840 próbek pełnego podparcia. Klatki z boku przechwycono podczas przesunięcia ropuchy po ziemi o 60 pikseli na cykl. Porównano także widoki od przodu i pod skosem.
+
+Wypiek przez MCP Blendera trwał 4,77 s. Render pięciu klatek kontrolnych zajął 0,84 s. Przechwycenie 372 klatek z gry trwało 16,68 s. Zaliczono 1669 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/ropucha-podparcie-20261128-213715/Ropucha-podparcie.blend) · [Skok w grze](C:/AI2D/pipeline/runs/ropucha-podparcie-20261128-213715/Ropucha-podparcie.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-podparcie-20261128-213715/report.json)
+
+**28.11.2026 — dalsze zwolnienie skoku Ropuchy**
+
+Cykl odpowiada 60 pikselom ruchu po podłożu. Przy tej samej prędkości poruszania się animacja wykonuje o 20% mniej skoków w jednostce czasu, a pojedynczy skok trwa o 25% dłużej. Porównanie 60 ujęć bocznych potwierdziło zgodność póz w tych samych fazach. Zakodowany podgląd jednego skoku z boku trwa 1275 ms.
+
+Zapis tempa przez MCP Blendera trwał 0,26 s. Render pięciu klatek kontrolnych zajął 0,83 s. Przechwycenie 372 klatek z gry trwało 16,70 s. Zaliczono 1668 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/ropucha-wolniejsze-tempo-20261128-202438/Ropucha-wolniejsze-tempo.blend) · [Skok w grze](C:/AI2D/pipeline/runs/ropucha-wolniejsze-tempo-20261128-202438/Ropucha-wolniejsze-tempo.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-wolniejsze-tempo-20261128-202438/report.json)
+
+**28.11.2026 — wolniejszy i płynniejszy skok Ropuchy**
+
+Cykl przypada na 48 zamiast 43 pikseli ruchu po podłożu. Przy tej samej prędkości trwa o 11,6% dłużej. Przednie nogi korzystają z 64 próbek cyklicznej krzywej, a łokcie łagodnie dochodzą do pełnego wyprostu. Porównanie 128 kierunków i 128 faz potwierdziło mniejsze zmiany tempa obrotu stawów. W obu widokach bocznych nadgarstek przemieszcza się o co najmniej 23,81 piksela w skali zasobu od podciągnięcia do wyprostu.
+
+Wypiek przez MCP Blendera trwał 4,69 s. Render pięciu klatek kontrolnych zajął 0,85 s. Przechwycenie 372 klatek z gry trwało 16,62 s. Zaliczono 1668 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/ropucha-plynniejszy-skok-20261128-201320/Ropucha-plynniejszy-skok.blend) · [Skok w grze](C:/AI2D/pipeline/runs/ropucha-plynniejszy-skok-20261128-201320/Ropucha-plynniejszy-skok.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-plynniejszy-skok-20261128-201320/report.json)
+
+**28.11.2026 — wyraźniejsza praca przednich łap Ropuchy**
+
+Łapy mocniej składają się po wybiciu, sięgają do przodu wcześniej i dłużej pozostają wyprostowane przed lądowaniem. Barki prowadzą ruch, a bliższa noga stopniowo wychodzi przed tułów w miarę obrotu. Zmierzono co najmniej 25,85 piksela ruchu nadgarstka między podciągnięciem łapy a wyprostem w obu widokach bocznych w skali zasobu. Porównano klatki z gry z boku i z przodu.
+
+Wypiek przez MCP Blendera trwał 4,76 s. Render pięciu ujęć kontrolnych zajął 0,73 s. Przechwycenie 372 klatek z gry trwało 16,51 s. Zaliczono 1667 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/ropucha-wyrazne-przednie-lapy-20261128-195459/Ropucha-wyrazne-przednie-lapy.blend) · [Skok w grze](C:/AI2D/pipeline/runs/ropucha-wyrazne-przednie-lapy-20261128-195459/Ropucha-wyrazne-przednie-lapy.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-wyrazne-przednie-lapy-20261128-195459/report.json)
+
+**28.11.2026 — wybicie i lądowanie Ropuchy**
+
+Przednie nogi składają się z osobno animowanych, płaskich części połączonych w barku, łokciu i nadgarstku. Ropucha podciąga łapy w locie, wysuwa je przed siebie i ugina łokcie przy kontakcie. W 128 kierunkach sprawdzono 64 fazy na skok, stałe długości ramienia i przedramienia, zakładki w stawach, zwrot palców i fazę podparcia. Porównano klatki z przodu, z boku i z tyłu w rendererze gry. [Nagrania i analiza kinematyki ropuch](https://pubmed.ncbi.nlm.nih.gov/26254325/)
+
+Wypiek przez MCP Blendera trwał 4,78 s. Render czterech ujęć kontrolnych zajął 0,83 s. Przechwycenie 372 klatek z gry trwało 16,59 s. Zaliczono 1666 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Krita](C:/AI2D/sprites/ropucha-lapy-ladowanie-20261128-193845/Ropucha-przednie-nogi.kra) · [Blender](C:/AI2D/animations/ropucha-lapy-ladowanie-20261128-193845/Ropucha-lapy-ladowanie.blend) · [Skok w grze](C:/AI2D/pipeline/runs/ropucha-lapy-ladowanie-20261128-193845/Ropucha-lapy-ladowanie.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-lapy-ladowanie-20261128-193845/report.json)
+
+**28.11.2026 — praca przednich łap Ropuchy**
+
+Przednie łapy mają własne fazy wybicia i lądowania. Palce podwijają się z przedramionami w locie i kierują się ku ziemi przy podparciu. W 128 kierunkach i 64 próbkach na skok największe wychylenie palców względem nadgarstka spadło z 75,6° do 66,3°. Przy lądowaniu największe odchylenie od kąta spoczynkowego spadło z 34,9° do 28,6°. Sprawdzono sylwetki z przodu i z boku w scenie Mokradeł.
+
+Wypiek przez MCP Blendera trwał 4,63 s. Render czterech ujęć kontrolnych zajął 0,81 s. Przechwycenie 372 klatek z gry trwało 16,51 s. Zaliczono 1664 kontrole grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/ropucha-praca-przednich-lap-20261128-192643/Ropucha-praca-przednich-lap.blend) · [Skok w grze](C:/AI2D/pipeline/runs/ropucha-praca-przednich-lap-20261128-192643/Ropucha-praca-przednich-lap.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-praca-przednich-lap-20261128-192643/report.json)
+
+**28.11.2026 — ustawienie tylnych stóp Ropuchy**
+
+W skoku stopy płynniej podążają za podudziami i ustawiają palce ku podłożu przy dostawianiu łap. Każda tylna noga korzysta z własnej krzywej i zachowuje długości odcinków. W próbie 128 kierunków i 64 faz na cykl największa zmiana kąta między kolejnymi próbkami fazy spadła z 24,5° do 13,7°. Porównano ujęcia z przodu, z boku i z tyłu.
+
+Wypiek przez MCP Blendera trwał 4,31 s. Render czterech ujęć kontrolnych zajął 0,73 s. Przechwycenie 372 klatek z gry trwało 16,54 s. Zaliczono 1663 kontrole grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/ropucha-ustawienie-stop-20261128-181520/Ropucha-ustawienie-stop.blend) · [Skok w grze](C:/AI2D/pipeline/runs/ropucha-ustawienie-stop-20261128-181520/Ropucha-ustawienie-stop.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-ustawienie-stop-20261128-181520/report.json)
+
+**28.11.2026 — niezależne tylne nogi Ropuchy**
+
+Udo, podudzie i stopa obracają się jako osobne części 2D. Lewa i prawa noga odtwarzają własny tor, a każda para połączonych stawów zachowuje długość 18 i 21 pikseli. Wydzielony tułów zawiera przednie łapy. Ten sam układ tylnych stawów trafia do obrazu, cienia i wykrywania kursora. Próba objęła 8192 ustawienia nóg w 128 kierunkach oraz klatki pośrednie. [Warstwy Krity](C:/AI2D/sprites/ropucha-osobne-nogi-20261128-174928/Ropucha-tylne-nogi.kra) · [Projekt Blendera](C:/AI2D/animations/ropucha-osobne-nogi-20261128-174928/Ropucha-osobne-nogi.blend)
+
+Wypiek przez MCP Blendera trwał 4,25 s. Cztery ujęcia kontrolne renderowały się przez 1,26 s. Przechwycenie 372 klatek z gry zajęło 16,56 s. Zaliczono 1662 kontrole grafiki i 1001 kontroli cieni. [Skok w grze](C:/AI2D/pipeline/runs/ropucha-osobne-nogi-20261128-174928/Ropucha-osobne-nogi.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-osobne-nogi-20261128-174928/report.json)
+
+**28.11.2026 — przednie łapy Ropuchy w skoku i przy lądowaniu**
+
+Nadgarstki podwijają łapy w locie, otwierają je przed kontaktem i odciążają pod koniec podparcia. Przy lądowaniu łapy rozstawiają się i przyjmują ciężar na uginających się łokciach. W widokach bocznych obrót łapy wzrósł o około 9,6°, a ugięcie łokcia pod obciążeniem o 11,7–12,8°. Sprawdzono tor podparcia, wymiary tułowia i ciągłość 128 kierunków.
+
+Wypiek przez MCP Blendera trwał 4,54 s. Przechwycenie 372 klatek z gry zajęło 16,65 s. Zaliczono 1660 kontroli grafiki i 1001 kontroli cieni. [Projekt Blendera](C:/AI2D/animations/ropucha-przednie-lapy-20261128-012009/Ropucha-przednie-lapy.blend) · [Skok w grze](C:/AI2D/pipeline/runs/ropucha-przednie-lapy-20261128-012009/Ropucha-przednie-lapy.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-przednie-lapy-20261128-012009/report.json)
+
+**28.11.2026 — pełniejsze wybicie Ropuchy**
+
+Tylne nogi pozostają rozprostowane tuż po wybiciu i podciągają się przed lądowaniem. Przednie sięgają do przodu pod koniec lotu. W sześciu ujęciach bocznych i skośnych rzut wyprostu zyskał średnio 9,6 piksela z tyłu i 4,3 piksela z przodu. Sprawdzono ciągłość 128 kierunków i stabilność trójkątów siatki. [Referencja z nagrań szybkoklatkowych](https://onlinelibrary.wiley.com/doi/full/10.1002/ece3.7589)
+
+Wypiek przez MCP Blendera trwał 4,49 s. Przechwycenie 372 klatek z gry zajęło 16,58 s. Zaliczono 1660 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/ropucha-zabi-skok-20261128-011024/Ropucha-zabi-skok.blend) · [Skok w grze](C:/AI2D/pipeline/runs/ropucha-zabi-skok-20261128-011024/Ropucha-zabi-skok.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-zabi-skok-20261128-011024/report.json)
+
+**28.11.2026 — wyraźniejszy wyprost nóg Ropuchy**
+
+Tylne nogi prostują się przy wybiciu, a przednie wysuwają się przed przyjęciem ciężaru. W testowanych ujęciach z boku i pod skosem kąt stawu wzrósł średnio o 7,5° z tyłu i 4,3° z przodu. Wszystkie 128 kierunków przeszło kontrolę siatki, tułowia i płaszczyzny cienia.
+
+Wypiek przez MCP Blendera trwał 4,23 s. Przechwycenie 372 klatek z gry zajęło 16,56 s. Zaliczono 1660 kontroli grafiki i 1001 kontroli cieni. [Projekt Blendera](C:/AI2D/animations/ropucha-wyprost-nog-20261128-010330/Ropucha-wyprost-nog.blend) · [Skoki w grze](C:/AI2D/pipeline/runs/ropucha-wyprost-nog-20261128-010330/Ropucha-wyprost-nog.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-wyprost-nog-20261128-010330/report.json)
+
+**28.11.2026 — szybsze i bardziej sprężyste skoki Ropuchy**
+
+Dystans jednego cyklu skrócono z 57 do 43 pikseli w rzucie na płaszczyznę gruntu. Po krótkim przysiadzie tułów podnosi przód przy wybiciu i pochyla się przy lądowaniu. Osobne tory łap prowadzą przednie podparcie i późniejsze dostawienie tylnych łap. Wypiek sprawdza geometrię tułowia oraz stabilność siatki we wszystkich 128 kierunkach.
+
+Wypiek przez MCP Blendera trwał 3,64 s. Przechwycenie 372 klatek z gry zajęło 16,71 s. Zaliczono 1660 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/ropucha-zwinniejsze-skoki-20261128-005610/Ropucha-zwinniejsze-skoki.blend) · [Skoki w grze](C:/AI2D/pipeline/runs/ropucha-zwinniejsze-skoki-20261128-005610/Ropucha-zwinniejsze-skoki.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-zwinniejsze-skoki-20261128-005610/report.json)
+
+**28.11.2026 — skoki Ropuchy torfowej**
+
+Ropucha ugina nogi, wybija się obiema tylnymi łapami i ląduje najpierw na przednich. W szczycie lotu tułów podnosi się o 19 pikseli w skali arkusza. Punkty rzutu cienia pozostają na płaszczyźnie gruntu. Zweryfikowano wszystkie 128 kierunków, pętlę skoku i stabilność siatki, a klatki z gry porównano z poprzednim chodem.
+
+Wypiek przez MCP Blendera zajął 3,54 s. Przechwycenie 372 klatek z gry trwało 16,55 s. Zaliczone zostały 1660 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/ropucha-skoki-20261128-004359/Ropucha-skoki.blend) · [Skoki w grze](C:/AI2D/pipeline/runs/ropucha-skoki-20261128-004359/Ropucha-skoki.webp) · [Wyniki](C:/AI2D/pipeline/runs/ropucha-skoki-20261128-004359/report.json)
+
+**28.11.2026 — wypukły dzwon Dzwonnika Topieli**
+
+Malowany brąz ma wypukły korpus, grubą obręcz, zacienione wnętrze i widoczne serce dzwonu. Przy przechyle silnik dobiera jeden z 32 rzutów otworu. Atlas odtworzono z materiału źródłowego Dzwonnika i refleksu z Krity. Kontrola sprawdziła wspólne zawieszenie, marginesy komórek oraz zmianę powierzchni widocznego wnętrza.
+
+Render dwóch ujęć kontrolnych w Blenderze trwał 0,37 s. Przechwycenie 372 klatek z gry zajęło 16,62 s. Zaliczone zostały 1660 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Projekt Krity](C:/AI2D/sprites/dzwonnik-dzwon-20261128-002226/Dzwon-Dzwonnika.kra) · [Projekt Blendera](C:/AI2D/animations/dzwonnik-dzwon-20261128-002226/Dzwon-Dzwonnika.blend) · [Chód i zamach w grze](C:/AI2D/pipeline/runs/dzwonnik-dzwon-20261128-002226/Dzwon-Dzwonnika.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-dzwon-20261128-002226/report.json)
+
+**28.11.2026 — neutralny obrót przedramion Dzwonnika**
+
+Tekstura i obrys przedramienia korzystają ze wspólnego rzutu od zakładki na łokciu do palców. Dzięki temu wymach i zgięcie łokcia zachowują neutralne ułożenie dłoni. Sprawdzono 128 ujęć atlasu obu rąk oraz osobno pełny krok i zmianę kierunku w grze.
+
+Eksport Blendera przez MCP trwał 4,28 s. Przechwycenie 372 klatek z gry trwało 16,72 s. Zaliczono 1659 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/dzwonnik-przedramiona-20261128-001722/Dzwonnik-bez-skretu-przedramion.blend) · [Chód w grze](C:/AI2D/pipeline/runs/dzwonnik-przedramiona-20261128-001722/Dzwonnik-bez-skretu-przedramion.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-przedramiona-20261128-001722/report.json)
+
+**28.11.2026 — neutralne ustawienie dłoni Dzwonnika**
+
+Dłonie są ustawione wnętrzem lekko ku tułowiowi i pokazują węższą stronę od przodu i od tyłu. Zmiana zaczyna się przy nadgarstku i zachowuje kierunkową pracę palców. Sprawdzono 64 widoki. W każdym porównano piksele przed nadgarstkiem i sprawdzono zasięg dłoni w profilu.
+
+Eksport Blendera przez MCP trwał 4,26 s, a przechwycenie 372 klatek z gry 16,65 s. Zaliczono 1659 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/dzwonnik-neutralne-dlonie-20261128-010828/Dzwonnik-neutralne-dlonie.blend) · [Chód i skręt](C:/AI2D/pipeline/runs/dzwonnik-neutralne-dlonie-20261128-010828/Dzwonnik-neutralne-dlonie.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-neutralne-dlonie-20261128-010828/report.json)
+
+**28.11.2026 — kierunkowe rękawy i stopy Dzwonnika**
+
+Wypieczono po 64 kierunki dla rękawów i stóp. Widok kończyn wyznacza kąt używany przez tułów. Palce stóp obracają się w rzucie podłoża wokół kostki, a wolne końce rękawów zmieniają ustawienie i odsłaniają bok lub tył materiału. Cień i wskazanie kursorem korzystają z tych samych wycinków atlasu. Kontrola wszystkich kierunków potwierdziła zakładkę przy barkach, łokciach i kostkach. W obrazie gry sprawdzono też ustawienie palców w czterech podstawowych kierunkach.
+
+Eksport Blendera przez MCP trwał 4,45 s, a przechwycenie 372 klatek w grze 16,49 s. Zaliczono 1659 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/dzwonnik-obrot-konczyn-20261128-005759/Dzwonnik-obrot-konczyn.blend) · [Zmiana kierunku podczas chodu](C:/AI2D/pipeline/runs/dzwonnik-obrot-konczyn-20261128-005759/Dzwonnik-obrot-konczyn.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-obrot-konczyn-20261128-005759/report.json)
+
+**28.11.2026 — przenoszenie ciężaru i naturalniejszy chód Dzwonnika**
+
+Dwa niezależne tory prowadzą stopy i kolana. Faza podparcia zajmuje 60% cyklu. Podparta stopa cofa się zgodnie z drogą postaci, a druga ugina kolano, przetacza się z palców i wraca piętą na podłoże. Kroki uwzględniają kierunek ruchu podczas skrętu. Ramiona pracują w przeciwnym rytmie do nóg, a tułów lekko kołysze się z przenoszeniem ciężaru. Przechwycone ujęcia pokazują pełny cykl w ruchu i krok przy stałym kierunku.
+
+Wypiek póz przez MCP Blendera trwał 4,36 s. Przechwycenie 372 klatek z gry zajęło 16,69 s. Zaliczono 1658 kontroli grafiki i 1001 kontroli cieni. Test w silniku potwierdził ciągłe podparcie, zgodność kroku z przebytą drogą i połączenie podudzia ze stopą. [Projekt Blendera](C:/AI2D/animations/dzwonnik-naturalny-chod-20261128-003313/Dzwonnik-naturalny-chod.blend) · [Chód w grze](C:/AI2D/pipeline/runs/dzwonnik-naturalny-chod-20261128-003313/Dzwonnik-naturalny-chod.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-naturalny-chod-20261128-003313/report.json)
+
+**28.11.2026 — ostrzejsze materiały Dzwonnika**
+
+Kolor płaszcza i kory wypieczono ponownie bezpośrednio z większych arkuszy źródłowych. Podczas obrotu materiał jest próbkowany z dwukrotną gęstością i sprowadzany do rozdzielczości gry. W Kricie dopracowano włókna kory i refleksy brązu. W próbie wnętrza tekstur lokalny kontrast detali wzrósł o 41% na płaszczu, 40% na rękawach i 35% na dzwonie. Sprawdzono zgodność masek alfa w 512 widokach i zgodność indeksu atlasu.
+
+Wypiek tekstur trwał 21,09 s. Przechwycenie 372 klatek z gry trwało 16,78 s. Zaliczono 1656 kontroli grafiki i 1001 kontroli cieni. [Projekt Krity](C:/AI2D/sprites/dzwonnik-tekstury-20261128-002018/Dzwonnik-tekstury.kra) · [Porównanie w skali gry](C:/AI2D/pipeline/runs/dzwonnik-tekstury-20261128-002018/Dzwonnik-tekstury-porownanie.png) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-tekstury-20261128-002018/report.json)
+
+**28.11.2026 — czytelna praca rąk Dzwonnika**
+
+Płaszcz zwęża się poniżej barków, dzięki czemu łokcie i przedramiona mają prześwit w obrysie sylwetki. Ręce poruszają się z przesunięciem o pół kroku. Łokieć zgina się mocniej podczas wymachu do przodu. Uwypuklenie ciepłych włókien i wąski cień krawędzi rozdzielają rękawy od płaszcza także tam, gdzie zasłaniają część tułowia. Próba w obrazie źródłowym wykazała prześwit o szerokości co najmniej trzech pikseli w 28 z 32 próbek od przodu i od tyłu. Wcześniejsza wersja miała zero takich próbek.
+
+Eksport póz przez MCP Blendera trwał 4,18 s. Przechwycenie 372 klatek z gry zajęło 16,40 s. Zaliczono 1656 kontroli grafiki i 1001 kontroli cieni. Kontrole w silniku objęły prześwit w chodzie, kontakt z płaszczem na obu barkach, stałą długość ramion i pozycję po upadku. [Projekt Blendera](C:/AI2D/animations/dzwonnik-czytelne-rece-20261128-001028/Dzwonnik-czytelne-rece.blend) · [Chód i zamach w grze](C:/AI2D/pipeline/runs/dzwonnik-czytelne-rece-20261128-001028/Dzwonnik-czytelne-rece.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-czytelne-rece-20261128-001028/report.json)
+
+**27.11.2026 — osadzenie barków Dzwonnika pod płaszczem**
+
+Położenie barków wyznacza obrys płaszcza w każdym z 512 kierunków. W próbie 1024 punktów zaczepienia poprzednie położenia dawały 111 przypadków niepełnego krycia wokół barku. Po korekcie płaszcz pokrył wszystkie próby. Nasady rękawów mają zapas materiału i pozostają za płaszczem. Bliższe przedramię stopniowo wychodzi przed dolną część płaszcza wraz ze skrętem. Zmniejszono zamach podczas chodu.
+
+Blender przez MCP wyeksportował pozy w 4,22 s. Przechwycenie 372 klatek z gry trwało 16,46 s. Zaliczono 1655 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. Próba 32 768 poz rąk sprawdziła zakładkę przy barkach, połączenie łokci, długość segmentów i ułożenie mankietów po upadku. [Projekt Blendera](C:/AI2D/animations/dzwonnik-barki-plaszcz-20261127-235243/Dzwonnik-barki-plaszcz.blend) · [Chód i zamach w grze](C:/AI2D/pipeline/runs/dzwonnik-barki-plaszcz-20261127-235243/Dzwonnik-barki-plaszcz.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-barki-plaszcz-20261127-235243/report.json)
+
+**27.11.2026 — rękawy Dzwonnika o stałej długości**
+
+W poprzedniej siatce największe wydłużenie między punktami kontrolnymi rękawa wyniosło 22,8%. Osobne ramię i przedramię obracają się teraz wokół barku i wspólnego łokcia. Przedramię jest podpięte do ramienia w Blenderze. W silniku obie warstwy mają wspólne punkty zaczepienia z płaszczem i działają tak samo w cieniu oraz przy wskazywaniu kursorem. Sprawdzono 32 768 poz rąk w czterech akcjach. Kontrola objęła stałą długość części, ciągłość krycia łokcia i ustawienie mankietów po upadku.
+
+Przygotowanie 512 klatek kierunkowych zajęło 9,40 s. Eksport póz przez MCP Blendera trwał 4,40 s, a przechwycenie 372 klatek z gry 16,38 s. Zaliczono 1654 kontrole grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Blender](C:/AI2D/animations/dzwonnik-stale-dlugosci-20261127-233148/Dzwonnik-stale-dlugosci.blend) · [Chód i zamach w grze](C:/AI2D/pipeline/runs/dzwonnik-stale-dlugosci-20261127-233148/Dzwonnik-stale-dlugosci.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-stale-dlugosci-20261127-233148/report.json)
+
+**27.11.2026 — wspólne punkty zaczepienia dla skrętu i kroku Ropuchy i Dzwonnika**
+
+Układ części oparto na płaskim rigu Szakala wydmowego. W Ropusze projekcja tekstury i obrysu korzysta z tego samego przekroju korpusu. Blender prowadzi fazy czterech łap według punktów stosowanych przy składaniu rysunków. Dzwonnik korzysta z zamkniętego obrysu płaszcza i osobnych rękawów, których ruch zaczyna się w barkach i zgina przy łokciach. W 512 kierunkach skoki szerokości bocznego obrysu na wysokości rękawów spadły o 59%. W przechwyconej próbie skrętu średni skok jasności obrazu spadł o około 1% u Ropuchy i wzrósł o 0,4% w obszarze rękawów Dzwonnika.
+
+Klatki kierunkowe przygotowano w 20,47 s, a eksport póz w Blenderze przez MCP trwał 8,96 s. Przechwycenie 372 klatek z renderera gry trwało 16,47 s. Zaliczono 1651 kontroli grafiki, 1001 kontroli cieni i cichy start Mokradeł. [Projekt Blendera](C:/AI2D/animations/mokradla-stawy-20261127-231815/Mokradla-stawy.blend) · [Chód w grze](C:/AI2D/pipeline/runs/mokradla-stawy-20261127-231815/Mokradla-stawy.webp) · [Wyniki](C:/AI2D/pipeline/runs/mokradla-stawy-20261127-231815/report.json)
+
 **27.11.2026 — obrót Ropuchy i rękawów Dzwonnika z osobnych części 2D**
 
 Ropucha ma korpus o stałej wysokości i cztery łapy osadzone względem niego. W teście 512 kierunków skoki szerokości obrysu korpusu spadły o 73%. Dzwonnik ma dwa osobne rękawy osadzone w barkach. Pomiar bocznego obrysu na wysokości rękawów poprawił się o około 1%. W obu przypadkach zweryfikowano geometrię 6144 poz.

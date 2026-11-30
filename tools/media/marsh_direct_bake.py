@@ -118,6 +118,9 @@ def export_walk(painter,rig,s,neutral,ground,brushes,output,shader,save_png):
                 contacts=[]
                 for (x,y,depth),radius in grounded:
                     gy=pose.iso*depth*pose.sy+ground[bearing]+ay
+                    if s==1 and pose.iso*depth-y/pose.sy>.45:
+                        contacts.extend([x,gy-ay,0.])
+                        continue
                     cx=x+ax
                     l=max(0,round(cx-radius));r=min(w,round(cx+radius)+1)
                     top=max(0,math.floor(gy-7));end=min(h,math.ceil(gy+8))

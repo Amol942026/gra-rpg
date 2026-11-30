@@ -35,6 +35,8 @@ class Drawing:
         # Calibrate the cast once. Azimuth only changes the joint positions,
         # the orientation of the attached drawings and their overlap.
         self.sx,self.sy=((1.24,1.025),(1.51,1.23),(1.24,1.),(1.40,.995))[s]
+        if s==1:
+            self.iso=.52*self.sx/self.sy
         self.parts = []
         self.land = {}
         self.feet = []
@@ -144,19 +146,41 @@ def toad(r):
         r.feet.extend([(front,6.),(hind,5.)])
 
 
+LEECH_CRAWL_DISTANCE=34.
+LEECH_ACTOR_SCALE=50*.92/66
+LEECH_FRONT_PLANT=.375
+
+
+def leech_suckers(phase):
+    def slide(t):
+        t=max(0.,min(1.,t))
+        return t*t*(3.-2.*t)
+    reach=slide(phase/LEECH_FRONT_PLANT)
+    pull=slide((phase-LEECH_FRONT_PLANT)/(1.-LEECH_FRONT_PLANT))
+    stride=LEECH_CRAWL_DISTANCE/(1.51*LEECH_ACTOR_SCALE)
+    return ((stride*(reach-phase),2.7*math.sin(math.pi*reach)**2),
+            (stride*(pull-phase),2.8*math.sin(math.pi*pull)**2))
+
+
 def leech(r):
-    """Eighteen interlocking chitin annuli follow a single curved 2D spine."""
+    """Rigid painted annuli overlap along a low spine between two suckers."""
     centers=[]
-    # Place the fine terminal plates closer together where the spine curls
-    # back and narrows, so ink continues all the way to the tip in profile.
-    knots=[1.-(1.-i/18)**1.30 for i in range(19)]
+    knots=[i/18 for i in range(19)]
     n=len(knots)
-    def section(t,height=0.,back=0.,out=0.):
-        f=35-121*t+68*t**3.8
-        l=-5+4.2*math.sin(t*math.pi) + (31*t**2.5)
-        z=14+13*math.sin(math.pi*t)**.88-9*t*t
-        wave=math.sin(r.cycle-t*5)-math.sin(-t*5)
-        return r.joint(f+back+1.55*wave, l+out+(1.2+3.5*t)*wave,z+height+1.5*wave)
+    (head_step,head_lift),(tail_step,tail_lift)=leech_suckers(r.phase)
+
+    def width(t):
+        return (14.8+5.1*math.sin(math.pi*t))*(1-.76*t**2.5)
+
+    def section(t,height=0.,forward=0.,across=0.):
+        f=26-67*t+13*t**3.4+(1-t)*head_step+t*tail_step
+        # The contraction runs through the belly without moving either fixed
+        # sucker sideways or lifting the middle of the body off the mud.
+        lateral=4.*math.sin(2*math.pi*t)-6.5*t*t
+        lateral+=2.4*math.sin(math.pi*t)*math.sin(r.cycle-4.*t)
+        lift=head_lift*math.exp(-8*t)+tail_lift*math.exp(-8*(1-t))
+        z=width(t)*.55+lift
+        return r.joint(f+forward,lateral+across,z+height)
     for t in knots:
         p=section(t)
         r.mark(f"ring-{len(centers):02d}",p)
@@ -166,33 +190,29 @@ def leech(r):
         t=knots[i]
         # Within one band the painted transverse arc is independent of the
         # next. The taper and underlap keep the tail and mouth continuous.
-        thick=(15.4+4.7*math.sin(math.pi*t))*(1-.85*t**2.5)
+        thick=width(t)
         tangent=centers[min(i+1,n-1)]-centers[max(0,i-1)]
         side=tangent[0]/math.hypot(tangent[0],tangent[2])
-        # Individual bands keep their ridges aligned along the back. The
-        # spine supplies the turn; each round plate only banks a few degrees
-        # as its neighbours and the nearer edge cover the rest of the band.
-        angle=math.radians(44.+7.*side)
-        pigments=("leech-ring","leech-ring","leech-ring-dark","leech-ring")
-        # The top row closes head to tail when viewed from the mouth.
-        # A nearer bend exposes the opposite lip of each rigid scale.
+        # Every segment retains its own paint through extension and contraction.
+        angle=math.radians(33.+5.*side)
         depth=tangent[2]/math.hypot(tangent[0],tangent[2])
         far,near=-2.*i,8.+2.*i
-        plate=r.card(f"01 Segment {i:02d}",pigments[i%4],p,thick*1.84,6.8+thick*.94,angle,
-                     shade=.91+.065*math.sin(t*math.pi)+.025*math.cos(i*.72),taper=-.09)
+        pigment="leech-ring-dark" if i>=n-3 else "leech-ring"
+        plate=r.card(f"01 Segment {i:02d}",pigment,p,thick*1.89,6.7+thick*.94,angle,
+                     shade=.90+.065*math.sin(t*math.pi)+.013*math.cos(i*.72),taper=-.07)
         r.around(plate,far,near,depth,tangent[:2])
         if i%2==0 and i<n-2:
-            root=section(t,thick*.56,-1)
-            # Leave filtering room over the tallest ridge in frontal views.
-            tip=section(t,thick*1.20-.9,-5.8,1.)
-            spike=r.link(f"02 Kolec {i:02d}","leech-spine",tip,root,max(2.2,thick*.42),
-                         flip=-1,pad=1.03)
+            root=section(t,thick*.47,-1.)
+            # Constant card dimensions keep the dorsal ink rigid during turns.
+            tip=section(t,thick*.91,-4.2,1.)
+            spike=r.link(f"02 Kolec {i:02d}","leech-spine",tip,root,max(2.2,thick*.37),
+                         flip=-1,pad=1.03,shade=.88)
             r.around(spike,far-.25,near-.25,depth,tangent[:2])
-    mouth=section(0,.7,4.5)
-    # The rim and the first dorsal scale occlude the tooth rosette from behind.
-    mouth_ink=r.card("03 Rozeta zębów","leech-mouth",mouth,18.,24.,angle=.10*r.c)
+    mouth=section(0,0.,5.)
+    mouth_ink=r.card("03 Rozeta zębów","leech-mouth",mouth,17.2,21.,angle=.10*r.c)
     r.around(mouth_ink,-45.,50.,r.d+.30,mouth[:2]-centers[1][:2])
-    r.feet=[(r.joint(30,-4,1),7.),(r.joint(-16,7,1),6.)]
+    r.feet=[(r.joint(31+head_step,0.,head_lift),6.5),
+            (r.joint(-28+tail_step,-6.5,tail_lift),5.5)]
 
 
 def wisp(r):

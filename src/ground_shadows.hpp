@@ -1,9 +1,11 @@
 #pragma once
 namespace world_shadows {
-inline Shader maskShader{},softShader{};
+inline Shader maskShader{},softShader{},footprintShader{};
 inline RenderTexture2D mask{},softMask{};
 struct Uniforms {int texel=-1,strength=-1,ink=-1,receiver=-1,logicalSize=-1;};
 inline Uniforms uniforms{};
+struct FootprintUniforms {int bounds=-1,knots=-1,count=-1;};
+inline FootprintUniforms footprintUniforms{};
 inline void soften();
 inline bool ready=false,chamberFrame=false;
 inline int visibleCasters=0,preparedActors=0;
@@ -40,11 +42,34 @@ void main(){
  finalColor=vec4(ink*opacity,opacity);
 }
 )GLSL";
+ const char* footprintCode=R"GLSL(#version 330
+in vec2 fragTexCoord;
+uniform vec4 bounds;
+uniform vec4 knots[11];
+uniform int count;
+out vec4 finalColor;
+void main(){
+ vec2 point=bounds.xy+fragTexCoord*bounds.zw;
+ float coverage=0.0;
+ for(int i=1;i<count;i++){
+  vec4 a=knots[i-1],b=knots[i];
+  vec2 edge=b.xy-a.xy;
+  float t=clamp(dot(point-a.xy,edge)/max(dot(edge,edge),0.0001),0.0,1.0);
+  vec4 section=mix(a,b,t);
+  float d=length(point-section.xy);
+  coverage=max(coverage,section.w*(1.0-smoothstep(section.z*0.38,section.z,d)));
+ }
+ finalColor=vec4(coverage);
+}
+)GLSL";
  maskShader=LoadShaderFromMemory(nullptr,maskCode);softShader=LoadShaderFromMemory(nullptr,softCode);
+ footprintShader=LoadShaderFromMemory(nullptr,footprintCode);
+ footprintUniforms={GetShaderLocation(footprintShader,"bounds"),GetShaderLocation(footprintShader,"knots[0]"),
+                    GetShaderLocation(footprintShader,"count")};
  shadow_geometry::prepareBatch();
  uniforms={GetShaderLocation(softShader,"texel"),GetShaderLocation(softShader,"strength"),GetShaderLocation(softShader,"ink"),GetShaderLocation(softShader,"receiver"),GetShaderLocation(softShader,"logicalSize")};
 }
-inline void unload(){shadow_geometry::unloadBatch();if(mask.id)UnloadRenderTexture(mask);if(softMask.id)UnloadRenderTexture(softMask);softMask={};if(maskShader.id)UnloadShader(maskShader);if(softShader.id)UnloadShader(softShader);mask={};maskShader={};softShader={};uniforms={};ready=false;}
+inline void unload(){shadow_geometry::unloadBatch();if(mask.id)UnloadRenderTexture(mask);if(softMask.id)UnloadRenderTexture(softMask);softMask={};if(maskShader.id)UnloadShader(maskShader);if(softShader.id)UnloadShader(softShader);if(footprintShader.id)UnloadShader(footprintShader);mask={};maskShader={};softShader={};footprintShader={};uniforms={};footprintUniforms={};ready=false;}
 inline void quad(Texture2D texture,const std::array<Vector2,4>& p,const std::array<Vector2,4>& uv){
  const bool reverse=(p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[1].y-p[0].y)*(p[2].x-p[0].x)>0;
  const int normal[]={0,1,2,3},flipped[]={0,3,2,1};const int* order=reverse?flipped:normal;
@@ -166,26 +191,120 @@ inline void contactShadow(Vector2 p,Rectangle base,float coverage){
  }
  DrawTriangleFan(fan.data(),int(fan.size()),Fade(WHITE,coverage));
 }
+inline bool footprintReady(){
+ return footprintShader.id&&footprintUniforms.bounds>=0&&footprintUniforms.knots>=0&&footprintUniforms.count>=0;
+}
+template<std::size_t N>inline void softFootprint(Vector2 base,const std::array<Vector4,N>& knots){
+ static_assert(N>=2&&N<=11);
+ Vector2 low{knots[0].x,knots[0].y},high=low;
+ for(const auto k:knots){
+  low.x=std::min(low.x,k.x-k.z);low.y=std::min(low.y,k.y-k.z);
+  high.x=std::max(high.x,k.x+k.z);high.y=std::max(high.y,k.y+k.z);
+ }
+ const Vector4 bounds{low.x,low.y,high.x-low.x,high.y-low.y};
+ const float left=base.x+low.x,right=base.x+high.x;
+ const float top=base.y+low.y*ActorGroundSquash,bottom=base.y+high.y*ActorGroundSquash;
+ constexpr int count=int(N);
+ BeginShaderMode(footprintShader);
+ SetShaderValue(footprintShader,footprintUniforms.bounds,&bounds,SHADER_UNIFORM_VEC4);
+ SetShaderValueV(footprintShader,footprintUniforms.knots,knots.data(),SHADER_UNIFORM_VEC4,count);
+ SetShaderValue(footprintShader,footprintUniforms.count,&count,SHADER_UNIFORM_INT);
+ quad({rlGetTextureIdDefault()},{{{left,top},{left,bottom},{right,bottom},{right,top}}},{{{0,0},{0,1},{1,1},{1,0}}});
+ BeginShaderMode(maskShader);
+}
+inline Vector2 marshFractionalBase(V pos,Vector2 snapped){
+ const double x=(double(pos.x)-pos.y)*40*renderScale;
+ const double y=((double(pos.x)+pos.y)*20-(flatGroundProjection?0:terrain_height::pixels(game.location,pos)))*renderScale;
+ return {snapped.x+float((x-std::round(x))/renderScale),snapped.y+float((y-std::round(y))/renderScale)};
+}
+inline void leechGroundShadow(const Enemy& enemy,const marsh_art::ActorFrame& pose,Vector2 base){
+ const auto offset=marsh_art::leechOffset(enemy,pose);
+ base={base.x+offset.x,base.y+offset.y};
+ const float yaw=(pose.bearing+pose.residual)*2.f*PI/marsh_art::Facings;
+ const auto spine=marsh_leech::follow(enemy.crawlGrip,pose.gaitPhase,yaw,pose.gaitWeight);
+ const auto knot=[](ActorFacing p,float radius,float opacity,float relief){
+  return Vector4{p.x+shadow_math::LightX*relief,(p.y+shadow_math::LightY*relief)/ActorGroundSquash,radius,opacity};
+ };
+ constexpr int Samples=(marsh_leech::Rings+1)/2;
+ std::array<Vector4,Samples+1> knots{};
+ const float front=std::sin(PI*marsh_leech::reach(pose.gaitPhase));
+ const float rear=std::sin(PI*marsh_leech::pull(pose.gaitPhase));
+ knots[0]=knot(spine.mouth,13.4f,.86f-.12f*front*front*pose.gaitWeight,6.f);
+ for(int i=0;i<Samples;i++){
+  const float t=float(i)/(Samples-1),end=t*t*t*t;
+  const float width=1.f-.47f*t*t+.09f*std::sin(PI*t);
+  // Leave a soft cast beyond the visible belly while the mask still meets the suckers.
+  const float relief=7.f+12.f*std::sin(PI*t);
+  knots[i+1]=knot(spine.rings[i*2].point,19.5f*width,.92f-.12f*end*rear*rear*pose.gaitWeight,relief);
+ }
+ softFootprint(base,knots);
+}
+inline Vector2 wispShadowCore(const marsh_art::ActorFrame& pose){
+ using namespace marsh_art;
+ if(pose.clip!=clips::Walk||walkingMarks[pose.species].empty())return lightCore(pose);
+ auto rest=pose;rest.gaitWeight=0.f;
+ const auto idle=lightCore(rest);
+ const float heading=pose.bearing+pose.residual,phase=pose.gaitPhase*WalkFrames;
+ const int b=int(std::floor(heading)),s=int(std::floor(phase));
+ const float turn=heading-b,step=phase-s;
+ const auto mark=[&](int b0,int s0){
+  const auto& m=walkingMarks[pose.species][(b0+Facings)%Facings*WalkFrames+(s0%WalkFrames)];
+  return Vector2{m.light[0]/16.f,m.light[1]/16.f};
+ };
+ const auto lerp=[](Vector2 a,Vector2 b,float w){return Vector2{interpolate(a.x,b.x,w),interpolate(a.y,b.y,w)};};
+ const auto left=lerp(mark(b,s),mark(b,s+1),step),right=lerp(mark(b+1,s),mark(b+1,s+1),step);
+ return lerp(idle,lerp(left,right,turn),pose.gaitWeight);
+}
+inline std::array<Vector4,3> wispShadowFootprint(const marsh_art::ActorFrame& pose){
+ const auto core=wispShadowCore(pose);
+ const float scale=marsh_art::actorScale(pose.species);
+ const float height=std::clamp(-core.y*scale,20.f,66.f)*.63f;
+ const float yaw=(pose.bearing+pose.residual)*2.f*PI/marsh_art::Facings;
+ const float x=core.x*scale*.78f,y=shadow_math::LightY*height/ActorGroundSquash;
+ const float cast=shadow_math::LightX*height;
+ return {{{-.6f-5.f*std::cos(yaw),-4.f*std::sin(yaw),5.8f,.27f},
+          {x+cast*.58f,y*.58f,8.5f,.42f},{x+cast,y,10.6f,.51f}}};
+}
+inline float keeperShadowGround(float x,const std::array<marsh_art::clips::Foot,2>& feet){
+ const float center=(feet[0].x+feet[1].x)*.5f;
+ const float separation=feet[1].x-feet[0].x;
+ // When the feet cross in projection, use their shared ground height.
+ // The slope must go through zero before the left and right supports swap.
+ const float width=std::abs(separation);
+ const float spread=std::clamp((width-3.f)/25.f,0.f,1.f);
+ const float balance=std::clamp((x-center)*std::copysign(1.f,separation)/std::max(1.f,width),-.5f,.5f);
+ const float weight=.5f+balance*spread*spread*(3.f-2.f*spread);
+ return marsh_art::interpolate(feet[0].y,feet[1].y,weight);
+}
 inline void marshActorShadow(const Enemy& enemy,Vector2 base){
  const auto pose=marsh_art::actorFrame(enemy,marsh_art::fallPhase(enemy));
  if(marsh_art::rigs[pose.species].marks.empty())return;
+ if(enemy.alive&&enemy.type==MarshLeech&&marsh_art::leech::ready()&&footprintReady()){
+  leechGroundShadow(enemy,pose,marshFractionalBase(enemy.pos,base));
+  return;
+ }
+ if(enemy.alive&&enemy.type==MarshLight&&footprintReady()){
+  softFootprint(marshFractionalBase(enemy.pos,base),wispShadowFootprint(pose));
+  return;
+ }
  const auto& mesh=marsh_art::surface(pose);
- const auto& feet=mesh.feet;
+ const auto feet=marsh_art::supports(pose);
  const float scale=marsh_art::actorScale(pose.species);
  const float leftY=feet[0].rx>0?feet[0].y:feet[1].y,rightY=feet[1].rx>0?feet[1].y:feet[0].y;
- constexpr float standingRelief[]={.65f,.42f,.69f,.82f};
+ constexpr float standingRelief[]={.65f,.17f,.69f,.82f};
  const float fall=pose.clip==marsh_actor_frames::Death?pose.phase:0.f;
  const float relief=standingRelief[pose.species]*(1-.54f*fall);
+ const bool keeper=enemy.type==BellKeeper&&enemy.alive;
  // Project the very same articulated outline used for drawing and picking. The
  // near/far feet sit at different depths even when one leg crosses the other.
- marsh_art::beginInk(pose,2);
- marsh_art::drawSurface(pose,mesh,WHITE,[&](Vector2 v){
+ marsh_art::drawLayers(pose,mesh,WHITE,2,[&](Vector2 v){
   const float t=std::clamp((v.x-feet[0].x)/std::max(1.f,feet[1].x-feet[0].x),0.f,1.f);
-  const float elevation=std::max(0.f,marsh_art::interpolate(leftY,rightY,t)-v.y);
+  const float ground=keeper?keeperShadowGround(v.x,feet):marsh_art::interpolate(leftY,rightY,t);
+  const float elevation=std::max(0.f,ground-v.y);
   return Vector2{base.x+scale*(v.x+shadow_math::LightX*elevation*relief),
                  base.y+scale*(v.y+elevation*(1+shadow_math::LightY*relief))};
  });
- EndShaderMode();BeginShaderMode(maskShader);
+ BeginShaderMode(maskShader);
  for(const auto& foot:feet){
   if(foot.rx<=0)continue;
   // The lantern often rests on a single filament. Keep its contact visible after the
@@ -194,6 +313,14 @@ inline void marshActorShadow(const Enemy& enemy,Vector2 base){
   const float rx=std::max(filament?3.6f:1.7f,foot.rx*scale*1.25f);
   const float ry=std::max(filament?2.65f:1.35f,rx*.40f);
   contactShadow(base,{foot.x*scale-rx,foot.y*scale-ry,2*rx,2*ry},.86f);
+ }
+ if(marsh_art::toad::articulated(pose)){
+  const auto contact=[&](const auto& legs){
+   for(const auto& leg:legs)
+    contactShadow(base,{leg.sole.x*scale-3.4f,leg.sole.y*scale-1.5f,6.8f,3.f},.60f*leg.support*leg.support);
+  };
+  if(marsh_art::toad::hindDorsal)contact(marsh_art::toad::legs(pose,mesh));
+  if(marsh_art::toad::frontInk.id)contact(marsh_art::toad::frontLegs(pose,mesh));
  }
 }
 inline Rectangle paintedGroundFootprint(const Enemy& e){

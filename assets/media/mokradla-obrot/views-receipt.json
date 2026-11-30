@@ -2,7 +2,7 @@
   {
     "species": 0,
     "frames": 512,
-    "sources_sha256": "060aa3150d72f4941491acb96b5c4c9f1c919724393a0f296167104d256520e3",
+    "sources_sha256": "526aad51d353514907130ba3e9ef803447b9559ae792f73cdbf7c38e515fc851",
     "pages": [
       {
         "file": "views-0-0.png",
@@ -10,7 +10,7 @@
           2047,
           1770
         ],
-        "sha256": "8ec775c985393e017ca4223b460501eb173408856e45a71e85437c5da6503d26"
+        "sha256": "29013b35cbba68691b1d982e67e143fd057367fcbe95ec6440343d260620c8b9"
       }
     ],
     "index_sha256": "3a36f96b9e16e97eb4707fa1616add583b30a702f7c7a60db4d035b82492cb31"
@@ -18,26 +18,18 @@
   {
     "species": 1,
     "frames": 512,
-    "sources_sha256": "3150d5c2764bafac68ed7d420a14788c3d69ec2804e17287b0f9ab345d7a3067",
+    "sources_sha256": "83aa016aad4cdd469711918fea6c88f34f5d0bd6732886cd6f60e161d85b1675",
     "pages": [
       {
         "file": "views-1-0.png",
         "size": [
-          2044,
-          2011
+          2041,
+          1206
         ],
-        "sha256": "d0ee5e2e8a87c6ee87d2055c2bedaca16f6affb9874eb29dce339ad8ac3597c0"
-      },
-      {
-        "file": "views-1-1.png",
-        "size": [
-          1535,
-          54
-        ],
-        "sha256": "1d63a5d0f9cd342d64cac58d5ccb74bde47f496e465a1af240ca024ee0c96425"
+        "sha256": "e2f19685e9ecdb65b5b714f9433bde291f2fa40f7d66e8163319662f04901149"
       }
     ],
-    "index_sha256": "c73f10677ea0e27b25d9d40cebd9d0f2634d55903318ae55b9f9fe6658695684"
+    "index_sha256": "33f2d54dfed48d84ca70cda918a7927acee9c445e89a7de425082457a0ebe730"
   },
   {
     "species": 2,
@@ -58,25 +50,25 @@
   {
     "species": 3,
     "frames": 512,
-    "sources_sha256": "c32602a147c74654a7eb3ad1510331f85d44a6ecfbc4d1bf812f644bdab7c750",
+    "sources_sha256": "e67643def851db39c7d68401230bfa67b1c3018f3cbf7d9932cb67ac3fc876ce",
     "pages": [
       {
         "file": "views-3-0.png",
         "size": [
-          2048,
-          2006
+          2047,
+          2048
         ],
-        "sha256": "c58c1f1616f1109963616ae2aad51fde8033e0fb11072b53212c02ac80270664"
+        "sha256": "4c562267ed261118738f9e8e7d2502df27e89d6b3ce1082449ae22be8a1bf47b"
       },
       {
         "file": "views-3-1.png",
         "size": [
-          2045,
-          1278
+          2046,
+          640
         ],
-        "sha256": "46ebe999ad8cea087fefbd0b8c136f1f9b75f08627f12047872e8483a7c48f23"
+        "sha256": "e159e16e01bcde42254cd970fb190d1c6eeb58c843e14f37675b604cae090578"
       }
     ],
-    "index_sha256": "279c91b29c3e58d2de7c6366dd8e2f6334feb09de47f7f40ca10588de9372d64"
+    "index_sha256": "853a712087615ebbaa3d31d82758a3ec394b0024d4b54e70f9d535cf970b4a55"
   }
 ]

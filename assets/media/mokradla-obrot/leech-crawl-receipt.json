@@ -1,0 +1,29 @@
+{
+  "sources": {
+    "previous_pigment": "C:/AI2D/animations/pijawka-pelzanie-20261129-000159/parts",
+    "animation_project": "C:\\AI2D\\animations\\pijawka-tyl-po-sladzie-20261129-004339\\Pijawka-chwyt.blend",
+    "parts": {
+      "leech-mouth.png": "a80c7bdd8e02634d99d23b7b2f942b51327d38808d634f60eb4de6cf61b17729",
+      "leech-ring-dark.png": "666878a8c1dcbf8e4ef8475da8ff9d8cc9b1f05a18eaa79f721408b2de743414",
+      "leech-ring-rim.png": "cd914c098efc712a652f62129932d6a4892e580a1fa7bf86637e85a60b30104f",
+      "leech-ring.png": "c4ce415762f5de707e0acf476be63d20d7b15139fc02b86ac2b5ed32595bf73c",
+      "leech-spine.png": "9f6b35d744c30bbda783b75b0a057cfab46b4751b24aeb605fa7333848ecb49a"
+    },
+    "world_heading_samples": "9453b84e4f807408be41a13cbf3d04cb258235c41a95d613c97e14b05d064017"
+  },
+  "files": {
+    "leech-crawl.bin": "0d72e8ea398d7907416c3ab6d3a7fb99381f3157ff2a5587d7e30c2bd3d9b981",
+    "leech-parts.png": "9fbb9a11a778eb345c427e3253a924c36dfc2118518f7f7e5824fb47192fabbb"
+  },
+  "rig": {
+    "bearing_keys": 128,
+    "phase_keys": 24,
+    "parts": 29,
+    "export_seconds": 6.836,
+    "render_seconds": 1.415,
+    "crawl_distance_pixels": 34,
+    "front_grip_fraction": 0.625
+  },
+  "texture_sampling": "premultiplied downsampling per rigid plate at its game footprint",
+  "curve_probe": "offset max 42.2318 front 7.28797e-05 rear 6.19301e-05 lag 0.997825 tail step 5.09049 orbit seam 0.00598165"
+}

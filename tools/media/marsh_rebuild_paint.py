@@ -26,7 +26,7 @@ def complete_paint(image):
     return np.where(ndi.binary_dilation(solid, iterations=1), image[..., 3], 0)
 
 
-def keys(path, species):
+def keys(path, species, scale=1):
     width, height, ax, ay, heights = METRICS[species]
     result = []
     atlas = Image.open(path).convert("RGBA")
@@ -40,11 +40,11 @@ def keys(path, species):
         w = round(body.width * h / body.height)
         if width-w < 14:
             raise ValueError("Directional painting overflows the authored cell")
-        frame = Image.new("RGBA", (width, height))
-        body = body.resize((w, h), Image.Resampling.LANCZOS)
+        frame = Image.new("RGBA", (scale*width, scale*height))
+        body = body.resize((scale*w, scale*h), Image.Resampling.LANCZOS)
         # Slight anatomical offset in profile, centred on the weight-bearing hips.
         dx = ((0, -1, -2, 1, 0) if species == 0 else (0, -1, -2, 2, 0))[pose]
-        frame.paste(body, (ax - w//2+dx, ay-h))
+        frame.paste(body, (scale*(ax - w//2+dx), scale*(ay-h)))
         result.append(np.array(frame))
     front, diagonal, profile, rear, back = result
     return [profile[:, ::-1], diagonal[:, ::-1], front, diagonal, profile, rear, back, rear[:, ::-1]]

@@ -7,6 +7,7 @@
 #include "power_attack.hpp"
 #include "spell_definitions.hpp"
 #include "entity_info.hpp"
+#include "marsh_leech_gait.hpp"
 #include "enemy_death_motion.hpp"
 #include "loot.hpp"
 #include "commerce.hpp"
@@ -47,11 +48,13 @@ constexpr float GuardianPunchWindup=36.f/60,GuardianPunchRecovery=22.f/60;
 constexpr float TreantSwingWindup=47.f/60,TreantSwingRecovery=25.f/60;
 inline constexpr float meleeWindup(int type){
  return type==3?GuardianPunchWindup:type==7?TreantSwingWindup:type==FireImpType?.66f:
-        type==DuneJackalType?.47f:type==GlassReaperType?.68f:type==BellKeeper?.78f:type==MarshLeech?.24f:.42f;
+        type==DuneJackalType?.47f:type==GlassReaperType?.68f:type==BellKeeper?1.10f:
+        type==MarshLeech?marsh_leech::BiteWindup:.42f;
 }
 inline constexpr float meleeRecovery(int type){
  return type==3?GuardianPunchRecovery:type==7?TreantSwingRecovery:
-        type==DuneJackalType?.30f:type==GlassReaperType?.42f:type==BellKeeper?.47f:.22f;
+        type==DuneJackalType?.30f:type==GlassReaperType?.42f:type==BellKeeper?.56f:
+        type==MarshLeech?marsh_leech::BiteRecovery:.22f;
 }
 constexpr float BoarChargeFirstDelay=.65f,BoarChargeCooldown=4.5f,BoarChargeWindup=.55f;
 constexpr float BoarChargeDuration=.7f,BoarChargeRecovery=.6f,BoarChargeSpeed=9.5f;
@@ -153,6 +156,7 @@ struct Enemy {
  float deathElapsed=-1,deathAttack=0,deathAction=-1,deathSpecial=-1;
  float deathWindup=0,deathStrike=0,deathFlash=0,deathCharge=-1;
  bool deathChargeHit=false;
+ marsh_leech::Grip crawlGrip{};
  bool dying()const{return !alive&&deathElapsed>=0;}
  // Body, hover mask and shadow lock on the cue frame. The remaining time
  // is available to ground particles while the corpse stays still.
@@ -1034,6 +1038,8 @@ struct Game {
    const bool ranged=(inVolcano()||testSummon(e.id))&&volcanoRanged(e.type);
    const bool large=e.type==DesertBossType||e.type==VolcanoBossType;
    const float reach=enemyInfo(e.type).attackReach;
+   const float contactReach=e.type==MarshLeech?marsh_leech::BiteContact:e.type==BellKeeper?reach:
+                            large?LargeBossMeleeReach:reach+.35f;
    const bool heavyMelee=e.type==3||e.type==7;
    if(e.type==VolcanoBossType){
     if(e.windup>0){
@@ -1044,14 +1050,19 @@ struct Game {
     }else if(e.strike<=0)e.varkhorPunch={};
    }
    if(e.windup>0){float impactTime=e.windup;e.windup-=dt;if(e.windup<=(heavyMelee?.00001f:0.f)){e.windup=0;e.strike=meleeRecovery(e.type)-(heavyMelee?std::max(0.f,dt-impactTime):0.f);if(!ranged)sound(enemyAttackCue(e.type),e.pos);if(ranged){if(visible&&d<EnemySightRange)launchCinder(e);}
-   else if(d<(large?LargeBossMeleeReach:reach+.35f)&&visible){
+   else if(d<contactReach&&visible){
     if(wasRolling&&!sandTrapped()&&rollElapsed+impactTime<RollProtection){sound(Cue::Dodge,player);effects.push_back({player,"UNIK",.65f,3});}
     else if(!dead()){
      const V away=player-e.pos;
      const auto type=e.attackType();
      takeMonsterDamage(incomingDamage(float(e.damage()),type),player,.2f,length(away)>.001f?away:facing*-1,type);
     }
-   }}else if((e.type==CinderhornType||e.type==DuneJackalType)&&dt>0&&e.windup<=.14f&&visible&&d>e.radius()+HeroBodyRadius+.12f){
+   }}else if(e.type==MarshLeech&&dt>0.f&&e.windup<marsh_leech::BiteBurst&&visible){
+    const float active=std::min(dt,marsh_leech::BiteBurst-e.windup);
+    const float gap=std::max(0.f,d-e.radius()-HeroBodyRadius-.025f);
+    const V step=normalized(player-e.pos)*std::min(gap,marsh_leech::BiteSpeed*active);
+    if(clearEnemySegment(e.pos,e.pos+step,e.radius()))desired[i]=step*(1.f/dt);
+   }else if((e.type==CinderhornType||e.type==DuneJackalType)&&dt>0&&e.windup<=.14f&&visible&&d>e.radius()+HeroBodyRadius+.12f){
     const float speed=e.type==DuneJackalType?5.2f:3.4f;
     const V lunge=normalized(player-e.pos)*std::min(speed,(d-e.radius()-HeroBodyRadius)/dt);
     if(clearEnemySegment(e.pos,e.pos+lunge*dt,e.radius()))desired[i]=lunge;
@@ -1079,7 +1090,7 @@ struct Game {
    const bool chasing=e.behavior==EnemyBehavior::Chase;
    const bool planted=e.plantedAttack();
    const bool stepping=length(desired[i])>.00001f||e.boarRush>0;
-   const V gait=stepping?movement:V{};
+   const V gait=stepping&&!(e.type==MarshLeech&&e.windup>0.f)?movement:V{};
    const float previousPhase=e.animation.phase;
    // Body separation is not a step or a change of attack direction.
    const bool faceMovement=stepping&&!chasing&&!planted&&!e.chargeBusy();
@@ -1087,10 +1098,15 @@ struct Game {
    if(e.windup>0&&e.type!=VolcanoBossType&&((e.type!=3&&e.type!=7)||e.windup>.12f))faceEnemyTowards(e,player-e.pos);
    if(marshEnemy(e.type)){
     // Ground-plane pixels covered in a complete cycle of the painted limbs or tendrils.
-    constexpr float cycle[]={57.f,23.f,35.f,83.f};
+    constexpr float cycle[]={PeatToadHopCycle,MarshLeechCrawlCycle,35.f,83.f};
     constexpr float groundTurnRate[]={3.45f,3.8f,3.2f,2.8f};
     const int species=e.type-PeatToad;
+    const float oldHeading=e.animation.facingAngle;
+    const bool knownHeading=e.animation.facingInitialized;
     desert_motion::advance(e.animation,gait.x,gait.y,dt,faceMovement,cycle[species],groundTurnRate[species],TurnPlane::Ground);
+    if(e.type==MarshLeech)marsh_leech::advance(e.crawlGrip,previousPhase,e.animation.phase,
+      knownHeading?oldHeading:e.animation.facingAngle,e.animation.facingAngle,
+      {(gait.x-gait.y)*40.f,(gait.x+gait.y)*20.f},e.animation.moving,dt);
    }else if(e.type>=VolcanoFirstType&&e.type<=VolcanoBossType)advanceVolcanoAnimation(e,gait,dt,faceMovement);
    else if(e.type==CinderhornType)cinderhorn_gait::advance(e.animation,gait.x,gait.y,dt,faceMovement,e.boarRush>0);
    else if(e.type==DuneJackalType)desert_motion::advanceJackal(e.animation,gait.x,gait.y,dt,faceMovement);

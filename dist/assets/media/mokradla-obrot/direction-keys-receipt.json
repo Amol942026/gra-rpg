@@ -125,12 +125,58 @@
   },
   "color_surface": {
     "method": "silhouette-fitted body, isolated bell on independent pivot",
-    "keeper-bell_sha256": "6b6769bd3931a725a19d1e040f6121b4b049a72e282c1ee7df8727a82c74e2db",
+    "keeper-bell_sha256": "3ef665878d6eeaacc5bb5bbb0a8d8f0176aa00b44e7c2f50f1dbdbce8e178c21",
     "project": "C:\\AI2D\\animations\\mokradla-sztywny-rig-20261127-015006\\Mokradla-sztywny-rig.blend"
   },
   "layered_turn": {
     "toad": "one torso and four feet",
-    "keeper": "one cloak and two sleeves",
-    "project": "C:/AI2D/animations/mokradla-czesci-2d-20261127-023415/Mokradla-czesci-2d.blend"
+    "keeper": "one cloak, two roots, two hinged sleeves and one bell",
+    "project": "C:/AI2D/animations/mokradla-stawy-20261127-231815/Mokradla-stawy.blend"
+  },
+  "keeper_sleeves": {
+    "project": "C:\\AI2D\\animations\\dzwonnik-przedramiona-20261128-001722\\Dzwonnik-bez-skretu-przedramion.blend",
+    "files": {
+      "keeper-arms.bin": "bfd8ed489343c2c46cc7d97623afe58eae4f87c94b8cbd68bfaed675f07f88ee",
+      "keeper-sleeves.png": "4dc143a37be03168557577061ba75b4f771c9e74714d2190583316691443dd5d"
+    },
+    "directional_views": 64,
+    "resting_hand": "forearm and palm share a registered cross section in a neutral position"
+  },
+  "keeper_material": {
+    "native_master": "C:\\AI2D\\sprites\\dzwonnik-tekstury-20261128-002018\\Dzwonnik-tekstury.kra",
+    "sha256": "7bfb9f202a6b588406f0c05e09385781c78b97eea65ac79b1b37ed6948978326",
+    "pixels_per_unit_during_sampling": 2,
+    "game_cutouts_unchanged": true,
+    "files": {
+      "keeper-sleeves.png": "4dc143a37be03168557577061ba75b4f771c9e74714d2190583316691443dd5d",
+      "keeper-bell.png": "3ef665878d6eeaacc5bb5bbb0a8d8f0176aa00b44e7c2f50f1dbdbce8e178c21"
+    }
+  },
+  "keeper_legs": {
+    "project": "C:/AI2D/animations/dzwonnik-obrot-konczyn-20261128-005759/Dzwonnik-obrot-konczyn.blend",
+    "files": {
+      "keeper-feet.png": "8c18e46cb73143e4efa6fc14b3409078b3eb2661a81ff87d7d9074b1862a3dd8",
+      "keeper-stride.bin": "b0b7625f503546c4590538f0cc59925283fb2d25894f76a22eba79223d9382e8"
+    },
+    "directional_views": 64
+  },
+  "keeper_bell": {
+    "project": "C:\\AI2D\\animations\\dzwonnik-dzwon-20261128-002226\\Dzwon-Dzwonnika.blend",
+    "krita_master": "C:\\AI2D\\sprites\\dzwonnik-dzwon-20261128-002226\\Dzwon-Dzwonnika.kra",
+    "files": {
+      "keeper-bell.png": "3ef665878d6eeaacc5bb5bbb0a8d8f0176aa00b44e7c2f50f1dbdbce8e178c21"
+    },
+    "source_sha256": "a09045129728c0d8afd4558ac56d2ee4e2435073dd0c4025dab5b84dcfb9b793",
+    "views": 32,
+    "cell": [
+      72,
+      84
+    ],
+    "atlas": [
+      576,
+      336
+    ],
+    "color": "RGBA8 premultiplied",
+    "method": "projected painted bronze wall, thick elliptical lip, shaded inner wall and clapper"
   }
 }

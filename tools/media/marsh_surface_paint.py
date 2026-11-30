@@ -34,22 +34,23 @@ def seam_path(cost):
     return path
 
 
-def cloak_paint(color, grid, heading):
+def cloak_paint(color, grid, heading, density):
     """Fill the location of the metal prop with neighbouring cloth."""
     bounds = {0: (116, 140, -24, 0), 45: (101, 134, -32, 0),
               90: (85, 119, 0, 42), 135: (70, 103, 32, 0), 180: (64, 88, 24, 0)}
     if heading not in bounds:
         return color
     left, right, dx, dy = bounds[heading]
-    x, y = grid[1], grid[0]
+    x, y = grid[1]/density, grid[0]/density
     # Fill the side views' bell patch with colour from the adjacent cloak.
     inset = np.minimum(np.minimum(x - left, right - x), np.minimum(y - 39, 77 - y))
     weight = np.clip(inset / 3, 0., 1.)[..., None]
-    cloth = sample(color.transpose(2, 0, 1), (y + dy, x + dx)).transpose(1, 2, 0)
+    cloth = sample(color.transpose(2, 0, 1),
+                   (grid[0] + density*dy, grid[1] + density*dx)).transpose(1, 2, 0)
     return color + (cloth - color) * weight
 
 
-def stitch(paintings, headings, base, grid, keeper=False):
+def stitch(paintings, headings, base, grid, keeper=False, density=1):
     longitude = np.arange(STRIP_WIDTH) * (2 * np.pi / STRIP_WIDTH)
     rows = grid[0, :, 0]
     sources, visibility = [], []
@@ -61,7 +62,7 @@ def stitch(paintings, headings, base, grid, keeper=False):
         x = center[:, None] + .97*radius[:, None]*np.sin(offset)
         at = np.broadcast_to(rows[:, None], x.shape), x
         if keeper:
-            color = cloak_paint(color, grid, heading)
+            color = cloak_paint(color, grid, heading, density)
         sources.append(sample(color.transpose(2, 0, 1), at).transpose(1, 2, 0))
         visibility.append(sample(signed[None], at)[0])
 

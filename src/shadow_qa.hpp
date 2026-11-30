@@ -27,6 +27,60 @@ bool runShadowQA(){
  begin();actor_art::Rig box(100,90,1,Direction::E);box.box({0,0,45},{18,14,20},WHITE);box.drawShadow();Image prism=end();
  Color* pix=LoadImageColors(prism);auto expected=box.groundProject({0,0,45});
  check(pix[int(expected.y)*Width+int(expected.x)].a==255,"a physical box covers its analytically projected centre");UnloadImageColors(pix);UnloadImage(prism);
+ check(world_shadows::footprintReady(),"soft marsh footprint shader and its inputs are available");
+ for(int species:{MarshLeech,MarshLight}){
+  Enemy enemy{500,species,{0,0},{0,0},100,100};
+  enemy.animation.moving=enemy.animation.motionInitialized=true;
+  enemy.animation.moveBlend=1.f;
+  enemy.animation.phase=.43f;
+  enemy.animation.direction=Direction::NW;
+  float minMass=1e9f,maxMass=0.f,firstX=0.f,firstY=0.f,error=0.f;
+  for(int i=0;i<=16;i++){
+   const float x=i*.125f,y=i*.09f;
+   begin();world_shadows::beginMaskBlend();BeginMode2D({{0,0},{0,0},0,.5f});
+   world_shadows::marshActorShadow(enemy,{170+x,116+y});
+   EndMode2D();EndBlendMode();Image image=end();
+   const auto* alpha=static_cast<const Color*>(image.data);
+   float mass=0.f,cx=0.f,cy=0.f;
+   for(int row=30;row<90;row++)for(int col=35;col<135;col++){
+    const float a=alpha[row*Width+col].a;
+    mass+=a;cx+=a*col;cy+=a*row;
+   }
+   UnloadImage(image);
+   cx/=std::max(1.f,mass);cy/=std::max(1.f,mass);
+   if(i==0){firstX=cx;firstY=cy;}
+   error=std::max(error,std::hypot(cx-firstX-.5f*x,cy-firstY-.5f*y));
+   minMass=std::min(minMass,mass);maxMass=std::max(maxMass,mass);
+  }
+  report<<"Soft marsh footprint "<<species<<": area drift="<<(maxMass-minMass)/std::max(1.f,maxMass)
+        <<", peak centroid error="<<error<<'\n';
+  check(minMass>500.f&&minMass>.972f*maxMass&&error<.1f,
+        species==MarshLeech?"leech soft shadow stays stable across subpixel movement":
+        "reed wisp soft shadow stays stable across subpixel movement");
+ }
+ {
+  using namespace marsh_art;
+  const auto of=[](int b,float residual,float phase){
+   return world_shadows::wispShadowFootprint({MarshLight-PeatToad,b,clips::Walk,0,residual,phase,phase,1.f});
+  };
+  const auto a=of(127,.4999f,.99999f),b=of(0,-.4999f,.00001f);
+  bool seam=true;
+  for(int i=0;i<3;i++)seam&=std::hypot(a[i].x-b[i].x,a[i].y-b[i].y)<.01f;
+  check(seam,"reed wisp projected shadow crosses the facing and motion seams continuously");
+ }
+ {
+  using marsh_art::clips::Foot;
+  const std::array<Foot,2> before{{{-.16f,-10.f,8.f},{.16f,10.f,8.f}}},
+                           together{{{0.f,-10.f,8.f},{0.f,10.f,8.f}}},
+                           after{{{-.16f,10.f,8.f},{.16f,-10.f,8.f}}};
+  bool stable=true;
+  for(float x:{-42.f,-22.f,0.f,22.f,42.f}){
+   const float at=world_shadows::keeperShadowGround(x,together);
+   stable&=std::abs(at)<.001f&&
+           std::abs(world_shadows::keeperShadowGround(x,before)-world_shadows::keeperShadowGround(x,after))<.001f;
+  }
+  check(stable,"keeper shadow ground height remains continuous when its projected feet cross");
+ }
  for(int species=0;species<=EnemyTypeCount;species++)for(int d=0;d<8;d++){
   AnimationState state;state.direction=Direction(d);state.moving=true;state.phase=.17f;
   auto cast=[&]{

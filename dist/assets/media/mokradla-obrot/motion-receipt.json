@@ -5,37 +5,228 @@
   "species": [
     {
       "species": 0,
-      "basis": "fixed-height torso and attached painted limb pieces",
-      "decoded_geometry_sha256": "749ce6ea4dcb721489d59857834a9c61a7d7bf20ee3cf2ea042fbc4cef602a71",
+      "basis": "fixed body texture and shared painted joint attachments",
+      "decoded_geometry_sha256": "7fa9dae3988bd0c9e822809299489cb16210dd6b6ee5e7ee2888330e198773cb",
       "files": {
-        "motion-0.png": "471bebf5b8235a2a015b2cff852c15082da6f3bd350e9aba3c4e1bd8464dcd73",
-        "support-0.bin": "fcbb59fc93ed3b483e002289cea0d38813cc95c87fb306eb553b56e2f9519737",
-        "neutral-0-0.png": "57530c0c73aa039c65f3137a62f61b37992f80dab3e6ed80954e2843ec297027",
-        "neutral-0-1.png": "7f1b0aa65e96765d55548d0c46532bcccb165b60850399c75ba6815498e924aa"
+        "motion-0.png": "61aee7aa2942b1dc5aa5df043a77aee915a7c02e8317e8f87367baccbdd0cfb7",
+        "support-0.bin": "48f96555848c41a9396a6fb43d7599ad2316ddbae7168c283fa8b7e21662dad5",
+        "neutral-0-0.png": "840e8ca2c93764f1ef27133c2f60f393e0c2a7ab8be9fa5c0315203f11825b62",
+        "neutral-0-1.png": "c81d32ad8693b26c4ef50d8b9eebb4a035efe02c403cff562d7902ac285fcaee"
+      },
+      "locomotion": "independent forepaw timing, guided wrist rotations and low toe contact",
+      "hind_legs": {
+        "species": 0,
+        "frames": 512,
+        "sources_sha256": "d8f941cf0c692e03e84117c49c6460b20e41cd4aadff21846c97819eaf97e00c",
+        "pages": [
+          {
+            "file": "toad-body-0-0.png",
+            "size": [
+              2046,
+              1528
+            ],
+            "sha256": "f986d7c1273ccf314c11fb5b37f55e89c318c99a1c07656f47dbc8dda64330af"
+          }
+        ],
+        "index_sha256": "88e225f048ea820a4ed0f336c08de1bae0ce05cccd8a876358f778cf38afe237",
+        "original_paint_sha256": "c14864f2dbb60013d78850305b3d18eef47a26ffe30a50327fdca0fc858a49f3",
+        "project": "C:\\AI2D\\animations\\ropucha-plaskie-palce-20261128-234153\\Ropucha-tylne-lapy.blend",
+        "krita_master": "C:\\AI2D\\sprites\\ropucha-osobne-nogi-20261128-174928\\Ropucha-tylne-nogi.kra",
+        "files": {
+          "motion-0.png": "61aee7aa2942b1dc5aa5df043a77aee915a7c02e8317e8f87367baccbdd0cfb7",
+          "support-0.bin": "48f96555848c41a9396a6fb43d7599ad2316ddbae7168c283fa8b7e21662dad5",
+          "toad-body-0-0.png": "f986d7c1273ccf314c11fb5b37f55e89c318c99a1c07656f47dbc8dda64330af",
+          "toad-body-0.bin": "88e225f048ea820a4ed0f336c08de1bae0ce05cccd8a876358f778cf38afe237",
+          "toad-hind.bin": "318a9cb1176a891e6ad1e287790fe8596d5036c87d46033c020e1c0e2f7984ba",
+          "toad-hind.png": "bf73c3192d1131ffa42a0651efbf160696352a0b24d562d43bd19acf4c4859fe",
+          "toad-hind-dorsal.png": "0d72d83c5ba18f75783c4b5028bc080bfc498466faf35558cb4a029e292da733"
+        },
+        "legs": 2,
+        "segments": 3,
+        "lengths": [
+          18.0,
+          21.0
+        ],
+        "sample_count": 8192,
+        "adjacent_heading_delta_pixels": 5.611220386024469,
+        "foot_orientation": {
+          "sampled_headings": 128,
+          "samples_per_cycle": 64,
+          "max_degrees_between_phase_samples": 13.65722482180142,
+          "prior_max_degrees_between_phase_samples": 24.500001250957045,
+          "max_degrees_between_heading_samples": 9.90140094567049
+        },
+        "dorsal_krita_master": "C:\\AI2D\\sprites\\ropucha-tylne-podparcie-20261128-225045\\Ropucha-tylne-grzbiety.kra",
+        "ground_projection": {
+          "headings": 128,
+          "phases_per_hop": 64,
+          "full_support_samples": 5376,
+          "airborne_joint_samples_preserved": 6400,
+          "maximum_ground_error_px": 1.5888218580782548e-14,
+          "maximum_ground_y_error_px": 1.4210854715202004e-14,
+          "rear_turnout_deg": [
+            3.6847598137325224,
+            3.7516426223738066
+          ],
+          "previous_rear_turnout_deg": [
+            24.70243022777131,
+            25.09713483010003
+          ],
+          "rear_hidden_pose_samples": 1152,
+          "min_card_area": 0.3688489488447547,
+          "maximum_part_step_deg": [
+            24.79241731592658,
+            19.0723418102343,
+            6.679694233179214
+          ],
+          "previous_maximum_part_step_deg": [
+            24.79241731592658,
+            19.0723418102343,
+            6.679694233179214
+          ]
+        }
+      },
+      "forepaws": {
+        "project": "C:\\AI2D\\animations\\ropucha-kierunkowe-lapy-20261128-215420\\Ropucha-kierunkowe-lapy.blend",
+        "krita_master": "C:\\AI2D\\sprites\\ropucha-lapy-ladowanie-20261128-193845\\Ropucha-przednie-nogi.kra",
+        "source": "c14864f2dbb60013d78850305b3d18eef47a26ffe30a50327fdca0fc858a49f3",
+        "paint": {
+          "species": 0,
+          "frames": 512,
+          "sources_sha256": "d941461310e79c3fd44f8ba209081165706a8d413425f6fb4e44cde0c75a6a42",
+          "pages": [
+            {
+              "file": "toad-chest-0-0.png",
+              "size": [
+                2047,
+                1302
+              ],
+              "sha256": "a598c63647ae03558566d0db3dca7f77837d83acd71abefa72d1968161595676"
+            }
+          ],
+          "index_sha256": "5c2e7b5b03f52b912e3af45443381ef6c1383de10951008e1b33667114bd8082",
+          "original_paint_sha256": "c14864f2dbb60013d78850305b3d18eef47a26ffe30a50327fdca0fc858a49f3"
+        },
+        "verification": {
+          "key_count": 64,
+          "headings": 128,
+          "phase_samples": 128,
+          "cycle_distance_pixels": 48,
+          "before": {
+            "rate": 28.028154199230972,
+            "peak_phase_accel": 80.00187094741304,
+            "p99_phase_accel": 25.15034764345154,
+            "min_profile_reach": 25.851539532797688,
+            "min_hold_64_samples": 16,
+            "min_airborne_extension": 14.538622407759231,
+            "min_landing_flex": 4.506503995344918,
+            "min_toe_down": 0.26351300632114344
+          },
+          "after": {
+            "rate": 13.98445489829673,
+            "peak_phase_accel": 13.580087227948878,
+            "p99_phase_accel": 7.286131923338568,
+            "min_profile_reach": 23.811058694294516,
+            "min_hold_64_samples": 17,
+            "min_airborne_extension": 13.780020862158672,
+            "min_landing_flex": 5.638433635061908,
+            "min_toe_down": 0.25734744310855784
+          }
+        },
+        "files": {
+          "toad-front.png": "c0dcbfd8d226b0136ca9ac94406639c6d237e214658bf791a8a70118679b86df",
+          "toad-front.bin": "bd401ffd7f5643a2e3b0e04c2c46905e9a2a839bb52c683ce7018552ac7a1c58",
+          "toad-chest-0.bin": "5c2e7b5b03f52b912e3af45443381ef6c1383de10951008e1b33667114bd8082",
+          "toad-chest-0-0.png": "a598c63647ae03558566d0db3dca7f77837d83acd71abefa72d1968161595676",
+          "toad-front-dorsal.png": "0ab8455e069edce1f3ee73593f861e3ef2f949637ff4f387cfec1479f559db81"
+        },
+        "playback": {
+          "previous_cycle_distance": 48,
+          "cycle_distance_pixels": 60,
+          "relative_rate": 0.8,
+          "duration_gain": 0.25
+        },
+        "ground_contact": {
+          "headings": 128,
+          "phases_per_cycle": 64,
+          "full_contact_samples": 3840,
+          "max_ground_point_error_px": 1.5888218580782548e-14,
+          "p95_ground_point_error_px": 7.105427357601002e-15,
+          "max_clearance_px": 1.4210854715202004e-14,
+          "prior_p95_clearance_px": 4.994129563200661,
+          "max_absolute_ground_y_error_px": 1.4210854715202004e-14,
+          "min_painted_contact_alpha": 0.9882352941176471,
+          "max_phase_change_deg": 11.029084558722843,
+          "min_profile_reach": 23.631557284753768,
+          "min_airborne_extension": 13.592213959236446,
+          "min_landing_flex": 5.646231200616498,
+          "worst": [
+            [
+              1.5888218580782548e-14,
+              52,
+              62,
+              1
+            ],
+            [
+              1.5888218580782548e-14,
+              34,
+              61,
+              0
+            ],
+            [
+              1.5888218580782548e-14,
+              34,
+              59,
+              0
+            ],
+            [
+              1.5888218580782548e-14,
+              34,
+              57,
+              0
+            ]
+          ],
+          "largest_angle_step": [
+            109,
+            10,
+            1,
+            2
+          ]
+        },
+        "dorsal_krita_master": "C:\\AI2D\\sprites\\ropucha-kierunkowe-lapy-20261128-215420\\Ropucha-lapy-kierunkowe.kra",
+        "dorsal_projection": {
+          "headings": 128,
+          "phases_per_hop": 64,
+          "full_support_samples": 3840,
+          "max_ground_error_px": 1.4210854715202004e-14,
+          "min_card_area_ratio": 0.33380026799149776,
+          "min_outward_front": 0.17949820816438186,
+          "min_left_forward": 0.8125615972643546,
+          "max_angular_step_deg": 11.194033555250737,
+          "min_side_sweep_px": 22.569277658095828,
+          "min_reach_gain_px": 12.457848912258676,
+          "min_landing_flex_px": 5.195423333660592
+        }
       }
     },
     {
       "species": 1,
-      "tangent": "parts",
-      "decoded_geometry_sha256": "2753532f6716248b2216f16034b3bc94a9228d19c0fa85d7a375172ce32ce98b",
+      "tangent": "local optical velocity",
+      "decoded_geometry_sha256": "37eb29628dab7d54366608401decc56abd5f97912589f2fa22a7c943011e1423",
       "sources": {
-        "neutral-1-0.png": "2c16a717814ebcf3ed1749f27033d9d36e2d4a5e1f43429e081895d2af7bd684",
-        "neutral-1-1.png": "f414ed1a03e6e7eba60add39610ba7d4fed26926682fa3ef664d333c3d06b2ad",
-        "landmarks.json": "a1bd1300d08fd9f890fe72583e77cbeb576ab5119e2815fd9983e46bb9286eb7",
-        "yaw-raw-1.npz": "9e11b29e95212f417c4e26cf5adc9cc2d7c6d7b8511b9117595cfda2320b29e5",
-        "visibility-1.npz": "1a78c714a036761a64c71852219873844bb82a9f3004b11df115aa9e6590de33"
+        "neutral-1-0.png": "368afc8f267eb7b4315f57a34456957335335a17a6ef4697bea3c3dd8bf403bf",
+        "neutral-1-1.png": "3f303600666d197867d3335191a83ea99f7578321c3e24309b2743e631fbcc21",
+        "landmarks.json": "6dc40775bde22d55f83cb9d951e657befd907e7c27d81b3cf74738e84b03dff7"
       },
       "range_px": [
-        -73.5625,
-        70.5625
+        -67.875,
+        82.5625
       ],
       "files": {
-        "motion-1.png": "6d6646e4f9d3291a80942ba27a61e3f8aa75c10e144178ecc2bb674c14f04333",
-        "support-1.bin": "f1874a38e6e7107a7203185c9a34ddda28b756a06a27c67e68a915865e166bda",
-        "flow-1-0.png": "7343999731f6512473adc04b24cf4c67bef7d9fb15c47d6f33e0e0540c8d55fe",
-        "flow-1-1.png": "ea40a818a8ab021be9a4a498a76b53f27489edc55838ca068d6149d082d8bd21",
-        "cover-1-0.png": "5326d499febcae210a4e3f714b4c6ec7e66b2daa3eb4797eb268db0a06da164a",
-        "cover-1-1.png": "ec0cb917af86ee1aaa72765772bdcb8bbc2822dbb299a85db30b0d6ff72cf522"
+        "motion-1.png": "5f80fb9c2bd41cd0bf289cd6a1e616d4049bdd72d05e60de994c5501ce0c707f",
+        "support-1.bin": "01eb5997fe0a889b8865f3f31da51118923ac198ba32403dc38285a0534f292b",
+        "flow-1-0.png": "3bd39ec09efd8a8becbfee6c53a1f15beb93dfb91cb0aa1399dbe91cecd587d3",
+        "flow-1-1.png": "7f3773a797ecd59228de5114d5a432133d62102754c5ab57f37f9dd74230ff0e"
       }
     },
     {
@@ -64,13 +255,17 @@
     },
     {
       "species": 3,
-      "basis": "fixed-height torso and attached painted limb pieces",
-      "decoded_geometry_sha256": "a7cc488af44a2519c45fd7583bc464c398ddf5bd9b017c0a1c0a28616b7d26d8",
+      "basis": "independent knees and foot contact, counter-swing at the shoulder",
+      "decoded_geometry_sha256": "79710f00a3d75b649183f05c7a4b9058cba6d565eb4bdc11cc8de23108bb8e12",
       "files": {
-        "motion-3.png": "f007ce079e37cadefddac09ad824f3b898dddef70b454d9859849b936b80861d",
-        "support-3.bin": "d34b63a55ba08debe7b362a7ee269381def7cfb3b1df86245e5637abb48fdd55",
-        "neutral-3-0.png": "4f93506e71f7108f0f179ed67aedb86de098d9b6e8c3a854fed38c5f53d74b15",
-        "neutral-3-1.png": "fb153d3f800b0ed40188eec3c52811efc76a3ac58b079e9f814587497962734f"
+        "motion-3.png": "9afe961e0c42cb94cf34da1bcdaf6b80e204a05d98c3ffe5e70fc6f14c90e2a1",
+        "support-3.bin": "f8e4a54d8759976178d1a99f97abe68df291c32ef5a6ed0c94ba39a12cfa419e",
+        "keeper-arms.bin": "bfd8ed489343c2c46cc7d97623afe58eae4f87c94b8cbd68bfaed675f07f88ee",
+        "keeper-sleeves.png": "4dc143a37be03168557577061ba75b4f771c9e74714d2190583316691443dd5d",
+        "neutral-3-0.png": "96a98ec93937f7e616d6edaca9c21363defae6ab54924be4de6ea2d2ab87aa71",
+        "neutral-3-1.png": "599633bddb96427baaa92ffe61e1c05b8ad7aa44acbcfa30dc8a437761379227",
+        "keeper-feet.png": "8c18e46cb73143e4efa6fc14b3409078b3eb2661a81ff87d7d9074b1862a3dd8",
+        "keeper-stride.bin": "b0b7625f503546c4590538f0cc59925283fb2d25894f76a22eba79223d9382e8"
       }
     }
   ],

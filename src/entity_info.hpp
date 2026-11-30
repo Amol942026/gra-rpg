@@ -13,6 +13,8 @@ constexpr int AshWraithType=15,ObsidianSentinelType=16;
 constexpr int SporekinType=19,DuneEyeType=20,CinderhornType=21;
 constexpr int DuneJackalType=22,GlassReaperType=23;
 constexpr int PeatToad=24,MarshLeech=25,MarshLight=26,BellKeeper=27,EnemyTypeCount=28;
+inline constexpr float PeatToadHopCycle=60.f;
+inline constexpr float MarshLeechCrawlCycle=34.f,MarshLeechVisualHeight=50.f;
 constexpr bool marshEnemy(int type){return type>=PeatToad&&type<=BellKeeper;}
 constexpr int marshMotionFamily(int type){return type==PeatToad?0:type==MarshLeech?10:type==MarshLight?15:type==BellKeeper?7:type;};
 constexpr bool newDesertEnemy(int type){return type==DuneJackalType||type==GlassReaperType;}
@@ -70,9 +72,9 @@ inline const EnemyInfo& enemyInfo(int type) {
         {"Szakal wydmowy","Bestia pustyni",108,2.65f,21,4,2,DamageType::Physical,.64f,57,1.35f,82,1.60f},
         {"Szklany żniwiarz","Widmo mirażu",147,1.78f,28,8,6,DamageType::Physical,.54f,76,1.55f,115,1.95f},
         {"Ropucha torfowa","Płaz mokradeł",208,2.15f,34,9,7,DamageType::Physical,.76f,111,1.45f,66,1.5f},
-        {"Pijawka denna","Pasożyt moczarów",176,2.85f,30,7,8,DamageType::Physical,.57f,104,1.02f,50,1.35f},
+        {"Pijawka denna","Pasożyt moczarów",176,2.05f,30,7,8,DamageType::Physical,.57f,104,1.02f,MarshLeechVisualHeight,1.35f},
         {"Błędnik trzcinowy","Bagienny ognik",148,2.05f,36,5,17,DamageType::Magic,.49f,120,2.1f,97,3.6f},
-        {"Dzwonnik Topieli","Strażnik dzwonnicy · boss",1210,1.38f,48,18,15,DamageType::Magic,1.2f,500,2.25f,175,2.65f}
+        {"Dzwonnik Topieli","Strażnik dzwonnicy · boss",1210,1.38f,48,18,15,DamageType::Magic,1.2f,500,2.25f,175,1.72f}
     };
     static_assert(sizeof(entries)/sizeof(entries[0])==EnemyTypeCount);
     return entries[std::clamp(type,0,EnemyTypeCount-1)];
