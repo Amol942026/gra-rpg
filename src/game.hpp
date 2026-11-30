@@ -1098,8 +1098,8 @@ struct Game {
    if(e.windup>0&&e.type!=VolcanoBossType&&((e.type!=3&&e.type!=7)||e.windup>.12f))faceEnemyTowards(e,player-e.pos);
    if(marshEnemy(e.type)){
     // Ground-plane pixels covered in a complete cycle of the painted limbs or tendrils.
-    constexpr float cycle[]={PeatToadHopCycle,MarshLeechCrawlCycle,35.f,83.f};
-    constexpr float groundTurnRate[]={3.45f,3.8f,3.2f,2.8f};
+    constexpr float cycle[]={PeatToadHopCycle,MarshLeechCrawlCycle,35.f,BellKeeperWalkCycle};
+    constexpr float groundTurnRate[]={3.45f,3.8f,3.2f,BellKeeperTurnRate};
     const int species=e.type-PeatToad;
     const float oldHeading=e.animation.facingAngle;
     const bool knownHeading=e.animation.facingInitialized;

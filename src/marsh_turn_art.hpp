@@ -39,8 +39,17 @@ inline int inkLimits=-1,inkMode=-1,inkLimbReveal=-1,inkLimbPlane=-1;
 inline int inkMantleSockets=-1,inkMantlePass=-1,inkClothMotion=-1;
 inline int inkSleeveVolume=-1;
 inline PaintPage bellPaint{};
-constexpr int BellYawViews=24,BellOpeningViews=12,BellColumns=18,BellRows=16,BellTileW=72,BellTileH=84;
-inline bool turnedBell(){return bellPaint.texture.width==BellColumns*BellTileW&&bellPaint.texture.height==BellRows*BellTileH;}
+constexpr int BellTileW=72,BellTileH=84;
+constexpr float BellSightMin=-.82f,BellSightMax=.70f;
+struct BellLayout {int columns,rows,facings,openings;};
+inline BellLayout bellLayout(){
+ const auto& t=bellPaint.texture;
+ if(t.width==24*BellTileW&&t.height==22*BellTileH)return {24,22,32,16};
+ if(t.width==18*BellTileW&&t.height==16*BellTileH)return {18,16,24,12};
+ if(t.width==8*BellTileW&&t.height==4*BellTileH)return {8,4,1,32};
+ return {1,1,1,1};
+}
+inline bool turnedBell(){return bellLayout().facings==32;}
 inline int inkBell=-1,inkBellPose=-1,inkBellView=-1,inkBellCloak=-1;
 namespace toad {
 constexpr int PartW=40,PartH=48;
@@ -464,17 +473,18 @@ inline void loadActors(){
  vec4 bellTile(vec2 p,float tile,vec2 grid){
   return texture(bellTexture,(p+vec2(mod(tile,grid.x),floor(tile/grid.x)))/grid);
  }
+ vec4 directionalBell(vec2 uv,vec2 grid,float facings,float openings){
+  float heading=fract(bellView.x)*facings,lift=bellView.z*(openings-1.);
+  float yaw0=floor(heading),yaw1=mod(yaw0+1.,facings);
+  float low=floor(lift),high=min(low+1.,openings-1.);
+  vec4 a=mix(bellTile(uv,yaw0*openings+low,grid),bellTile(uv,yaw0*openings+high,grid),fract(lift));
+  vec4 b=mix(bellTile(uv,yaw1*openings+low,grid),bellTile(uv,yaw1*openings+high,grid),fract(lift));
+  return mix(a,b,fract(heading));
+ }
  vec4 bronzeView(vec2 uv){
   ivec2 size=textureSize(bellTexture,0);
-  if(size.x==1296&&size.y==1344){
-   float heading=fract(bellView.x)*24.,lift=bellView.z*11.;
-   float yaw0=floor(heading),yaw1=mod(yaw0+1.,24.);
-   float low=floor(lift),high=min(low+1.,11.);
-   vec2 grid=vec2(18.,16.);
-   vec4 a=mix(bellTile(uv,yaw0*12.+low,grid),bellTile(uv,yaw0*12.+high,grid),fract(lift));
-   vec4 b=mix(bellTile(uv,yaw1*12.+low,grid),bellTile(uv,yaw1*12.+high,grid),fract(lift));
-   return mix(a,b,fract(heading));
-  }
+  if(size.x==1728&&size.y==1848)return directionalBell(uv,vec2(24.,22.),32.,16.);
+  if(size.x==1296&&size.y==1344)return directionalBell(uv,vec2(18.,16.),24.,12.);
   if(size.x==576&&size.y==336){
    float view=bellView.z*31.,first=floor(view);
    return mix(bellTile(uv,first,vec2(8.,4.)),bellTile(uv,min(first+1.,31.),vec2(8.,4.)),fract(view));
@@ -543,18 +553,17 @@ inline void loadActors(){
    // Use the posed plane so the animated cloth cannot stretch the metal.
    vec2 p=mat2(c,-s,s,c)*delta+vec2(18.,6.);
    const vec2 cellSize=vec2(36.,42.);
-   // A moving fold covers the metal per pixel. Feather only the edge.
-   float exposed=smoothstep(-.85,.85,dot(delta,bellCloak.xy)-bellCloak.z);
-   if(mode==0&&color.a>0.){
-    // Soft contact shadow on the chest, under the raised rim and away from the top light.
-    float contact=1.-smoothstep(.60,1.15,length((p-vec2(21.,28.))/vec2(16.,14.)));
-    color.rgb*=1.-.32*exposed*contact;
-   }
-   if(all(greaterThanEqual(p,vec2(0.)))&&all(lessThan(p,cellSize))){
-    vec4 metal=bronzeView(p/cellSize)*exposed;
-    vec3 base=color.rgb*color.a*(1.-metal.a);
-    color.a=color.a*(1.-metal.a)+metal.a;
-    color.rgb=(base+metal.rgb)/max(color.a,.0001);
+   float inFront=smoothstep(-.5,.5,dot(delta,bellCloak.xy)-bellCloak.z);
+   if((inFront>0.||color.a<1.)&&all(greaterThanEqual(p,vec2(0.)))&&all(lessThan(p,cellSize))){
+    vec4 metal=bronzeView(p/cellSize);
+    if(metal.a>0.){
+     // Change the order of the two painted layers where they actually overlap.
+     // The real shoulder silhouette covers the rear of the bell.
+     vec3 base=color.rgb*color.a*(1.-metal.a*inFront);
+     vec3 bronze=metal.rgb*(1.-color.a*(1.-inFront));
+     color.a=color.a*(1.-metal.a)+metal.a;
+     color.rgb=(base+bronze)/max(color.a,.0001);
+    }
    }
   }
   if(mantlePass!=0){

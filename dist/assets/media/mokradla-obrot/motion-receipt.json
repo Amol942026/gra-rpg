@@ -6,10 +6,10 @@
     {
       "species": 0,
       "basis": "fixed body texture and shared painted joint attachments",
-      "decoded_geometry_sha256": "7fa9dae3988bd0c9e822809299489cb16210dd6b6ee5e7ee2888330e198773cb",
+      "decoded_geometry_sha256": "72e7f296f5384a49e0e575c0ae9c7e5d025bd254facdd3fcdae201de980c39cc",
       "files": {
-        "motion-0.png": "61aee7aa2942b1dc5aa5df043a77aee915a7c02e8317e8f87367baccbdd0cfb7",
-        "support-0.bin": "48f96555848c41a9396a6fb43d7599ad2316ddbae7168c283fa8b7e21662dad5",
+        "motion-0.png": "f63110df9a8eae35378e1cc6400ebdb412ec47eaaebfed3ac39fafb0339306ad",
+        "support-0.bin": "5db54450593c875dfee46555d35e33749d078531ddb6500b6b7233333d4fd2e2",
         "neutral-0-0.png": "840e8ca2c93764f1ef27133c2f60f393e0c2a7ab8be9fa5c0315203f11825b62",
         "neutral-0-1.png": "c81d32ad8693b26c4ef50d8b9eebb4a035efe02c403cff562d7902ac285fcaee"
       },
@@ -33,8 +33,8 @@
         "project": "C:\\AI2D\\animations\\ropucha-plaskie-palce-20261128-234153\\Ropucha-tylne-lapy.blend",
         "krita_master": "C:\\AI2D\\sprites\\ropucha-osobne-nogi-20261128-174928\\Ropucha-tylne-nogi.kra",
         "files": {
-          "motion-0.png": "61aee7aa2942b1dc5aa5df043a77aee915a7c02e8317e8f87367baccbdd0cfb7",
-          "support-0.bin": "48f96555848c41a9396a6fb43d7599ad2316ddbae7168c283fa8b7e21662dad5",
+          "motion-0.png": "f63110df9a8eae35378e1cc6400ebdb412ec47eaaebfed3ac39fafb0339306ad",
+          "support-0.bin": "5db54450593c875dfee46555d35e33749d078531ddb6500b6b7233333d4fd2e2",
           "toad-body-0-0.png": "f986d7c1273ccf314c11fb5b37f55e89c318c99a1c07656f47dbc8dda64330af",
           "toad-body-0.bin": "88e225f048ea820a4ed0f336c08de1bae0ce05cccd8a876358f778cf38afe237",
           "toad-hind.bin": "318a9cb1176a891e6ad1e287790fe8596d5036c87d46033c020e1c0e2f7984ba",
@@ -207,6 +207,14 @@
           "min_reach_gain_px": 12.457848912258676,
           "min_landing_flex_px": 5.195423333660592
         }
+      },
+      "death": {
+        "source": "Blender side-rest curves",
+        "project": "C:\\AI2D\\animations\\mokradla-dzwon-i-ropucha-20261130-133452\\Ropucha-upadek-z-boku.blend",
+        "visible_height_ratio": [
+          0.7997741596638656,
+          0.9850630252100839
+        ]
       }
     },
     {

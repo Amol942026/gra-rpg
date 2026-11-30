@@ -1,5 +1,31 @@
 # Raport konfiguracji — 19.10.2026
 
+**30.11.2026 — pierwszy krok Dzwonnika od widoku na wprost do chodu w lewo**
+
+Przy pierwszym kroku boczna składowa kołysania odciągała obręcz w prawo, podczas gdy zaczep przesuwał się wraz z tułowiem w lewo. Krzywa w Blenderze ogranicza boczny ruch przy widoku od przodu i stopniowo przywraca pełne kołysanie przy profilu. Odtworzenie poprzedniego toru dla klatki startowej użytej w podglądzie dało ruch w prawo o 0,66 piksela w skali modelu. W aktualnym ujęciu i 256 próbach startu maksymalne cofnięcie obręczy względem skrętu wyniosło 0 pikseli. Próby obejmowały start z postoju i z kroków w toku, obie strony oraz prędkości pościgu i patrolu. Podgląd obejmuje 77 klatek ruchu ze stałej kamery. Przechwycenie ujęć z gry trwało 5,38 s. Zaliczono 1721 kontroli grafiki i 1006 kontroli cieni. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-skret-w-lewo-20261130-190235/Dzwonnik-pierwszy-krok-w-lewo.webp) · [Krzywe w Blenderze](C:/AI2D/animations/dzwonnik-skret-w-lewo-20261130-190235/Dzwonnik-pierwszy-krok.blend) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-skret-w-lewo-20261130-190235/report.json)
+
+**30.11.2026 — łagodniejszy tor dzwonu na początku skrętu**
+
+Zaczep dzwonu zatacza krótszy łuk blisko klatki piersiowej i płynnie dochodzi do toru przy barku. W pierwszych 15° maksymalny ruch boczny zaczepu względem tułowia wyniósł 3,35 piksela w skali modelu, a ruch obręczy 5,92 piksela. Poprzedni tor dawał odpowiednio 6,21 i 8,79 piksela w tych samych pozach. Porównano pełny obrót w ruchu, 42 ujęcia przy nieruchomych stopach oraz późniejsze 52 klatki okrążenia, które pokryły się z poprzednią wersją piksel w piksel. Przechwycenie z gry trwało 3,94 s. Zaliczono 1720 kontroli grafiki i 1006 kontroli cieni. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-tor-przy-skrecie-20261130-174021/Dzwonnik-lagodny-skret.webp) · [Krzywe w Blenderze](C:/AI2D/animations/dzwonnik-tor-przy-skrecie-20261130-174021/Dzwonnik-tor-przy-skrecie.blend) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-tor-przy-skrecie-20261130-174021/report.json)
+
+**30.11.2026 — dzwon Dzwonnika chowa się za prawym barkiem**
+
+Zaczep przesuwa się pod bark przy skręcie, a gra składa sztywną warstwę dzwonu według obrysu aktualnie narysowanego płaszcza. W 150 próbkach metalu wystającego poza obrys różnica krycia względem samego atlasu wyniosła najwyżej 1 z 255 poziomów. Przy obrocie w miejscu i w chodzie przejście od 90% do 10% widocznego dzwonu zajmuje 53,44–56,25°. Obejrzano pełne okrążenie oraz 30 klatek zatrzymanego obrotu po obu stronach. Przechwycenie ujęć z gry trwało 4,08 s. Zaliczono 1719 kontroli grafiki i 1006 kontroli cieni. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-prawy-bark-20261130-172523/Dzwonnik-przejscie-za-bark.webp) · [Krzywe w Blenderze](C:/AI2D/animations/dzwonnik-prawy-bark-20261130-172523/Dzwonnik-prawy-bark.blend) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-prawy-bark-20261130-172523/report.json)
+
+**30.11.2026 — ostry bark Dzwonnika przy zasłanianiu dzwonu**
+
+Usunięto miękki cień, który przechodził po fakturze barku razem z dzwonem. Wygładzanie przesłony ograniczono do jednego piksela w skali modelu. W 10 336 próbkach płaszcza obok dzwonu i za krawędzią przesłony największa różnica względem rysunku bez dzwonu to 1 z 255 poziomów na kanał. Przejście od 90% do 10% widocznego metalu trwa na odcinku 56,25–61,88° w chodzie i zamachu. Przechwycenie pełnego obrotu trwało 3,04 s. Zaliczono 1718 kontroli grafiki i 1006 kontroli cieni, a pętla domknęła się piksel w piksel. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-ostry-bark-20261130-164851/Dzwonnik-ostry-bark.webp) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-ostry-bark-20261130-164851/report.json)
+
+**30.11.2026 — wolniejsze chowanie dzwonu za płaszczem**
+
+Krawędź płaszcza przesuwa się względem rzeczywistego kąta obrotu. Przyspiesza na przezroczystych marginesach, a wolniej przechodzi przez brązową powierzchnię. W pomiarze chodu i zamachu po obu stronach przejście od 90% do 10% widocznego metalu obejmuje 56,25–61,88° obrotu. Poprzednia krzywa obejmowała 33,75–36,56°. Największa zmiana pomiędzy próbkami odległymi o 2,81° wyniosła 5,43 punktu procentowego. Przechwycenie trwało 3,39 s. Zaliczono 1717 kontroli grafiki oraz 1006 kontroli cieni i domknięcie pętli chodu. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-plynne-zaslanianie-20261130-135827/Dzwonnik-stopniowe-zaslanianie.webp) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-plynne-zaslanianie-20261130-135827/report.json)
+
+**30.11.2026 — rzut dzwonu Dzwonnika i ułożenie Ropuchy po upadku**
+
+Dzwon obraca się wokół zaczepu na animowanym płaszczu. Z tego samego przechyłu wynikają kąt obrotu na ekranie i skrót perspektywiczny. Wypukła obręcz zakrywa wnętrze przy spojrzeniu z góry, a przy zamachu otwór może zwrócić się do kamery. Atlas ma 32 kierunki i 16 kątów widzenia otworu. Wypiek atlasu trwał 9,53 s, a render trzech póz kontrolnych w Blenderze 10,50 s. [Dzwon i zaczep w Blenderze](C:/AI2D/animations/mokradla-dzwon-i-ropucha-20261130-133452/Dzwon-zawieszenie.blend) · [Warstwy dzwonu w Kricie](C:/AI2D/sprites/mokradla-dzwon-i-ropucha-20261130-133452/Dzwon-brąz.kra)
+
+Ropucha opada na bok z opuszczonym pyskiem i złożonymi łapami. Mediana wysokości sylwetki po upadku wzrosła z 69% do 90% pozy początkowej w 128 rysunkach. W 16 próbach z silnika najniższa wartość wyniosła 82%, a punkt styku przesunął się o najwyżej jeden piksel. W eksporcie zmieniły się klucze upadku oraz jego podpory. Przechwycenie 166 klatek z ukrytej gry bez dźwięku trwało 11,89 s. Zaliczono 1717 kontroli grafiki i 1006 kontroli cieni. [Upadek w Blenderze](C:/AI2D/animations/mokradla-dzwon-i-ropucha-20261130-133452/Ropucha-upadek-z-boku.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/mokradla-dzwon-i-ropucha-20261130-133452/Dzwonnik-i-Ropucha.webp) · [Wyniki](C:/AI2D/pipeline/runs/mokradla-dzwon-i-ropucha-20261130-133452/report.json)
+
 **30.11.2026 — stałe proporcje dolnej części płaszcza Dzwonnika**
 
 Cały płaszcz pochyla się jednym obrotem i przesunięciem. Osobne mocowania nóg pozostawiają stopy na podłożu, a podudzia obracają się pod dolną krawędzią płaszcza i zachowują długość. Eksport parametrów Blendera trwał 0,044 s, a render kontrolny 0,006 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-sztywny-plaszcz-20261130-012143/Dzwonnik-ostry-plaszcz.blend)
