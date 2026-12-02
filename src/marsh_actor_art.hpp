@@ -9,6 +9,7 @@ struct ActorFrame {
  float residual,phase,gaitPhase,gaitWeight;
  ActorFacing travel{};
  bool melee=false;
+ int fallSide=1;
 };
 
 inline melee_data::KeeperKey keeperStrike(float phase){
@@ -20,8 +21,8 @@ inline melee_data::KeeperKey keeperStrike(float phase){
          a.lower+(b.lower-a.lower)*t,a.lean+(b.lean-a.lean)*t,
          a.spread+(b.spread-a.spread)*t,a.azimuth+(b.azimuth-a.azimuth)*t,
          a.wrist_azimuth+(b.wrist_azimuth-a.wrist_azimuth)*t,
-         a.side_clearance+(b.side_clearance-a.side_clearance)*t,a.drop+(b.drop-a.drop)*t,
-         a.impact_form+(b.impact_form-a.impact_form)*t,
+         a.side_clearance+(b.side_clearance-a.side_clearance)*t,a.sweep+(b.sweep-a.sweep)*t,
+         a.extension+(b.extension-a.extension)*t,
          a.body_drop+(b.body_drop-a.body_drop)*t};
 }
 inline float keeperPlayback(float phase){
@@ -49,8 +50,10 @@ inline melee_data::KeeperMantleKey keeperMantle(float phase){
          a.brush_moss+(b.brush_moss-a.brush_moss)*t};
 }
 namespace toad {
+inline constexpr Vector2 BellyCell{70.f,82.f};
+inline constexpr float RestingBellyY=3.f;
 inline bool articulated(const ActorFrame& pose){
- return pose.species==0&&pose.clip!=clips::Death&&limbInk.id;
+ return pose.species==0&&limbInk.id;
 }
 }
 inline float fallPhase(const Enemy& enemy){
@@ -91,8 +94,9 @@ inline ActorFrame actorFrame(const Enemy& e,float fall=-1.f){
  const bool melee=clip==clips::Attack&&!e.abilityBusy()&&(e.type==BellKeeper||e.type==MarshLeech);
  if(melee&&e.type==BellKeeper)phase=keeperPlayback(phase);
  int frame=clip==clips::Walk?int(phase*clips::Frames):int(std::lround(phase*(clips::Frames-1)));
+ const int side=clip==clips::Death?e.deathScreenSide():0;
  return {e.type-PeatToad,bearing,clip,std::min(frame,clips::Frames-1),coordinate-nearest,phase,gait,
-         std::clamp(weight,0.f,1.f),motion.travelAxis,melee};
+         std::clamp(weight,0.f,1.f),motion.travelAxis,melee,side?side:(std::cos(yaw)<0.f?-1:1)};
 }
 inline float actorScale(int s){return enemyInfo(PeatToad+s).visualHeight*.92f/turn::RestHeight[s];}
 inline int viewIndex(const ActorFrame& pose){
@@ -109,7 +113,7 @@ inline int walkingIndex(const ActorFrame& pose){
  return pose.bearing*WalkFrames+step;
 }
 inline Vector2 leechOffset(const Enemy& enemy,const ActorFrame& pose){
- if(pose.species!=leech::Species||!leech::ready()||pose.clip==clips::Death)return {};
+ if(pose.species!=leech::Species||!leech::ready())return {};
  return {enemy.crawlGrip.offset.x*pose.gaitWeight,enemy.crawlGrip.offset.y*pose.gaitWeight};
 }
 inline const Painting& viewPainting(const ActorFrame& pose){
@@ -180,10 +184,13 @@ struct Surface {
  Vector2 light;
  Rectangle bounds;
  std::array<keeper::LegJoints,2> planted;
+ Vector2 toadBelly;
+ float toadPlanted;
 };
 namespace keeper {
 inline Vector2 pointOnBody(const Surface& mesh,Vector2 cell,int species);
 inline Vector2 sleeveSocket(const ActorFrame& pose,int side,float across);
+inline Vector2 rotate(Vector2 v,float angle);
 inline LegJoints legJoints(const Surface& mesh,int side,float across,float forward){
  const Vector2 ankle{102.f+12.f*across+side*21.f*forward,144.f-4.8f*side*across};
  return {pointOnBody(mesh,ankle,3),pointOnBody(mesh,{ankle.x,ankle.y-26.f},3)};
@@ -214,7 +221,12 @@ inline Surface buildSurface(const ActorFrame& p){
  // interpolate between the left and right falls in the two axial views.
  const float yawMix=s==3&&p.clip==clips::Death?0.f:std::abs(p.residual);
  const bool punch=p.melee&&s==3;
- const auto gait=sampleAt(clips::Walk,p.gaitPhase),action=sampleAt(p.clip,punch?0.f:p.phase);
+ const bool toadFall=p.clip==clips::Death&&toad::articulated(p);
+ const bool wispFall=p.clip==clips::Death&&s==MarshLight-PeatToad;
+ const bool keeperFall=p.clip==clips::Death&&s==BellKeeper-PeatToad;
+ const auto keeperKeys=keeperFall?fall::sample(fall::Keeper,p.phase):std::array<float,6>{};
+ const float shapePhase=keeperFall?keeperKeys[0]:(punch||toadFall||wispFall?0.f:p.phase);
+ const auto gait=sampleAt(clips::Walk,p.gaitPhase),action=sampleAt(p.clip,shapePhase);
  // An action begins and ends on its neutral key. Carry the underlying stride
  // through those boundaries, and use the same weights for the feet and lamp.
  std::array<int,5> keys{};
@@ -275,6 +287,53 @@ inline Surface buildSurface(const ActorFrame& p){
    v.x+=travel.x+(cosine-1.f)*x-sine*y;
    v.y+=travel.y+sine*x+(cosine-1.f)*y;
   }
+ }else if(toadFall){
+  const auto keys=fall::sample(fall::Toad,p.phase);
+  const float roll=p.fallSide*keys[1];
+  const auto posePaint=[&](Vector2 v){
+   const auto body=keeper::rotate({v.x,v.y+31.f},roll);
+   return Vector2{body.x+12.f*roll,body.y-31.f+keys[0]};
+  };
+  // The underside uses a point on the opaque chest shared by every heading.
+  // Apply the landing correction to the whole torso before posing the legs.
+  mesh.toadBelly=posePaint(keeper::pointOnBody(mesh,toad::BellyCell,s));
+  mesh.toadPlanted=keys[3];
+  const float settle=(toad::RestingBellyY-mesh.toadBelly.y)*mesh.toadPlanted;
+  mesh.toadBelly.y+=settle;
+  for(auto& v:mesh.vertex){v=posePaint(v);v.y+=settle;}
+  mesh.light=posePaint(mesh.light);mesh.light.y+=settle;
+  for(auto& foot:mesh.feet){
+   const auto at=posePaint({foot.x,foot.y});
+   foot.x=at.x;foot.y=at.y+settle;
+  }
+ }else if(wispFall){
+  const auto tracks=fall::sample(fall::Wisp,p.phase);
+  const float root=mesh.light.y+17.f,center=mesh.light.x;
+  const float toeCenter=.5f*(mesh.feet[0].x+mesh.feet[1].x);
+  const float sink=tracks[0]*std::max(0.f,-root-8.f);
+  const float outward=std::sin(tracks[1]),down=std::cos(tracks[1]);
+  const auto posePaint=[&](Vector2 v){
+   // The lamp keeps its shape. Each hanging strand turns outwards from its root.
+   const float length=std::max(0.f,v.y-root);
+   const float bend=length*length/(length+5.f);
+   const float axis=interpolate(center,toeCenter,std::clamp(length/std::max(-root,1.f),0.f,1.f));
+   const float side=v.x-axis,fan=side/(std::abs(side)+6.f);
+   return Vector2{v.x+tracks[2]*p.fallSide+1.23f*outward*bend*fan,
+                  v.y+sink-(1.f-down-.05f*outward*(1.f+fan))*bend};
+  };
+  for(auto& v:mesh.vertex)v=posePaint(v);
+  mesh.light=posePaint(mesh.light);
+  for(auto& foot:mesh.feet){
+   const auto at=posePaint({foot.x,foot.y});
+   foot.x=at.x;foot.y=at.y;
+  }
+ }else if(keeperFall){
+  const float yaw=(p.bearing+p.residual)*(2.f*PI/Facings);
+  const float across=std::cos(yaw),forward=std::sin(yaw);
+  // The supported ankles keep their locations as the weight drops into the knees.
+  for(int side:{-1,1})mesh.planted[(side+1)/2]=keeper::legJoints(mesh,side,across,forward);
+  for(auto& v:mesh.vertex)v.y+=keeperKeys[1];
+  mesh.light.y+=keeperKeys[1];
  }
  Vector2 low{1e6f,1e6f},high{-1e6f,-1e6f};
  for(const auto& v:mesh.vertex){
@@ -293,7 +352,8 @@ inline const Surface& surface(const ActorFrame& p){
  auto same=[&](const Entry& e){
   const auto& k=e.key;
   return e.revision==rigRevision&&k.species==p.species&&k.bearing==p.bearing&&k.clip==p.clip&&
-         k.residual==p.residual&&k.phase==p.phase&&k.gaitPhase==p.gaitPhase&&k.gaitWeight==p.gaitWeight&&k.melee==p.melee;
+         k.residual==p.residual&&k.phase==p.phase&&k.gaitPhase==p.gaitPhase&&k.gaitWeight==p.gaitWeight&&
+         k.melee==p.melee&&k.fallSide==p.fallSide;
  };
  if(next&&same(entries[(next-1)%entries.size()]))return entries[(next-1)%entries.size()].mesh;
  for(const auto& e:entries)if(same(e))return e.mesh;
@@ -345,8 +405,10 @@ inline BellPose bellPose(const ActorFrame& pose,const Surface& mesh){
  const auto below=pointOnBody(mesh,{socket.x,socket.y+14.f});
  const float bodyAngle=std::atan2(anchor.x-below.x,below.y-anchor.y);
  const auto gait=bellTilt(clips::Walk,pose.gaitPhase);
+ const float swing=pose.clip==clips::Death?fall::sample(fall::Keeper,pose.phase)[5]:0.f;
  const auto action=pose.melee?Vector2{-.006f*keeperStrike(pose.phase).lean,.011f*keeperStrike(pose.phase).lean}:
-                   pose.clip==clips::Attack||pose.clip==clips::Hurt?bellTilt(pose.clip,pose.phase):Vector2{};
+                   pose.clip==clips::Attack||pose.clip==clips::Hurt?bellTilt(pose.clip,pose.phase):
+                   Vector2{-.30f*across*swing,swing};
  const float weight=pose.clip==clips::Death?0.f:pose.gaitWeight;
  const float side=gait.x*weight+action.x,depth=gait.y*weight+action.y;
  const float swingX=forward*std::sin(side)+across*std::sin(depth);
@@ -441,7 +503,8 @@ inline float strikeEdge(const ActorFrame& pose,float row,float side){
 inline Vector2 sleeveSocket(const ActorFrame& pose,int side,float across){
  auto socket=shoulderSocket(pose,side);
  // The local shoulder width still separates both arms in a diagonal.
- if(pose.clip!=clips::Death)socket.x-=9.f*across*across*across;
+ const float open=pose.clip==clips::Death?1.f-fall::sample(fall::Keeper,pose.phase)[0]:1.f;
+ socket.x-=9.f*across*across*across*open;
  return socket;
 }
 
@@ -620,42 +683,28 @@ inline Vector2 impactWrist(float width,float across,float facing,int side){
  return {upper.x+lower.x,upper.y+lower.y};
 }
 
-inline void formImpact(Vector2 target,float weight,float facing,Vector2& upper,float& a,Vector2& lower,float& b){
- const auto elbow=rotate(upper,a);
- const auto forearm=rotate(lower,b);
- const Vector2 start{elbow.x+forearm.x,elbow.y+forearm.y};
- const Vector2 chord{target.x-start.x,target.y-start.y};
- const float drift=std::hypot(chord.x,chord.y);
- const auto& form=melee_data::KeeperStrikeContactForm;
- const float t=weight*std::sqrt(weight);
- Vector2 wrist{interpolate(start.x,target.x,t),interpolate(start.y,target.y,t)};
- if(drift>.001f){
-  // Keep the fist on an arc when a straight blend would fold it into the shoulder.
-  const Vector2 outward{-chord.y/drift,chord.x/drift};
-  const float dot=start.x*target.x+start.y*target.y;
-  const float alignment=dot/std::max(.001f,std::hypot(start.x,start.y)*std::hypot(target.x,target.y));
-  const float oppose=std::clamp((.35f-alignment)/1.35f,0.f,1.f);
-  const float side=std::clamp(((start.x+.25f*elbow.x)*outward.x+(start.y+.25f*elbow.y)*outward.y)/9.f,-1.f,1.f);
-  const float bow=4.f*t*(1.f-t)*form[2]*oppose*side;
-  wrist.x+=bow*outward.x;wrist.y+=bow*outward.y;
- }
- const float span=std::hypot(wrist.x,wrist.y);
- if(span<.001f)return;
- // Bring the striking elbow beside and above the fist as the body takes the impact.
- const Vector2 normal{-wrist.y/span,wrist.x/span};
- const float current=std::clamp((elbow.x*normal.x+elbow.y*normal.y)/12.f,-1.f,1.f);
- const auto& guide=melee_data::KeeperStrikeElbowGuide;
- const float led=-(guide[0]*facing*normal.x+guide[1]*normal.y)/.62f;
- const float hint=interpolate(current,std::clamp(led,-1.f,1.f),weight);
- const float bend=form[1]*span*hint;
- const Vector2 joint{interpolate(elbow.x,form[0]*wrist.x+bend*normal.x,weight),
-                     interpolate(elbow.y,form[0]*wrist.y+bend*normal.y,weight)};
- const auto fit=[](Vector2 vector,Vector2& card,float& angle){
-  card.y=std::sqrt(std::max(.01f,vector.x*vector.x+vector.y*vector.y-card.x*card.x));
-  angle=std::atan2(card.x,card.y)-std::atan2(vector.x,vector.y);
+inline void sweepStrike(Vector2 target,const melee_data::KeeperKey& drive,
+                        Vector2& upper,float& a,Vector2& lower,float& b){
+ const auto first=rotate(upper,a),second=rotate(lower,b);
+ const auto turn=[](Vector2 from,Vector2 to){
+  return std::atan2(from.x*to.y-from.y*to.x,from.x*to.x+from.y*to.y);
  };
- fit(joint,upper,a);
- fit({wrist.x-joint.x,wrist.y-joint.y},lower,b);
+ const float raisedBend=turn(first,second);
+ const auto& flex=melee_data::KeeperStrikeElbowFlex;
+ const float contactBend=std::clamp(flex[1]*raisedBend,-flex[0],flex[0]);
+ const float bend=interpolate(raisedBend,contactBend,drive.extension);
+ // Match the projected contact reach with both lengths on the same scale.
+ // The elbow opens on its original side as the whole chain sweeps down.
+ const float scale=std::hypot(target.x,target.y)/std::hypot(36.f+37.f*std::cos(contactBend),37.f*std::sin(contactBend));
+ const float upperLength=interpolate(std::hypot(upper.x,upper.y),36.f*scale,drive.extension);
+ const float lowerLength=interpolate(std::hypot(lower.x,lower.y),37.f*scale,drive.extension);
+ const Vector2 start{first.x+second.x,first.y+second.y};
+ const float fistAngle=std::atan2(start.y,start.x)+drive.sweep*turn(start,target);
+ const float axis=fistAngle-std::atan2(lowerLength*std::sin(bend),upperLength+lowerLength*std::cos(bend));
+ upper.y=std::sqrt(upperLength*upperLength-upper.x*upper.x);
+ lower.y=std::sqrt(lowerLength*lowerLength-lower.x*lower.x);
+ a=axis-std::atan2(upper.y,upper.x);
+ b=axis+bend-std::atan2(lower.y,lower.x);
 }
 
 inline std::array<Sleeve,2> sleeves(const ActorFrame& pose,const Surface& mesh){
@@ -669,7 +718,8 @@ inline std::array<Sleeve,2> sleeves(const ActorFrame& pose,const Surface& mesh){
  // Hold the contact pose as the source of the return. Blending between two moving
  // bends can reverse the wrist mid-arc when their signed angles pass opposite.
  const float strikePhase=std::min(pose.phase,RecoveryStart);
- const auto punch=pose.melee?keeperStrike(strikePhase):melee_data::KeeperKey{};
+ const auto punch=pose.melee?keeperStrike(std::min(strikePhase,melee_data::KeeperStrikeSwingStart)):melee_data::KeeperKey{};
+ const auto drive=pose.melee?keeperStrike(strikePhase):melee_data::KeeperKey{};
  const float yaw=(pose.bearing+pose.residual)*(2*PI/Facings);
  const float c=std::cos(yaw),s=std::sin(yaw);
  const float profile=c*c;
@@ -689,8 +739,14 @@ inline std::array<Sleeve,2> sleeves(const ActorFrame& pose,const Surface& mesh){
   if(pose.clip==clips::Death){
    const auto down=pointOnBody(mesh,{where.x,where.y+15.f});
    const float base=std::atan2(shoulder.x-down.x,down.y-shoulder.y);
-   a=base+std::copysign(action.x,base);
-   b=a+std::copysign(action.y,base);
+   const auto fallen=fall::sample(fall::Keeper,pose.phase);
+   const float roll=fallen[0],lag=fallen[3],flex=fallen[4];
+   // Match the fall baked into this bearing, including the two axial views.
+   const float swingSide=pose.bearing>Facings/4&&pose.bearing<=3*Facings/4?1.f:-1.f;
+   const float open=-side*s*(.45f+.105f*std::max(0.f,-s))+.14f*c*profile;
+   const float fold=.24f*side*s+.025f*c*profile;
+   a=base+interpolate(open,swingSide*action.x,roll)+side*lag;
+   b=a+interpolate(fold,swingSide*action.y,roll)-swingSide*flex*(.82f+.18f*side*c);
   }else{
    const float phase=pose.gaitPhase+(side>0?.5f:0.f);
    const auto step=key(clips::Walk,phase-std::floor(phase));
@@ -732,36 +788,26 @@ inline std::array<Sleeve,2> sleeves(const ActorFrame& pose,const Surface& mesh){
    a=clearSleeve(edge,shoulder,upper,a,exterior,weight,false);
   }
   const auto attackGuide=strikeGuide(punch.side_clearance,c,s);
-  const bool hasImpact=side<0&&(punch.drop>0.f||punch.impact_form>0.f);
-  const Vector2 target=hasImpact?impactWrist(width,c,s,side):Vector2{};
+  const bool swinging=side<0&&drive.sweep>0.f;
+  const Vector2 target=swinging?impactWrist(width,c,s,side):Vector2{};
   Vector2 lowerLink=lower;
   if(side<0&&attackGuide.weight>0.f&&!strikeEdges.empty()){
-   const auto outline=strikeOutline(pose,mesh,attackGuide.side);
-   steerStrikeLink(outline,shoulder,upper,a,attackGuide.weight,true);
+   // Keep the raised arm's shape fixed while the leaning coat moves below it.
+   ActorFrame chamber=pose;
+   chamber.phase=std::min(pose.phase,melee_data::KeeperStrikeSwingStart);
+   const auto chamberSurface=swinging?buildSurface(chamber):Surface{};
+   const auto& guideSurface=swinging?chamberSurface:mesh;
+   const auto outline=strikeOutline(chamber,guideSurface,attackGuide.side);
+   const auto root=pointOnBody(guideSurface,where);
+   steerStrikeLink(outline,root,upper,a,attackGuide.weight,true);
    upperScale=upper.y/36.f;
    const auto offset=rotate(upper,a);
-   const Vector2 elbow{shoulder.x+offset.x,shoulder.y+offset.y};
-   const float delivery=marsh_leech::ease(punch.drop/.20f)*marsh_leech::ease((.64f-strikePhase)/.08f);
-   steerStrikeLink(outline,elbow,lowerLink,b,attackGuide.weight*(1.f-delivery),false);
-   if(delivery>0.f){
-    const Vector2 end{target.x-offset.x,target.y-offset.y};
-    const auto& arc=melee_data::KeeperStrikeWristArc;
-    const float t=punch.drop,u=1.f-t;
-    // Blend in screen vectors so the wrist cannot wrap onto the opposite arc.
-    const Vector2 sweep{outline.side*(u*u*arc[0]+2.f*t*u*arc[2])+t*t*end.x,
-                        u*u*arc[1]+2.f*t*u*arc[3]+t*t*end.y};
-    const auto guided=rotate(lowerLink,b);
-    const float grip=delivery*attackGuide.weight;
-    const Vector2 reach{interpolate(guided.x,sweep.x,grip),interpolate(guided.y,sweep.y,grip)};
-    const float length=std::clamp(std::hypot(reach.x,reach.y),11.f,41.4f);
-    lowerLink.y=std::sqrt(length*length-lowerLink.x*lowerLink.x);
-    if(std::abs(reach.x)+std::abs(reach.y)>.001f)
-     b=std::atan2(lowerLink.x,lowerLink.y)-std::atan2(reach.x,reach.y);
-   }
+   const Vector2 elbow{root.x+offset.x,root.y+offset.y};
+   steerStrikeLink(outline,elbow,lowerLink,b,attackGuide.weight,false);
    lowerScale=lowerLink.y/37.f;
   }
-  if(side<0&&punch.impact_form>0.f){
-   formImpact(target,punch.impact_form,s,upper,a,lowerLink,b);
+  if(swinging){
+   sweepStrike(target,drive,upper,a,lowerLink,b);
    upperScale=upper.y/36.f;
    lowerScale=lowerLink.y/37.f;
   }
@@ -778,15 +824,13 @@ inline std::array<Sleeve,2> sleeves(const ActorFrame& pose,const Surface& mesh){
    const float upperAim=lowerAlongSide(restUpper,release.elbow_out,.96f);
    const float lowerAim=lowerAlongSide(restLower,release.forearm_out,1.12f);
    const float strikeAngle=std::atan2(-target.x,target.y);
-   // Unwrap each link in the contact frame, then choose its branch from
-   // the resting arm. The moving recovery aim cannot reverse that branch.
-   const auto returnAngle=[&](float angle,float rest,float aim){
-    const float from=rest+std::remainder(strikeAngle-rest,2.f*PI)+
-                     std::remainder(angle-strikeAngle,2.f*PI);
-    return interpolate(from,aim,release.weight);
-   };
-   a=returnAngle(a,restUpper,upperAim);
-   b=returnAngle(b,restLower,lowerAim);
+   // Lower the arm from the shoulder and carry a single relative elbow bend.
+   const float atContact=std::remainder(b-a,2.f*PI);
+   const float atSide=std::remainder(lowerAim-upperAim,2.f*PI);
+   const float from=restUpper+std::remainder(strikeAngle-restUpper,2.f*PI)+
+                    std::remainder(a-strikeAngle,2.f*PI);
+   a=interpolate(from,upperAim,release.weight);
+   b=a+interpolate(atContact,atSide,release.weight);
    upperScale=interpolate(upperScale,1.f,release.weight);
    lowerScale=interpolate(lowerScale,1.f,release.weight);
    upper.y=36.f*upperScale;
@@ -852,7 +896,9 @@ inline std::array<Leg,2> legs(const ActorFrame& pose,const Surface& mesh){
  const float c=std::cos(yaw),s=std::sin(yaw);
  const auto axis=pose.travel.x!=0.f||pose.travel.y!=0.f?pose.travel:ActorFacing{c,s};
  const float depthScale=ActorGroundSquash*axis.y;
- const float weight=pose.clip==clips::Death?0.f:pose.gaitWeight;
+ const bool fallen=pose.clip==clips::Death;
+ const auto action=fallen?fall::sample(fall::Keeper,pose.phase):std::array<float,6>{};
+ const float weight=pose.gaitWeight;
  const float width=.79f+.21f*s*s;
  const float rear=std::clamp((-s-.38f)/.56f,0.f,1.f);
  const float heel=rear*rear*(3.f-2.f*rear);
@@ -863,7 +909,8 @@ inline std::array<Leg,2> legs(const ActorFrame& pose,const Surface& mesh){
   const int index=(side+1)/2;
   const float depth=-side*c;
   const auto joints=legJoints(mesh,side,c,s);
-  const auto& planted=pose.melee?mesh.planted[index]:joints;
+  auto planted=pose.melee?mesh.planted[index]:joints;
+  if(fallen)planted.ankle.y=interpolate(joints.ankle.y,mesh.planted[index].ankle.y,action[2]);
   const auto step=stepAt(pose.gaitPhase+(side>0?.5f:0.f));
   const float clearance=step.lift*weight;
   const Vector2 ankle{planted.ankle.x+axis.x*step.advance*weight,
@@ -872,7 +919,8 @@ inline std::array<Leg,2> legs(const ActorFrame& pose,const Surface& mesh){
   const float angle=std::atan2(joints.knee.x+kneeMotion.x-ankle.x,ankle.y-joints.knee.y-kneeMotion.y);
   const float length=std::max(4.f,std::hypot(planted.knee.x+kneeMotion.x-ankle.x,
                                             ankle.y-planted.knee.y-kneeMotion.y));
-  const float footAngle=pose.clip==clips::Death?angle:step.pitch*c*weight;
+  const float groundAngle=step.pitch*c*weight;
+  const float footAngle=fallen?interpolate(groundAngle,angle,action[0]):groundAngle;
   const auto contact=rotate(sole,footAngle);
   result[index]={ankle,{ankle.x+contact.x,ankle.y+contact.y+clearance},angle,
                  length/26.f,footAngle,width,clearance,depth,side,partView(pose)};
@@ -933,7 +981,9 @@ inline std::array<Leg,2> legs(const ActorFrame& pose,const Surface& mesh){
  const float yaw=(pose.bearing+pose.residual)*(2*PI/Facings);
  const float c=std::cos(yaw),s=std::sin(yaw),weight=pose.gaitWeight;
  const float rear=std::max(0.f,-s)*std::max(0.f,-s);
- const float occlusion=rearPawOcclusion(s);
+ const bool dying=pose.clip==clips::Death;
+ const float loose=dying?fall::sample(fall::Toad,pose.phase)[2]:0.f;
+ const float occlusion=rearPawOcclusion(s)*(1.f-.90f*loose);
  const float footEnd=hindDorsal?Pivot.y+interpolate(15.f,5.4f,occlusion):float(PartH);
  std::array<Leg,2> result{};
  for(int i=0;i<2;i++){
@@ -955,19 +1005,20 @@ inline std::array<Leg,2> legs(const ActorFrame& pose,const Surface& mesh){
    const float phase=pose.gaitPhase-i*.018f;
    const float step=phase-std::floor(phase);
    const float stance=step<.5f?1-supportEase((step-.18f)/.16f):supportEase((step-.72f)/.13f);
-   support=pose.clip==clips::Walk?interpolate(1.f,stance,weight):0.f;
-   // Both paws follow the heading with a modest outward angle in the rear view.
-   const float splay=side*interpolate(.32f-.10f*rear,.68f-.22f*rear,support)*(1.f-.86f*occlusion);
+   support=pose.clip==clips::Walk||dying?interpolate(1.f,stance,weight):0.f;
+   const float splay=side*(interpolate(.32f-.10f*rear,.68f-.22f*rear,support)+.94f*loose)*(1.f-.86f*occlusion);
    const float tip=(1.f-support)*(.11f+.13f*std::sin(pitch));
    plane=pawPlane(c,s,splay,tip);
    const float pad=9.5f-(2.75f*rear+2.f*occlusion)*support;
    soleOffset={pad*plane.along.x,pad*plane.along.y};
    if(support>0.f){
-    // Rear pads bear weight after touchdown and during the push-off.
+    // The fall opens each paw out in the ground plane while the hip drops.
     const float travel=(step<.5f?step:step-1.f)*weight*PeatToadHopCycle/actorScale(0);
     const float lateral=side*(22.f+11.5f*rear);
-    const Vector2 ground{(-20-travel)*c+lateral*s,
-      86.5f+.23f*(-20*s-lateral*c)-travel*s*ActorGroundSquash-turn::AnchorY[0]};
+    const float out=side*(26.f+3.f*side*pose.fallSide)*loose;
+    const float back=-20.f-(9.f-3.f*side*pose.fallSide)*loose;
+    const Vector2 ground{(back-travel)*c+(lateral+out)*s,
+      86.5f+.23f*(back*s-lateral*c)-(travel*s+out*c)*ActorGroundSquash-turn::AnchorY[0]};
     span={interpolate(span.x,ground.x-soleOffset.x-hip.x,support),
           interpolate(span.y,ground.y-soleOffset.y-hip.y,support)};
    }
@@ -994,6 +1045,8 @@ inline std::array<Leg,2> frontLegs(const ActorFrame& pose,const Surface& mesh){
  const int first=int(tick),next=(first+1)%frontKeyCount;
  const float yaw=(pose.bearing+pose.residual)*(2*PI/Facings);
  const float c=std::cos(yaw),s=std::sin(yaw);
+ const bool dying=pose.clip==clips::Death;
+ const float loose=dying?fall::sample(fall::Toad,pose.phase)[2]:0.f;
  std::array<Leg,2> legs{};
  for(int i=0;i<2;i++){
   const float side=float(2*i-1);
@@ -1012,14 +1065,14 @@ inline std::array<Leg,2> frontLegs(const ActorFrame& pose,const Surface& mesh){
   const float layDown=frontDorsal?.59f:.62f;
   const float release=frontDorsal?.197f:.181f;
   const float stance=step<.5f?1-supportEase((step-.025f)/release):supportEase((step-layDown)/(.785f-layDown));
-  const float support=pose.clip==clips::Walk?interpolate(1.f,stance,pose.gaitWeight):0.f;
+  const float support=pose.clip==clips::Walk||dying?interpolate(1.f,stance,pose.gaitWeight):0.f;
   const Vector2 landToes{c+side*.34f*s,.10f+.34f*std::max(0.f,s)-.05f*side*c};
   const float airLength=std::hypot(airToes.x,airToes.y),landLength=std::hypot(landToes.x,landToes.y);
   float angle=std::atan2(-interpolate(airToes.x/airLength,landToes.x/landLength,support),
                          interpolate(airToes.y/airLength,landToes.y/landLength,support));
   Vector2 soleOffset=keeper::rotate({1.8f*std::sin(angle),8.f},angle),across{},alongPaw{};
   if(frontDorsal){
-   const float splay=side*interpolate(.15f,.34f,support);
+   const float splay=side*(interpolate(.15f,.34f,support)+(1.34f+.16f*side*pose.fallSide)*loose);
    // The top of the paw stays up. Rotate it in the ground plane, with
    // the handedness of the painted digits preserved through every turn.
    const auto plane=pawPlane(c,s,splay,(1-support)*.019f*sample(&FrontStep::toeDrop));
@@ -1032,12 +1085,13 @@ inline std::array<Leg,2> frontLegs(const ActorFrame& pose,const Surface& mesh){
    // During stance the pad stays on one projected ground point as the body advances.
    const float elapsed=interpolate(.22f,(step<.5f?step+1.f:step)-.78f,pose.gaitWeight);
    const float travel=elapsed*PeatToadHopCycle/actorScale(0);
-   const float lateral=side*22.f;
+   const float lateral=side*22.f,out=side*(27.f+3.f*side*pose.fallSide)*loose;
+   const float ahead=38.f-(4.f+3.f*side*pose.fallSide)*loose;
    const float away=std::max(0.f,-s);
    const float toesAway=frontDorsal?3.f*std::max(0.f,(.34f*side*c-s)/std::sqrt(1.1156f)):0.f;
-   const Vector2 ground{(38-travel)*c+lateral*s,
-     88.5f-(frontDorsal?13.2f:2.f)*away-toesAway+.23f*(38*s-lateral*c)
-       -travel*s*ActorGroundSquash-turn::AnchorY[0]};
+   const Vector2 ground{(ahead-travel)*c+(lateral+out)*s,
+     88.5f-(frontDorsal?13.2f:2.f)*away-toesAway+.23f*(ahead*s-lateral*c)
+       -(travel*s+out*c)*ActorGroundSquash-turn::AnchorY[0]};
    span={interpolate(span.x,ground.x-soleOffset.x-shoulder.x,support),
          interpolate(span.y,ground.y-soleOffset.y-shoulder.y,support)};
   }
@@ -1350,11 +1404,22 @@ inline bool actor(const Enemy& e,float x,float y,Color outline=BLANK,const Vecto
  if(scale<=0||rigs[p.species].marks.empty())return false;
  const auto offset=leechOffset(e,p);
  x+=offset.x*size;y+=offset.y*size;
- if(p.species==leech::Species&&leech::ready()&&(p.clip==clips::Walk||p.melee)){
+ Color tint=!shadow&&fall<0&&e.flash>0?Color{255,214,208,255}:WHITE;
+ if(!shadow&&p.clip==clips::Death)
+  tint=ColorLerp(WHITE,p.species==2?Color{150,144,108,255}:Color{213,205,187,255},p.phase*p.phase);
+ if(p.species==leech::Species&&leech::ready()&&(p.clip==clips::Walk||p.melee||p.clip==clips::Death)){
   const float facing=p.bearing+p.residual;
   const auto spine=marsh_leech::follow(e.crawlGrip,p.gaitPhase,facing*(2.f*PI/Facings),p.gaitWeight);
   auto shape=leech::pose(facing,p.gaitPhase,p.gaitWeight,&spine);
   if(p.melee)leech::bite(shape,facing,p.phase);
+  if(p.clip==clips::Death){
+   if(e.deathWindup>0.f||e.deathStrike>0.f){
+    const float started=e.deathWindup>0.f?.5f*(1.f-e.deathWindup/meleeWindup(e.type)):
+                                            1.f-.5f*e.deathStrike/meleeRecovery(e.type);
+    leech::bite(shape,facing,started,1.f-enemy_death::ease(p.phase/.37f));
+   }
+   leech::settle(shape,facing,p.phase,float(e.deathSide()));
+  }
   if(probe)return leech::hit(shape,{(probe->x-x)/scale,(probe->y-y)/scale});
   const auto draw=[&](Color tint,int mode,float dx,float dy){
    beginPartInk(mode);
@@ -1364,7 +1429,7 @@ inline bool actor(const Enemy& e,float x,float y,Color outline=BLANK,const Vecto
   if(outline.a&&!shadow){
    draw(outline,1,-1,0);draw(outline,1,1,0);draw(outline,1,0,-1);draw(outline,1,0,1);
   }
-  draw(WHITE,shadow?2:0,0,0);
+  draw(tint,shadow?2:0,0,0);
   return true;
  }
  const auto& mesh=surface(p);
@@ -1374,11 +1439,6 @@ inline bool actor(const Enemy& e,float x,float y,Color outline=BLANK,const Vecto
  };
  if(outline.a&&!shadow){
   draw(outline,1,-1,0);draw(outline,1,1,0);draw(outline,1,0,-1);draw(outline,1,0,1);
- }
- Color tint=!shadow&&fall<0&&e.flash>0?Color{255,214,208,255}:WHITE;
- if(!shadow&&p.clip==clips::Death){
-  const float fade=p.phase*p.phase;
-  tint=ColorLerp(tint,p.species==2?Color{132,121,93,255}:Color{213,205,187,255},fade);
  }
  draw(tint,shadow?2:0);
  return true;

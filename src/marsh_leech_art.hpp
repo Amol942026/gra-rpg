@@ -1,6 +1,7 @@
 #pragma once
 #include "marsh_leech_gait.hpp"
 #include "generated/marsh_melee_data.hpp"
+#include "marsh_death_pose.hpp"
 
 namespace marsh_art::leech {
 constexpr int Species=MarshLeech-PeatToad, Bearings=128, Phases=24, Parts=29, Paints=4;
@@ -124,7 +125,7 @@ inline std::array<Key,Parts> pose(float facing,float phase,float weight=1.f,cons
  return result;
 }
 
-inline void bite(std::array<Key,Parts>& shape,float facing,float phase){
+inline void bite(std::array<Key,Parts>& shape,float facing,float phase,float amount=1.f){
  const float key=std::clamp(phase,0.f,1.f)*(std::size(melee_data::Leech)-1);
  const int i=std::min(int(key),int(std::size(melee_data::Leech))-2);
  const auto a=melee_data::Leech[i],b=melee_data::Leech[i+1];
@@ -143,8 +144,35 @@ inline void bite(std::array<Key,Parts>& shape,float facing,float phase){
   // Move the ring joints toward the planted tail, then drive the mouth out.
   // The painted plates retain their size and their UVs.
   const auto offset=marsh_leech::project(squeeze*(tail-forward)+reach*(1.f-station),0.f,axis);
-  shape[j].x+=offset.x;
-  shape[j].y+=offset.y-lift*(1.f-station)*(1.f-station);
+  shape[j].x+=amount*offset.x;
+  shape[j].y+=amount*(offset.y-lift*(1.f-station)*(1.f-station));
+ }
+}
+
+inline ActorFacing fallOffset(float station,ActorFacing axis,float side,float curl){
+ const float trailing=.72f*std::sin(AnimationPi*station)+.55f*station*station;
+ return marsh_leech::project(.20f*curl*(station-.5f),side*curl*trailing,axis);
+}
+
+inline void settle(std::array<Key,Parts>& shape,float facing,float phase,float side){
+ const auto [mouth,belly,curl]=fall::sample(fall::Leech,phase);
+ const auto axis=marsh_leech::axis(facing*(2.f*AnimationPi/Bearings));
+ const auto straight=marsh_leech::project(-91.f,0.f,axis);
+ for(int i=0;i<Parts;i++){
+  const int ring=parts[i].segment;
+  const float station=ring==marsh_leech::Rings?0.f:float(ring)/(marsh_leech::Rings-1);
+  const auto drift=fallOffset(station,axis,side,curl);
+  const float slope=.72f*AnimationPi*std::cos(AnimationPi*station)+1.10f*station;
+  const auto tangent=marsh_leech::project(-91.f+.20f*curl,side*curl*slope,axis);
+  const float angle=std::clamp(std::atan2(straight.x*tangent.y-straight.y*tangent.x,
+                                        straight.x*tangent.x+straight.y*tangent.y),-.32f,.32f);
+  const float c=std::cos(angle),s=std::sin(angle),head=1.f-station;
+  auto& k=shape[i];
+  const float oldCos=k.c;
+  k.c=c*oldCos-s*k.s;
+  k.s=s*oldCos+c*k.s;
+  k.x+=drift.x;
+  k.y+=drift.y+mouth*head*head+belly*std::sin(AnimationPi*station);
  }
 }
 constexpr Vector2 UV[]={{0,0},{0,1},{1,1},{1,0}};

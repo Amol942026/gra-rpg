@@ -245,15 +245,28 @@ int main(int argc,char** argv){
          "a restored charged melee swing advances at the new release speed");
   }
   auto envelope=[](saves::Snapshot snapshot,int version){saves::Archive payload(false,{},std::min(version,saves::CurrentVersion));payload(snapshot);saves::Archive file(false);std::string magic="EMBERFALL-SAVE";size_t size=payload.bytes.size();uint64_t hash=saves::checksum(payload.bytes);file(magic,version,size,hash);return file.bytes+payload.bytes;};
-  for(bool stored:{false,true}){
-   saves::Snapshot prior;auto& g=prior.game;g.activateField(WorldLocation::Swamp);g.player={70.5f,123};
-   g.props.erase(std::remove_if(g.props.begin(),g.props.end(),[](const Prop& p){return p.type>=MarshFishTrap;}),g.props.end());
+  for(int version:{34,35})for(bool stored:{false,true}){
+   saves::Snapshot prior;auto& g=prior.game;g.activateField(WorldLocation::Swamp);
+   const V visitor=version<35?V{70.5f,123}:marsh::FishingHuts[0].pos+V{.5f,.5f};
+   g.player=visitor;
+   g.props.erase(std::remove_if(g.props.begin(),g.props.end(),[&](const Prop& p){
+    return p.type==MarshFishingHut||(version<35&&p.type>=MarshFishTrap);
+   }),g.props.end());
+   for(V old:{V{78,78},V{77,68.5f},V{41,98},V{47,92.5f},V{106,98},V{113,102},V{112,92.5f}})
+    g.props.push_back({old,MarshFishingHut,1.03f});
    if(stored){g.activateField(WorldLocation::Forest);g.player={20,20};}
-   auto restored=saves::decode(envelope(prior,34));auto& field=restored.game;
+   auto restored=saves::decode(envelope(prior,version));auto& field=restored.game;
    field.activateField(WorldLocation::Swamp);
    const auto count=[&](int type){return std::count_if(field.props.begin(),field.props.end(),[&](auto p){return p.type==type;});};
    check(count(MarshFishTrap)==6&&count(MarshPeatCart)==5,"existing active and stored marshes gain the eleven worksite props");
-   if(!stored)check(field.walkable(field.player),"migrated peat cart leaves the saved player's feet clear");
+   check(count(MarshFishingHut)==std::size(marsh::FishingHuts)&&
+         std::all_of(std::begin(marsh::FishingHuts),std::end(marsh::FishingHuts),[&](const auto& plot){
+          return std::any_of(field.props.begin(),field.props.end(),[&](const Prop& prop){
+           return prop.type==MarshFishingHut&&distance(prop.pos,plot.pos)<=4.01f;
+          });
+         }),"old active and stored marshes move every cottage to its new shore");
+   if(!stored)check(distance(field.player,visitor)<.01f&&field.walkable(field.player),
+                    "marsh scenery migrations keep the saved player's position clear");
    auto roundTrip=saves::decode(saves::encode(restored));
    check(roundTrip.game.props.size()==field.props.size(),"new marsh scenery is not duplicated on reload");
   }

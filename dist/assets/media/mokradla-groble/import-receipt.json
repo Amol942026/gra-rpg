@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\mokradla-groble-20261202-004717\\asset-manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-groble",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-groble\\torf-drogi.png",
+      "sha256": "6c2ff703072083ab78918d4a3079e4a21ee2fa5c02fd8f6a0c5bc8639a158f8d",
+      "bytes": 680909,
+      "role": "Nawierzchnia grobli: torf, drobny żwir i wilgotne plamy (RGB)"
+    }
+  ],
+  "provenance": {
+    "generation": "GPT Image Sunburst, wbudowane narzędzie",
+    "prompt": "Use case: stylized-concept game material. Produce one square, tileable top-down texture of worn, compacted wet peat and fine gravel from a medieval footpath on a dark temperate marsh. Orthographic overhead view, uniform diffuse lighting, painterly realism compatible with detailed isometric RPG sprites. The dominant color is subdued earthy brown with a slight olive undertone. Add many small irregular gray-brown pebbles pressed into the soil, thin fragments of dried reed, rough granular silt, small darker damp patches and short, worn shallow abrasion marks. Emphasize two scales of detail, with a quietly uneven compacted base and finer sharp grains. Distribute the details fairly evenly and make the four edges tile smoothly. Treat this as a repeatable material for the interior of a road, filling the full square. Avoid a visible path boundary, regular paving, plank boards, large rocks, lush plants, puddles with hard reflections, tire treads, a directional lighting gradient, pseudo-3D perspective, objects, lettering or a border.",
+    "comfy_model": "RealESRGAN_x2plus.pth",
+    "comfy_license": "C:\\AI2D\\pipeline\\runs\\mokradla-groble-20261202-004717\\Real-ESRGAN-LICENSE.txt",
+    "comfy_workflow": "C:\\AI2D\\pipeline\\runs\\mokradla-groble-20261202-004717\\comfy-road.json",
+    "krita_master": "C:\\AI2D\\sprites\\mokradla-groble-20261202-004717\\Groble-Mokradel.kra"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

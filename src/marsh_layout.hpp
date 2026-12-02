@@ -12,6 +12,12 @@ inline float road(V p){
 struct Pool{V center,extent;};
 inline constexpr Pool Pools[]={{{30,84},{16,13}},{{51,73},{12,22}},{{58,47},{22,10}},{{92,34},{17,12}},{{88,94},{17,12}},{{42,124},{15,8}},{{118,61},{16,21}},{{16,22},{10,15}},{{113,122},{15,8}},
  {{40,108},{8,7}},{{81,79},{7,6}},{{115,98},{6.5f,8.5f}},{{22,124},{5,6}},{{121,26},{6,7}}};
+struct FishingPlot{V pos;float size;};
+inline constexpr FishingPlot FishingHuts[]={
+ {{17,36.5f},.98f},{{23,96},1.03f},{{29,129.5f},1.03f},{{71,87.5f},1.16f},
+ {{91.5f,46},1.03f},{{135,57.5f},.98f},{{114.5f,130.5f},1.16f}
+};
+inline constexpr V HutPorch{1.6f,2.25f};
 // Signed shore distance in tiles. The raised causeways cut dry passages across the meres.
 inline float shore(V p){
  float best=20;

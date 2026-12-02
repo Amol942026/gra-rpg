@@ -1,4 +1,5 @@
 #pragma once
+#include "generated/marsh_water_data.hpp"
 #include "marsh_actor_art.hpp"
 #include "marsh_footprints.hpp"
 namespace marsh_art {
@@ -10,7 +11,7 @@ constexpr Rectangle SceneryCells[]={{720,0,360,460},{1080,0,360,460},{0,0,720,92
 constexpr int FirstWorksite=MarshFishTrap-MarshPropStart;
 static_assert(std::size(SceneryCells)==PropTypeCount-MarshPropStart);
 constexpr Rectangle ChestRow={360,920,768,256};
-inline Texture2D mini{},land{},peat{},scenery{},worksites{};
+inline Texture2D mini{},land{},peat{},waterDetail{},roadDetail{},scenery{},worksites{};
 inline Texture2D contacts{};
 constexpr int ContactWidth=200,ContactHeight=116,ContactLeft=-10,ContactTop=124;
 constexpr int ContactDensity=2,ContactColumns=4;
@@ -76,8 +77,17 @@ inline void seatScenery(Image& im,int first,int limit){
  }
 }
 inline Shader floorShader{};
-inline int originLoc=-1,timeLoc=-1,detailLoc=-1;
+inline int originLoc=-1,motionLoc=-1,detailLoc=-1,waterLoc=-1,roadLoc=-1,breakerLoc=-1;
 inline bool floorReady=false;
+inline Vector4 waterMotion(float seconds){
+ const auto& keys=marsh_water_data::Motion;
+ constexpr int last=int(std::size(keys))-1;
+ const float frame=last*std::fmod(std::max(seconds,0.f),marsh_water_data::Period)/marsh_water_data::Period;
+ const int i=std::min(int(frame),last-1);
+ const float t=frame-i;
+ return {interpolate(keys[i][0],keys[i+1][0],t),interpolate(keys[i][1],keys[i+1][1],t),
+         interpolate(keys[i][2],keys[i+1][2],t),interpolate(keys[i][3],keys[i+1][3],t)};
+}
 inline Texture2D loadScenery(const char* path,int width,int height,int first,int limit){
  Texture2D texture{};
  Image objects=LoadImage(path);
@@ -110,13 +120,24 @@ inline void prepareFloor(){
  land=LoadTextureFromImage(field);mini=LoadTextureFromImage(map);UnloadImage(field);UnloadImage(map);
  SetTextureFilter(land,TEXTURE_FILTER_BILINEAR);SetTextureWrap(land,TEXTURE_WRAP_CLAMP);
  peat=LoadTexture("assets/media/mokradla-torf/torf.png");SetTextureWrap(peat,TEXTURE_WRAP_REPEAT);SetTextureFilter(peat,TEXTURE_FILTER_BILINEAR);
+ waterDetail=LoadTexture("assets/media/mokradla-woda/fale.png");
+ roadDetail=LoadTexture("assets/media/mokradla-groble/torf-drogi.png");
+ for(auto* texture:{&waterDetail,&roadDetail})if(texture->id){
+  GenTextureMipmaps(texture);
+  SetTextureWrap(*texture,TEXTURE_WRAP_REPEAT);SetTextureFilter(*texture,TEXTURE_FILTER_TRILINEAR);
+ }
  floorShader=LoadShader(nullptr,"assets/shaders/mokradla.fs");
  if(!IsShaderValid(floorShader)||floorShader.id==rlGetShaderIdDefault())return;
- originLoc=GetShaderLocation(floorShader,"origin");timeLoc=GetShaderLocation(floorShader,"clockTime");detailLoc=GetShaderLocation(floorShader,"peat");
+ originLoc=GetShaderLocation(floorShader,"origin");motionLoc=GetShaderLocation(floorShader,"waterMotion");
+ detailLoc=GetShaderLocation(floorShader,"peat");waterLoc=GetShaderLocation(floorShader,"waterDetail");
+ roadLoc=GetShaderLocation(floorShader,"roadDetail");
+ breakerLoc=GetShaderLocation(floorShader,"shoreBreaker[0]");
  int sizeLoc=GetShaderLocation(floorShader,"mapSize");
- floorReady=originLoc>=0&&timeLoc>=0&&detailLoc>=0&&sizeLoc>=0&&land.id&&peat.id;
+ floorReady=originLoc>=0&&motionLoc>=0&&detailLoc>=0&&waterLoc>=0&&roadLoc>=0&&breakerLoc>=0&&sizeLoc>=0&&land.id&&peat.id;
  if(!floorReady)return;
  float worldSize=MapSize;SetShaderValue(floorShader,sizeLoc,&worldSize,SHADER_UNIFORM_FLOAT);
+ static_assert(std::size(marsh_water_data::Breaker)==31);
+ SetShaderValueV(floorShader,breakerLoc,marsh_water_data::Breaker,SHADER_UNIFORM_VEC4,int(std::size(marsh_water_data::Breaker)));
 }
 inline void drawContact(int id,V position,float scale){
  const Vector2 base=screen(position);
@@ -130,7 +151,7 @@ inline void drawContact(int id,V position,float scale){
  for(int i=0;i<p.count;i+=p.count>4?2:1){
   const auto& f=p.feet[i];float dx=(f.x-90)*scale,dy=(f.y-208)*scale;
   const V foot=position+V{dx/80+dy/40,dy/40-dx/80};if(marsh::shore(foot)>-.4f)continue;
-  const float shimmer=.5f+.5f*std::sin(game.time*1.7f+foot.x*.9f+foot.y*1.3f);
+  const float shimmer=.5f+.5f*std::sin(game.time*(2.f*PI/marsh_water_data::Period)+foot.x*.9f+foot.y*1.3f);
   const float rx=(f.rx+2+shimmer)*scale,ry=(.75f+.4f*shimmer)*scale;
   const float x=base.x+dx,y=base.y+dy-.25f*scale;
   const Color water{110,132,115,(unsigned char)(35+42*shimmer)};
@@ -148,9 +169,12 @@ inline void ground(){
   return;
  }
  SetShaderValue(floorShader,originLoc,&origin,SHADER_UNIFORM_VEC2);
- SetShaderValue(floorShader,timeLoc,&game.time,SHADER_UNIFORM_FLOAT);
+ const auto motion=waterMotion(game.time);
+ SetShaderValue(floorShader,motionLoc,&motion,SHADER_UNIFORM_VEC4);
  BeginShaderMode(floorShader);SetShaderValueTexture(floorShader,detailLoc,peat);
+ SetShaderValueTexture(floorShader,waterLoc,waterDetail.id?waterDetail:peat);
+ SetShaderValueTexture(floorShader,roadLoc,roadDetail.id?roadDetail:peat);
  DrawTexturePro(land,{0,0,float(land.width),float(land.height)},{0,0,WorldW,H},{},0,WHITE);EndShaderMode();
 }
-inline void unload(){unloadActors();for(auto tex:{land,mini,peat,scenery,worksites,contacts})if(tex.id)UnloadTexture(tex);if(floorShader.id&&floorShader.id!=rlGetShaderIdDefault())UnloadShader(floorShader);floorReady=false;}
+inline void unload(){unloadActors();for(auto tex:{land,mini,peat,waterDetail,roadDetail,scenery,worksites,contacts})if(tex.id)UnloadTexture(tex);if(floorShader.id&&floorShader.id!=rlGetShaderIdDefault())UnloadShader(floorShader);floorReady=false;}
 }

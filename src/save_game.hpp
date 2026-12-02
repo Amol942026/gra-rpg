@@ -25,7 +25,7 @@
 namespace ember::saves {
 namespace fs=std::filesystem;
 constexpr size_t MaxBytes=4*1024*1024,MaxEntries=8192;
-constexpr int CurrentVersion=35;
+constexpr int CurrentVersion=36;
 struct Error:std::runtime_error {using std::runtime_error::runtime_error;};
 inline void require(bool ok){if(!ok)throw Error("Nieprawidłowy lub niezgodny zapis gry.");}
 struct Snapshot {Game game;IntroSequence intro;TowerSequence tower;std::string date;};
@@ -276,13 +276,14 @@ inline Snapshot decode(const std::string& bytes){
  if(version<26)result.game.refreshForestScenery();
  if(version<27)result.game.refreshDesertGroves();
  if(version<33)result.game.restoreDesertReinforcements();
- if(result.game.marshCreated){
+ if(version<36&&result.game.marshCreated){
   auto& g=result.game;
   const bool current=g.fieldLocation==WorldLocation::Swamp;
   auto& scenery=current?g.props:g.marshState.props;
   const auto& occupants=current?g.enemies:g.marshState.enemies;
-  g.spaceMarshHuts(scenery,occupants);
-  if(version<35)g.addMarshWorksites(scenery,occupants,g.inMarsh()?g.player:marsh::Arrival);
+  const V visitor=g.inMarsh()?g.player:marsh::Arrival;
+  g.refreshMarshHuts(scenery,occupants,visitor);
+  if(version<35)g.addMarshWorksites(scenery,occupants,visitor);
  }
  // Older marsh saves can place the hero between the former wall and the new porch.
  if(result.game.inMarsh()){

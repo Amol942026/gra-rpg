@@ -27,7 +27,8 @@ void enemyDeathTests(){
   check(held,"the authored body pose is held from ground impact onward");
   const float contact=enemy_death::groundContactTime(type);
   const float restingTime=enemy_death::duration(type)-contact;
-  constexpr int marshContactFrames[]={26,25,30,42};
+  constexpr int marshContactFrames[]={marsh_art::fall::ToadContact,marsh_art::fall::LeechContact,
+                                      marsh_art::fall::WispContact,marsh_art::fall::KeeperContact};
   const int transformationFrames=marshEnemy(type)?marshContactFrames[type-PeatToad]:
                                  type==StoneGuardianType?16:type==AshWraithType?24:
                                  type==FireImpType?23:type==9||type==ObsidianSentinelType?25:

@@ -1,18 +1,40 @@
 #pragma once
-void spaceMarshHuts(std::vector<Prop>& scenery,const std::vector<Enemy>& residents)const{
- for(V village:{marsh::Ferry,marsh::Village,marsh::Mill}){
-  const V oldPlot=village+V{1,-5};
-  auto hut=std::find_if(scenery.begin(),scenery.end(),[&](const Prop& p){return p.type==MarshFishingHut&&distance(p.pos,oldPlot)<.01f;});
-  if(hut==scenery.end())continue;
-  for(V offset:{V{2,-2.5f},V{2,-3.5f},V{1,-4},V{3,-3}}){
-   const V plot=oldPlot+offset;
-   if(marsh::shore(plot)<-3||marsh::road(plot)<1.85f||nearTreasure(plot,WorldLocation::Swamp,2))continue;
-   const auto occupied=[&](const Prop& p){return &p!=&*hut&&distance(plot,p.pos)<propRadius(MarshFishingHut)+propRadius(p.type)+.3f;};
-   if(std::any_of(scenery.begin(),scenery.end(),occupied))continue;
-   if(std::any_of(residents.begin(),residents.end(),[&](const Enemy& e){return distance(e.pos,plot)<propRadius(MarshFishingHut)+e.radius();}))continue;
-   hut->pos=plot;break;
+void refreshMarshHuts(std::vector<Prop>& scenery,const std::vector<Enemy>& residents,V visitor)const{
+ const float radius=propRadius(MarshFishingHut);
+ const auto isHut=[](const Prop& p){return p.type==MarshFishingHut;};
+ std::vector<Prop> huts;
+ huts.reserve(std::size(marsh::FishingHuts));
+ for(const auto& plot:marsh::FishingHuts){
+  const auto place=[&](V pos){
+   const V porch=pos+marsh::HutPorch;
+   const float bank=marsh::shore(pos);
+   if(bank<-.55f||bank>2.3f||marsh::shore(porch)<.15f||marsh::road(pos)<3.8f||
+      pos.x<MapWalkMin+radius||pos.y<MapWalkMin+radius||porch.x>MapWalkMax||porch.y>MapWalkMax||
+      nearTreasure(pos,WorldLocation::Swamp,radius+ChestRadius+.4f)||
+      nearTreasure(porch,WorldLocation::Swamp,ChestRadius+.3f)||distance(pos,visitor)<radius+.4f)return false;
+   for(const auto& p:scenery)if(!isHut(p)){
+    const float gap=propRadius(p.type);
+    if(distance(pos,p.pos)<radius+gap+.3f||distance(porch,p.pos)<gap+.3f)return false;
+   }
+   for(const auto& e:residents){
+    const float gap=radius+e.radius()+.3f;
+    if(distance(pos,e.pos)<gap||(e.alive&&distance(pos,e.home)<gap))return false;
+   }
+   huts.push_back({pos,MarshFishingHut,plot.size});
+   return true;
+  };
+  if(place(plot.pos))continue;
+  // Keep the cottage on the same shore if a saved character occupies its plot.
+  bool placed=false;
+  for(int ring=1;ring<=8&&!placed;ring++)for(int i=0;i<12;i++){
+   const float angle=i*.52359878f;
+   if(place(plot.pos+V{std::cos(angle),std::sin(angle)}*(ring*.5f))){placed=true;break;}
   }
+  if(!placed)return;
  }
+ // Keep the previous layout unless every shore has a free plot.
+ scenery.erase(std::remove_if(scenery.begin(),scenery.end(),isHut),scenery.end());
+ scenery.insert(scenery.end(),huts.begin(),huts.end());
 }
 void addMarshWorksites(std::vector<Prop>& scenery,const std::vector<Enemy>& residents,V visitor)const{
  static constexpr Prop plots[]={
@@ -71,7 +93,7 @@ void buildMarsh(){
  props.push_back({marsh::Portal,13,1});
  const auto place=[&](V p,int design,float size){
   const float bank=marsh::shore(p);
-  const bool waterside=design==2||design==4||design==6;
+  const bool waterside=design==4||design==6;
   if(bank<(waterside?-3.f:-.55f)||nearTreasure(p,WorldLocation::Swamp)||distance(p,marsh::Arrival)<4||distance(p,marsh::Guardian)<3)return;
   for(const auto& prop:props)if(distance(p,prop.pos)<2.7f)return;
   props.push_back({p,MarshPropStart+design,size});
@@ -84,9 +106,6 @@ void buildMarsh(){
  place(marsh::Peat+V{2,-3},7,.96f);place(marsh::Reedbed+V{3,-3},5,.94f);
  place(marsh::Arrival+V{5,1},7,.85f);
  place(marsh::Arrival+V{1,-5},0,1.28f);place(marsh::Arrival+V{-2,-4},1,1.02f);
- for(V center:{marsh::Village,marsh::Ferry,marsh::Mill}){
-  place(center+V{-3,-2},2,1.16f);place(center+V{4,2},2,.98f);place(center+V{1,-5},2,1.03f);
- }
  for(int y=4;y<MapSize-3;y+=4)for(int x=4;x<MapSize-3;x+=4){
   unsigned seed=hash(x+347,y+491);V p{x+.02f*(seed%139),y+.02f*((seed/139)%137)};
   float bank=marsh::shore(p),road=marsh::road(p);
@@ -94,7 +113,7 @@ void buildMarsh(){
   if(bank<2.5f||seed%7==0)place(p,1,.61f+.07f*(seed%6));
   else if(seed%5==0)place(p,0,1.04f+.08f*(seed%5));
  }
- spaceMarshHuts(props,enemies);
+ refreshMarshHuts(props,enemies,marsh::Arrival);
  for(int y=9;y<MapSize-5;y+=13)for(int x=8;x<MapSize-5;x+=13){
   unsigned seed=hash(x,y+835);V p{x+float(seed%5),y+float((seed/7)%5)};
   if(distance(p,marsh::Arrival)<9||distance(p,marsh::Guardian)<7||marsh::deep(p,1))continue;

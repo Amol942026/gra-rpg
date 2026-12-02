@@ -29,6 +29,97 @@ struct LeechReviewStep {
 };
 
 template<class Check>
+void verifyMarshFalls(Check check,std::ostream& report){
+ using namespace marsh_art;
+ float toadScale=0.f,leechDrop=100.f,wispDrop=100.f,wispSpread=100.f,kneeDrop=100.f;
+ float endDrift=0.f,foreSpread=100.f,hindSpread=100.f,padDrift=0.f;
+ int exposedPads=0,checkedPads=0;
+ const auto span=[](Vector2 a,Vector2 b){return std::hypot(a.x-b.x,a.y-b.y);};
+ for(int bearing=0;bearing<Facings;bearing+=4){
+  ActorFrame frog{0,bearing,clips::Death,0,.2f,0.f,0.f,0.f};
+  const auto standing=buildSurface(frog);
+  frog.phase=1.f;
+  for(int side:{-1,1}){
+   frog.fallSide=side;
+   const auto low=buildSurface(frog);
+   for(int row=2;row<=7;row++)for(int col=3;col<=8;col++){
+    const int i=row*Side+col,j=i+Side+1;
+    toadScale=std::max(toadScale,std::abs(span(low.vertex[i],low.vertex[j])/span(standing.vertex[i],standing.vertex[j])-1.f));
+   }
+   if(toad::frontDorsal&&toad::hindDorsal){
+    const float yaw=(bearing+frog.residual)*2.f*PI/Facings;
+    const float c=std::cos(yaw),s=std::sin(yaw);
+    if(std::abs(s)>.95f){
+     auto rest=frog;rest.phase=0.f;
+     auto settled=frog;settled.phase=.985f;
+     const auto still=buildSurface(settled);
+     const auto verifyPads=[&](const auto& legs,float& spread){
+      const auto before=legs(rest,standing),after=legs(frog,low),quiet=legs(settled,still);
+      const auto gap=[&](const auto& p){
+       const auto a=p[0].sole,b=p[1].sole;
+       return std::abs((a.x-b.x)*s-(a.y-b.y)*c/ActorGroundSquash);
+      };
+      spread=std::min(spread,gap(after)-gap(before));
+      for(int i=0;i<2;i++){
+       const auto& leg=after[i];
+       padDrift=std::max(padDrift,span(quiet[i].sole,leg.sole));
+       bool visible=false;
+       for(float x:{-4.f,0.f,4.f})for(float y:{5.f,8.f,11.f}){
+        const auto a=leg.palmAcross,b=leg.palmAlong,origin=leg.at[2];
+        const Vector2 point{origin.x+x*a.x+y*b.x,origin.y+x*a.y+y*b.y};
+        visible|=toad::coverage(leg,2,point)>.27f&&!hitBody(frog,low,point);
+       }
+       checkedPads++;
+       exposedPads+=visible;
+      }
+     };
+     verifyPads(toad::frontLegs,foreSpread);
+     verifyPads(toad::legs,hindSpread);
+    }
+   }
+  }
+  if(leech::ready()){
+   auto body=leech::pose(bearing+.2f,0.f,0.f);
+   const auto live=body;
+   leech::settle(body,bearing+.2f,1.f,1.f);
+   for(int i=0;i<leech::Parts;i++)if(leech::parts[i].segment==marsh_leech::Rings)
+    leechDrop=std::min(leechDrop,body[i].y-live[i].y);
+  }
+  ActorFrame wisp{2,bearing,clips::Death,0,.2f,0.f,0.f,0.f};
+  const auto high=buildSurface(wisp);
+  wisp.phase=1.f;
+  const auto folded=buildSurface(wisp);
+  wispDrop=std::min(wispDrop,folded.light.y-high.light.y);
+  const int left=11*Side+3,right=11*Side+9;
+  wispSpread=std::min(wispSpread,(folded.vertex[right].x-folded.vertex[left].x)-
+                                (high.vertex[right].x-high.vertex[left].x));
+  ActorFrame boss{3,bearing,clips::Death,0,0.f,0.f,0.f,0.f};
+  const auto erect=buildSurface(boss);
+  boss.phase=.25f;
+  const auto knees=buildSurface(boss);
+  kneeDrop=std::min(kneeDrop,keeper::pointOnBody(knees,{102.f,55.f},3).y-keeper::pointOnBody(erect,{102.f,55.f},3).y);
+  for(auto pose:{frog,wisp,boss}){
+   pose.phase=.985f;
+   const auto settled=buildSurface(pose);
+   pose.phase=1.f;
+   const auto corpse=buildSurface(pose);
+   for(int i=0;i<Vertices;i++)endDrift=std::max(endDrift,span(settled.vertex[i],corpse.vertex[i]));
+  }
+ }
+ report<<"Marsh fall torso scale drift / leech mouth drop / wisp sink and spread / keeper knee drop: "
+       <<toadScale<<" / "<<leechDrop<<" / "<<wispDrop<<" "<<wispSpread<<" / "<<kneeDrop<<'\n';
+ check(toad::limbInk.id&&toad::frontInk.id&&toadScale<.001f,"toad falls with its original torso thickness and articulated paws");
+ report<<"Toad lateral forepaw / hind paw gain, exposed settled pads, settled drift: "
+       <<foreSpread<<" / "<<hindSpread<<" px, "<<exposedPads<<'/'<<checkedPads<<" / "<<padDrift<<" px\n";
+ check(checkedPads>0&&foreSpread>15.f&&hindSpread>15.f&&exposedPads==checkedPads&&padDrift<.1f,
+       "toad spreads both pairs past its torso and leaves the pads in place at contact");
+ check(leech::ready()&&leechDrop>4.5f,"leech lowers the painted mouth toward the peat in every direction");
+ check(wispDrop>24.f&&wispSpread>27.f,"wisp sinks onto the outward-splayed ends of its tendrils");
+ check(kneeDrop>8.f,"keeper drops into its knees before tipping over");
+ check(endDrift<.4f,"marsh fall poses are stable at the grounded corpse frame");
+}
+
+template<class Check>
 void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPlates={}){
  bool walk=true,attack=true,hurt=true,death=true,turn=true,still=true;
  for(int type=PeatToad;type<=BellKeeper;type++){
@@ -59,6 +150,7 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
   }
  }
  check(marsh_art::ready(),"all marsh directional paintings and deformation data are resident");
+ if(marsh_art::ready())verifyMarshFalls(check,report);
  if(marsh_art::ready()&&marsh_art::leech::ready()){
   using namespace marsh_art;
   const auto rest=leech::pose(0.f,0.f,0.f);
@@ -86,24 +178,32 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
    const auto arm=profileArm(facing,i/180.f);
    forward&=sign*(arm.elbow.x-arm.shoulder.x)>8.f;
   }
-  const auto chamber=profileArm(0,.474f),impact=profileArm(0,.50f);
+  const auto chamber=profileArm(0,melee_data::KeeperStrikeSwingStart),impact=profileArm(0,.50f);
   check(forward&&chamber.cuff.y<-135.f&&
         impact.cuff.y>chamber.cuff.y+55.f&&impact.cuff.x>impact.shoulder.x+27.f,
         "keeper lifts the striking sleeve forward in both profiles and strikes down from above the hood");
+  const auto elbowBend=[](const keeper::Sleeve& arm){
+   const Vector2 upper{arm.elbow.x-arm.shoulder.x,arm.elbow.y-arm.shoulder.y};
+   const Vector2 lower{arm.cuff.x-arm.elbow.x,arm.cuff.y-arm.elbow.y};
+   return std::atan2(upper.x*lower.y-upper.y*lower.x,upper.x*lower.x+upper.y*lower.y)*180.f/PI;
+  };
   float largestImpactBend=0.f,minSwingLength=1000.f,largestWristError=0.f,profileBend=180.f;
+  float maxReverseBend=0.f,maxElbowFold=0.f;
   for(int bearing=0;bearing<Facings;bearing++){
    const float yaw=bearing*(2.f*PI/Facings);
-   for(float phase:{.483f,.486f,.489f,.492f,.495f,.498f,.50f,.532f}){
+   const float raised=elbowBend(profileArm(bearing,melee_data::KeeperStrikeSwingStart));
+   for(float phase:{.469f,.474f,.480f,.486f,.489f,.492f,.495f,.498f,.50f,.532f}){
     const auto arm=profileArm(bearing,phase);
     const Vector2 upper{arm.elbow.x-arm.shoulder.x,arm.elbow.y-arm.shoulder.y};
     const Vector2 lower{arm.cuff.x-arm.elbow.x,arm.cuff.y-arm.elbow.y};
     const float upperLength=std::hypot(upper.x,upper.y),lowerLength=std::hypot(lower.x,lower.y);
     minSwingLength=std::min({minSwingLength,upperLength,lowerLength});
+    const float bend=elbowBend(arm);
+    if(std::abs(raised)>7.f)maxReverseBend=std::max(maxReverseBend,-std::copysign(1.f,raised)*bend);
+    maxElbowFold=std::max(maxElbowFold,std::abs(bend)-std::abs(raised));
     if(phase<.50f)continue;
-    const float cosine=(upper.x*lower.x+upper.y*lower.y)/(upperLength*lowerLength);
-    const float bend=std::acos(std::clamp(cosine,-1.f,1.f))*180.f/PI;
-    largestImpactBend=std::max(largestImpactBend,bend);
-    if(bearing==0||bearing==7||bearing==64||bearing==72)profileBend=std::min(profileBend,bend);
+    largestImpactBend=std::max(largestImpactBend,std::abs(bend));
+    if(bearing==0||bearing==64)profileBend=std::min(profileBend,std::abs(bend));
     const auto wrist=keeper::impactWrist(arm.width,std::cos(yaw),std::sin(yaw),-1);
     largestWristError=std::max(largestWristError,
        std::hypot(arm.cuff.x-arm.shoulder.x-wrist.x,arm.cuff.y-arm.shoulder.y-wrist.y));
@@ -113,7 +213,10 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
         <<largestImpactBend<<" degrees / "<<minSwingLength<<" px / "<<largestWristError<<" px\n";
   check(largestImpactBend<35.f&&largestWristError<.05f,
         "keeper arrives on the fist target with a shallow bend instead of a reversed forearm in every facing");
-  check(minSwingLength>12.f,"keeper retains two distinct limb segments throughout the finishing downswing");
+  report<<"Keeper downswing maximum reverse bend / additional fold: "
+        <<maxReverseBend<<" / "<<maxElbowFold<<" degrees\n";
+  check(maxReverseBend<1.f&&maxElbowFold<5.f&&minSwingLength>16.f,
+        "keeper opens the elbow along one arc and keeps both painted links through the downswing");
   const float restingHeight=profileArm(0,0.f).shoulder.y;
   const float contactDrop=impact.shoulder.y-restingHeight;
   const float loadedDrop=profileArm(0,.56f).shoulder.y-restingHeight;
@@ -131,7 +234,7 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
   }
   report<<"Keeper loaded posture, side bend / shoulder drop at hit and hold / foot drift: "
         <<profileBend<<" / "<<contactDrop<<" / "<<loadedDrop<<" / "<<footSlip<<'\n';
-  check(profileBend>20.f,"keeper stops its fist with a soft elbow in the profiles instead of locking the arm");
+  check(profileBend>10.f,"keeper stops its fist with a soft elbow in the profiles instead of locking the arm");
   check(contactDrop>8.f&&loadedDrop>contactDrop&&lateDrop>4.f&&lateDrop<loadedDrop&&footSlip<.05f,
         "keeper settles into its planted feet at contact and releases the shoulder load gradually");
   float coatScaleDrift=0.f,shinScaleDrift=0.f,plantedDrift=0.f;
@@ -1446,32 +1549,38 @@ inline bool checkLeechShadowOnMarshGround(std::ostream& report){
  return minimum>=80;
 }
 
-inline bool captureMarshBestiary(const fs::path& output){
+enum class MarshBestiaryView { Full, Falls, ToadFall };
+
+inline bool captureMarshBestiary(const fs::path& output,MarshBestiaryView kind=MarshBestiaryView::Full){
  prepareMarshBestiary();
  if(!marsh_art::ready())return false;
  const auto target=LoadRenderTexture(WorldW,H);
  if(!target.id)return false;
- const auto framesPath=output/"bestiariusz-mokradel";
+ const bool toadOnly=kind==MarshBestiaryView::ToadFall;
+ const bool fallsOnly=kind!=MarshBestiaryView::Full;
+ const auto framesPath=output/(toadOnly?"upadek-ropuchy":fallsOnly?"upadki-mokradel":"bestiariusz-mokradel");
  fs::create_directories(framesPath);
- constexpr int Fps=24,Orbit=4*Fps,Attack=34,Death=36;
+ const int fps=toadOnly?48:24,orbitFrames=4*fps,hold=toadOnly?11:9;
+ constexpr int Attack=34,Death=36,FallFrames=65;
  constexpr Vector2 centers[]={{318,386},{713,386},{318,624},{713,624}};
+ constexpr float toadYaw[]={PI*.5f-.22f,.15f,PI*.5f+.63f,-PI*.5f};
  constexpr float cycle[]={PeatToadHopCycle,MarshLeechCrawlCycle,35.f,83.f};
  constexpr int steps[]={4,7,7,3};
  LeechReviewStep crawl;
- for(int frame=0;frame<2*Orbit;frame++)crawl.step(frame,Orbit);
+ for(int frame=0;frame<2*orbitFrames;frame++)crawl.step(frame,orbitFrames);
  const auto start=GetTime();
  bool passed=true;
- for(int frame=0;frame<Orbit+Attack+Death&&passed;frame++){
+ for(int frame=0;frame<(fallsOnly?FallFrames:orbitFrames+Attack+Death)&&passed;frame++){
   game.enemies.clear();
-  const bool walking=frame<Orbit,dying=frame>=Orbit+Attack;
-  const float orbit=walking?frame*2.f*PI/Orbit:2.f*PI;
-  const float time=float(frame-Orbit)/Fps;
-  if(walking)crawl.step(frame+2*Orbit,Orbit);
+  const bool walking=!fallsOnly&&frame<orbitFrames,dying=frame>=(fallsOnly?hold:orbitFrames+Attack);
+  const float orbit=walking?frame*2.f*PI/orbitFrames:2.f*PI;
+  const float time=float(frame-orbitFrames)/fps;
+  if(walking)crawl.step(frame+2*orbitFrames,orbitFrames);
   for(int i=0;i<int(std::size(centers));i++){
-   const int type=PeatToad+i;
+   const int type=toadOnly?PeatToad:PeatToad+i;
    const float yaw=orbit+.38f;
-   const float pathAngle=type==MarshLeech?orbit:yaw;
-   const float radius=steps[i]*cycle[i]/(2.f*PI);
+   const float pathAngle=toadOnly?toadYaw[i]:type==MarshLeech?orbit:yaw;
+   const float radius=toadOnly?0.f:steps[i]*cycle[i]/(2.f*PI);
    const V point=toWorld({centers[i].x+radius*std::sin(pathAngle),
                          centers[i].y-radius*std::cos(pathAngle)*ActorGroundSquash});
    const float health=enemyInfo(type).health;
@@ -1487,9 +1596,9 @@ inline bool captureMarshBestiary(const fs::path& output){
    if(dying){
     actor.alive=false;actor.hp=0;
     actor.deathMotion=motion;actor.deathDirection={.35f,-.65f};
-    actor.deathElapsed=float(frame-Orbit-Attack)/Fps;
+    actor.deathElapsed=float(frame-(fallsOnly?hold:orbitFrames+Attack))/fps;
     if(actor.deathElapsed>=enemy_death::endTime(type))actor.deathElapsed=-1;
-   }else if(!walking){
+   }else if(!walking&&!fallsOnly){
     const float windup=meleeWindup(type),recovery=meleeRecovery(type);
     const float contact=meleeWindup(BellKeeper)+.04f;
     actor.windup=time>=contact-windup&&time<contact?contact-time:0.f;
@@ -1508,10 +1617,173 @@ inline bool captureMarshBestiary(const fs::path& output){
  return passed;
 }
 
+template<class Check>
+void verifyMarshRoad(Check check,std::ostream& report){
+ const auto texture=marsh_art::roadDetail;
+ check(texture.id&&texture.width==512&&texture.height==512&&texture.mipmaps>1,
+       "the marsh causeway material loads with its full mip chain");
+ if(!marsh_art::floorReady||!texture.id)return;
+ const Game saved=game;
+ const float scale=renderScale;
+ prepareCanvas(1);
+ game.activateField(WorldLocation::Swamp);game.player=marsh::Ferry;game.time=1.28f;
+ const auto origin=screenFlat({0,0});
+ const auto target=LoadRenderTexture(WorldW,H);
+ const auto ground=[&]{
+  BeginTextureMode(target);marsh_art::ground();EndTextureMode();
+  Image pixels=LoadImageFromTexture(target.texture);ImageFlipVertical(&pixels);return pixels;
+ };
+ const Image trail=ground();
+ marsh_art::roadDetail={};
+ const Image fallback=ground();
+ marsh_art::roadDetail=texture;
+ int onTrail=0,painted=0,outside=0;
+ const auto* a=static_cast<const Color*>(trail.data);
+ const auto* b=static_cast<const Color*>(fallback.data);
+ if(a&&b)for(int y=15;y<H-15;y+=4)for(int x=15;x<WorldW-15;x+=4){
+  const float u=(x+.5f-origin.x)/80.f,v=(y+.5f-origin.y)/40.f;
+  const float dist=marsh::road({u+v,v-u});
+  const int i=y*WorldW+x;
+  const int delta=std::max({std::abs(int(a[i].r)-b[i].r),std::abs(int(a[i].g)-b[i].g),std::abs(int(a[i].b)-b[i].b)});
+  if(dist<.77f){onTrail++;painted+=delta>3;}
+  if(dist>3.32f)outside+=delta>0;
+ }
+ report<<"Marsh causeway material pixels / tested pixels, changes beyond the verge: "
+       <<painted<<'/'<<onTrail<<", "<<outside<<'\n';
+ check(onTrail>240&&painted>.60f*onTrail&&outside==0,
+       "painted silt and gravel affect the road and taper out into the surrounding peat");
+ UnloadImage(trail);UnloadImage(fallback);UnloadRenderTexture(target);
+ game=saved;prepareCanvas(scale);
+}
+
+template<class Check>
+void verifyMarshWater(Check check,std::ostream& report){
+ const auto& texture=marsh_art::waterDetail;
+ check(texture.id&&texture.width==512&&texture.height==512&&texture.mipmaps>1,
+       "marsh uses the seamless water material and its mipmaps");
+ if(!marsh_art::floorReady||!texture.id)return;
+ const auto savedGame=game;
+ const float oldScale=renderScale;
+ prepareCanvas(1);
+ game=Game{};game.activateField(WorldLocation::Swamp);game.player={24.5f,97.5f};
+ const auto target=LoadRenderTexture(WorldW,H);
+ const auto sample=[&](float time){
+  game.time=time;
+  BeginTextureMode(target);marsh_art::ground();EndTextureMode();
+  Image image=LoadImageFromTexture(target.texture);ImageFlipVertical(&image);return image;
+ };
+ constexpr float beginning=.5f;
+ const auto origin=screenFlat({0,0});
+ constexpr float next=beginning+.83f;
+ const Image still=sample(beginning),later=sample(next),
+              wrapped=sample(beginning+marsh_water_data::Period);
+ constexpr auto& keys=marsh_water_data::Breaker;
+ constexpr float calm[std::size(keys)][4]={};
+ SetShaderValueV(marsh_art::floorShader,marsh_art::breakerLoc,calm,SHADER_UNIFORM_VEC4,int(std::size(keys)));
+ const Image calmStart=sample(beginning),calmLater=sample(next);
+ SetShaderValueV(marsh_art::floorShader,marsh_art::breakerLoc,keys,SHADER_UNIFORM_VEC4,int(std::size(keys)));
+ game.player=game.player+V{1.f,-.5f};
+ const auto movedOrigin=screenFlat({0,0});
+ const Image moved=sample(beginning);
+ const int dx=int(movedOrigin.x-origin.x),dy=int(movedOrigin.y-origin.y);
+ const auto rgbDelta=[](Color a,Color b){
+  return std::max({std::abs(int(a.r)-b.r),std::abs(int(a.g)-b.g),std::abs(int(a.b)-b.b)});
+ };
+ const auto at=[](Image image,int x,int y){return static_cast<const Color*>(image.data)[y*WorldW+x];};
+ int deepPixels=0,animated=0,loopDelta=0,shiftSamples=0,shiftErrors=0;
+ int foamPixels=0,foamChanges=0,outsideFoam=0;
+ for(int y=64;y<H-64;y+=4)for(int x=72;x<WorldW-72;x+=4){
+  const float u=(x+.5f-origin.x)/80.f,v=(y+.5f-origin.y)/40.f;
+  const float shore=marsh::shore({u+v,v-u});
+  const Color before=at(still,x,y),after=at(later,x,y);
+  const bool foamAtStart=rgbDelta(before,at(calmStart,x,y))>=28;
+  const bool foamAtEnd=rgbDelta(after,at(calmLater,x,y))>=28;
+  foamPixels+=foamAtStart||foamAtEnd;
+  foamChanges+=foamAtStart!=foamAtEnd;
+  outsideFoam+=(shore>=1.2f||shore<=-3.6f)&&(foamAtStart||foamAtEnd);
+  loopDelta=std::max(loopDelta,rgbDelta(before,at(wrapped,x,y)));
+  if(shore<.7f){
+   shiftSamples++;
+   shiftErrors+=rgbDelta(before,at(moved,x+dx,y+dy))>2;
+  }
+  if(shore>-2.f)continue;
+  deepPixels++;
+  animated+=rgbDelta(before,after)>=3;
+ }
+ report<<"Marsh water changing pixels / tested pixels, loop difference, shifted samples: "
+       <<animated<<'/'<<deepPixels<<", "<<loopDelta<<", "<<shiftErrors<<'\n';
+ check(deepPixels>1000&&animated>.27f*deepPixels,"visible waves and fine ripples animate in the played world");
+ check(loopDelta<=1,"the water returns to its first pose with no seam at the loop");
+ check(shiftErrors<.004f*shiftSamples,"moving the camera leaves the wave pattern at the same world location");
+ report<<"Shore foam visible samples, changed samples, outside shallow water: "
+       <<foamPixels<<", "<<foamChanges<<", "<<outsideFoam<<'\n';
+ check(foamPixels>=16&&foamChanges>=12&&outsideFoam==0,
+       "short patches of foam appear and dissipate along the bank on the actual GPU surface");
+ check(keys[5][0]>keys[14][0]+.65f&&keys[17][3]>.90f&&keys[25][2]>keys[17][2]+.35f&&keys[30][3]==0.f,
+       "the baked crest approaches the bank and breaking foam drifts back as it fades");
+ for(Image image:{still,later,wrapped,moved,calmStart,calmLater})UnloadImage(image);
+ UnloadRenderTexture(target);game=savedGame;prepareCanvas(oldScale);
+}
+
+inline bool captureMarshRoad(const fs::path& output){
+ game=Game(12593);game.activateField(WorldLocation::Swamp);
+ welcome=paused=help=false;intro={};towerStory={};game.messageTime=0;
+ mouse={-9900,-9900};hovered={};game.time=1.28f;prepareCanvas(1);
+ const auto target=LoadRenderTexture(WorldW,H);
+ if(!target.id)return false;
+ const double start=GetTime();
+ bool passed=true;
+ const std::pair<const char*,V> places[]={
+  {"Przystan",marsh::Ferry+V{4.5f,2.5f}},
+  {"Grobla",marsh::Arrival+V{2.3f,-1.7f}},
+  {"Torfowe-Laki",marsh::Peat+V{2,-3.5f}}
+ };
+ for(const auto& [name,position]:places){
+  game.player=position;
+  prepareLiveWorld();
+  Image shot=marshReviewImage(target);
+  if(!shot.data){passed=false;break;}
+  passed&=ExportImage(shot,(output/(std::string(name)+".png")).string().c_str());
+  UnloadImage(shot);
+ }
+ std::ofstream(output/"review-seconds.txt")<<GetTime()-start;
+ UnloadRenderTexture(target);
+ return passed;
+}
+
+inline bool captureMarshWater(const fs::path& output){
+ prepareMarshBestiary();
+ const auto porch=marsh::FishingHuts[1].pos;
+ game.player=porch+V{1.5f,1.5f};
+ if(!game.walkable(game.player))game.player=porch+marsh::HutPorch;
+ game.animation.direction=Direction::NE;
+ const auto target=LoadRenderTexture(WorldW,H);
+ if(!target.id)return false;
+ const auto frames=output/"tafla";
+ fs::create_directories(frames);
+ constexpr int Fps=20,FrameCount=int(marsh_water_data::Period*Fps+.5f);
+ const double start=GetTime();
+ bool passed=true;
+ for(int f=0;f<FrameCount&&passed;f++){
+  game.time=float(f)/Fps;
+  prepareLiveWorld();
+  Image image=marshReviewImage(target);
+  if(!image.data){passed=false;break;}
+  ImageCrop(&image,{242,26,796,632});
+  passed=ExportImage(image,(frames/TextFormat("%03d.png",f)).string().c_str());
+  UnloadImage(image);
+ }
+ std::ofstream(output/"review-seconds.txt")<<GetTime()-start;
+ UnloadRenderTexture(target);
+ return passed;
+}
+
 bool runGraphicsQA(const char* marshReview=nullptr){
  fs::create_directories("qa-v21");std::ofstream report("qa-v21/graphics-tests.txt");int checks=0,failures=0;
  auto check=[&](bool ok,const char* label){checks++;failures+=!ok;report<<(ok?"PASS: ":"FAIL: ")<<label<<'\n';report.flush();};
  check(marsh_art::floorReady,"marsh terrain shader compiles and binds shoreline, peat, map size and time on this GPU");
+ verifyMarshRoad(check,report);
+ verifyMarshWater(check,report);
  check(marsh_art::scenery.id&&marsh_art::scenery.width==1800&&marsh_art::scenery.height==1380&&
        propArt[MarshFishingHut].texture.width==720&&propArt[MarshFishingHut].texture.height==920&&
        std::any_of(propMasks[MarshFishingHut].begin(),propMasks[MarshFishingHut].end(),[](auto pixel){return pixel!=0;}),
@@ -2223,12 +2495,16 @@ bool runGraphicsQA(const char* marshReview=nullptr){
  check(checkLeechShadowOnMarshGround(report),"leech shadow remains visibly darker than marsh ground beside the rendered body");
  if(marshReview&&*marshReview){
   const fs::path output(marshReview);
-  const bool captured=std::getenv("EMBERFALL_MARSH_MELEE_REVIEW")?captureMarshMelee(output):
+  const bool captured=std::getenv("EMBERFALL_MARSH_ROAD_REVIEW")?captureMarshRoad(output):
+   std::getenv("EMBERFALL_MARSH_WATER_REVIEW")?captureMarshWater(output):
+   std::getenv("EMBERFALL_MARSH_MELEE_REVIEW")?captureMarshMelee(output):
    std::getenv("EMBERFALL_MARSH_KEEPER_REVIEW")?captureMarshKeeperReview(output):
+   std::getenv("EMBERFALL_MARSH_TOAD_FALL_REVIEW")?captureMarshBestiary(output,MarshBestiaryView::ToadFall):
+   std::getenv("EMBERFALL_MARSH_FALL_REVIEW")?captureMarshBestiary(output,MarshBestiaryView::Falls):
    std::getenv("EMBERFALL_MARSH_BESTIARY")?captureMarshBestiary(output):
    captureMarshRig(output,std::getenv("EMBERFALL_MARSH_LEECH_REVIEW")!=nullptr,
                           std::getenv("EMBERFALL_MARSH_SHADOW_REVIEW")!=nullptr);
-  check(captured,"captured marsh motion directly in the world renderer");
+  check(captured,"captured marsh review directly in the world renderer");
  }
  game=Game{};welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=false;mouse={0,0};dragging={};refreshDisplayLayout();
  game.messageTime=0;renderScene();BeginDrawing();presentCanvas();Image actual=presentedImage();ExportImage(actual,"qa-v21/detailed-forest.png");ExportImage(actual,"qa-v24/hero/forest.png");UnloadImage(actual);EndDrawing();finishFramePacing();

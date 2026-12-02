@@ -222,6 +222,15 @@ inline void leechGroundShadow(const Enemy& enemy,const marsh_art::ActorFrame& po
  base={base.x+offset.x,base.y+offset.y};
  const float yaw=(pose.bearing+pose.residual)*2.f*PI/marsh_art::Facings;
  const auto spine=marsh_leech::follow(enemy.crawlGrip,pose.gaitPhase,yaw,pose.gaitWeight);
+ const auto fall=pose.clip==marsh_art::clips::Death?
+                  marsh_art::fall::sample(marsh_art::fall::Leech,pose.phase):std::array<float,3>{};
+ const auto axis=marsh_leech::axis(yaw);
+ const float scale=marsh_art::actorScale(pose.species),side=float(enemy.deathSide());
+ const auto contact=[&](ActorFacing point,float station){
+  if(fall[2]==0.f)return point;
+  const auto move=marsh_art::leech::fallOffset(station,axis,side,fall[2]);
+  return ActorFacing{point.x+scale*move.x,point.y+scale*move.y};
+ };
  const auto knot=[](ActorFacing p,float radius,float opacity,float relief){
   return Vector4{p.x+shadow_math::LightX*relief,(p.y+shadow_math::LightY*relief)/ActorGroundSquash,radius,opacity};
  };
@@ -229,13 +238,14 @@ inline void leechGroundShadow(const Enemy& enemy,const marsh_art::ActorFrame& po
  std::array<Vector4,Samples+1> knots{};
  const float front=std::sin(PI*marsh_leech::reach(pose.gaitPhase));
  const float rear=std::sin(PI*marsh_leech::pull(pose.gaitPhase));
- knots[0]=knot(spine.mouth,13.4f,.86f-.12f*front*front*pose.gaitWeight,6.f);
+ knots[0]=knot(contact(spine.mouth,0.f),13.4f,.86f-.12f*front*front*pose.gaitWeight,6.f-.54f*fall[0]);
  for(int i=0;i<Samples;i++){
   const float t=float(i)/(Samples-1),end=t*t*t*t;
   const float width=1.f-.47f*t*t+.09f*std::sin(PI*t);
   // Leave a soft cast beyond the visible belly while the mask still meets the suckers.
-  const float relief=7.f+12.f*std::sin(PI*t);
-  knots[i+1]=knot(spine.rings[i*2].point,19.5f*width,.92f-.12f*end*rear*rear*pose.gaitWeight,relief);
+  const float relief=(7.f+12.f*std::sin(PI*t))*(1.f-.15f*fall[1]);
+  knots[i+1]=knot(contact(spine.rings[i*2].point,t),19.5f*width,
+                  .92f-.12f*end*rear*rear*pose.gaitWeight,relief);
  }
  softFootprint(base,knots);
 }
@@ -279,7 +289,7 @@ inline float keeperShadowGround(float x,const std::array<marsh_art::clips::Foot,
 inline void marshActorShadow(const Enemy& enemy,Vector2 base){
  const auto pose=marsh_art::actorFrame(enemy,marsh_art::fallPhase(enemy));
  if(marsh_art::rigs[pose.species].marks.empty())return;
- if(enemy.alive&&enemy.type==MarshLeech&&marsh_art::leech::ready()&&footprintReady()){
+ if(enemy.type==MarshLeech&&marsh_art::leech::ready()&&footprintReady()){
   leechGroundShadow(enemy,pose,marshFractionalBase(enemy.pos,base));
   return;
  }
@@ -293,18 +303,30 @@ inline void marshActorShadow(const Enemy& enemy,Vector2 base){
  const float leftY=feet[0].rx>0?feet[0].y:feet[1].y,rightY=feet[1].rx>0?feet[1].y:feet[0].y;
  constexpr float standingRelief[]={.65f,.17f,.69f,.82f};
  const float fall=pose.clip==marsh_actor_frames::Death?pose.phase:0.f;
- const float relief=standingRelief[pose.species]*(1-.54f*fall);
+ const float bellyContact=mesh.toadPlanted;
+ const float relief=standingRelief[pose.species]*(1-.54f*fall)*(1-.72f*bellyContact);
  const bool keeper=enemy.type==BellKeeper&&enemy.alive;
  // Project the very same articulated outline used for drawing and picking. The
  // near/far feet sit at different depths even when one leg crosses the other.
  marsh_art::drawLayers(pose,mesh,WHITE,2,[&](Vector2 v){
   const float t=std::clamp((v.x-feet[0].x)/std::max(1.f,feet[1].x-feet[0].x),0.f,1.f);
-  const float ground=keeper?keeperShadowGround(v.x,feet):marsh_art::interpolate(leftY,rightY,t);
+  const float height=keeper?keeperShadowGround(v.x,feet):marsh_art::interpolate(leftY,rightY,t);
+  const float ground=marsh_art::interpolate(height,mesh.toadBelly.y,bellyContact);
   const float elevation=std::max(0.f,ground-v.y);
   return Vector2{base.x+scale*(v.x+shadow_math::LightX*elevation*relief),
                  base.y+scale*(v.y+elevation*(1+shadow_math::LightY*relief))};
  });
  BeginShaderMode(maskShader);
+ if(bellyContact>0.f){
+  const float x=mesh.toadBelly.x*scale,y=mesh.toadBelly.y*scale;
+  if(footprintReady()){
+   const float depth=(y+1.5f)/ActorGroundSquash;
+   softFootprint(base,std::array<Vector4,3>{{
+    {x-13.f*scale,depth,11.f*scale,.78f*bellyContact},
+    {x,depth,12.f*scale,.96f*bellyContact},
+    {x+13.f*scale,depth,11.f*scale,.78f*bellyContact}}});
+  }else contactShadow(base,{x-24.f*scale,y-4.f*scale,48.f*scale,10.f*scale},.88f*bellyContact);
+ }
  for(const auto& foot:feet){
   if(foot.rx<=0)continue;
   // The lantern often rests on a single filament. Keep its contact visible after the
@@ -312,12 +334,14 @@ inline void marshActorShadow(const Enemy& enemy,Vector2 base){
   const bool filament=enemy.type==MarshLight;
   const float rx=std::max(filament?3.6f:1.7f,foot.rx*scale*1.25f);
   const float ry=std::max(filament?2.65f:1.35f,rx*.40f);
-  contactShadow(base,{foot.x*scale-rx,foot.y*scale-ry,2*rx,2*ry},.86f);
+  contactShadow(base,{foot.x*scale-rx,foot.y*scale-ry,2*rx,2*ry},.86f*(1.f-bellyContact));
  }
  if(marsh_art::toad::articulated(pose)){
   const auto contact=[&](const auto& legs){
+   const float rx=3.4f+1.6f*bellyContact,ry=1.5f+1.f*bellyContact;
    for(const auto& leg:legs)
-    contactShadow(base,{leg.sole.x*scale-3.4f,leg.sole.y*scale-1.5f,6.8f,3.f},.60f*leg.support*leg.support);
+    contactShadow(base,{leg.sole.x*scale-rx,leg.sole.y*scale-ry,2*rx,2*ry},
+                  (.60f+.23f*bellyContact)*leg.support*leg.support);
   };
   if(marsh_art::toad::hindDorsal)contact(marsh_art::toad::legs(pose,mesh));
   if(marsh_art::toad::frontInk.id)contact(marsh_art::toad::frontLegs(pose,mesh));

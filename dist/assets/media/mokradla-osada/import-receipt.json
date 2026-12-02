@@ -1,12 +1,12 @@
 {
   "status": "PASS",
-  "source_manifest": "C:\\AI2D\\pipeline\\runs\\mokradla-chata-20261125-231225\\manifest.json",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\mokradla-paleta-20261202-002405\\asset-manifest.json",
   "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-osada",
   "files": [
     {
       "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-osada\\osada.png",
-      "sha256": "4551925e7ab3da11f75b10e8f37ac529e24006d92bbde9f5a00b0adc089f1d99",
-      "bytes": 1802146,
+      "sha256": "1d675874bac280a5dce40970d7dc58b323b3af0e313647c3e552dfe551ce9c97",
+      "bytes": 1683173,
       "role": "scenery-and-chest-states"
     }
   ],
@@ -15,7 +15,17 @@
     "authoring": "GPT Image (Sunburst), ComfyUI ColorTransfer i Krita",
     "master": "C:/AI2D/sprites/mokradla-chata-20261125-231225/Osada.kra",
     "workflow": "C:/AI2D/pipeline/runs/mokradla-chata-20261125-231225/kolor.py",
-    "prompt": "C:/AI2D/pipeline/runs/mokradla-chata-20261125-231225/prompt.txt"
+    "prompt": "C:/AI2D/pipeline/runs/mokradla-chata-20261125-231225/prompt.txt",
+    "palette_revision": {
+      "previous_manifest": "C:\\AI2D\\pipeline\\runs\\mokradla-chata-20261125-231225\\manifest.json",
+      "previous_sha256": "4551925e7ab3da11f75b10e8f37ac529e24006d92bbde9f5a00b0adc089f1d99",
+      "editor": "Krita",
+      "grade_master": "C:\\AI2D\\sprites\\mokradla-paleta-20261202-002405\\Mokradla-paleta.kra",
+      "tint": "#8caa93",
+      "opacity": 0.27,
+      "blend": "multiply",
+      "alpha_coverage": "identical"
+    }
   },
   "game_rebuilt": false,
   "runtime_audio_bindings_changed": false

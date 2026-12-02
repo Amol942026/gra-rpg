@@ -1,5 +1,65 @@
 # Raport konfiguracji — 19.10.2026
 
+**02.12.2026 — nawierzchnia grobli na Mokradłach**
+
+Wbudowany GPT Image przygotował fakturę torfu z żwirem i suchymi źdźbłami. Lokalny RealESRGAN w ComfyUI wyostrzył drobne detale, a w Kricie dopasowano ich kontrast. Tekstura 512 × 512 ma zgodne próbki na przeciwległych krawędziach. Renderer miesza nawierzchnię z gruntem na nieregularnych poboczach, z plamami wilgoci i mchu. [Projekt Krity](C:/AI2D/sprites/mokradla-groble-20261202-004717/Groble-Mokradel.kra) · [Manifest i prompt](C:/AI2D/pipeline/runs/mokradla-groble-20261202-004717/asset-manifest.json)
+
+W teście GPU materiał zmieniał 3386 z 5192 próbek na grobli. Poza poboczem żadna próbka nie zmieniła koloru. Zaliczono 1729 kontroli grafiki i 1007 kontroli cieni. Render i zapis trzech ujęć z silnika trwały 0,59 s. [Kadr z gry](C:/AI2D/pipeline/runs/mokradla-groble-20261202-004717/Nowe-groble-Mokradel.jpg) · [Raport testu](C:/AI2D/pipeline/runs/mokradla-groble-20261202-004717/report.json)
+
+**02.12.2026 — paleta obiektów na Mokradłach**
+
+Korekta w Kricie przyciemniła drewno, roślinność, ruiny, sprzęt i skrzynie o około 10% oraz przesunęła ich barwy w stronę oliwkowego podłoża. Eksport obu atlasów zachował dokładne wymiary i wartości alfy. [Projekt Krity](C:/AI2D/sprites/mokradla-paleta-20261202-002405/Mokradla-paleta.kra) · [Manifest zasobów](C:/AI2D/pipeline/runs/mokradla-paleta-20261202-002405/asset-manifest.json)
+
+Sprawdzono drewno chaty, wierzbę, kamienną dzwonnicę i wózek w renderze gry. Zaliczono 1727 kontroli grafiki, 1007 kontroli cieni i 489 kontroli trybu deweloperskiego. Przechwycenie ujęcia znad jeziora trwało 10,88 s. [Kadr z gry](C:/AI2D/pipeline/runs/mokradla-paleta-20261202-002405/Mokradla-paleta.jpg)
+
+**02.12.2026 — łagodniejsze brzegi Mokradeł**
+
+Faktura torfu przechodzi z wilgotnej ziemi w dno płycizny. Odbicia i zmarszczki nabierają kontrastu wraz z głębokością. Szerokość przejścia różni się zależnie od faktury gruntu, a piana rozbija się nad płycizną.
+
+Porównano odpowiadające sobie ujęcia znad jeziora. W próbce przy domku gradient barwy w poprzek brzegu spadł z 0,991 do 0,393 jednostki na piksel. Zaliczono 1727 kontroli grafiki i 1007 kontroli cieni. Przechwycenie ujęcia trwało 10,75 s. [Kadr z gry](C:/AI2D/pipeline/runs/mokradla-miekkie-brzegi-20261202-000302/Lagodny-brzeg-Mokradel.jpg)
+
+**01.12.2026 — fale i piana przy brzegach Mokradeł**
+
+W Blenderze zapisano napływ grzbietu fali, wzrost piany i jej cofanie w cyklu 2,4 s. Silnik prowadzi grzbiet wzdłuż kolejnych warstwic płycizny. Poszczególne odcinki brzegu mają przesuniętą fazę, a jasne pasma rozpadają się na wąskie nitki i pojedyncze pęcherzyki. Eksport krzywych trwał 0,035 s. [Projekt Blendera](C:/AI2D/animations/Mokradla-fale-brzeg-20261201-233258.blend)
+
+Próba GPU wykazała pojawianie się i zanikanie piany w przybrzeżnym pasie oraz zgodność obrazu po zawinięciu czasu i przesunięciu kamery. Zaliczono 1727 kontroli grafiki i 1007 kontroli cieni. Przechwycenie ujęcia z gry trwało 10,69 s. [Ujęcie znad jeziora](C:/AI2D/pipeline/runs/mokradla-fale-brzeg-20261201-233258/Fale-przy-brzegu.webp)
+
+**01.12.2026 — animowana woda Mokradeł**
+
+Wbudowany GPT Image przygotował malowany materiał tafli. Lokalny RealESRGAN x2 w ComfyUI wyostrzył grzbiety fal. W Kricie dopasowano intensywność refleksów na osobnej warstwie. Tekstura 512 × 512 zawiera szczegóły tafli, smugi odbić i zmiany tonów. Próbki przeciwległych krawędzi są identyczne. [Źródło Krity](C:/AI2D/sprites/Mokradla-woda-20261201-230028/Mokradla-woda.kra) · [Manifest i prompt](C:/AI2D/pipeline/runs/mokradla-woda-20261201-230028/asset-manifest.json)
+
+Krzywe wyeksportowane z Blendera prowadzą większe fale, zmarszczki i ruch przy brzegu w cyklu 4,8 s. W silniku wzór jest przypisany do świata. Test GPU potwierdził ruch w 7089 z 9224 próbek głębokiej wody, zgodność klatek zamykających pętlę i zachowanie położenia fal po przesunięciu kamery. Zaliczono 1725 kontroli grafiki i 1007 kontroli cieni. Eksport krzywych trwał 0,040 s, a przechwycenie ujęcia z gry 10,87 s. [Projekt Blendera](C:/AI2D/animations/Mokradla-woda-20261201-230028.blend) · [Ujęcie znad jeziora](C:/AI2D/pipeline/runs/mokradla-woda-20261201-230028/Woda-na-Mokradlach.webp)
+
+**01.12.2026 — osiadanie ropuchy na podłożu**
+
+Nowa krzywa z Blendera prowadzi brzuch do podłoża, a tułów zachowuje objętość w trakcie upadku. Rzut cienia skraca się przy lądowaniu. Cień kontaktowy przylega do brzucha i poduszek rozłożonych łap. Eksport krzywych trwał 0,039 s. [Projekt Blendera](C:/AI2D/animations/Ropucha-na-ziemi-20261201-223122.blend)
+
+Obejrzano cztery widoki upadku z renderera gry. Sprawdzono kontakt cienia w 16 kierunkach przy upadku na obie strony. Zaliczono 1721 kontroli grafiki i 1007 kontroli cieni. Przechwycenie podglądu z gry trwało 4,65 s. [Podgląd z gry](C:/AI2D/pipeline/runs/ropucha-na-ziemi-20261201-223122/Ropucha-na-ziemi.webp)
+
+**01.12.2026 — rozłożenie łap ropuchy przy upadku**
+
+Nowa krzywa w Blenderze otwiera łapy podczas opadania tułowia. Przednie i tylne łapy poruszają się do osobnych punktów na podłożu i obracają palce na zewnątrz. Stawy zachowują długości odcinków. Eksport Blendera trwał 0,039 s. [Projekt Blendera](C:/AI2D/animations/ropucha-rozlozone-lapy-20261201-221203/Ropucha-rozlozone-lapy.blend)
+
+W ujęciach bliskich osi ciała sprawdzono 48 łap. Wszystkie były widoczne poza tułowiem i zachowały pozycję po lądowaniu. Obejrzano cztery widoki upadku w grze. Zaliczono 1721 kontroli grafiki i 1006 kontroli cieni. Przechwycenie ujęć trwało 4,64 s. [Podgląd z gry](C:/AI2D/pipeline/runs/ropucha-rozlozone-lapy-20261201-221203/Ropucha-rozlozone-lapy.webp)
+
+**01.12.2026 — szybsze upadki przeciwników z mokradeł**
+
+Czas od śmiertelnego trafienia do kontaktu z podłożem wynosi teraz 0,38 s dla ropuchy, 0,37 s dla pijawki, 0,44 s dla Błędnika i 0,62 s dla Dzwonnika. Kontakt jest zapisany w klatkach Blendera i odczytywany przez silnik jako moment zatrzymania ciała i odtworzenia odgłosu upadku. Eksport Blendera trwał 0,041 s. [Projekt Blendera](C:/AI2D/animations/mokradla-szybsze-upadki-20261201-220114/Mokradla-szybsze-upadki.blend)
+
+Porównano momenty lądowania w przechwyconych ujęciach. Końcowe pozy ciał zgadzają się piksel w piksel z poprzednią wersją. Zaliczono 1720 kontroli grafiki i 1006 kontroli cieni. Przechwycenie z gry trwało 4,63 s. [Podgląd z gry](C:/AI2D/pipeline/runs/mokradla-szybsze-upadki-20261201-220114/Szybsze-upadki-mokradel.webp)
+
+**01.12.2026 — upadki i ciała przeciwników z mokradeł**
+
+Ropucha przechyla tułów w całości i układa osobno przednie i tylne łapy. Pijawka opuszcza przyssawkę i zwija ogon w płaszczyźnie podłoża, korzystając z tych samych segmentów co przy pełzaniu. Błędnik osiada pionowo i rozkłada wici na boki. Dzwonnik najpierw osiada na kolanach, po czym przewraca się z opóźnionym ruchem rękawów i dzwonu. Eksport czterech krzywych Blendera trwał 0,038 s. [Projekt Blendera](C:/AI2D/animations/mokradla-upadki-20261201-213914/Mokradla-upadki.blend)
+
+Sprawdzono grubość tułowia ropuchy, opadanie przyssawki, rozłożenie wici i ugięcie kolan Dzwonnika w 32 kierunkach. Ciała zachowują końcową pozę po kontakcie z podłożem. Zaliczono 1720 kontroli grafiki i 1006 kontroli cieni. Przechwycenie podglądu z gry trwało 4,61 s. [Podgląd z gry](C:/AI2D/pipeline/runs/mokradla-upadki-20261201-213914/odbior/Upadki-przeciwnikow-mokradel.webp) · [Kontrole grafiki](C:/AI2D/pipeline/runs/mokradla-upadki-20261201-213914/odbior/graphics.txt)
+
+**01.12.2026 — płynne prostowanie ręki Dzwonnika przy ciosie**
+
+Łuk pięści i stopień wyprostu łokcia mają osobne krzywe w Blenderze. Podczas opuszczania pięści oba odcinki ręki podążają za wspólnym łukiem, zaczynając od ustalonej pozy nad barkiem. Przy trafieniu łokieć pozostaje lekko ugięty. Eksport Blendera trwał 0,062 s, a render kontrolny 0,016 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-luk-piesci-20261201-203241/Dzwonnik-luk-piesci.blend)
+
+W 128 kierunkach zmierzono stopniowe zmniejszanie zgięcia w fazie ciosu z zachowaniem strony łokcia. Maksymalne zgięcie przy kontakcie wyniosło 24,9 stopnia. Obejrzano cztery ujęcia ataku w grze. Zaliczono 1716 kontroli grafiki i 1006 kontroli cieni. Przechwycenie ujęć trwało 25,70 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-luk-piesci-20261201-203241/odbior/Dzwonnik-luk-piesci.webp) · [Kontrole grafiki](C:/AI2D/pipeline/runs/dzwonnik-luk-piesci-20261201-203241/odbior/graphics.txt)
+
 **30.11.2026 — stałe proporcje dolnej części płaszcza Dzwonnika**
 
 Cały płaszcz pochyla się jednym obrotem i przesunięciem. Osobne mocowania nóg pozostawiają stopy na podłożu, a podudzia obracają się pod dolną krawędzią płaszcza i zachowują długość. Eksport parametrów Blendera trwał 0,044 s, a render kontrolny 0,006 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-sztywny-plaszcz-20261130-012143/Dzwonnik-ostry-plaszcz.blend)

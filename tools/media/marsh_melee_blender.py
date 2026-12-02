@@ -12,19 +12,19 @@ LEECH = (
      (.69, .12, 1., 0.), (.85, .06, 0., 0.), (1., 0., 0., 0.)),
 )
 KEEPER = (
-    ("weight", "upper", "lower", "lean", "spread", "azimuth", "wrist_azimuth", "side_clearance", "drop", "impact_form", "body_drop"),
+    ("weight", "upper", "lower", "lean", "spread", "azimuth", "wrist_azimuth", "side_clearance", "sweep", "extension", "body_drop"),
     # The elbow and wrist are driven from the right shoulder's fixed paint socket.
     # Fold the forearm earlier than the shoulder to reach an overhead guard.
     ((0., 0., 0., 0., 0., 0., 0., 0., 0.0, 0.0, 0., 0.), (.07, .39, .46, .60, -1., .06, .25, .27, 0.29, 0.0, 0., 0.),
      (.14, .86, 1.12, 1.48, -4., .05, .24, .23, 1.0, 0.0, 0., 0.), (.22, 1., 1.50, 1.89, -7., .04, .23, .20, 1.0, 0.0, 0., 0.),
      (.30, 1., 1.64, 2.17, -8., .04, .21, .17, 1.0, 0.0, 0., 0.), (.38, 1., 1.92, 2.45, -8., .04, .18, .13, 1.0, 0.0, 0., 0.),
-     (.418, 1., 2.08, 2.60, -7., .03, .16, .10, 1.0, 0.0, 0., 0.), (.445, 1., 2.21, 2.76, -4., .03, .15, .09, 1.0, 0.0, 0., .25),
-     (.463, 1., 2.32, 2.84, 3., .03, .13, .07, 1.0, 0.0, 0., 1.1), (.474, 1., 2.42, 2.90, 9., .02, .11, .06, 1.0, 0.0, 0., 2.2),
-     (.482, 1., 2.45, 2.93, 16., .02, .09, .05, 1.0, .12, .12, 3.9), (.488, 1., 2.41, 2.89, 21., .02, .08, .04, 1.0, .26, .36, 5.8),
-     (.492, 1., 2.28, 2.76, 24., .01, .06, .04, 1.0, .43, .63, 7.8), (.496, 1., 1.72, 2.48, 28., .01, .03, .04, 1.0, .72, .90, 9.1),
+     (.418, 1., 2.08, 2.60, -7., .03, .16, .10, 1., 0.0, 0., 0.), (.445, 1., 2.21, 2.76, -4., .03, .15, .09, 1., 0.0, 0., .25),
+     (.463, 1., 2.32, 2.84, 3., .03, .13, .07, 1., 0., 0., 1.1), (.474, 1., 2.42, 2.90, 9., .02, .11, .06, 1., .085, .18, 2.2),
+     (.482, 1., 2.45, 2.93, 16., .02, .09, .05, 1., .27, .36, 3.9), (.488, 1., 2.41, 2.89, 21., .02, .08, .04, 1., .45, .54, 5.8),
+     (.492, 1., 2.28, 2.76, 24., .01, .06, .04, 1., .63, .71, 7.8), (.496, 1., 1.72, 2.48, 28., .01, .03, .04, 1., .85, .87, 9.1),
      (.50, 1., 1.15, 1.27, 29., 0., 0., 0., 1.0, 1.0, 1., 10.5), (.56, 1., 1.21, 1.25, 30., 0., 0., 0., 1.0, 1.0, 1., 12.),
-     (.66, .98, .83, 1.00, 20., .15, .29, .32, .81, 1.0, 1., 6.), (.78, .78, .31, .46, 6., .18, .36, .40, .46, 1.0, 1., .8),
-     (.91, .30, .08, .13, 1., .10, .19, .21, .1, 1.0, 0., 0.), (1., 0., 0., 0., 0., 0., 0., 0., 0.0, 1.0, 0., 0.)),
+     (.66, .98, .83, 1.00, 20., .15, .29, .32, 0., 1.0, 1., 6.), (.78, .78, .31, .46, 6., .18, .36, .40, 0., 1.0, 1., .8),
+     (.91, .30, .08, .13, 1., .10, .19, .21, 0., 1., 1., 0.), (1., 0., 0., 0., 0., 0., 0., 0., 0.0, 1., 1., 0.)),
 )
 KEEPER_TEMPO = (
     ("source_phase",),
@@ -116,10 +116,9 @@ def run(project, header, plates=None):
     leech_scene, leech = bake("Pijawka denna | skurcz i wypad", LEECH, LEECH_SAMPLES)
     keeper_scene, keeper = bake("Dzwonnik Topieli | zamach wzdłuż prawego boku", KEEPER, KEEPER_SAMPLES)
     keeper_scene["Zachowanie uniesienia łokcia"] = .83
-    keeper_scene["Łuk nadgarstka względem łokcia"] = (10., -32., 31., -12.)
+    keeper_scene["Początek opuszczania pięści"] = .463
     keeper_scene["Promienie cienia przy barku"] = (3., 9.5)
-    keeper_scene["Ustawienie łokcia i łuk pięści przy trafieniu"] = (.493, .155, 36.)
-    keeper_scene["Prowadzenie łokcia w bok i nad pięść"] = (.78, .68)
+    keeper_scene["Zgięcie łokcia przy trafieniu"] = (.435, .70)
     keeper_scene["Ramię obrotu płaszcza, głębokość i tłumienie przysiadu"] = (88., .085, .59)
     tempo_scene, tempo = bake("Dzwonnik Topieli | tempo ciosu", KEEPER_TEMPO, KEEPER_SAMPLES)
     return_scene, recovery = bake("Dzwonnik Topieli | powrót ręki po boku", KEEPER_RETURN, KEEPER_SAMPLES)
@@ -127,10 +126,10 @@ def run(project, header, plates=None):
     mantle_scene["Odchylenie mchu na bok i w górę"] = (8., 11.)
     layers, sleeve_in_front = keeper_layers(Path(plates) if plates else None)
     assert leech[22][0] > .47 and leech[30][1] > 12.
-    chamber, impact = keeper[87], keeper[90]
-    assert chamber[1] > 2.4 and chamber[2] > 2.8 and 0. < chamber[5] < .2
+    chamber, impact = keeper[83], keeper[90]
+    assert chamber[1] > 2.3 and chamber[2] > 2.8 and 0. < chamber[5] < .2
     assert 1.10 < impact[1] < 1.20 and impact[5] == impact[6] == 0.
-    assert impact[-2] == 1. and keeper[85][-2] < .01
+    assert impact[-3:-1] == (1., 1.) and chamber[-3:-1] == (0., 0.)
     assert impact[-1] == 10.5 and keeper[100][-1] > impact[-1]
     assert all(a[0] <= b[0] for a, b in zip(tempo, tempo[1:])) and tempo[90] == (.5,)
     assert recovery[90][0] == 0. and recovery[-1] == (1., 0., 0.)
@@ -139,14 +138,13 @@ def run(project, header, plates=None):
     prefix = "#pragma once\n\n// Sampled from the Blender melee clips by tools/media/marsh_melee_blender.py.\n"
     lines = [prefix, "namespace marsh_art::melee_data {",
              f"inline constexpr bool KeeperStrikeSleeveForeground = {str(sleeve_in_front).lower()};",
-             f"inline constexpr float KeeperStrikeLift = {keeper_scene['Zachowanie uniesienia łokcia']:.2f}f;"]
+             f"inline constexpr float KeeperStrikeLift = {keeper_scene['Zachowanie uniesienia łokcia']:.2f}f;",
+             f"inline constexpr float KeeperStrikeSwingStart = {keeper_scene['Początek opuszczania pięści']:.3f}f;"]
     moss = ", ".join(f"{value:.2f}f" for value in mantle_scene["Odchylenie mchu na bok i w górę"])
     lines.append(f"inline constexpr float KeeperMossBrush[] = {{{moss}}};")
     for name, property_name in (
-        ("WristArc", "Łuk nadgarstka względem łokcia"),
         ("ShoulderShade", "Promienie cienia przy barku"),
-        ("ContactForm", "Ustawienie łokcia i łuk pięści przy trafieniu"),
-        ("ElbowGuide", "Prowadzenie łokcia w bok i nad pięść"),
+        ("ElbowFlex", "Zgięcie łokcia przy trafieniu"),
         ("TorsoLean", "Ramię obrotu płaszcza, głębokość i tłumienie przysiadu"),
     ):
         values = ", ".join(f"{value:.3f}f" for value in keeper_scene[property_name])

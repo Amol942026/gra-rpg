@@ -60,6 +60,38 @@ bool runShadowQA(){
  }
  {
   using namespace marsh_art;
+  Enemy frog{501,PeatToad,{0,0},{0,0},0,100};
+  frog.alive=false;
+  frog.deathMotion.facingInitialized=true;
+  constexpr Vector2 base{170.f,116.f};
+  const float scale=actorScale(0);
+  int bellyAlpha=255,pawAlpha=255;
+  bool onBody=true;
+  for(int heading=0;heading<16;heading++)for(int side:{-1,1}){
+   const float yaw=heading*PI/8.f;
+   frog.deathMotion.facingAngle=std::atan2(std::sin(yaw)*ActorGroundSquash,std::cos(yaw));
+   frog.deathDirection={float(side),0.f};
+   const auto pose=actorFrame(frog,fallPhase(frog));
+   const auto& mesh=surface(pose);
+   onBody&=std::abs(mesh.toadBelly.y-toad::RestingBellyY)<.01f&&hitBody(pose,mesh,mesh.toadBelly);
+   begin();world_shadows::beginMaskBlend();BeginMode2D({{0,0},{0,0},0,.5f});
+   world_shadows::marshActorShadow(frog,base);
+   EndMode2D();EndBlendMode();Image image=end();
+   const auto alphaAt=[&](Vector2 p){
+    const int x=int((base.x+p.x*scale)*.5f),y=int((base.y+p.y*scale)*.5f);
+    return int(static_cast<const Color*>(image.data)[y*Width+x].a);
+   };
+   bellyAlpha=std::min(bellyAlpha,alphaAt({mesh.toadBelly.x,mesh.toadBelly.y+3.f}));
+   for(const auto& legs:{toad::legs(pose,mesh),toad::frontLegs(pose,mesh)})
+    for(const auto& leg:legs)pawAlpha=std::min(pawAlpha,alphaAt(leg.sole));
+   UnloadImage(image);
+  }
+  report<<"Toad minimum contact mask below belly / at paw: "<<bellyAlpha<<" / "<<pawAlpha<<" of 255\n";
+  check(onBody&&bellyAlpha>=160&&pawAlpha>=160,
+        "settled toad's shadow meets the painted belly and all four paw pads in both falls and every tested facing");
+ }
+ {
+  using namespace marsh_art;
   const auto of=[](int b,float residual,float phase){
    return world_shadows::wispShadowFootprint({MarshLight-PeatToad,b,clips::Walk,0,residual,phase,phase,1.f});
   };

@@ -1,5 +1,6 @@
 #pragma once
 #include "entity_info.hpp"
+#include "generated/marsh_death_data.hpp"
 #include "generated/varkhor_ash_motion.hpp"
 #include <array>
 
@@ -17,7 +18,10 @@ inline constexpr Track marshFall(int contact){
  return {{{0,0,0,0},{2,.045f,1,0},{contact/2,.4f,.14f,0},{contact,1,0,0},
           {contact+3,1,0,0},{contact+6,1,0,0}}};
 }
-inline constexpr Track marshTracks[]={marshFall(26),marshFall(25),marshFall(30),marshFall(42)};
+inline constexpr Track marshTracks[]={
+ marshFall(marsh_art::fall::ToadContact),marshFall(marsh_art::fall::LeechContact),
+ marshFall(marsh_art::fall::WispContact),marshFall(marsh_art::fall::KeeperContact)};
+static_assert(data::framesPerSecond==marsh_art::fall::FallTicksPerSecond);
 static_assert(std::size(marshTracks)==BellKeeper-PeatToad+1);
 inline constexpr const Track& trackFor(int type){return marshEnemy(type)?marshTracks[type-PeatToad]:data::tracks[type];}
 inline constexpr float durationScale(int type){return type==DuneJackalType?.70f:1.f;}

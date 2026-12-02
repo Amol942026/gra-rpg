@@ -31,10 +31,19 @@ void marshCampaignTests(){
  check(!g.walkable(marsh::Pools[0].center),"deep water blocks foot travel");
  auto oldHutSave=session;
  const auto hut=std::find_if(g.props.begin(),g.props.end(),[](const Prop& p){return p.type==MarshFishingHut;});
- check(hut!=g.props.end(),"the fishing settlement has a hut");
- check(std::none_of(g.props.begin(),g.props.end(),[](const Prop& p){
-  return p.type==MarshFishingHut&&distance(p.pos,marsh::Ferry+V{1,-5})<.01f;
- }),"larger cottages at the ferry leave a gap between their roofs");
+ check(std::count_if(g.props.begin(),g.props.end(),[](const Prop& p){return p.type==MarshFishingHut;})==std::size(marsh::FishingHuts),
+       "the marsh has seven cottages on separate shores");
+ for(const auto& prop:g.props)if(prop.type==MarshFishingHut){
+  const V porch=prop.pos+marsh::HutPorch;
+  bool reachable=false;
+  for(int y=int(porch.y);y<=int(porch.y)+1;y++)for(int x=int(porch.x);x<=int(porch.x)+1;x++)
+   reachable|=seen[x+MapSize*y];
+  check(reachable&&g.walkable(porch)&&marsh::shore(prop.pos)<2.3f,
+        "every waterfront cottage has a dry approach connected to the arrival route");
+  check(std::none_of(g.props.begin(),g.props.end(),[&](const Prop& other){
+   return &prop!=&other&&other.type==MarshFishingHut&&distance(prop.pos,other.pos)<25.f;
+  }),"the cottages stay separated across the map");
+ }
  oldHutSave.game.player=hut->pos+V{1.4f,0};
  const auto restored=saves::decode(saves::encode(oldHutSave));
  check(restored.game.walkable(restored.game.player)&&distance(restored.game.player,oldHutSave.game.player)<4,

@@ -1,12 +1,12 @@
 {
   "status": "PASS",
-  "source_manifest": "C:\\AI2D\\pipeline\\runs\\mokradla-wiecierz-wozek-20261125-235605\\manifest.json",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\mokradla-paleta-20261202-002405\\asset-manifest.json",
   "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-warsztaty",
   "files": [
     {
       "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-warsztaty\\warsztaty.png",
-      "sha256": "9a2739e08a6917ce6ff7487733090a498b8786bed21231527d2ee14fcd6c5c6b",
-      "bytes": 176256,
+      "sha256": "e9f9c36f3edb5743b1ebea30b7e564b42c55a497ae9cd32cd2640cb69eb19370",
+      "bytes": 161718,
       "role": "marsh-fish-trap-and-peat-cart"
     }
   ],
@@ -14,7 +14,17 @@
     "source": "Original Emberfall artwork, two Sunburst designs, local ComfyUI ColorTransfer matched to the settlement and peat, composited and exported in Krita.",
     "master": "C:\\AI2D\\sprites\\mokradla-wiecierz-wozek-20261125-235605\\Warsztaty.kra",
     "prompt": "C:\\AI2D\\pipeline\\runs\\mokradla-wiecierz-wozek-20261125-235605\\prompt.txt",
-    "workflow": "C:\\AI2D\\pipeline\\runs\\mokradla-wiecierz-wozek-20261125-235605\\grade.py"
+    "workflow": "C:\\AI2D\\pipeline\\runs\\mokradla-wiecierz-wozek-20261125-235605\\grade.py",
+    "palette_revision": {
+      "previous_manifest": "C:\\AI2D\\pipeline\\runs\\mokradla-wiecierz-wozek-20261125-235605\\manifest.json",
+      "previous_sha256": "9a2739e08a6917ce6ff7487733090a498b8786bed21231527d2ee14fcd6c5c6b",
+      "editor": "Krita",
+      "grade_master": "C:\\AI2D\\sprites\\mokradla-paleta-20261202-002405\\Mokradla-paleta.kra",
+      "tint": "#8caa93",
+      "opacity": 0.27,
+      "blend": "multiply",
+      "alpha_coverage": "identical"
+    }
   },
   "game_rebuilt": false,
   "runtime_audio_bindings_changed": false

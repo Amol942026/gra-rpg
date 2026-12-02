@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\mokradla-woda-20261201-230028\\asset-manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-woda",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-woda\\fale.png",
+      "sha256": "05181c96c1230f92dd030b873b25f54e7b070491ddb78f7a815e79ba16564d9c",
+      "bytes": 516259,
+      "role": "marsh water surface, glints and reflected pigment (RGB channels)"
+    }
+  ],
+  "provenance": {
+    "generation": "GPT Image, built-in tool",
+    "prompt": "Use case: stylized-concept game asset. Generate a single square, tileable surface texture of placid freshwater on a dark fantasy peat marsh, completely top-down with orthographic projection and even ambient illumination. Image is only open water, all the way to all four edges. Painted realism with tactile detail, a low-contrast deep desaturated green-teal body, olive and slate green reflected bands, and many narrow tapering silver-green ripple ridges that bend, fork and fade. A few finer ripples nest around the broader winding ones. The delicate ridges and quieter troughs have a consistent scale and density throughout, with irregular spacing and no common center. It will be sampled as a water height and detail mask and tinted by the isometric game renderer. Avoid white outlines, solid foam, big rings, diagonal bands spanning the whole square, honeycomb patterns, recognizable object reflections, bubbles, land, shore, plants, writing, borders, strong blooms, a horizon or lighting gradients. Preserve an irregular pattern on every edge for seamless tiling. Output one opaque square texture.",
+    "comfy_model": "RealESRGAN_x2plus.pth",
+    "comfy_workflow": "C:\\AI2D\\pipeline\\runs\\mokradla-woda-20261201-230028\\comfy-water.json",
+    "krita_master": "C:\\AI2D\\sprites\\Mokradla-woda-20261201-230028\\Mokradla-woda.kra",
+    "blender_motion": "C:\\AI2D\\animations\\Mokradla-woda-20261201-230028.blend"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}
