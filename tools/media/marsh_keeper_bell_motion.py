@@ -16,9 +16,11 @@ KEY_COUNT = 64
 TRACKS = ("Chód", "Atak", "Trafienie")
 STARTS = (1, 73, 145)
 SPAN = (64, 63, 63)
-ATLAS_COLUMNS, ATLAS_ROWS = 18, 16
-ATLAS_FACINGS, ATLAS_APERTURES = 24, 12
+ATLAS_COLUMNS, ATLAS_ROWS = 24, 22
+ATLAS_FACINGS, ATLAS_APERTURES = 32, 16
 ATLAS_SIZE = (ATLAS_COLUMNS * 72, ATLAS_ROWS * 84)
+SIGHT_MIN, SIGHT_MAX = -.82, .70
+FLOOR_SQUASH = .52
 
 
 def swing(clip, phase):
@@ -29,7 +31,7 @@ def swing(clip, phase):
     envelope = math.sin(math.pi * phase) ** 2
     if clip == 1:
         return (.52 * envelope * math.cos(beat - math.tau * .54),
-                .24 * envelope * math.sin(beat - math.tau * .05))
+                .41 * envelope * math.cos(beat - math.tau * .46))
     return (-.19 * envelope * math.sin(2 * beat),
             .10 * envelope * math.sin(beat + .3))
 
@@ -133,11 +135,31 @@ def bell_plane(scene, image, parent):
     return bell, tiles
 
 
+def turn_ease(value):
+    t = max(0., min(1., value))
+    return t*t*(3. - 2.*t)
+
+
+def bell_stride_sway(yaw):
+    angle = abs(math.remainder(math.degrees(yaw) - 90., 360.))
+    return .06 + .94 * turn_ease((angle - 18.) / 48.)
+
+
+def bell_socket(yaw):
+    """Match the projected mount in keeper::bellPose."""
+    angle = abs(math.remainder(math.degrees(yaw) - 90., 360.))
+    chest_radius = 12. + 12. * turn_ease(angle / 88.)
+    tuck = 12. * turn_ease((angle - 72.) / 80.)
+    lower = 13. * turn_ease((angle - 110.) / 62.)
+    return 102. + (chest_radius - tuck) * math.cos(yaw), 43. + 6.2 * math.sin(yaw) + lower
+
+
 def attach_bell(scene, atlas, bearing, poses, tracks):
     yaw = bearing * math.tau / 128
     across, forward = math.cos(yaw), math.sin(yaw)
     facing = int(bearing * ATLAS_FACINGS / 128 + .5) % ATLAS_FACINGS
-    cell = (102 + 24 * across, 44 + 1.4 * forward)
+    cell = bell_socket(yaw)
+    lateral_freedom = bell_stride_sway(yaw)
     socket = bpy.data.objects.new("Zaczep na animowanym płaszczu", None)
     socket.empty_display_size = 2
     scene.collection.objects.link(socket)
@@ -159,12 +181,20 @@ def attach_bell(scene, atlas, bearing, poses, tracks):
             socket.keyframe_insert(data_path="location", frame=frame)
             socket.keyframe_insert(data_path="rotation_euler", frame=frame)
             side, pitch = tracks[clip][key]
-            rim_x = forward * math.sin(side) + across * math.sin(pitch)
-            toward = -across * math.sin(side) + forward * math.sin(pitch)
-            rim_y = math.cos(side) * math.cos(pitch) + .52 * toward
+            if clip == 0:
+                side *= lateral_freedom
+            pitch += .37
+            along = math.sin(pitch)
+            lateral = math.sin(side) * math.cos(pitch)
+            down = math.cos(side) * math.cos(pitch)
+            rim_x = forward * lateral + across * along
+            toward = forward * along - across * lateral
+            cos_elevation = math.sqrt(1.-FLOOR_SQUASH*FLOOR_SQUASH)
+            rim_y = cos_elevation * down + FLOOR_SQUASH * toward
+            sight = cos_elevation*toward - FLOOR_SQUASH*down
             bell.rotation_euler.z = math.atan2(rim_x, rim_y)
             bell.keyframe_insert(data_path="rotation_euler", frame=frame)
-            aperture = max(0., min(1., .53 + .12 * forward + .70 * toward))
+            aperture = max(0., min(1., (sight-SIGHT_MIN)/(SIGHT_MAX-SIGHT_MIN)))
             index = facing * ATLAS_APERTURES + int(aperture * (ATLAS_APERTURES - 1) + .5)
             tile = tiles.inputs["Location"]
             tile.default_value = (index % ATLAS_COLUMNS / ATLAS_COLUMNS,
@@ -182,7 +212,7 @@ def attach_bell(scene, atlas, bearing, poses, tracks):
 def run(repo, project, export, bell_atlas=None):
     assets = Path(repo) / "assets/media/mokradla-obrot"
     project, export = Path(project), Path(export)
-    bell_atlas = Path(bell_atlas) if bell_atlas is not None else assets / "keeper-bell.png"
+    bell_atlas = Path(bell_atlas) if bell_atlas is not None else assets / "keeper-bell-turn.png"
     if project.exists():
         raise FileExistsError(project)
     project.parent.mkdir(parents=True, exist_ok=True)

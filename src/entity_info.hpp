@@ -15,6 +15,7 @@ constexpr int DuneJackalType=22,GlassReaperType=23;
 constexpr int PeatToad=24,MarshLeech=25,MarshLight=26,BellKeeper=27,EnemyTypeCount=28;
 inline constexpr float PeatToadHopCycle=60.f;
 inline constexpr float MarshLeechCrawlCycle=34.f,MarshLeechVisualHeight=50.f;
+inline constexpr float BellKeeperWalkCycle=83.f,BellKeeperTurnRate=2.8f;
 constexpr bool marshEnemy(int type){return type>=PeatToad&&type<=BellKeeper;}
 constexpr int marshMotionFamily(int type){return type==PeatToad?0:type==MarshLeech?10:type==MarshLight?15:type==BellKeeper?7:type;};
 constexpr bool newDesertEnemy(int type){return type==DuneJackalType||type==GlassReaperType;}
