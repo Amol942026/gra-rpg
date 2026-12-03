@@ -9,44 +9,47 @@ uniform vec4 shoreBreaker[BreakerKeys];
 uniform float mapSize;
 float seed(vec2 tile){return fract(sin(dot(tile,vec2(37.13,91.7)))*4375.73);}
 
-vec2 breakingWave(vec2 s,vec2 p,float depth,float aa,vec3 fine){
- if(depth<=.15||depth>=2.65)return vec2(0.);
- // Offset each part of the bank so the whole lake doesn't break at once.
- float phase=fract(waterMotion.z*.318309886+dot(p,vec2(.016,.022))
-                  +.16*sin(p.x*.22+p.y*.145)+.11*sin(p.y*.316-p.x*.175));
+vec3 breakingWave(vec2 s,vec2 p,float depth,float aa,vec2 slope,vec3 fine){
+ float slope2=dot(slope,slope);
+ if(depth<=.07||depth>=3.15||slope2<.08)return vec3(0.);
+ float inverseSlope=inversesqrt(slope2);
+ vec2 inward=slope*inverseSlope;
+ // A strip of water approaching the same piece of bank shares one clock.
+ vec2 edge=p+inward*min(3.3,depth*inverseSlope);
+ float clock=waterMotion.z*.318309886+dot(edge,vec2(.032,-.026))
+             +.10*sin(dot(edge,vec2(.29,.11)))+.055*cos(dot(edge,vec2(.13,-.37)));
+ float phase=fract(clock);
+ float lapSize=mix(.88,1.08,mod(floor(clock),2.));
+ float exposure=.76+.24*abs(dot(inward,vec2(.8,.6)));
  float key=phase*float(BreakerKeys-1);
  int i=min(int(key),BreakerKeys-2);
  vec4 wave=mix(shoreBreaker[i],shoreBreaker[i+1],key-float(i));
- float edge=abs(depth-wave.x+(fine.r-.5)*.13);
- float crest=wave.y*(1.-smoothstep(.027,.155+aa,edge))*(.58+.42*fine.b);
- if(wave.w<=.001)return vec2(crest,0.);
+ float front=depth-wave.x*lapSize+(fine.r-.35)*.12;
+ float gaps=smoothstep(.19,.62,.60*fine.b+.40*fine.g+.16*sin(dot(edge,vec2(.94,-.57))));
+ // A steep leading face and a longer, darker wake read as one small wave.
+ float crest=wave.y*smoothstep(-.17-aa,-.018,front)*(1.-smoothstep(.035,.21+.09*gaps+aa,front));
+ crest*=exposure*(.25+.75*gaps);
+ float wake=wave.y*smoothstep(.13,.34,front)*(1.-smoothstep(.35,.68,front))*(.48+.52*gaps);
+ float washDistance=depth-wave.z*lapSize;
+ if(wave.w<=.001||abs(washDistance)>.75)return vec3(crest,0.,wake);
 
- // The leading edge collapses into a narrow lacy band. The wash spreads
- // onto the water again as the small pockets of foam lose their opacity.
- float backwash=smoothstep(.57,.98,phase);
- vec2 drift=vec2(5.,3.)*backwash;
- vec3 lace=textureLod(waterDetail,(s+drift)/vec2(139.,74.)+vec2(.23,.41),1.).rgb;
- float run=abs(depth-wave.z+(lace.b-.5)*.27+(fine.r-.5)*.11);
- float strip=1.-smoothstep(.035,.156+.09*backwash+aa,run);
- float fringe=1.-smoothstep(.093,.30+.17*backwash+aa,run);
- float threads=smoothstep(.23,.69,.66*lace.b+.44*lace.r+.30*lace.g);
- float segment=smoothstep(.22,.72,.51+.20*sin(p.x*.62-p.y*.29)+.30*(fine.b-.5));
-
- vec2 grid=(s+drift)/vec2(13.,8.);
- vec2 cell=floor(grid);
- float random=seed(cell+7.13);
- vec2 bubbleCenter=.22+.56*vec2(random,seed(cell.yx+11.7));
- float bubbleSize=.084+.094*random;
- float bubble=1.-smoothstep(bubbleSize*.64,bubbleSize,length(fract(grid)-bubbleCenter));
- bubble*=smoothstep(.59,.87,random);
- float foam=wave.w*segment*(strip*(.14+.59*threads)+fringe*(.07*threads+.28*bubble));
- return vec2(crest,foam*smoothstep(.15,.42,depth));
+ // Carry the broken film away from the bank along its own normal.
+ vec2 acrossBank=vec2(40.*(inward.x-inward.y),20.*(inward.x+inward.y));
+ vec2 drift=acrossBank*(wave.z-.40)*lapSize;
+ vec3 lace=textureLod(waterDetail,(s+drift)/vec2(154.,81.)+vec2(.23,.41),1.).rgb;
+ float run=washDistance+(lace.r-.35)*.32;
+ float spread=smoothstep(.45,1.05,wave.z);
+ float sheet=smoothstep(-.18-aa,-.025,run)*(1.-smoothstep(.05,.24+.17*spread+aa,run));
+ float loose=smoothstep(-.25,-.08,run)*(1.-smoothstep(.17,.48+.16*spread,run));
+ float threads=smoothstep(.27,.64,.64*lace.b+.44*lace.r+.32*lace.g);
+ float foam=wave.w*exposure*(sheet*(.17+.56*threads)*gaps+.18*loose*threads*threads);
+ return vec3(crest,foam,wake);
 }
 
 void main(){
  vec2 s=fragTexCoord*vec2(1050.,900.)-origin;
  vec2 p=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
- vec2 m=texture(texture0,p/mapSize).rg;
+ vec4 m=texture(texture0,p/mapSize);
  vec2 paint=vec2(s.x*.0018,s.y*.0029);
  float grit=dot(texture(peat,paint).rgb,vec3(.25,.58,.17));
  float grain=dot(texture(peat,paint*3.37+.27).rgb,vec3(.27,.55,.18));
@@ -78,10 +81,12 @@ void main(){
  }
  float boundary=min(min(p.x,p.y),mapSize-1.-max(p.x,p.y));
  float edge=boundary+.26*sin(p.x+p.y*.41);
- float signedBank=8.*(m.x-.5+(grit-.30)*.24);
+ float basin=8.*(m.x-.5);
+ float basinDepth=max(0.,-basin);
+ float signedBank=basin+1.92*(grit-.30);
  float shoreDistance=min(signedBank,edge-.66);
  float depth=max(0.,-shoreDistance);
- float edgeWidth=min(.08,fwidth(depth));
+ float edgeWidth=min(.08,fwidth(basinDepth));
  // Wet peat carries the same terrain grain through both sides of the waterline.
  float feather=shoreDistance/mix(.93,1.14,mottling)+(grain-.28)*.48;
  float bank=smoothstep(-1.68,.92,feather);
@@ -100,8 +105,9 @@ void main(){
  }
  vec2 swell=vec2(sin(s.y*.018-waterMotion.x),cos(s.x*.012+s.y*.021-waterMotion.x));
  vec2 chop=vec2(cos(dot(s,vec2(.014,-.023))+waterMotion.y),sin(s.x*.018+waterMotion.y));
- vec3 broad=textureGrad(waterDetail,macroUV+swell*vec2(.018,.044)+vec2(.014*waterMotion.w,0.),macroDx,macroDy).rgb;
- vec3 fine=textureGrad(waterDetail,detailUV+chop*vec2(.024,.035),detailDx,detailDy).rgb;
+ float rippleTravel=mix(.36,1.,smoothstep(.25,2.85,depth));
+ vec3 broad=textureGrad(waterDetail,macroUV+(swell*vec2(.018,.044)+vec2(.014*waterMotion.w,0.))*rippleTravel,macroDx,macroDy).rgb;
+ vec3 fine=textureGrad(waterDetail,detailUV+chop*vec2(.024,.035)*rippleTravel,detailDx,detailDy).rgb;
  float deep=smoothstep(.30,3.8,depth);
  float longWave=sin(dot(s,vec2(.016,.047))+(broad.r-.5)*3.2-waterMotion.x);
  float shortWave=sin(dot(s,vec2(-.031,.083))+(fine.r-.5)*2.6+waterMotion.y);
@@ -117,11 +123,14 @@ void main(){
  float gleam=ridge*(.20+.80*smoothstep(-.35,.90,.62*longWave+.38*shortWave));
  water+=vec3(.125,.162,.137)*gleam*surface;
  vec3 shore=mix(water,shoreSoil,bank);
- // Breaking waves ride on the surface above the translucent shallows.
- vec2 breaker=breakingWave(s,p,depth,edgeWidth,fine);
- float wash=smoothstep(-.10,.85,depth);
- shore+=vec3(.082,.117,.103)*breaker.x*wash;
- shore=mix(shore,vec3(.69,.78,.73),min(breaker.y,.70)*wash);
+ // Break only inside the meres, and let the wet peat swallow the last wash.
+ if(boundary>1.3&&depth>.08){
+  vec3 breaker=breakingWave(s,p,basinDepth,edgeWidth,m.ba*4.-2.,fine);
+  float wash=smoothstep(.10,.62,depth)*(1.-.52*bank);
+  shore*=1.-.084*breaker.z*wash;
+  shore+=vec3(.104,.145,.119)*breaker.x*wash;
+  shore=mix(shore,vec3(.61,.70,.64),min(breaker.y,.47)*wash);
+ }
  // Small rafts of duckweed only grow where there is shallow, sheltered water.
  vec2 plantCell=floor(p*.84);
  float cluster=seed(plantCell);

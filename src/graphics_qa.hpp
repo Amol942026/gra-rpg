@@ -58,6 +58,51 @@ inline KeeperBellReading keeperBellReading(const Enemy& actor){
 }
 
 template<class Check>
+void verifyKeeperBellPaint(Check check,std::ostream& report){
+ using namespace marsh_art;
+ const auto target=LoadRenderTexture(224,208);
+ if(!target.id){check(false,"keeper bell material test has a render target");return;}
+ const Vector2 origin{112.f,176.f};
+ const auto project=[&](Vector2 v){return Vector2{origin.x+v.x,origin.y+v.y};};
+ const ActorFrame pose{3,32,clips::Walk,0,0,0,0,0};
+ const auto mesh=buildSurface(pose);
+ const auto capture=[&](bool showBell,Texture2D other={}){
+  const auto bell=keeper::bellPose(pose,mesh);
+  const auto anchor=project(bell.anchor);
+  BeginTextureMode(target);ClearBackground(BLANK);
+  beginInk(pose,0,{anchor.x,anchor.y,bell.angle,showBell?1.f:0.f},{bell.heading,1.f,bell.opening},
+           {bell.cloakNormal.x,bell.cloakNormal.y,bell.cloakEdge});
+  if(other.id)SetShaderValueTexture(bodyInk,inkBell,other);
+  drawSurface(pose,mesh,WHITE,project);
+  EndShaderMode();EndTextureMode();
+  Image pixels=LoadImageFromTexture(target.texture);ImageFlipVertical(&pixels);
+  return pixels;
+ };
+ const Image coat=capture(false),painted=capture(true),wrong=capture(true,keeper::footInk);
+ const bool same=coat.data&&wrong.data&&
+                 !std::memcmp(coat.data,wrong.data,GetPixelDataSize(coat.width,coat.height,coat.format));
+ check(keeper::footInk.id&&same,"an unrelated texture bound to the bell sampler leaves no patch on the cloak");
+ int visibleBronze=0,brightGold=0;
+ if(coat.data&&painted.data){
+  const auto bell=keeper::bellPose(pose,mesh);
+  const auto anchor=project(bell.anchor);
+  for(int y=int(anchor.y)-6;y<int(anchor.y)+36;y++)for(int x=int(anchor.x)-18;x<int(anchor.x)+18;x++){
+   const Vector2 sample{x+.5f-origin.x,y+.5f-origin.y};
+   if(keeper::bellAlpha(bell,sample)<.95f)continue;
+   const auto before=GetImageColor(coat,x,y),after=GetImageColor(painted,x,y);
+   const int difference=std::abs(int(after.r)-before.r)+std::abs(int(after.g)-before.g)+std::abs(int(after.b)-before.b);
+   if(after.a>250&&difference>24)visibleBronze++;
+   if(after.r>=158&&after.r>after.g+21&&after.g>after.b+20)brightGold++;
+  }
+ }
+ report<<"Keeper front-facing bell pixels distinct from the cloak / bright gold: "<<visibleBronze<<" / "<<brightGold<<'\n';
+ check(visibleBronze>115&&brightGold<=visibleBronze/12,
+       "keeper's weathered shell stays readable over the cloak with restrained highlights");
+ for(Image image:{coat,painted,wrong})UnloadImage(image);
+ UnloadRenderTexture(target);
+}
+
+template<class Check>
 void verifyMarshFalls(Check check,std::ostream& report){
  using namespace marsh_art;
  float toadScale=0.f,leechDrop=100.f,wispDrop=100.f,wispSpread=100.f,kneeDrop=100.f;
@@ -179,7 +224,10 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
   }
  }
  check(marsh_art::ready(),"all marsh directional paintings and deformation data are resident");
- if(marsh_art::ready())verifyMarshFalls(check,report);
+ if(marsh_art::ready()){
+  verifyMarshFalls(check,report);
+  verifyKeeperBellPaint(check,report);
+ }
  if(marsh_art::ready()&&marsh_art::leech::ready()){
   using namespace marsh_art;
   const auto rest=leech::pose(0.f,0.f,0.f);
@@ -1331,22 +1379,38 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
  }
  {
   using namespace marsh_art;
-  constexpr int width=184,height=128,anchor=114;
+  constexpr int width=224,height=164,anchor=122;
   const auto target=LoadRenderTexture(width,height);
-  float ratio=1.f,floorDrift=0.f;
+  float ratio=1.f,bellyDrift=0.f;
+  bool contained=target.id!=0,bellyPainted=true;
   auto bounds=[&](Enemy& e,float fall){
    BeginTextureMode(target);ClearBackground(BLANK);
    actor(e,width*.5f,anchor,BLANK,nullptr,false,1.f/actorScale(0),fall);
    EndTextureMode();
-   Image rendered=LoadImageFromTexture(target.texture);ImageFlipVertical(&rendered);
+   Image rendered=LoadImageFromTexture(target.texture);
    int lo=height,hi=-1;
    if(rendered.data){
-    for(int y=0;y<height;y++)for(int x=0;x<width;x++)if(GetImageColor(rendered,x,y).a>120){
-     lo=std::min(lo,y);hi=std::max(hi,y);
+    ImageFlipVertical(&rendered);
+    const auto* pixels=static_cast<const Color*>(rendered.data);
+    for(int y=0;y<height;y++)for(int x=0;x<width;x++)if(pixels[y*width+x].a>120){
+     lo=std::min(lo,y);hi=std::max(hi,y);contained&=x>0&&x<width-1&&y>0&&y<height-1;
+    }
+    if(fall==1.f){
+     // Spread paws change the lowest row of the painted silhouette. The belly
+     // registered to the peat is the contact point of the settled torso.
+     const auto belly=surface(actorFrame(e,fall)).toadBelly;
+     bellyDrift=std::max(bellyDrift,std::abs(belly.y-toad::RestingBellyY));
+     const int x=int(width*.5f+belly.x),y=int(anchor+belly.y);
+     bool painted=false;
+     if(x>=2&&x<width-2&&y>=2&&y<height-2)
+      for(int dy=-2;dy<=2;dy++)for(int dx=-2;dx<=2;dx++)
+       painted|=pixels[(y+dy)*width+x+dx].a>120;
+     bellyPainted&=painted;
     }
     UnloadImage(rendered);
    }
-   return std::array<int,2>{lo,hi};
+   contained&=hi>=lo;
+   return hi-lo+1;
   };
   for(int bearing=0;bearing<Facings;bearing+=8){
    Enemy frog{};frog.type=PeatToad;frog.abilityCd=60.f;
@@ -1354,13 +1418,12 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
    const float yaw=bearing*2.f*PI/Facings;
    frog.deathMotion.facingAngle=std::atan2(std::sin(yaw)*ActorGroundSquash,std::cos(yaw));
    const auto entry=bounds(frog,0.f),rest=bounds(frog,1.f);
-   ratio=std::min(ratio,float(rest[1]-rest[0]+1)/std::max(1,entry[1]-entry[0]+1));
-   floorDrift=std::max(floorDrift,float(std::abs(entry[1]-rest[1])));
+   ratio=std::min(ratio,float(rest)/std::max(1,entry));
   }
   UnloadRenderTexture(target);
-  report<<"Settled toad's minimum height fraction and largest support shift: "
-        <<ratio<<" / "<<floorDrift<<" px\n";
-  check(ratio>.76f&&floorDrift<=2.f,"in sixteen render views the toad's corpse keeps its curved back and touches the same ground");
+  report<<"Settled toad's minimum height fraction and belly contact error: "<<ratio<<" / "<<bellyDrift<<" px\n";
+  check(contained&&bellyPainted&&ratio>.76f&&bellyDrift<.01f,
+        "in sixteen render views the toad's corpse keeps its curved back and its belly touches the peat");
  }
  check(turn,"marsh creatures follow continuous headings through all 128 cels including the wrap to east");
  check(still,"marsh corpses retain their continuous heading through the final pose");
@@ -1621,6 +1684,30 @@ inline bool captureMarshKeeperReview(const fs::path& output){
   Image image=capture(actor,{center.x-151,center.y-176,222,190});
   passed=ExportImage(image,(left/TextFormat("%03d.png",frame)).string().c_str());
   UnloadImage(image);
+ }
+ if(passed){
+  game=Game(12593);game.activateField(WorldLocation::Swamp);
+  game.player=marsh::Guardian+V{2.4f,1.15f};game.time=1.28f;game.messageTime=0;
+  const auto found=std::find_if(game.enemies.begin(),game.enemies.end(),[](const Enemy& e){return e.type==BellKeeper;});
+  passed=found!=game.enemies.end();
+  if(passed){
+   auto& placed=*found;
+   placed.animation=keeperFrontMotion(0.f,false);
+   prepareCanvas(1.2f);
+   const auto at=screen(placed.pos);
+   const auto pose=marsh_art::actorFrame(placed);
+   const auto bell=marsh_art::keeper::bellPose(pose,marsh_art::buildSurface(pose));
+   const auto local=marsh_art::keeper::rotate({0.f,14.f},bell.angle);
+   const float scale=marsh_art::actorScale(pose.species);
+   for(bool outline:{false,true}){
+    mouse=outline?Vector2{at.x+(bell.anchor.x+local.x)*scale,at.y+(bell.anchor.y+local.y)*scale}:Vector2{-9900,-9900};
+    renderScene();
+    passed&=(hovered.kind==HoverKind::Enemy&&hovered.index==placed.id)==outline;
+    const auto path=output/(outline?"Dzwonnica-pod-kursorem.png":"Dzwonnica.png");
+    saveTexture(canvas,path.string());
+    passed&=fs::exists(path);
+   }
+  }
  }
  std::ofstream(output/"review-seconds.txt")<<GetTime()-start;
  UnloadRenderTexture(target);
@@ -1891,8 +1978,12 @@ void verifyMarshWater(Check check,std::ostream& report){
  const Image still=sample(beginning),later=sample(next),
               wrapped=sample(beginning+marsh_water_data::Period);
  constexpr auto& keys=marsh_water_data::Breaker;
- constexpr float calm[std::size(keys)][4]={};
- SetShaderValueV(marsh_art::floorShader,marsh_art::breakerLoc,calm,SHADER_UNIFORM_VEC4,int(std::size(keys)));
+ float withoutFoam[std::size(keys)][4];
+ for(std::size_t i=0;i<std::size(keys);i++){
+  std::copy_n(keys[i],3,withoutFoam[i]);
+  withoutFoam[i][3]=0.f;
+ }
+ SetShaderValueV(marsh_art::floorShader,marsh_art::breakerLoc,withoutFoam,SHADER_UNIFORM_VEC4,int(std::size(keys)));
  const Image calmStart=sample(beginning),calmLater=sample(next);
  SetShaderValueV(marsh_art::floorShader,marsh_art::breakerLoc,keys,SHADER_UNIFORM_VEC4,int(std::size(keys)));
  game.player=game.player+V{1.f,-.5f};
@@ -1909,8 +2000,8 @@ void verifyMarshWater(Check check,std::ostream& report){
   const float u=(x+.5f-origin.x)/80.f,v=(y+.5f-origin.y)/40.f;
   const float shore=marsh::shore({u+v,v-u});
   const Color before=at(still,x,y),after=at(later,x,y);
-  const bool foamAtStart=rgbDelta(before,at(calmStart,x,y))>=28;
-  const bool foamAtEnd=rgbDelta(after,at(calmLater,x,y))>=28;
+  const bool foamAtStart=rgbDelta(before,at(calmStart,x,y))>=14;
+  const bool foamAtEnd=rgbDelta(after,at(calmLater,x,y))>=14;
   foamPixels+=foamAtStart||foamAtEnd;
   foamChanges+=foamAtStart!=foamAtEnd;
   outsideFoam+=(shore>=1.2f||shore<=-3.6f)&&(foamAtStart||foamAtEnd);
@@ -1932,8 +2023,17 @@ void verifyMarshWater(Check check,std::ostream& report){
        <<foamPixels<<", "<<foamChanges<<", "<<outsideFoam<<'\n';
  check(foamPixels>=16&&foamChanges>=12&&outsideFoam==0,
        "short patches of foam appear and dissipate along the bank on the actual GPU surface");
- check(keys[5][0]>keys[14][0]+.65f&&keys[17][3]>.90f&&keys[25][2]>keys[17][2]+.35f&&keys[30][3]==0.f,
-       "the baked crest approaches the bank and breaking foam drifts back as it fades");
+ const int peak=int(std::max_element(std::begin(keys),std::end(keys),[](const auto& a,const auto& b){
+  return a[3]<b[3];
+ })-std::begin(keys));
+ bool washCoherent=peak>=16&&peak<=22&&keys[peak][3]>.70f&&keys[0][1]==0.f&&keys[30][1]==0.f&&
+                   keys[0][3]==0.f&&keys[30][3]==0.f&&keys[30][2]>keys[peak][2]+.5f;
+ for(int i=1;i<=30;i++){
+  washCoherent&=keys[i][0]<=keys[i-1][0]+.0001f;
+  if(i<=peak&&keys[i][3]>.07f)washCoherent&=std::abs(keys[i][0]-keys[i][2])<.17f;
+  if(i>peak)washCoherent&=keys[i][2]>=keys[i-1][2]&&keys[i][3]<=keys[i-1][3];
+ }
+ check(washCoherent,"shore foam begins at the arriving crest and recedes into the shallows as it fades");
  for(Image image:{still,later,wrapped,moved,calmStart,calmLater})UnloadImage(image);
  UnloadRenderTexture(target);game=savedGame;prepareCanvas(oldScale);
 }
@@ -1972,19 +2072,23 @@ inline bool captureMarshWater(const fs::path& output){
  game.animation.direction=Direction::NE;
  const auto target=LoadRenderTexture(WorldW,H);
  if(!target.id)return false;
- const auto frames=output/"tafla";
- fs::create_directories(frames);
  constexpr int Fps=20,FrameCount=int(marsh_water_data::Period*Fps+.5f);
  const double start=GetTime();
  bool passed=true;
- for(int f=0;f<FrameCount&&passed;f++){
-  game.time=float(f)/Fps;
-  prepareLiveWorld();
-  Image image=marshReviewImage(target);
-  if(!image.data){passed=false;break;}
-  ImageCrop(&image,{242,26,796,632});
-  passed=ExportImage(image,(frames/TextFormat("%03d.png",f)).string().c_str());
-  UnloadImage(image);
+ const std::pair<const char*,V> places[]={{"tafla",game.player},{"rozlewisko",{39.5f,103.5f}}};
+ for(const auto& [name,position]:places){
+  game.player=position;
+  const auto frames=output/name;
+  fs::create_directories(frames);
+  for(int f=0;f<FrameCount&&passed;f++){
+   game.time=float(f)/Fps;
+   prepareLiveWorld();
+   Image image=marshReviewImage(target);
+   if(!image.data){passed=false;break;}
+   ImageCrop(&image,{242,26,796,632});
+   passed=ExportImage(image,(frames/TextFormat("%03d.png",f)).string().c_str());
+   UnloadImage(image);
+  }
  }
  std::ofstream(output/"review-seconds.txt")<<GetTime()-start;
  UnloadRenderTexture(target);

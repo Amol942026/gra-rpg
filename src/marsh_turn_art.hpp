@@ -42,15 +42,17 @@ inline PaintPage bellPaint{};
 constexpr int BellTileW=72,BellTileH=84;
 constexpr float BellSightMin=-.82f,BellSightMax=.70f;
 struct BellLayout {int columns,rows,facings,openings;};
+inline BellLayout bellLayout(int width,int height){
+ if(width==24*BellTileW&&height==22*BellTileH)return {24,22,32,16};
+ if(width==18*BellTileW&&height==16*BellTileH)return {18,16,24,12};
+ if(width==8*BellTileW&&height==4*BellTileH)return {8,4,1,32};
+ return {};
+}
 inline BellLayout bellLayout(){
- const auto& t=bellPaint.texture;
- if(t.width==24*BellTileW&&t.height==22*BellTileH)return {24,22,32,16};
- if(t.width==18*BellTileW&&t.height==16*BellTileH)return {18,16,24,12};
- if(t.width==8*BellTileW&&t.height==4*BellTileH)return {8,4,1,32};
- return {1,1,1,1};
+ return bellLayout(bellPaint.texture.width,bellPaint.texture.height);
 }
 inline bool turnedBell(){return bellLayout().facings==32;}
-inline int inkBell=-1,inkBellPose=-1,inkBellView=-1,inkBellCloak=-1;
+inline int inkBell=-1,inkBellLayout=-1,inkBellPose=-1,inkBellView=-1,inkBellCloak=-1;
 namespace toad {
 constexpr int PartW=40,PartH=48;
 constexpr Vector2 Pivot{20.f,14.f};
@@ -414,24 +416,33 @@ inline bool loadSpecies(int s){
  }
  UnloadFileData(file);return valid;
 }
+inline PaintPage loadBellPaint(const char* path){
+ if(!FileExists(path))return {};
+ auto image=LoadImage(path);
+ if(!image.data)return {};
+ PaintPage paint;
+ if(bellLayout(image.width,image.height).columns){
+  ImageFormat(&image,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  paint.texture=LoadTextureFromImage(image);
+  if(paint.texture.id){
+   const auto* color=static_cast<const Color*>(image.data);
+   paint.alpha.resize(std::size_t(image.width)*image.height);
+   std::transform(color,color+paint.alpha.size(),paint.alpha.begin(),[](Color c){return c.a;});
+   SetTextureFilter(paint.texture,TEXTURE_FILTER_BILINEAR);
+  }
+ }else{
+  TraceLog(LOG_WARNING,"MARSH: ignoring incompatible bell atlas %s (%d x %d)",path,image.width,image.height);
+ }
+ UnloadImage(image);
+ return paint;
+}
 inline void loadActors(){
  if(ready())return;
  unloadActors();
  leech::load();
  for(int s=0;s<int(paintings.size());s++)if(!loadSpecies(s)){unloadActors();return;}
  for(const char* bellPath:{"assets/media/mokradla-obrot/keeper-bell-turn.png","assets/media/mokradla-obrot/keeper-bell.png"}){
-  if(!FileExists(bellPath))continue;
-  auto image=LoadImage(bellPath);
-  if(!image.data)continue;
-  ImageFormat(&image,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
-  bellPaint.texture=LoadTextureFromImage(image);
-  if(bellPaint.texture.id){
-   const auto* color=static_cast<const Color*>(image.data);
-   bellPaint.alpha.resize(std::size_t(image.width)*image.height);
-   std::transform(color,color+bellPaint.alpha.size(),bellPaint.alpha.begin(),[](Color c){return c.a;});
-   SetTextureFilter(bellPaint.texture,TEXTURE_FILTER_BILINEAR);
-  }
-  UnloadImage(image);
+  bellPaint=loadBellPaint(bellPath);
   if(bellPaint.texture.id)break;
  }
  keeper::load();
@@ -458,6 +469,7 @@ inline void loadActors(){
  in vec4 fragColor;
  in vec2 posedPosition;
  uniform sampler2D texture0, bellTexture;
+ uniform ivec4 bellFrames;
  uniform vec4 viewLimits;
  uniform vec4 bellPose;
  uniform vec3 bellView;
@@ -482,14 +494,8 @@ inline void loadActors(){
   return mix(a,b,fract(heading));
  }
  vec4 bronzeView(vec2 uv){
-  ivec2 size=textureSize(bellTexture,0);
-  if(size.x==1728&&size.y==1848)return directionalBell(uv,vec2(24.,22.),32.,16.);
-  if(size.x==1296&&size.y==1344)return directionalBell(uv,vec2(18.,16.),24.,12.);
-  if(size.x==576&&size.y==336){
-   float view=bellView.z*31.,first=floor(view);
-   return mix(bellTile(uv,first,vec2(8.,4.)),bellTile(uv,min(first+1.,31.),vec2(8.,4.)),fract(view));
-  }
-  return texture(bellTexture,uv);
+  if(any(notEqual(textureSize(bellTexture,0),bellFrames.xy*ivec2(72,84))))return vec4(0.);
+  return directionalBell(uv,vec2(bellFrames.xy),float(bellFrames.z),float(bellFrames.w));
  }
  float mantleAt(vec2 pixel,vec2 socket){
   vec2 local=pixel-socket;
@@ -581,6 +587,7 @@ inline void loadActors(){
  inkLimits=GetShaderLocation(bodyInk,"viewLimits");
  inkMode=GetShaderLocation(bodyInk,"mode");
  inkBell=GetShaderLocation(bodyInk,"bellTexture");
+ inkBellLayout=GetShaderLocation(bodyInk,"bellFrames");
  inkBellPose=GetShaderLocation(bodyInk,"bellPose");
  inkBellView=GetShaderLocation(bodyInk,"bellView");
  inkBellCloak=GetShaderLocation(bodyInk,"bellCloak");

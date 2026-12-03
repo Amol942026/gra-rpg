@@ -147,8 +147,11 @@ inline void beginInk(const ActorFrame& pose,int mode,Vector4 bell,Vector3 bellVi
  const float noVolume=0.f;
  SetShaderValue(bodyInk,inkSleeveVolume,&noVolume,SHADER_UNIFORM_FLOAT);
  if(bell.w>0.f){
+  const auto layout=bellLayout();
+  const int frames[]={layout.columns,layout.rows,layout.facings,layout.openings};
   SetShaderValue(bodyInk,inkBellView,&bellView,SHADER_UNIFORM_VEC3);
   SetShaderValue(bodyInk,inkBellCloak,&cloak,SHADER_UNIFORM_VEC3);
+  SetShaderValue(bodyInk,inkBellLayout,frames,SHADER_UNIFORM_IVEC4);
   SetShaderValueTexture(bodyInk,inkBell,bellPaint.texture);
  }
 }
@@ -458,6 +461,7 @@ inline float bellAlpha(const BellPose& bell,Vector2 point){
  if(uv.x<0.f||uv.x>=1.f||uv.y<0.f||uv.y>=1.f)return 0.f;
  const auto& texture=bellPaint.texture;
  const auto layout=bellLayout();
+ if(!layout.columns)return 0.f;
  const int width=texture.width/layout.columns,height=texture.height/layout.rows;
  const float x=std::clamp(uv.x*width-.5f,0.f,float(width-1));
  const float y=std::clamp(uv.y*height-.5f,0.f,float(height-1));

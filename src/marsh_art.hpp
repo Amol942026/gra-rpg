@@ -117,6 +117,20 @@ inline void prepareFloor(){
   if(p.x>=1&&p.y>=1&&p.x<MapSize-1&&p.y<MapSize-1)
    ImageDrawPixel(&map,int(90+(p.x-p.y)*78/(MapSize-2)),int(6+(p.x+p.y-2)*48/(MapSize-2)),shore<-.55f?rgb(32,66,62):road<1.7f?rgb(143,126,83):rgb(74,83,57));
  }
+ // Pack the slope of the shoreline into the spare channels of the terrain map.
+ // Averaging across two texels keeps the wash moving with the bank between tiles.
+ auto* mask=static_cast<Color*>(field.data);
+ constexpr float gradientScale=8.f*n/(255.f*MapSize);
+ const auto packSlope=[](float slope){
+  return static_cast<unsigned char>(std::lround(255.f*std::clamp(.5f+.25f*slope,0.f,1.f)));
+ };
+ for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+  const int left=std::max(0,x-2),right=std::min(n-1,x+2);
+  const int top=std::max(0,y-2),bottom=std::min(n-1,y+2);
+  auto& at=mask[y*n+x];
+  at.b=packSlope((int(mask[y*n+right].r)-mask[y*n+left].r)*gradientScale/(right-left));
+  at.a=packSlope((int(mask[bottom*n+x].r)-mask[top*n+x].r)*gradientScale/(bottom-top));
+ }
  land=LoadTextureFromImage(field);mini=LoadTextureFromImage(map);UnloadImage(field);UnloadImage(map);
  SetTextureFilter(land,TEXTURE_FILTER_BILINEAR);SetTextureWrap(land,TEXTURE_WRAP_CLAMP);
  peat=LoadTexture("assets/media/mokradla-torf/torf.png");SetTextureWrap(peat,TEXTURE_WRAP_REPEAT);SetTextureFilter(peat,TEXTURE_FILTER_BILINEAR);

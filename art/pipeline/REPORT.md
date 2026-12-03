@@ -1,5 +1,23 @@
 # Raport konfiguracji — 19.10.2026
 
+**03.12.2026 — matowa patyna dzwonu Dzwonnika**
+
+Korpus i obręcz mają oliwkowo-brązowy kolor oraz nieregularne przetarcia. Wbudowany GPT Image przygotował próbkę powierzchni. Lokalny węzeł RealESRGAN w ComfyUI dopracował drobne detale, a w Kricie dopasowano oliwkowy ton. Ślady korozji są wypieczone na powierzchni dzwonu we wszystkich 512 rzutach. W trakcie obrotu pozostają w tych samych miejscach na metalu. [Projekt dzwonu w Kricie](C:/AI2D/sprites/dzwonnik-patyna-20261203-181102/Dzwon-z-patyną.kra) · [Próbka patyny](C:/AI2D/sprites/dzwonnik-patyna-20261203-181102/Patyna-dzwonu.kra) · [Prompt](C:/AI2D/pipeline/runs/dzwonnik-patyna-20261203-181102/prompt.txt)
+
+Alfa nowego atlasu zgadza się piksel w piksel z poprzednią. W próbie z przodu od płaszcza odróżniały się 402 piksele dzwonu. Silnik sprawdził chód, skręt, zamach i obrys pod kursorem. Zapis klatek podglądu trwał 6,38 s. Zaliczono 1737 kontroli grafiki i 1007 kontroli cieni oraz 180 klatek cichego startu na arenie. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-patyna-20261203-181102/Dzwonnik-Topieli.webp) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-patyna-20261203-181102/report.json)
+
+**03.12.2026 — widoczność dzwonu Dzwonnika Topieli**
+
+Renderer rozjaśnia refleks na obręczy i korpusie. Wnętrze pozostaje ciemne, a kora przesłania dzwon w trakcie obrotu. Loader sprawdza format atlasu i w razie potrzeby wczytuje zapasowy. Próba z podstawioną teksturą stóp potwierdziła, że błędne powiązanie tekstury pozostawia płaszcz piksel w piksel zgodny z próbką bez dzwonu.
+
+Sprawdzono chód, skręt, zamach, obrys kursora na arenie i cichy start z celowo uszkodzonym atlasem w odizolowanej kopii. Tor dzwonu przy skręcie w lewo zgadza się z poprzednią wersją. Zapis klatek z renderera trwał 6,32 s, a test uruchomienia gotowego EXE obejmował 180 klatek w ukrytym oknie bez dźwięku. Zaliczono 1737 kontroli grafiki i 1007 kontroli cieni. [Chód i zamach](C:/AI2D/pipeline/runs/dzwonnik-widoczny-dzwon-20261203-185427/Dzwonnik-Topieli.webp) · [Dzwonnica w grze](C:/AI2D/pipeline/runs/dzwonnik-widoczny-dzwon-20261203-185427/installed/bell-check.png) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-widoczny-dzwon-20261203-185427/report.json)
+
+**03.12.2026 — łagodniejsze fale przy brzegu Mokradeł**
+
+Grzbiet wyhamowuje nad płycizną i rozpada się na krótkie refleksy. Piana powstaje w miejscu przełamania, po czym cofa się od brzegu i traci krycie. Kierunek ruchu wyznacza nachylenie pola brzegu zapisane w istniejącej teksturze terenu. Dwa kolejne napływy różnią się zasięgiem. Eksport krzywych z Blendera trwał 0,007 s. [Krzywe napływu i piany](C:/AI2D/animations/mokradla-naturalne-fale-20261203-173439/Mokradla-naturalne-fale.blend)
+
+Test GPU wykazał ruch w 7064 z 9224 próbek wody. Piana zmieniła się w 59 próbkach płycizny, a poza nią nie pojawiła się w żadnej próbce. Skrajne klatki pętli dały identyczne próbki. Po przesunięciu kamery położenie fal zgadzało się w granicach tolerancji pomiaru. Zapis 192 klatek z dwóch ujęć gry trwał 21,08 s. Zaliczono 1735 kontroli grafiki i 1007 kontroli cieni. Pomiar lądowania ropuchy sprawdza widoczne podparcie brzucha w 16 kierunkach. [Podgląd z gry](C:/AI2D/pipeline/runs/mokradla-naturalne-fale-20261203-173439/Mokradla-fale-przy-brzegu.webp) · [Pomiary](C:/AI2D/pipeline/runs/mokradla-naturalne-fale-20261203-173439/report.json)
+
 **02.12.2026 — nawierzchnia grobli na Mokradłach**
 
 Wbudowany GPT Image przygotował fakturę torfu z żwirem i suchymi źdźbłami. Lokalny RealESRGAN w ComfyUI wyostrzył drobne detale, a w Kricie dopasowano ich kontrast. Tekstura 512 × 512 ma zgodne próbki na przeciwległych krawędziach. Renderer miesza nawierzchnię z gruntem na nieregularnych poboczach, z plamami wilgoci i mchu. [Projekt Krity](C:/AI2D/sprites/mokradla-groble-20261202-004717/Groble-Mokradel.kra) · [Manifest i prompt](C:/AI2D/pipeline/runs/mokradla-groble-20261202-004717/asset-manifest.json)
