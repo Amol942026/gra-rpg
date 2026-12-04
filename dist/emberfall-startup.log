@@ -11,43 +11,46 @@
 5 ms:     > rtext:..... loaded (optional)
 5 ms:     > rmodels:... loaded (optional)
 5 ms:     > raudio:.... loaded (optional)
-111 ms: DISPLAY: Trying to enable VSYNC
-111 ms: DISPLAY: Device initialized successfully
-111 ms:     > Display size: 1920 x 1080
-111 ms:     > Screen size:  1920 x 1080
-111 ms:     > Render size:  1920 x 1080
-111 ms:     > Viewport offsets: 0, 0
-112 ms: GLAD: OpenGL extensions loaded successfully
-112 ms: GL: Supported extensions count: 241
-112 ms: GL: OpenGL device information:
-112 ms:     > Vendor:   Intel
-112 ms:     > Renderer: Intel(R) UHD Graphics
-112 ms:     > Version:  3.3.0 - Build 30.0.100.9864
-112 ms:     > GLSL:     3.30 - Build 30.0.100.9864
-112 ms: GL: VAO extension detected, VAO functions loaded successfully
-112 ms: GL: NPOT textures extension detected, full NPOT textures supported
-112 ms: GL: DXT compressed textures supported
-112 ms: GL: ETC2/EAC compressed textures supported
-112 ms: PLATFORM: DESKTOP (GLFW - Win32): Initialized successfully
-112 ms: TEXTURE: [ID 1] Texture loaded successfully (1x1 | R8G8B8A8 | 1 mipmaps)
-112 ms: TEXTURE: [ID 1] Default texture loaded successfully
-113 ms: SHADER: [ID 1] Vertex shader compiled successfully
-113 ms: SHADER: [ID 2] Fragment shader compiled successfully
-128 ms: SHADER: [ID 3] Program shader loaded successfully
-128 ms: SHADER: [ID 3] Default shader loaded successfully
-129 ms: RLGL: Render batch vertex buffers loaded successfully in RAM (CPU)
-129 ms: RLGL: Render batch vertex buffers loaded successfully in VRAM (GPU)
-129 ms: RLGL: Default OpenGL state initialized successfully
-133 ms: TEXTURE: [ID 2] Texture loaded successfully (128x128 | GRAY_ALPHA | 1 mipmaps)
-133 ms: FONT: Default font loaded successfully (224 glyphs)
-133 ms: SYSTEM: Working Directory: C:\Users\Amol\Documents\GitHub\gra-rpg\dist
-133 ms: Graphics window ready; native Windows cursor enabled
-137 ms: Generating world graphics
-7138 ms: World graphics ready
-7140 ms: Audio skipped (--no-audio)
-7144 ms: Developer session: swamp-ferry / new character
-7228 ms: First scene rendered
-7228 ms: First frame presented
-7228 ms: OpenGL V-sync
-7228 ms: Native OpenGL presentation
-12014 ms: Shutting down
+153 ms: DISPLAY: Trying to enable VSYNC
+153 ms: DISPLAY: Device initialized successfully
+153 ms:     > Display size: 1920 x 1080
+153 ms:     > Screen size:  1440 x 900
+153 ms:     > Render size:  1440 x 900
+153 ms:     > Viewport offsets: 0, 0
+156 ms: GLAD: OpenGL extensions loaded successfully
+156 ms: GL: Supported extensions count: 241
+156 ms: GL: OpenGL device information:
+156 ms:     > Vendor:   Intel
+156 ms:     > Renderer: Intel(R) UHD Graphics
+156 ms:     > Version:  3.3.0 - Build 30.0.100.9864
+156 ms:     > GLSL:     3.30 - Build 30.0.100.9864
+156 ms: GL: VAO extension detected, VAO functions loaded successfully
+156 ms: GL: NPOT textures extension detected, full NPOT textures supported
+156 ms: GL: DXT compressed textures supported
+156 ms: GL: ETC2/EAC compressed textures supported
+156 ms: PLATFORM: DESKTOP (GLFW - Win32): Initialized successfully
+156 ms: TEXTURE: [ID 1] Texture loaded successfully (1x1 | R8G8B8A8 | 1 mipmaps)
+156 ms: TEXTURE: [ID 1] Default texture loaded successfully
+157 ms: SHADER: [ID 1] Vertex shader compiled successfully
+157 ms: SHADER: [ID 2] Fragment shader compiled successfully
+170 ms: SHADER: [ID 3] Program shader loaded successfully
+170 ms: SHADER: [ID 3] Default shader loaded successfully
+170 ms: RLGL: Render batch vertex buffers loaded successfully in RAM (CPU)
+171 ms: RLGL: Render batch vertex buffers loaded successfully in VRAM (GPU)
+171 ms: RLGL: Default OpenGL state initialized successfully
+175 ms: TEXTURE: [ID 2] Texture loaded successfully (128x128 | GRAY_ALPHA | 1 mipmaps)
+175 ms: FONT: Default font loaded successfully (224 glyphs)
+175 ms: SYSTEM: Working Directory: C:\Users\Amol\Documents\GitHub\gra-rpg\dist
+175 ms: Graphics window ready; native Windows cursor enabled
+182 ms: Generating world graphics
+7939 ms: World graphics ready
+7942 ms: Opening audio device
+9048 ms: Audio device ready
+9378 ms: Sound effects ready; loading music
+9390 ms: Audio initialization complete
+9531 ms: First scene rendered
+9625 ms: First frame presented
+9625 ms: OpenGL V-sync
+9625 ms: GPU sharing pixel validation failed (0x80004005)
+12643 ms: Developer session: swamp-village / new character
+81496 ms: Shutting down
