@@ -18,16 +18,17 @@ KEYS = (
 )
 BREAKER_CHANNELS = ("crest_distance", "crest_light", "foam_distance", "foam_density")
 BREAKER_KEYS = (
-    (0., 2.38, 0., .61, 0.),
-    (.14, 2.07, .42, .55, 0.),
-    (.28, 1.65, .80, .49, 0.),
-    (.43, 1.12, 1., .51, .06),
-    (.51, .86, .92, .55, .72),
-    (.57, .62, .18, .61, 1.),
-    (.66, .53, 0., .76, .67),
-    (.79, .49, 0., .96, .29),
-    (.94, .48, 0., 1.22, .04),
-    (1., .48, 0., 1.30, 0.),
+    (0., 2.58, 0., .56, 0.),
+    (.10, 2.38, .26, .56, 0.),
+    (.27, 1.77, .61, .56, 0.),
+    (.43, 1.05, .82, .56, 0.),
+    (.54, .65, .79, .53, .03),
+    (.60, .44, .47, .42, .49),
+    (.66, .32, .11, .39, .83),
+    (.73, .27, 0., .44, .60),
+    (.82, .26, 0., .64, .33),
+    (.92, .26, 0., .91, .09),
+    (1., .26, 0., 1.16, 0.),
 )
 
 
@@ -57,8 +58,8 @@ def run(project, header):
     breaker, foam = bake("Brzeg | napływ, przełamanie i rozpad piany",
                          (BREAKER_CHANNELS, BREAKER_KEYS), 61)
     breaker.render.fps = scene.render.fps
-    for frame, title in ((1, "Fala od strony jeziora"), (32, "Rozbicie przy brzegu"),
-                         (43, "Cofanie piany"), (61, "Rozproszenie")):
+    for frame, title in ((1, "Fala od strony jeziora"), (34, "Grzbiet dochodzi do płycizny"),
+                         (41, "Rozlanie cienkiej piany"), (50, "Cofanie piany"), (61, "Rozproszenie")):
         breaker.timeline_markers.new(title, frame=frame)
     lines = ["#pragma once", "",
              "// Sampled from the Blender curves by tools/media/marsh_water_blender.py.",
@@ -69,12 +70,8 @@ def run(project, header):
         lines.append("};")
     header.write_text("\n".join([*lines, "}", ""]), encoding="utf-8")
     scene.frame_set(1)
-    breaker.frame_set(34)
-    bpy.context.window.scene = breaker
-    default_scene = bpy.data.scenes.get("Scene")
-    if default_scene:
-        bpy.data.scenes.remove(default_scene)
-    bpy.ops.wm.save_as_mainfile(filepath=str(project), compress=True)
+    breaker.frame_set(41)
+    bpy.data.libraries.write(str(project), {scene, breaker}, compress=True, fake_user=True)
     return {"export_seconds": round(perf_counter()-started, 3), "project": str(project),
             "cycle_seconds": seconds, "samples": len(data), "shore_seconds": seconds*.5,
             "shore_samples": len(foam[::2])}

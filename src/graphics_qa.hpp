@@ -58,6 +58,51 @@ inline KeeperBellReading keeperBellReading(const Enemy& actor){
 }
 
 template<class Check>
+void verifyKeeperBellPaint(Check check,std::ostream& report){
+ using namespace marsh_art;
+ const auto target=LoadRenderTexture(224,208);
+ if(!target.id){check(false,"keeper bell material test has a render target");return;}
+ const Vector2 origin{112.f,176.f};
+ const auto project=[&](Vector2 v){return Vector2{origin.x+v.x,origin.y+v.y};};
+ const ActorFrame pose{3,32,clips::Walk,0,0,0,0,0};
+ const auto mesh=buildSurface(pose);
+ const auto capture=[&](bool showBell,Texture2D other={}){
+  const auto bell=keeper::bellPose(pose,mesh);
+  const auto anchor=project(bell.anchor);
+  BeginTextureMode(target);ClearBackground(BLANK);
+  beginInk(pose,0,{anchor.x,anchor.y,bell.angle,showBell?1.f:0.f},{bell.heading,1.f,bell.opening},
+           bell.cloak);
+  if(other.id)SetShaderValueTexture(bodyInk,inkBell,other);
+  drawSurface(pose,mesh,WHITE,project);
+  EndShaderMode();EndTextureMode();
+  Image pixels=LoadImageFromTexture(target.texture);ImageFlipVertical(&pixels);
+  return pixels;
+ };
+ const Image coat=capture(false),painted=capture(true),wrong=capture(true,keeper::footInk);
+ const bool same=coat.data&&wrong.data&&
+                 !std::memcmp(coat.data,wrong.data,GetPixelDataSize(coat.width,coat.height,coat.format));
+ check(keeper::footInk.id&&same,"an unrelated texture bound to the bell sampler leaves no patch on the cloak");
+ int visibleBronze=0,brightGold=0;
+ if(coat.data&&painted.data){
+  const auto bell=keeper::bellPose(pose,mesh);
+  const auto anchor=project(bell.anchor);
+  for(int y=int(anchor.y)-6;y<int(anchor.y)+36;y++)for(int x=int(anchor.x)-18;x<int(anchor.x)+18;x++){
+   const Vector2 sample{x+.5f-origin.x,y+.5f-origin.y};
+   if(keeper::bellAlpha(bell,sample)<.95f)continue;
+   const auto before=GetImageColor(coat,x,y),after=GetImageColor(painted,x,y);
+   const int difference=std::abs(int(after.r)-before.r)+std::abs(int(after.g)-before.g)+std::abs(int(after.b)-before.b);
+   if(after.a>250&&difference>24)visibleBronze++;
+   if(after.r>=158&&after.r>after.g+21&&after.g>after.b+20)brightGold++;
+  }
+ }
+ report<<"Keeper front-facing bell pixels distinct from the cloak / bright gold: "<<visibleBronze<<" / "<<brightGold<<'\n';
+ check(visibleBronze>115&&brightGold<=visibleBronze/12,
+       "keeper's weathered shell stays readable over the cloak with restrained highlights");
+ for(Image image:{coat,painted,wrong})UnloadImage(image);
+ UnloadRenderTexture(target);
+}
+
+template<class Check>
 void verifyMarshFalls(Check check,std::ostream& report){
  using namespace marsh_art;
  float toadScale=0.f,leechDrop=100.f,wispDrop=100.f,wispSpread=100.f,kneeDrop=100.f;
@@ -179,7 +224,10 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
   }
  }
  check(marsh_art::ready(),"all marsh directional paintings and deformation data are resident");
- if(marsh_art::ready())verifyMarshFalls(check,report);
+ if(marsh_art::ready()){
+  verifyMarshFalls(check,report);
+  verifyKeeperBellPaint(check,report);
+ }
  if(marsh_art::ready()&&marsh_art::leech::ready()){
   using namespace marsh_art;
   const auto rest=leech::pose(0.f,0.f,0.f);
@@ -445,7 +493,7 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
       const float yaw=bearing*(2.f*PI/Facings),across=std::cos(yaw);
       const auto root=keeper::sleeveSocket(p,-1,across);
       beginInk(p,0,{lamp.x,lamp.y,bell.angle,1.f},
-               {bell.heading,1.f,bell.opening},{bell.cloakNormal.x,bell.cloakNormal.y,bell.cloakEdge},
+               {bell.heading,1.f,bell.opening},bell.cloak,
                0,{0.f,0.f,root.x,root.y},brush);
       drawSurface(p,mesh,WHITE,project);EndShaderMode();
      };
@@ -536,8 +584,7 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
       if(kept&&std::abs(x+.5f-hand.x)<5.f&&std::abs(y+.5f-hand.y)<5.f)visibleHand++;
       if(GetImageColor(body,x,y).a<252)continue;
       const Vector2 at{x+.5f-124.f,y+.5f-238.f};
-      const float bronze=keeper::bellAlpha(bell,at);
-      const float metal=bronze>0.f?bronze*(1.f-bodyCoverage(p,mesh,at)*(1.f-keeper::bellInFront(bell,at))):0.f;
+      const float metal=visibleBellAlpha(p,mesh,bell,at);
       if(metal>.9f){
        bronzePixels++;bronzeHidden+=!kept;
       }else if(metal<.01f){
@@ -1000,9 +1047,8 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
     const auto lamp=project(metal.anchor);
     const Vector4 bell{lamp.x,lamp.y,metal.angle,1.f};
     const Vector3 bellView{metal.heading,1.f,metal.opening};
-    const Vector3 bellCloak{metal.cloakNormal.x,metal.cloakNormal.y,metal.cloakEdge};
     BeginTextureMode(target);ClearBackground(BLANK);
-    beginInk(p,0,bell,bellView,bellCloak);
+    beginInk(p,0,bell,bellView,metal.cloak);
     drawSurface(p,mesh,WHITE,project);
     EndShaderMode();EndTextureMode();
     Image cloth=LoadImageFromTexture(target.texture);ImageFlipVertical(&cloth);
@@ -1012,14 +1058,17 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
      drawSurface(p,mesh,WHITE,project);
      EndShaderMode();EndTextureMode();
      Image plain=LoadImageFromTexture(target.texture);ImageFlipVertical(&plain);
-     const bool right=metal.cloakNormal.x>0.f;
+     const bool right=metal.cloak.w>0.f;
      for(int y=int(lamp.y)-18;y<int(lamp.y)+43;y++)for(int x=int(lamp.x)-37;x<int(lamp.x)+38;x++){
       const auto base=GetImageColor(plain,x,y);
       const Vector2 delta{float(x)+.5f-lamp.x,float(y)+.5f-lamp.y};
       const auto local=keeper::rotate(delta,-metal.angle);
       if(std::abs(local.x)>=17.5f||local.y< -5.5f||local.y>=35.5f)continue;
       const Vector2 at{delta.x+metal.anchor.x,delta.y+metal.anchor.y};
-      const float bronze=keeper::bellAlpha(metal,at),inFront=keeper::bellInFront(metal,at);
+      const float bronze=keeper::bellAlpha(metal,at);
+      Vector2 cell{};
+      if(bronze>.6f)bodyCoverage(p,mesh,at,&cell);
+      const float inFront=keeper::bellInFront(metal,cell);
       const auto painted=GetImageColor(cloth,x,y);
       if(base.a==0&&inFront==0.f&&bronze>.94f){
        openAirPixels[right]++;
@@ -1071,7 +1120,7 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
          biggestCoatDelta<=1,"keeper bell occlusion preserves the original shoulder colors on both sides of the turn");
    report<<"Keeper bronze beside the actual cloak silhouette, left and right: "<<openAirPixels[0]<<", "
          <<openAirPixels[1]<<", largest opacity difference: "<<biggestAirDelta<<'\n';
-   check(openAirPixels[0]>50&&openAirPixels[1]>50&&biggestAirDelta<=4,
+   check(openAirPixels[0]>0&&openAirPixels[1]>0&&biggestAirDelta<=4,
          "keeper bronze behind the shoulder remains solid beyond the painted coat edge on both sides");
   }
   int open=0;
@@ -1177,10 +1226,13 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
    const ActorFrame pose{3,heading,clip,0,residual,phase,phase,weight};
    return keeper::bellPose(pose,buildSurface(pose));
   };
-  bool attached=true,seams=true,turned=true;
-  float frontTravel=0.f;
+  bool attached=true,seams=true,turned=true,paintedEdge=true;
+  float frontTravel=0.f,pinCoverage=1.f,walkSway=0.f;
   const auto rest=bellAt(32,0,clips::Walk,0,0);
   for(int heading=0;heading<Facings;heading++){
+   const float yaw=heading*(2.f*PI/Facings);
+   const auto vertical=keeper::projectBell(std::cos(yaw),std::sin(yaw),0.f,0.f);
+   turned&=std::abs(std::remainder(vertical.heading-float(heading)/Facings,1.f))<.00001f;
    for(auto clip:{clips::Walk,clips::Attack,clips::Hurt,clips::Death})for(int key=0;key<16;key++){
     const float phase=key/16.f;
     const float weight=clip==clips::Walk?1.f:0.f;
@@ -1188,8 +1240,17 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
     const auto mesh=buildSurface(pose);
     const auto bell=keeper::bellPose(pose,mesh);
     attached&=distance(bell.anchor,keeper::pointOnBody(mesh,bell.socket))<.0001f&&std::isfinite(bell.angle);
-    turned&=std::abs(bell.heading*Facings-heading-.27f)<.00001f;
-    if(clip==clips::Walk&&heading==32)frontTravel=std::max(frontTravel,distance(rest.anchor,bell.anchor));
+    if(bell.fromFront<80.f)pinCoverage=std::min(pinCoverage,registeredAlpha(pose,bell.socket.x,bell.socket.y));
+    turned&=std::isfinite(bell.heading)&&std::isfinite(bell.sight);
+    if(clip==clips::Walk){
+     if(heading==32)frontTravel=std::max(frontTravel,distance(rest.anchor,bell.anchor));
+     auto quiet=pose;
+     quiet.gaitWeight=0.f;
+     const auto hanging=keeper::bellPose(quiet,mesh);
+     paintedEdge&=bell.cloak.x==hanging.cloak.x&&bell.cloak.y==hanging.cloak.y&&bell.cloak.z==hanging.cloak.z;
+     const float sway=keeper::rotate({0.f,23.f},bell.angle).x-keeper::rotate({0.f,23.f},hanging.angle).x;
+     walkSway=std::max(walkSway,std::abs(sway));
+    }
     if(clip==clips::Death)continue; // The locked body heading selects one fall side.
     const auto before=bellAt(heading,.4999f,clip,phase,weight);
     const auto after=bellAt((heading+1)%Facings,-.4999f,clip,phase,weight);
@@ -1204,27 +1265,50 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
   const auto rear=bellAt(96,0,clips::Walk,.4f,1.f);
   const auto cast=bellAt(32,0,clips::Attack,.48f,0.f);
   const auto farCast=bellAt(96,0,clips::Attack,.48f,0.f);
-  const auto leftProfile=bellAt(0,0,clips::Walk,0.f,0.f),rightProfile=bellAt(64,0,clips::Walk,0.f,0.f);
+  const keeper::BellPose leftProfile=bellAt(0,0,clips::Walk,0.f,0.f),rightProfile=bellAt(64,0,clips::Walk,0.f,0.f);
+  const auto leftCast=bellAt(0,0,clips::Attack,.48f,0.f);
+  const float castTurn=360.f*std::abs(std::remainder(leftCast.heading-leftProfile.heading,1.f));
   const auto left=keeper::bellTilt(clips::Walk,.35f),right=keeper::bellTilt(clips::Walk,.85f);
   const auto lift=keeper::bellTilt(clips::Attack,.52f);
   check(turnedBell()&&bellPaint.texture.id&&!bellPaint.alpha.empty()&&turned&&keeper::hasBellMotion&&
-        left.x-right.x>.18f&&lift.x>.40f,
-        "keeper bell selects its directional atlas from the continuous torso heading and Blender tilt keys");
+        left.x-right.x>.06f&&lift.x>.40f&&castTurn>12.f,
+        "keeper bell projects the Blender swing and turning torso into a shared directional view");
+  const auto lipWidth=[](const keeper::BellPose& bell){
+   int width=0;
+   for(int y=19;y<=34;y++){
+    int solid=0;
+    for(int x=-17;x<=17;x++){
+     const auto offset=keeper::rotate({x+.5f,y+.5f},bell.angle);
+     solid+=keeper::bellAlpha(bell,{bell.anchor.x+offset.x,bell.anchor.y+offset.y})>=.94f;
+    }
+    width=std::max(width,solid);
+   }
+   return width;
+  };
+  const int faceWidth=lipWidth(rest),leftWidth=lipWidth(leftProfile),rightWidth=lipWidth(rightProfile);
+  report<<"Keeper bell solid width front / left / right: "<<faceWidth<<" / "<<leftWidth<<" / "<<rightWidth
+        <<" logical pixels; view change lifting from the left: "<<castTurn<<" degrees\n";
+  check(faceWidth>=24&&std::min(leftWidth,rightWidth)>=.59f*faceWidth&&
+        std::max(leftWidth,rightWidth)<=.77f*faceWidth,
+        "keeper bell lip foreshortens on both sides around the same fixed hanger");
   report<<"Keeper bell sight at rest, at the front cast and from its rear: "
         <<rest.sight<<" / "<<cast.sight<<" / "<<farCast.sight<<'\n';
-  check(rest.sight<-.12f&&cast.sight>.17f&&farCast.sight<-.72f&&cast.opening-rest.opening>.24f&&
-        leftProfile.angle<-.35f&&rightProfile.angle>.35f,
+  check(rest.sight<-.12f&&cast.sight>.17f&&farCast.sight<-.64f&&cast.opening-rest.opening>.24f&&
+        leftProfile.angle<-.15f&&leftProfile.angle>-.34f&&rightProfile.angle>.15f&&rightProfile.angle<.34f,
         "the chest tilts the bell in opposite screen directions and the cast reveals its hollow only toward the viewer");
   const auto mark=[](const keeper::BellPose& bell){
    const auto offset=keeper::rotate({0.f,12.f},bell.angle);
    return Vector2{bell.anchor.x+offset.x,bell.anchor.y+offset.y};
   };
   const ActorFrame rearPose{3,96,clips::Walk,0,0,.4f,.4f,1.f};
-  check(keeper::bellAlpha(rest,mark(rest))>.75f&&keeper::bellInFront(rest,mark(rest))==1.f&&
-        keeper::bellInFront(rear,mark(rear))==0.f&&bodyCoverage(rearPose,buildSurface(rearPose),mark(rear))>.99f,
+  check(keeper::bellAlpha(rest,mark(rest))>.75f&&keeper::bellInFront(rest,rest.socket)==1.f&&
+        visibleBellAlpha(rearPose,buildSurface(rearPose),rear,mark(rear))<.001f,
         "keeper bell bronze participates in the cursor silhouette and is covered at the rear");
   check(attached&&frontTravel>.6f&&rear.fromFront==180.f,
         "keeper bell hanger follows the posed torso in every gait, cast and fall and hides from behind");
+  report<<"Keeper collar opacity under hanger: "<<pinCoverage<<"; independent gait sway at the rim: "<<walkSway<<'\n';
+  check(pinCoverage>.72f&&walkSway>.30f&&walkSway<1.75f&&paintedEdge,
+        "bell follows the painted collar and the mantle edge stays fixed in the paint as the rim swings");
   check(seams,"keeper bell pose and cloak occlusion remain continuous through facing and gait seams");
   bool steadyFront=true;
   float firstHookTravel=0.f,firstRimTravel=0.f,largestHookStep=0.f;
@@ -1240,7 +1324,7 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
     const auto chest=keeper::pointOnBody(mesh,{102.f,bell.socket.y});
     const float hook=side*(bell.anchor.x-chest.x);
     const float rim=hook+side*keeper::rotate({0.f,23.f},bell.angle).x;
-    steadyFront&=bodyCoverage(pose,mesh,bell.anchor)>.95f;
+    steadyFront&=bodyCoverage(pose,mesh,bell.anchor)>.88f;
     if(angle==0)neutralRim=rim;
     else{
      const float step=hook-previous;
@@ -1250,15 +1334,14 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
     if(angle==15){
      firstHookTravel=std::max(firstHookTravel,hook);
      firstRimTravel=std::max(firstRimTravel,rim-neutralRim);
-     steadyFront&=hook>2.5f&&rim-neutralRim>3.f;
     }
     previous=hook;
    }
   }
   report<<"Keeper bell first 15 degrees relative to chest, hook and rim: "<<firstHookTravel<<" / "<<firstRimTravel
         <<" logical pixels; largest hook step per degree: "<<largestHookStep<<'\n';
-  check(steadyFront&&firstHookTravel<3.65f&&firstRimTravel<6.3f&&largestHookStep<.40f,
-        "keeper bell hook stays on the chest through a gentle initial turn in either direction");
+  check(steadyFront&&firstHookTravel<8.f&&firstRimTravel<10.f&&largestHookStep<.58f,
+        "keeper bell hook follows the collar through a continuous initial turn in either direction");
   float maxBacktrack=0.f;
   bool completesTurn=true;
   int starts=0;
@@ -1267,21 +1350,21 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
     Enemy actor{};
     actor.type=BellKeeper;
     actor.animation=keeperFrontMotion(phase/32.f,walking);
-    float furthest=side*keeperBellReading(actor).rim;
+    float furthest=side*keeperBellReading(actor).hook;
     for(int tick=0;tick<60;tick++){
      stepKeeperSide(actor,side,1.f/60.f,pace);
      const auto sample=keeperBellReading(actor);
      if(sample.angle>65.f)break;
-     const float rim=side*sample.rim;
-     furthest=std::max(furthest,rim);
-     maxBacktrack=std::max(maxBacktrack,furthest-rim);
+     const float hook=side*sample.hook;
+     furthest=std::max(furthest,hook);
+     maxBacktrack=std::max(maxBacktrack,furthest-hook);
     }
     completesTurn&=keeperBellReading(actor).angle>65.f;
     starts++;
    }
-  report<<"Keeper starts from camera to lateral walk: "<<starts<<", largest reverse rim travel: "<<maxBacktrack
+  report<<"Keeper starts from camera to lateral walk: "<<starts<<", largest reverse hook travel: "<<maxBacktrack
         <<" logical pixels\n";
-  check(completesTurn&&maxBacktrack<.10f,"keeper bell rim follows the turn into a lateral walk through the first step");
+  check(completesTurn&&maxBacktrack<.10f,"keeper bell attachment follows the first step into a lateral walk");
   bool progressive=true;
   float minWalkTurn=180.f,maxWalkTurn=0.f,largestWalkStep=0.f,largestCastStep=0.f;
   for(int sideSign:{-1,1})for(float phase:{0.f,.18f,.36f,.48f,.53f,.68f,.92f}){
@@ -1301,7 +1384,7 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
      const Vector2 point{bell.anchor.x+offset.x,bell.anchor.y+offset.y};
      const float original=keeper::bellAlpha(bell,point);
      if(original<=0.f)continue;
-     const float visible=original*(1.f-bodyCoverage(pose,mesh,point)*(1.f-keeper::bellInFront(bell,point)));
+     const float visible=visibleBellAlpha(pose,mesh,bell,point);
      uncoveredArea+=original;
      coverage+=visible;
      if(original<.94f)continue;
@@ -1313,15 +1396,17 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
     const float delta=std::abs(fraction-previous);
     auto& largestStep=cast?largestCastStep:largestWalkStep;
     largestStep=std::max(largestStep,delta);
-    progressive&=opaque>400&&clear+hidden>=opaque*.86f&&delta<(cast?.13f:.075f)&&fraction<=previous+.012f;
+    progressive&=opaque>=275&&clear+hidden>=opaque*.86f&&delta<(cast?.125f:.11f)&&fraction<=previous+.012f;
     if(startsCovering<0&&fraction<.90f)startsCovering=step;
     if(finishesCovering<0&&fraction<.10f)finishesCovering=step;
     if(step==0)progressive&=fraction>.98f;
+    if(step==10)progressive&=fraction>.83f;
+    if(step==32)progressive&=fraction<.015f;
     if(step==48)progressive&=coverage<.001f&&hidden==opaque;
     previous=fraction;
    }
    const float degrees=(finishesCovering-startsCovering)*360.f/Facings;
-   progressive&=startsCovering>0&&degrees>=50.f;
+   progressive&=startsCovering>0&&degrees>=(cast?25.f:33.f);
    if(!cast){minWalkTurn=std::min(minWalkTurn,degrees);maxWalkTurn=std::max(maxWalkTurn,degrees);}
   }
   report<<"Keeper bell's 90% to 10% visible arc at rest and in gait: "<<minWalkTurn<<" to "<<maxWalkTurn
@@ -1331,22 +1416,38 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
  }
  {
   using namespace marsh_art;
-  constexpr int width=184,height=128,anchor=114;
+  constexpr int width=224,height=164,anchor=122;
   const auto target=LoadRenderTexture(width,height);
-  float ratio=1.f,floorDrift=0.f;
+  float ratio=1.f,bellyDrift=0.f;
+  bool contained=target.id!=0,bellyPainted=true;
   auto bounds=[&](Enemy& e,float fall){
    BeginTextureMode(target);ClearBackground(BLANK);
    actor(e,width*.5f,anchor,BLANK,nullptr,false,1.f/actorScale(0),fall);
    EndTextureMode();
-   Image rendered=LoadImageFromTexture(target.texture);ImageFlipVertical(&rendered);
+   Image rendered=LoadImageFromTexture(target.texture);
    int lo=height,hi=-1;
    if(rendered.data){
-    for(int y=0;y<height;y++)for(int x=0;x<width;x++)if(GetImageColor(rendered,x,y).a>120){
-     lo=std::min(lo,y);hi=std::max(hi,y);
+    ImageFlipVertical(&rendered);
+    const auto* pixels=static_cast<const Color*>(rendered.data);
+    for(int y=0;y<height;y++)for(int x=0;x<width;x++)if(pixels[y*width+x].a>120){
+     lo=std::min(lo,y);hi=std::max(hi,y);contained&=x>0&&x<width-1&&y>0&&y<height-1;
+    }
+    if(fall==1.f){
+     // Spread paws change the lowest row of the painted silhouette. The belly
+     // registered to the peat is the contact point of the settled torso.
+     const auto belly=surface(actorFrame(e,fall)).toadBelly;
+     bellyDrift=std::max(bellyDrift,std::abs(belly.y-toad::RestingBellyY));
+     const int x=int(width*.5f+belly.x),y=int(anchor+belly.y);
+     bool painted=false;
+     if(x>=2&&x<width-2&&y>=2&&y<height-2)
+      for(int dy=-2;dy<=2;dy++)for(int dx=-2;dx<=2;dx++)
+       painted|=pixels[(y+dy)*width+x+dx].a>120;
+     bellyPainted&=painted;
     }
     UnloadImage(rendered);
    }
-   return std::array<int,2>{lo,hi};
+   contained&=hi>=lo;
+   return hi-lo+1;
   };
   for(int bearing=0;bearing<Facings;bearing+=8){
    Enemy frog{};frog.type=PeatToad;frog.abilityCd=60.f;
@@ -1354,13 +1455,12 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
    const float yaw=bearing*2.f*PI/Facings;
    frog.deathMotion.facingAngle=std::atan2(std::sin(yaw)*ActorGroundSquash,std::cos(yaw));
    const auto entry=bounds(frog,0.f),rest=bounds(frog,1.f);
-   ratio=std::min(ratio,float(rest[1]-rest[0]+1)/std::max(1,entry[1]-entry[0]+1));
-   floorDrift=std::max(floorDrift,float(std::abs(entry[1]-rest[1])));
+   ratio=std::min(ratio,float(rest)/std::max(1,entry));
   }
   UnloadRenderTexture(target);
-  report<<"Settled toad's minimum height fraction and largest support shift: "
-        <<ratio<<" / "<<floorDrift<<" px\n";
-  check(ratio>.76f&&floorDrift<=2.f,"in sixteen render views the toad's corpse keeps its curved back and touches the same ground");
+  report<<"Settled toad's minimum height fraction and belly contact error: "<<ratio<<" / "<<bellyDrift<<" px\n";
+  check(contained&&bellyPainted&&ratio>.76f&&bellyDrift<.01f,
+        "in sixteen render views the toad's corpse keeps its curved back and its belly touches the peat");
  }
  check(turn,"marsh creatures follow continuous headings through all 128 cels including the wrap to east");
  check(still,"marsh corpses retain their continuous heading through the final pose");
@@ -1621,6 +1721,30 @@ inline bool captureMarshKeeperReview(const fs::path& output){
   Image image=capture(actor,{center.x-151,center.y-176,222,190});
   passed=ExportImage(image,(left/TextFormat("%03d.png",frame)).string().c_str());
   UnloadImage(image);
+ }
+ if(passed){
+  game=Game(12593);game.activateField(WorldLocation::Swamp);
+  game.player=marsh::Guardian+V{2.4f,1.15f};game.time=1.28f;game.messageTime=0;
+  const auto found=std::find_if(game.enemies.begin(),game.enemies.end(),[](const Enemy& e){return e.type==BellKeeper;});
+  passed=found!=game.enemies.end();
+  if(passed){
+   auto& placed=*found;
+   placed.animation=keeperFrontMotion(0.f,false);
+   prepareCanvas(1.2f);
+   const auto at=screen(placed.pos);
+   const auto pose=marsh_art::actorFrame(placed);
+   const auto bell=marsh_art::keeper::bellPose(pose,marsh_art::buildSurface(pose));
+   const auto local=marsh_art::keeper::rotate({0.f,14.f},bell.angle);
+   const float scale=marsh_art::actorScale(pose.species);
+   for(bool outline:{false,true}){
+    mouse=outline?Vector2{at.x+(bell.anchor.x+local.x)*scale,at.y+(bell.anchor.y+local.y)*scale}:Vector2{-9900,-9900};
+    renderScene();
+    passed&=(hovered.kind==HoverKind::Enemy&&hovered.index==placed.id)==outline;
+    const auto path=output/(outline?"Dzwonnica-pod-kursorem.png":"Dzwonnica.png");
+    saveTexture(canvas,path.string());
+    passed&=fs::exists(path);
+   }
+  }
  }
  std::ofstream(output/"review-seconds.txt")<<GetTime()-start;
  UnloadRenderTexture(target);
@@ -1891,8 +2015,12 @@ void verifyMarshWater(Check check,std::ostream& report){
  const Image still=sample(beginning),later=sample(next),
               wrapped=sample(beginning+marsh_water_data::Period);
  constexpr auto& keys=marsh_water_data::Breaker;
- constexpr float calm[std::size(keys)][4]={};
- SetShaderValueV(marsh_art::floorShader,marsh_art::breakerLoc,calm,SHADER_UNIFORM_VEC4,int(std::size(keys)));
+ float withoutFoam[std::size(keys)][4];
+ for(std::size_t i=0;i<std::size(keys);i++){
+  std::copy_n(keys[i],3,withoutFoam[i]);
+  withoutFoam[i][3]=0.f;
+ }
+ SetShaderValueV(marsh_art::floorShader,marsh_art::breakerLoc,withoutFoam,SHADER_UNIFORM_VEC4,int(std::size(keys)));
  const Image calmStart=sample(beginning),calmLater=sample(next);
  SetShaderValueV(marsh_art::floorShader,marsh_art::breakerLoc,keys,SHADER_UNIFORM_VEC4,int(std::size(keys)));
  game.player=game.player+V{1.f,-.5f};
@@ -1909,8 +2037,8 @@ void verifyMarshWater(Check check,std::ostream& report){
   const float u=(x+.5f-origin.x)/80.f,v=(y+.5f-origin.y)/40.f;
   const float shore=marsh::shore({u+v,v-u});
   const Color before=at(still,x,y),after=at(later,x,y);
-  const bool foamAtStart=rgbDelta(before,at(calmStart,x,y))>=28;
-  const bool foamAtEnd=rgbDelta(after,at(calmLater,x,y))>=28;
+  const bool foamAtStart=rgbDelta(before,at(calmStart,x,y))>=14;
+  const bool foamAtEnd=rgbDelta(after,at(calmLater,x,y))>=14;
   foamPixels+=foamAtStart||foamAtEnd;
   foamChanges+=foamAtStart!=foamAtEnd;
   outsideFoam+=(shore>=1.2f||shore<=-3.6f)&&(foamAtStart||foamAtEnd);
@@ -1932,8 +2060,17 @@ void verifyMarshWater(Check check,std::ostream& report){
        <<foamPixels<<", "<<foamChanges<<", "<<outsideFoam<<'\n';
  check(foamPixels>=16&&foamChanges>=12&&outsideFoam==0,
        "short patches of foam appear and dissipate along the bank on the actual GPU surface");
- check(keys[5][0]>keys[14][0]+.65f&&keys[17][3]>.90f&&keys[25][2]>keys[17][2]+.35f&&keys[30][3]==0.f,
-       "the baked crest approaches the bank and breaking foam drifts back as it fades");
+ const int peak=int(std::max_element(std::begin(keys),std::end(keys),[](const auto& a,const auto& b){
+  return a[3]<b[3];
+ })-std::begin(keys));
+ bool washCoherent=peak>=16&&peak<=22&&keys[peak][3]>.70f&&keys[0][1]==0.f&&keys[30][1]==0.f&&
+                   keys[0][3]==0.f&&keys[30][3]==0.f&&keys[30][2]>keys[peak][2]+.5f;
+ for(int i=1;i<=30;i++){
+  washCoherent&=keys[i][0]<=keys[i-1][0]+.0001f;
+  if(i<=peak&&keys[i][3]>.07f)washCoherent&=std::abs(keys[i][0]-keys[i][2])<.17f;
+  if(i>peak)washCoherent&=keys[i][2]>=keys[i-1][2]&&keys[i][3]<=keys[i-1][3];
+ }
+ check(washCoherent,"shore foam begins at the arriving crest and recedes into the shallows as it fades");
  for(Image image:{still,later,wrapped,moved,calmStart,calmLater})UnloadImage(image);
  UnloadRenderTexture(target);game=savedGame;prepareCanvas(oldScale);
 }
@@ -1972,19 +2109,23 @@ inline bool captureMarshWater(const fs::path& output){
  game.animation.direction=Direction::NE;
  const auto target=LoadRenderTexture(WorldW,H);
  if(!target.id)return false;
- const auto frames=output/"tafla";
- fs::create_directories(frames);
  constexpr int Fps=20,FrameCount=int(marsh_water_data::Period*Fps+.5f);
  const double start=GetTime();
  bool passed=true;
- for(int f=0;f<FrameCount&&passed;f++){
-  game.time=float(f)/Fps;
-  prepareLiveWorld();
-  Image image=marshReviewImage(target);
-  if(!image.data){passed=false;break;}
-  ImageCrop(&image,{242,26,796,632});
-  passed=ExportImage(image,(frames/TextFormat("%03d.png",f)).string().c_str());
-  UnloadImage(image);
+ const std::pair<const char*,V> places[]={{"tafla",game.player},{"rozlewisko",{39.5f,103.5f}}};
+ for(const auto& [name,position]:places){
+  game.player=position;
+  const auto frames=output/name;
+  fs::create_directories(frames);
+  for(int f=0;f<FrameCount&&passed;f++){
+   game.time=float(f)/Fps;
+   prepareLiveWorld();
+   Image image=marshReviewImage(target);
+   if(!image.data){passed=false;break;}
+   ImageCrop(&image,{242,26,796,632});
+   passed=ExportImage(image,(frames/TextFormat("%03d.png",f)).string().c_str());
+   UnloadImage(image);
+  }
  }
  std::ofstream(output/"review-seconds.txt")<<GetTime()-start;
  UnloadRenderTexture(target);

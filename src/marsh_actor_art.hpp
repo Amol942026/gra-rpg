@@ -124,7 +124,7 @@ inline const ViewRect& viewRect(const ActorFrame& pose){
  const int walk=walkingIndex(pose);
  return viewPainting(pose).views[walk>=0?walk:viewIndex(pose)];
 }
-inline void beginInk(const ActorFrame& pose,int mode,Vector4 bell,Vector3 bellView,Vector3 cloak,
+inline void beginInk(const ActorFrame& pose,int mode,Vector4 bell,Vector3 bellView,Vector4 cloak,
                      int mantlePass=0,Vector4 mantleSockets={},Vector2 brush={}){
  const auto& rect=viewRect(pose);
  const auto& texture=viewPainting(pose).pages[rect.page].texture;
@@ -147,8 +147,13 @@ inline void beginInk(const ActorFrame& pose,int mode,Vector4 bell,Vector3 bellVi
  const float noVolume=0.f;
  SetShaderValue(bodyInk,inkSleeveVolume,&noVolume,SHADER_UNIFORM_FLOAT);
  if(bell.w>0.f){
+  const auto layout=bellLayout();
+  const int frames[]={layout.columns,layout.rows,layout.facings,layout.openings};
+  const Vector2 cellOrigin{float(rect.x)-rect.left+turn::AnchorX[pose.species],float(rect.y)-rect.top};
   SetShaderValue(bodyInk,inkBellView,&bellView,SHADER_UNIFORM_VEC3);
-  SetShaderValue(bodyInk,inkBellCloak,&cloak,SHADER_UNIFORM_VEC3);
+  SetShaderValue(bodyInk,inkBellCloak,&cloak,SHADER_UNIFORM_VEC4);
+  SetShaderValue(bodyInk,inkBellCellOrigin,&cellOrigin,SHADER_UNIFORM_VEC2);
+  SetShaderValue(bodyInk,inkBellLayout,frames,SHADER_UNIFORM_IVEC4);
   SetShaderValueTexture(bodyInk,inkBell,bellPaint.texture);
  }
 }
@@ -385,9 +390,22 @@ inline Vector2 pointOnBody(const Surface& mesh,Vector2 cell,int species=3){
 }
 
 struct BellPose {
- Vector2 socket,anchor,cloakNormal;
- float angle,opening,heading,fromFront,cloakEdge,sight;
+ Vector2 socket,anchor;
+ Vector4 cloak;
+ float angle,opening,heading,fromFront,sight;
 };
+inline constexpr float BellRestPitch=.21f;
+
+inline bell_fit::Guide bellGuide(const ActorFrame& pose){
+ const int next=(pose.bearing+(pose.residual>=0.f?1:-1)+Facings)%Facings;
+ const auto& a=bell_fit::Guides[pose.bearing];
+ const auto& b=bell_fit::Guides[next];
+ const float t=std::abs(pose.residual);
+ return {interpolate(a.x,b.x,t),interpolate(a.y,b.y,t),
+         {interpolate(a.edge[0],b.edge[0],t),interpolate(a.edge[1],b.edge[1],t),
+          interpolate(a.edge[2],b.edge[2],t)}};
+}
+
 inline Vector2 bellTilt(clips::Clip clip,float phase){
  const bool walking=clip==clips::Walk;
  const auto& track=bellMotion[int(clip)];
@@ -396,17 +414,32 @@ inline Vector2 bellTilt(clips::Clip clip,float phase){
  const float step=frame-std::floor(frame);
  return {interpolate(track[a].x,track[b].x,step),interpolate(track[a].y,track[b].y,step)};
 }
+struct BellProjection {float angle,heading,sight,nearward;};
+
+inline BellProjection projectBell(float across,float forward,float side,float pitch){
+ const float sinSide=std::sin(side),cosSide=std::cos(side);
+ const float sinPitch=std::sin(pitch),cosPitch=std::cos(pitch);
+ const float cosElevation=std::sqrt(1.f-ActorGroundSquash*ActorGroundSquash);
+ const float along=sinPitch,lateral=sinSide*cosPitch,down=cosSide*cosPitch;
+ const float right=across*along+forward*lateral;
+ const float nearward=forward*along-across*lateral;
+ const float length=cosElevation*down+ActorGroundSquash*nearward;
+ const float sight=cosElevation*nearward-ActorGroundSquash*down;
+ // Resolve the camera into the tilted bell's front and side axes. The atlas
+ // uses this same view for the oval lip, the eye, and the painted relief.
+ const float face=cosElevation*(forward*cosPitch+across*sinSide*sinPitch)+ActorGroundSquash*cosSide*sinPitch;
+ const float flank=cosElevation*across*cosSide-ActorGroundSquash*sinSide;
+ return {std::atan2(-right,length),std::atan2(face,flank)/(2.f*PI),sight,nearward};
+}
+
 inline BellPose bellPose(const ActorFrame& pose,const Surface& mesh){
- const float heading=(pose.bearing+pose.residual)/Facings;
- const float yaw=heading*(2.f*PI);
+ const float bodyHeading=(pose.bearing+pose.residual)/Facings;
+ const float yaw=bodyHeading*(2.f*PI);
  const float forward=std::sin(yaw),across=std::cos(yaw);
- const float fromFront=360.f*std::abs(std::remainder(heading-.25f,1.f));
- // The mount projects close to the sternum in the front views before rounding the shoulder.
- const float chestRadius=interpolate(12.f,24.f,marsh_leech::ease(fromFront/88.f));
- // The attachment follows the far curve of the chest past the shoulder.
- const float tuck=marsh_leech::ease((fromFront-72.f)/80.f);
- const float lower=marsh_leech::ease((fromFront-110.f)/62.f);
- const Vector2 socket{102.f+(chestRadius-12.f*tuck)*across,43.f+6.2f*forward+13.f*lower};
+ const float fromFront=360.f*std::abs(std::remainder(bodyHeading-.25f,1.f));
+ // Register the hanger on the collar notch in each of the painted torso views.
+ const auto guide=bellGuide(pose);
+ const Vector2 socket{guide.x,guide.y};
  const auto anchor=pointOnBody(mesh,socket);
  const auto below=pointOnBody(mesh,{socket.x,socket.y+14.f});
  const float bodyAngle=std::atan2(anchor.x-below.x,below.y-anchor.y);
@@ -416,38 +449,27 @@ inline BellPose bellPose(const ActorFrame& pose,const Surface& mesh){
                    pose.clip==clips::Attack||pose.clip==clips::Hurt?bellTilt(pose.clip,pose.phase):
                    Vector2{-.30f*across*swing,swing};
  const float weight=pose.clip==clips::Death?0.f:pose.gaitWeight;
- // The mount steadies the bell against the chest in the frontal arc of the walk.
- const float lateralFreedom=interpolate(.06f,1.f,marsh_leech::ease((fromFront-18.f)/48.f));
- const float side=gait.x*weight*lateralFreedom+action.x,depth=.37f+gait.y*weight+action.y;
- const float along=std::sin(depth),lateral=std::sin(side)*std::cos(depth);
- const float down=std::cos(side)*std::cos(depth);
- const float swingX=across*along+forward*lateral;
- const float towardCamera=forward*along-across*lateral;
- const float cosElevation=std::sqrt(1.f-ActorGroundSquash*ActorGroundSquash);
- // Project the pendulum axis once. Its screen direction and its depth
- // determine both the rotation and the foreshortening of the same painting.
- const float swingY=cosElevation*down+ActorGroundSquash*towardCamera;
- const float sight=cosElevation*towardCamera-ActorGroundSquash*down;
- const float angle=bodyAngle+std::atan2(-swingX,swingY);
- const auto cloakNormal=rotate({std::copysign(1.f,across),.12f},bodyAngle);
- const auto local=rotate(cloakNormal,-angle);
- // Sweep from clear of the hanger's card to beyond the full lip, even when tilted.
- const float left=-18.f*std::abs(local.x)+std::min(-6.f*local.y,36.f*local.y)-.9f;
- const float right=18.f*std::abs(local.x)+std::max(-6.f*local.y,36.f*local.y)+.9f;
- // Roll the bronze from the near side to the far side of the painted cloth.
- constexpr float startDepth=42.f,backDepth=148.f;
- const float progress=std::clamp((fromFront-startDepth)/(backDepth-startDepth),0.f,1.f);
- const float fold=progress+.85f*(progress-progress*progress*(3.f-2.f*progress));
- const float view=turnedBell()?(sight-BellSightMin)/(BellSightMax-BellSightMin):
-                               .53f+.12f*forward+.70f*towardCamera;
- return {socket,anchor,cloakNormal,angle,std::clamp(view,0.f,1.f),
-         heading,fromFront,interpolate(left,right,fold),sight};
+ float castReach=1.f;
+ if(pose.clip==clips::Attack&&!pose.melee){
+  // Settle the lift within the raised mantle before projecting the far view.
+  const float behind=marsh_leech::ease((fromFront-73.f)/75.f);
+  const float raised=marsh_leech::ease(std::min(pose.phase,1.f-pose.phase)/.24f);
+  castReach-=behind*raised;
+ }
+ const auto projection=projectBell(across,forward,gait.x*weight+action.x*castReach,
+                                  BellRestPitch+gait.y*weight+action.y*castReach);
+ const Vector4 cloak{guide.edge[0],guide.edge[1],guide.edge[2],std::copysign(1.f,across)};
+ const float view=turnedBell()?(projection.sight-BellSightMin)/(BellSightMax-BellSightMin):
+                               .53f+.12f*forward+.70f*projection.nearward;
+ return {socket,anchor,cloak,bodyAngle+projection.angle,std::clamp(view,0.f,1.f),projection.heading,fromFront,projection.sight};
 }
 
-inline float bellInFront(const BellPose& bell,Vector2 point){
- const Vector2 delta{point.x-bell.anchor.x,point.y-bell.anchor.y};
- const float edge=delta.x*bell.cloakNormal.x+delta.y*bell.cloakNormal.y-bell.cloakEdge;
- return marsh_leech::ease(std::clamp(edge+.5f,0.f,1.f));
+inline float bellInFront(const BellPose& bell,Vector2 cell){
+ const auto& rows=bell_fit::Rows;
+ const float t=std::clamp((cell.y-rows[0])/(rows[1]-rows[0]),0.f,1.f);
+ const float u=std::clamp((cell.y-rows[1])/(rows[2]-rows[1]),0.f,1.f);
+ const float edge=interpolate(bell.cloak.x,bell.cloak.y,t)+(bell.cloak.z-bell.cloak.y)*u;
+ return marsh_leech::ease(bell.cloak.w*(cell.x-turn::AnchorX[3])-edge+.5f);
 }
 
 inline float bellAlpha(const BellPose& bell,Vector2 point){
@@ -458,6 +480,7 @@ inline float bellAlpha(const BellPose& bell,Vector2 point){
  if(uv.x<0.f||uv.x>=1.f||uv.y<0.f||uv.y>=1.f)return 0.f;
  const auto& texture=bellPaint.texture;
  const auto layout=bellLayout();
+ if(!layout.columns)return 0.f;
  const int width=texture.width/layout.columns,height=texture.height/layout.rows;
  const float x=std::clamp(uv.x*width-.5f,0.f,float(width-1));
  const float y=std::clamp(uv.y*height-.5f,0.f,float(height-1));
@@ -1198,9 +1221,13 @@ inline float registeredAlpha(const ActorFrame& pose,float x,float y){
  const auto at=[&](int px,int py){return page.alpha[(rect.y+py)*page.texture.width+rect.x+px];};
  return interpolate(interpolate(at(ix,iy),at(jx,iy),x-ix),interpolate(at(ix,jy),at(jx,jy),x-ix),y-iy)/255.f;
 }
-inline float bodyCoverage(const ActorFrame& pose,const Surface& mesh,Vector2 point){
+inline float bodyCoverage(const ActorFrame& pose,const Surface& mesh,Vector2 point,Vector2* cell=nullptr){
  if(!CheckCollisionPointRec(point,mesh.bounds))return 0.f;
- if(walkingIndex(pose)>=0)return registeredAlpha(pose,point.x-mesh.bounds.x,point.y-mesh.bounds.y);
+ const auto sample=[&](Vector2 xy){
+  if(cell)*cell=xy;
+  return registeredAlpha(pose,xy.x,xy.y);
+ };
+ if(walkingIndex(pose)>=0)return sample({point.x-mesh.bounds.x,point.y-mesh.bounds.y});
  auto inTriangle=[&](int a,int b,int c){
   const auto va=mesh.vertex[a],vb=mesh.vertex[b],vc=mesh.vertex[c];
   const float bx=vb.x-va.x,by=vb.y-va.y,cx=vc.x-va.x,cy=vc.y-va.y,det=bx*cy-by*cx;
@@ -1210,7 +1237,7 @@ inline float bodyCoverage(const ActorFrame& pose,const Surface& mesh,Vector2 poi
   if(std::min({wa,wb,wc})<-.000002f)return -1.f;
   const float u=(a%Side*wa+b%Side*wb+c%Side*wc)/Divisions;
   const float v=(a/Side*wa+b/Side*wb+c/Side*wc)/Divisions;
-  return registeredAlpha(pose,u*turn::CellW[pose.species],v*turn::CellH[pose.species]);
+  return sample({u*turn::CellW[pose.species],v*turn::CellH[pose.species]});
  };
  for(int row=0;row<Divisions;row++)for(int col=0;col<Divisions;col++){
   const int a=row*Side+col,b=a+Side,c=b+1,d=a+1;
@@ -1223,6 +1250,13 @@ inline float bodyCoverage(const ActorFrame& pose,const Surface& mesh,Vector2 poi
   if(bottom>=0.f)return bottom;
  }
  return 0.f;
+}
+inline float visibleBellAlpha(const ActorFrame& pose,const Surface& mesh,const keeper::BellPose& bell,Vector2 point){
+ const float bronze=keeper::bellAlpha(bell,point);
+ if(bronze<=0.f)return 0.f;
+ Vector2 cell{};
+ const float coat=bodyCoverage(pose,mesh,point,&cell);
+ return bronze*(1.f-coat*(1.f-keeper::bellInFront(bell,cell)));
 }
 inline bool hitBody(const ActorFrame& pose,const Surface& mesh,Vector2 point){
  // Raylib's source-alpha blend writes coverage squared into a clear RGBA target.
@@ -1348,14 +1382,14 @@ template<class Project>inline void drawLayers(const ActorFrame& p,const Surface&
  const auto brush=brushing?keeper::mossBrush(across,std::sin(yaw),lifting.brush_moss):Vector2{};
  const bool toadFront=toad::articulated(p)&&toad::frontInk.id;
  const auto front=toadFront?toad::frontLegs(p,mesh):std::array<toad::Leg,2>{};
- Vector4 bell{};
- Vector3 bellView{},cloak{};
+ Vector4 bell{},cloak{};
+ Vector3 bellView{};
  if(mode!=2&&p.species==3&&bellPaint.texture.id){
   const auto metal=keeper::bellPose(p,mesh);
   const auto point=project(metal.anchor),unit=project({metal.anchor.x+1.f,metal.anchor.y});
   bell={point.x,point.y,metal.angle,1.f};
   bellView={metal.heading,1.f/std::max(unit.x-point.x,.001f),metal.opening};
-  cloak={metal.cloakNormal.x,metal.cloakNormal.y,metal.cloakEdge};
+  cloak=metal.cloak;
  }
  const auto drawPart=[&](Vector4 reveal,const auto& draw,Vector3 plane=Vector3{},float sleeveAbove=0.f){
   beginPartInk(mode,reveal,plane,sleeveAbove);
