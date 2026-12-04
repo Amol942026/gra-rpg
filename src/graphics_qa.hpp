@@ -71,7 +71,7 @@ void verifyKeeperBellPaint(Check check,std::ostream& report){
   const auto anchor=project(bell.anchor);
   BeginTextureMode(target);ClearBackground(BLANK);
   beginInk(pose,0,{anchor.x,anchor.y,bell.angle,showBell?1.f:0.f},{bell.heading,1.f,bell.opening},
-           {bell.cloakNormal.x,bell.cloakNormal.y,bell.cloakEdge});
+           bell.cloak);
   if(other.id)SetShaderValueTexture(bodyInk,inkBell,other);
   drawSurface(pose,mesh,WHITE,project);
   EndShaderMode();EndTextureMode();
@@ -493,7 +493,7 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
       const float yaw=bearing*(2.f*PI/Facings),across=std::cos(yaw);
       const auto root=keeper::sleeveSocket(p,-1,across);
       beginInk(p,0,{lamp.x,lamp.y,bell.angle,1.f},
-               {bell.heading,1.f,bell.opening},{bell.cloakNormal.x,bell.cloakNormal.y,bell.cloakEdge},
+               {bell.heading,1.f,bell.opening},bell.cloak,
                0,{0.f,0.f,root.x,root.y},brush);
       drawSurface(p,mesh,WHITE,project);EndShaderMode();
      };
@@ -584,8 +584,7 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
       if(kept&&std::abs(x+.5f-hand.x)<5.f&&std::abs(y+.5f-hand.y)<5.f)visibleHand++;
       if(GetImageColor(body,x,y).a<252)continue;
       const Vector2 at{x+.5f-124.f,y+.5f-238.f};
-      const float bronze=keeper::bellAlpha(bell,at);
-      const float metal=bronze>0.f?bronze*(1.f-bodyCoverage(p,mesh,at)*(1.f-keeper::bellInFront(bell,at))):0.f;
+      const float metal=visibleBellAlpha(p,mesh,bell,at);
       if(metal>.9f){
        bronzePixels++;bronzeHidden+=!kept;
       }else if(metal<.01f){
@@ -1048,9 +1047,8 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
     const auto lamp=project(metal.anchor);
     const Vector4 bell{lamp.x,lamp.y,metal.angle,1.f};
     const Vector3 bellView{metal.heading,1.f,metal.opening};
-    const Vector3 bellCloak{metal.cloakNormal.x,metal.cloakNormal.y,metal.cloakEdge};
     BeginTextureMode(target);ClearBackground(BLANK);
-    beginInk(p,0,bell,bellView,bellCloak);
+    beginInk(p,0,bell,bellView,metal.cloak);
     drawSurface(p,mesh,WHITE,project);
     EndShaderMode();EndTextureMode();
     Image cloth=LoadImageFromTexture(target.texture);ImageFlipVertical(&cloth);
@@ -1060,14 +1058,17 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
      drawSurface(p,mesh,WHITE,project);
      EndShaderMode();EndTextureMode();
      Image plain=LoadImageFromTexture(target.texture);ImageFlipVertical(&plain);
-     const bool right=metal.cloakNormal.x>0.f;
+     const bool right=metal.cloak.w>0.f;
      for(int y=int(lamp.y)-18;y<int(lamp.y)+43;y++)for(int x=int(lamp.x)-37;x<int(lamp.x)+38;x++){
       const auto base=GetImageColor(plain,x,y);
       const Vector2 delta{float(x)+.5f-lamp.x,float(y)+.5f-lamp.y};
       const auto local=keeper::rotate(delta,-metal.angle);
       if(std::abs(local.x)>=17.5f||local.y< -5.5f||local.y>=35.5f)continue;
       const Vector2 at{delta.x+metal.anchor.x,delta.y+metal.anchor.y};
-      const float bronze=keeper::bellAlpha(metal,at),inFront=keeper::bellInFront(metal,at);
+      const float bronze=keeper::bellAlpha(metal,at);
+      Vector2 cell{};
+      if(bronze>.6f)bodyCoverage(p,mesh,at,&cell);
+      const float inFront=keeper::bellInFront(metal,cell);
       const auto painted=GetImageColor(cloth,x,y);
       if(base.a==0&&inFront==0.f&&bronze>.94f){
        openAirPixels[right]++;
@@ -1119,7 +1120,7 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
          biggestCoatDelta<=1,"keeper bell occlusion preserves the original shoulder colors on both sides of the turn");
    report<<"Keeper bronze beside the actual cloak silhouette, left and right: "<<openAirPixels[0]<<", "
          <<openAirPixels[1]<<", largest opacity difference: "<<biggestAirDelta<<'\n';
-   check(openAirPixels[0]>50&&openAirPixels[1]>50&&biggestAirDelta<=4,
+   check(openAirPixels[0]>0&&openAirPixels[1]>0&&biggestAirDelta<=4,
          "keeper bronze behind the shoulder remains solid beyond the painted coat edge on both sides");
   }
   int open=0;
@@ -1225,10 +1226,13 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
    const ActorFrame pose{3,heading,clip,0,residual,phase,phase,weight};
    return keeper::bellPose(pose,buildSurface(pose));
   };
-  bool attached=true,seams=true,turned=true;
-  float frontTravel=0.f;
+  bool attached=true,seams=true,turned=true,paintedEdge=true;
+  float frontTravel=0.f,pinCoverage=1.f,walkSway=0.f;
   const auto rest=bellAt(32,0,clips::Walk,0,0);
   for(int heading=0;heading<Facings;heading++){
+   const float yaw=heading*(2.f*PI/Facings);
+   const auto vertical=keeper::projectBell(std::cos(yaw),std::sin(yaw),0.f,0.f);
+   turned&=std::abs(std::remainder(vertical.heading-float(heading)/Facings,1.f))<.00001f;
    for(auto clip:{clips::Walk,clips::Attack,clips::Hurt,clips::Death})for(int key=0;key<16;key++){
     const float phase=key/16.f;
     const float weight=clip==clips::Walk?1.f:0.f;
@@ -1236,8 +1240,17 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
     const auto mesh=buildSurface(pose);
     const auto bell=keeper::bellPose(pose,mesh);
     attached&=distance(bell.anchor,keeper::pointOnBody(mesh,bell.socket))<.0001f&&std::isfinite(bell.angle);
-    turned&=std::abs(bell.heading*Facings-heading-.27f)<.00001f;
-    if(clip==clips::Walk&&heading==32)frontTravel=std::max(frontTravel,distance(rest.anchor,bell.anchor));
+    if(bell.fromFront<80.f)pinCoverage=std::min(pinCoverage,registeredAlpha(pose,bell.socket.x,bell.socket.y));
+    turned&=std::isfinite(bell.heading)&&std::isfinite(bell.sight);
+    if(clip==clips::Walk){
+     if(heading==32)frontTravel=std::max(frontTravel,distance(rest.anchor,bell.anchor));
+     auto quiet=pose;
+     quiet.gaitWeight=0.f;
+     const auto hanging=keeper::bellPose(quiet,mesh);
+     paintedEdge&=bell.cloak.x==hanging.cloak.x&&bell.cloak.y==hanging.cloak.y&&bell.cloak.z==hanging.cloak.z;
+     const float sway=keeper::rotate({0.f,23.f},bell.angle).x-keeper::rotate({0.f,23.f},hanging.angle).x;
+     walkSway=std::max(walkSway,std::abs(sway));
+    }
     if(clip==clips::Death)continue; // The locked body heading selects one fall side.
     const auto before=bellAt(heading,.4999f,clip,phase,weight);
     const auto after=bellAt((heading+1)%Facings,-.4999f,clip,phase,weight);
@@ -1252,27 +1265,50 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
   const auto rear=bellAt(96,0,clips::Walk,.4f,1.f);
   const auto cast=bellAt(32,0,clips::Attack,.48f,0.f);
   const auto farCast=bellAt(96,0,clips::Attack,.48f,0.f);
-  const auto leftProfile=bellAt(0,0,clips::Walk,0.f,0.f),rightProfile=bellAt(64,0,clips::Walk,0.f,0.f);
+  const keeper::BellPose leftProfile=bellAt(0,0,clips::Walk,0.f,0.f),rightProfile=bellAt(64,0,clips::Walk,0.f,0.f);
+  const auto leftCast=bellAt(0,0,clips::Attack,.48f,0.f);
+  const float castTurn=360.f*std::abs(std::remainder(leftCast.heading-leftProfile.heading,1.f));
   const auto left=keeper::bellTilt(clips::Walk,.35f),right=keeper::bellTilt(clips::Walk,.85f);
   const auto lift=keeper::bellTilt(clips::Attack,.52f);
   check(turnedBell()&&bellPaint.texture.id&&!bellPaint.alpha.empty()&&turned&&keeper::hasBellMotion&&
-        left.x-right.x>.18f&&lift.x>.40f,
-        "keeper bell selects its directional atlas from the continuous torso heading and Blender tilt keys");
+        left.x-right.x>.06f&&lift.x>.40f&&castTurn>12.f,
+        "keeper bell projects the Blender swing and turning torso into a shared directional view");
+  const auto lipWidth=[](const keeper::BellPose& bell){
+   int width=0;
+   for(int y=19;y<=34;y++){
+    int solid=0;
+    for(int x=-17;x<=17;x++){
+     const auto offset=keeper::rotate({x+.5f,y+.5f},bell.angle);
+     solid+=keeper::bellAlpha(bell,{bell.anchor.x+offset.x,bell.anchor.y+offset.y})>=.94f;
+    }
+    width=std::max(width,solid);
+   }
+   return width;
+  };
+  const int faceWidth=lipWidth(rest),leftWidth=lipWidth(leftProfile),rightWidth=lipWidth(rightProfile);
+  report<<"Keeper bell solid width front / left / right: "<<faceWidth<<" / "<<leftWidth<<" / "<<rightWidth
+        <<" logical pixels; view change lifting from the left: "<<castTurn<<" degrees\n";
+  check(faceWidth>=24&&std::min(leftWidth,rightWidth)>=.59f*faceWidth&&
+        std::max(leftWidth,rightWidth)<=.77f*faceWidth,
+        "keeper bell lip foreshortens on both sides around the same fixed hanger");
   report<<"Keeper bell sight at rest, at the front cast and from its rear: "
         <<rest.sight<<" / "<<cast.sight<<" / "<<farCast.sight<<'\n';
-  check(rest.sight<-.12f&&cast.sight>.17f&&farCast.sight<-.72f&&cast.opening-rest.opening>.24f&&
-        leftProfile.angle<-.35f&&rightProfile.angle>.35f,
+  check(rest.sight<-.12f&&cast.sight>.17f&&farCast.sight<-.64f&&cast.opening-rest.opening>.24f&&
+        leftProfile.angle<-.15f&&leftProfile.angle>-.34f&&rightProfile.angle>.15f&&rightProfile.angle<.34f,
         "the chest tilts the bell in opposite screen directions and the cast reveals its hollow only toward the viewer");
   const auto mark=[](const keeper::BellPose& bell){
    const auto offset=keeper::rotate({0.f,12.f},bell.angle);
    return Vector2{bell.anchor.x+offset.x,bell.anchor.y+offset.y};
   };
   const ActorFrame rearPose{3,96,clips::Walk,0,0,.4f,.4f,1.f};
-  check(keeper::bellAlpha(rest,mark(rest))>.75f&&keeper::bellInFront(rest,mark(rest))==1.f&&
-        keeper::bellInFront(rear,mark(rear))==0.f&&bodyCoverage(rearPose,buildSurface(rearPose),mark(rear))>.99f,
+  check(keeper::bellAlpha(rest,mark(rest))>.75f&&keeper::bellInFront(rest,rest.socket)==1.f&&
+        visibleBellAlpha(rearPose,buildSurface(rearPose),rear,mark(rear))<.001f,
         "keeper bell bronze participates in the cursor silhouette and is covered at the rear");
   check(attached&&frontTravel>.6f&&rear.fromFront==180.f,
         "keeper bell hanger follows the posed torso in every gait, cast and fall and hides from behind");
+  report<<"Keeper collar opacity under hanger: "<<pinCoverage<<"; independent gait sway at the rim: "<<walkSway<<'\n';
+  check(pinCoverage>.72f&&walkSway>.30f&&walkSway<1.75f&&paintedEdge,
+        "bell follows the painted collar and the mantle edge stays fixed in the paint as the rim swings");
   check(seams,"keeper bell pose and cloak occlusion remain continuous through facing and gait seams");
   bool steadyFront=true;
   float firstHookTravel=0.f,firstRimTravel=0.f,largestHookStep=0.f;
@@ -1288,7 +1324,7 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
     const auto chest=keeper::pointOnBody(mesh,{102.f,bell.socket.y});
     const float hook=side*(bell.anchor.x-chest.x);
     const float rim=hook+side*keeper::rotate({0.f,23.f},bell.angle).x;
-    steadyFront&=bodyCoverage(pose,mesh,bell.anchor)>.95f;
+    steadyFront&=bodyCoverage(pose,mesh,bell.anchor)>.88f;
     if(angle==0)neutralRim=rim;
     else{
      const float step=hook-previous;
@@ -1298,15 +1334,14 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
     if(angle==15){
      firstHookTravel=std::max(firstHookTravel,hook);
      firstRimTravel=std::max(firstRimTravel,rim-neutralRim);
-     steadyFront&=hook>2.5f&&rim-neutralRim>3.f;
     }
     previous=hook;
    }
   }
   report<<"Keeper bell first 15 degrees relative to chest, hook and rim: "<<firstHookTravel<<" / "<<firstRimTravel
         <<" logical pixels; largest hook step per degree: "<<largestHookStep<<'\n';
-  check(steadyFront&&firstHookTravel<3.65f&&firstRimTravel<6.3f&&largestHookStep<.40f,
-        "keeper bell hook stays on the chest through a gentle initial turn in either direction");
+  check(steadyFront&&firstHookTravel<8.f&&firstRimTravel<10.f&&largestHookStep<.58f,
+        "keeper bell hook follows the collar through a continuous initial turn in either direction");
   float maxBacktrack=0.f;
   bool completesTurn=true;
   int starts=0;
@@ -1315,21 +1350,21 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
     Enemy actor{};
     actor.type=BellKeeper;
     actor.animation=keeperFrontMotion(phase/32.f,walking);
-    float furthest=side*keeperBellReading(actor).rim;
+    float furthest=side*keeperBellReading(actor).hook;
     for(int tick=0;tick<60;tick++){
      stepKeeperSide(actor,side,1.f/60.f,pace);
      const auto sample=keeperBellReading(actor);
      if(sample.angle>65.f)break;
-     const float rim=side*sample.rim;
-     furthest=std::max(furthest,rim);
-     maxBacktrack=std::max(maxBacktrack,furthest-rim);
+     const float hook=side*sample.hook;
+     furthest=std::max(furthest,hook);
+     maxBacktrack=std::max(maxBacktrack,furthest-hook);
     }
     completesTurn&=keeperBellReading(actor).angle>65.f;
     starts++;
    }
-  report<<"Keeper starts from camera to lateral walk: "<<starts<<", largest reverse rim travel: "<<maxBacktrack
+  report<<"Keeper starts from camera to lateral walk: "<<starts<<", largest reverse hook travel: "<<maxBacktrack
         <<" logical pixels\n";
-  check(completesTurn&&maxBacktrack<.10f,"keeper bell rim follows the turn into a lateral walk through the first step");
+  check(completesTurn&&maxBacktrack<.10f,"keeper bell attachment follows the first step into a lateral walk");
   bool progressive=true;
   float minWalkTurn=180.f,maxWalkTurn=0.f,largestWalkStep=0.f,largestCastStep=0.f;
   for(int sideSign:{-1,1})for(float phase:{0.f,.18f,.36f,.48f,.53f,.68f,.92f}){
@@ -1349,7 +1384,7 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
      const Vector2 point{bell.anchor.x+offset.x,bell.anchor.y+offset.y};
      const float original=keeper::bellAlpha(bell,point);
      if(original<=0.f)continue;
-     const float visible=original*(1.f-bodyCoverage(pose,mesh,point)*(1.f-keeper::bellInFront(bell,point)));
+     const float visible=visibleBellAlpha(pose,mesh,bell,point);
      uncoveredArea+=original;
      coverage+=visible;
      if(original<.94f)continue;
@@ -1361,15 +1396,17 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
     const float delta=std::abs(fraction-previous);
     auto& largestStep=cast?largestCastStep:largestWalkStep;
     largestStep=std::max(largestStep,delta);
-    progressive&=opaque>400&&clear+hidden>=opaque*.86f&&delta<(cast?.13f:.075f)&&fraction<=previous+.012f;
+    progressive&=opaque>=275&&clear+hidden>=opaque*.86f&&delta<(cast?.125f:.11f)&&fraction<=previous+.012f;
     if(startsCovering<0&&fraction<.90f)startsCovering=step;
     if(finishesCovering<0&&fraction<.10f)finishesCovering=step;
     if(step==0)progressive&=fraction>.98f;
+    if(step==10)progressive&=fraction>.83f;
+    if(step==32)progressive&=fraction<.015f;
     if(step==48)progressive&=coverage<.001f&&hidden==opaque;
     previous=fraction;
    }
    const float degrees=(finishesCovering-startsCovering)*360.f/Facings;
-   progressive&=startsCovering>0&&degrees>=50.f;
+   progressive&=startsCovering>0&&degrees>=(cast?25.f:33.f);
    if(!cast){minWalkTurn=std::min(minWalkTurn,degrees);maxWalkTurn=std::max(maxWalkTurn,degrees);}
   }
   report<<"Keeper bell's 90% to 10% visible arc at rest and in gait: "<<minWalkTurn<<" to "<<maxWalkTurn

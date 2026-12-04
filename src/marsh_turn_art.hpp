@@ -1,13 +1,16 @@
 #pragma once
 #include <cstdint>
 #include <cstring>
+#include "generated/marsh_keeper_bell_fit_data.hpp"
 #include "generated/marsh_turn_frames.hpp"
 #include "marsh_leech_art.hpp"
 
 namespace marsh_art {
 namespace clips=marsh_actor_frames;
 namespace turn=marsh_turn_frames;
+namespace bell_fit=marsh_keeper_bell_fit;
 constexpr int Facings=128, PageCells=64, Poses=4*clips::Frames;
+static_assert(bell_fit::Guides.size()==Facings);
 constexpr int Divisions=12, Side=Divisions+1, Vertices=Side*Side;
 struct Offset { std::int16_t x,y; };
 struct Marks { std::int16_t foot[2][3],light[2]; };
@@ -52,7 +55,7 @@ inline BellLayout bellLayout(){
  return bellLayout(bellPaint.texture.width,bellPaint.texture.height);
 }
 inline bool turnedBell(){return bellLayout().facings==32;}
-inline int inkBell=-1,inkBellLayout=-1,inkBellPose=-1,inkBellView=-1,inkBellCloak=-1;
+inline int inkBell=-1,inkBellLayout=-1,inkBellPose=-1,inkBellView=-1,inkBellCloak=-1,inkBellCellOrigin=-1;
 namespace toad {
 constexpr int PartW=40,PartH=48;
 constexpr Vector2 Pivot{20.f,14.f};
@@ -473,7 +476,9 @@ inline void loadActors(){
  uniform vec4 viewLimits;
  uniform vec4 bellPose;
  uniform vec3 bellView;
- uniform vec3 bellCloak;
+ uniform vec4 bellCloak;
+ uniform vec2 bellCellOrigin;
+ uniform vec3 bellCoverRows;
  uniform vec4 limbReveal;
  uniform vec3 limbPlane;
  uniform vec4 mantleSockets;
@@ -559,16 +564,20 @@ inline void loadActors(){
    // Use the posed plane so the animated cloth cannot stretch the metal.
    vec2 p=mat2(c,-s,s,c)*delta+vec2(18.,6.);
    const vec2 cellSize=vec2(36.,42.);
-   float inFront=smoothstep(-.5,.5,dot(delta,bellCloak.xy)-bellCloak.z);
-   if((inFront>0.||color.a<1.)&&all(greaterThanEqual(p,vec2(0.)))&&all(lessThan(p,cellSize))){
-    vec4 metal=bronzeView(p/cellSize);
-    if(metal.a>0.){
-     // Change the order of the two painted layers where they actually overlap.
-     // The real shoulder silhouette covers the rear of the bell.
-     vec3 base=color.rgb*color.a*(1.-metal.a*inFront);
-     vec3 bronze=metal.rgb*(1.-color.a*(1.-inFront));
-     color.a=color.a*(1.-metal.a)+metal.a;
-     color.rgb=(base+bronze)/max(color.a,.0001);
+   if(all(greaterThanEqual(p,vec2(0.)))&&all(lessThan(p,cellSize))){
+    // The leading mantle follows the painted collar in torso texture space.
+    vec2 coat=rightMantlePixel-bellCellOrigin;
+    vec2 t=clamp((coat.y-bellCoverRows.xy)/(bellCoverRows.yz-bellCoverRows.xy),0.,1.);
+    float barkEdge=mix(bellCloak.x,bellCloak.y,t.x)+(bellCloak.z-bellCloak.y)*t.y;
+    float inFront=smoothstep(-.5,.5,coat.x*bellCloak.w-barkEdge);
+    if(inFront>0.||color.a<1.){
+     vec4 metal=bronzeView(p/cellSize);
+     if(metal.a>0.){
+      vec3 base=color.rgb*color.a*(1.-metal.a*inFront);
+      vec3 bronze=metal.rgb*(1.-color.a*(1.-inFront));
+      color.a=color.a*(1.-metal.a)+metal.a;
+      color.rgb=(base+bronze)/max(color.a,.0001);
+     }
     }
    }
   }
@@ -591,6 +600,8 @@ inline void loadActors(){
  inkBellPose=GetShaderLocation(bodyInk,"bellPose");
  inkBellView=GetShaderLocation(bodyInk,"bellView");
  inkBellCloak=GetShaderLocation(bodyInk,"bellCloak");
+ inkBellCellOrigin=GetShaderLocation(bodyInk,"bellCellOrigin");
+ SetShaderValue(bodyInk,GetShaderLocation(bodyInk,"bellCoverRows"),bell_fit::Rows.data(),SHADER_UNIFORM_VEC3);
  inkLimbReveal=GetShaderLocation(bodyInk,"limbReveal");
  inkLimbPlane=GetShaderLocation(bodyInk,"limbPlane");
  inkMantleSockets=GetShaderLocation(bodyInk,"mantleSockets");

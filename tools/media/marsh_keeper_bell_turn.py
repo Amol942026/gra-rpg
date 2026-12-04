@@ -18,6 +18,7 @@ APERTURES = 16
 COLUMNS = 24
 ROWS = (HEADINGS * APERTURES + COLUMNS - 1) // COLUMNS
 SIGHT_MIN, SIGHT_MAX = -.82, .70
+FACE_RADIUS, PROFILE_RADIUS = 1., .67
 WIDTH, HEIGHT = (edge * DENSITY for edge in CELL)
 Y, X = (np.indices((CELL[1] * SAMPLES, CELL[0] * SAMPLES), dtype="f4") + .5) / SAMPLES
 X -= 18
@@ -62,18 +63,23 @@ def paint(texture, yaw, aperture, patina=None):
     sight = SIGHT_MIN + (SIGHT_MAX - SIGHT_MIN) * aperture
     axial = math.sqrt(1. - sight * sight)
     side, forward = math.cos(yaw), math.sin(yaw)
-    breadth = math.hypot(1.04 * side, .94 * forward)
-    neck = .32 * side
+    lateral_axis = FACE_RADIUS * forward
+    fore_axis = PROFILE_RADIUS * side
+    breadth = math.hypot(lateral_axis, fore_axis)
+    depth = FACE_RADIUS * PROFILE_RADIUS / breadth
+    # The ellipse's near arc shears on the painted card at oblique headings.
+    skew = -sight * side * forward * (PROFILE_RADIUS**2 - FACE_RADIUS**2) / breadth**2 * X
     brim_radius = 14.4 * breadth
+    brim_depth = 14.4 * depth
     lip_center = 6. + 25. * axial
     bottom_edge = lip_center + 1.33 * axial
     heights = (2.3, 4.1, 6., 8.5, 11., 15.5, 19.5, 22.8, 25., 26.33)
     cross_sections = (2.1, 4.9, 7.7, 9.3, 9.6, 9.2, 10.5, 12.55, 14.4, 14.4)
     # Locate the projected front arc before drawing its paint and ribs.
     def section_depth(height):
-        r = breadth * np.interp(height, heights, cross_sections)
-        across = (X - neck) / r
-        return 6. + axial * height - sight * r * np.sqrt(np.maximum(0., 1. - across * across))
+        ring = np.interp(height, heights, cross_sections)
+        across = X / (breadth * ring)
+        return 6. + axial * height + skew - sight * depth * ring * np.sqrt(np.maximum(0., 1. - across * across))
 
     lo = np.full_like(X, heights[0])
     hi = np.full_like(X, heights[-1])
@@ -84,10 +90,11 @@ def paint(texture, yaw, aperture, patina=None):
         hi = np.where(before, hi, mid)
     height = .5 * (lo + hi)
     radius = breadth * np.interp(height, heights, cross_sections)
-    center = neck
-    u = np.clip((X - center) / radius, -1., 1.)
+    u = np.clip(X / radius, -1., 1.)
     roundness = np.sqrt(1. - u * u)
-    section = np.arcsin(u) + yaw - math.pi / 2.
+    # The visible decoration follows the same point on the elliptical casting.
+    section = np.arctan2(lateral_axis * u - fore_axis * roundness,
+                         fore_axis * u + lateral_axis * roundness)
     weathering = np.zeros_like(height)
     if patina is not None:
         rows, columns = patina.shape
@@ -95,21 +102,20 @@ def paint(texture, yaw, aperture, patina=None):
             patina, (np.clip((height - 2.3) / 24., 0., 1.) * (rows-1), section * columns / math.tau),
             order=1, mode="grid-wrap",
         )
-    close_to_rim = np.sqrt(np.maximum(0., 1.-((X - center) / brim_radius)**2))
+    close_to_rim = np.sqrt(np.maximum(0., 1. - (X / brim_radius)**2))
     crown_y = 7. + 3. * (1. - roundness) * axial + .6 * sight
-    front_edge = bottom_edge - sight * brim_radius * close_to_rim
-    body_span = np.minimum(radius - abs(X - center), np.minimum(Y - crown_y, front_edge - Y))
+    front_edge = bottom_edge + skew - sight * brim_depth * close_to_rim
+    body_span = np.minimum(radius - abs(X), np.minimum(Y - crown_y, front_edge - Y))
     shell = soft_edge(body_span)
     eye_y = 5.65 + .43 * sight
-    eye_w = 1.95 + 1.18 * abs(forward)
-    eye_x = X - .46 * side * (Y - 6.) / 3.
-    eye = soft_edge(ellipse(eye_x, Y - eye_y, eye_w, 3.06))
-    eye *= 1. - soft_edge(ellipse(eye_x + .16 * side, Y - eye_y + .15, .50 + 1.07 * abs(forward), 1.42))
-    clasp = soft_edge(ellipse(X - neck, Y - (6.4 + 2.47 * axial), 3.77 * breadth, 1.68))
-    pin = soft_edge(ellipse(X + .2, Y - 5.53, 1.48, .71))
+    eye_w = 1.4 + 1.6 * abs(forward)
+    eye = soft_edge(ellipse(X, Y - eye_y, eye_w, 3.06))
+    eye *= 1. - soft_edge(ellipse(X, Y - eye_y + .15, .48 + 1.07 * abs(forward), 1.42))
+    clasp = soft_edge(ellipse(X, Y - (6.4 + 2.47 * axial), 3.77 * breadth, 1.68))
+    pin = soft_edge(ellipse(X, Y - 5.53, 1.48, .71))
     hook = np.maximum(np.maximum(eye, clasp), pin)
     hook_color = (np.array((75., 70., 45.)) +
-                  gaussian(eye_x + .7, 1.2)[..., None] * np.array((66., 57., 30.)))
+                  gaussian(X + .7, 1.2)[..., None] * np.array((66., 57., 30.)))
 
     tex = ndi.map_coordinates(texture, ((height + 6.) * DENSITY, (X / breadth + 18.) * DENSITY),
                               order=1, mode="nearest")
@@ -122,9 +128,9 @@ def paint(texture, yaw, aperture, patina=None):
     # are tied to the painted surface rather than the screen or highlights.
     band_y = gaussian(height - 14.2, 3.1)
     seam = gaussian(np.sin((section + .22) * 2.), .15) * band_y
-    crest_u = np.sin(section - .29)
+    crest_u = np.sin(section)
     crest_v = (height - 14.) / 3.2
-    face = np.clip(np.cos(section - .29), 0., 1.)
+    face = np.clip(np.cos(section), 0., 1.)
     diamond = abs(crest_u + .12 * crest_v) * 3.0 + abs(crest_v)
     crest = (54. * gaussian(diamond - .72, .19) -
              25. * gaussian(diamond - .45, .20)) * face
@@ -143,11 +149,11 @@ def paint(texture, yaw, aperture, patina=None):
     bronze += (crest + rib)[..., None] * np.array((.72, .64, .48))
     body = layer(np.where(shell[..., None] >= .5, bronze, hook_color), np.maximum(hook, shell))
 
-    xx = X - center
-    yy = Y - lip_center
-    mouth = .78 + max(0., sight) * brim_radius
+    xx = X
+    yy = Y - lip_center - skew
+    mouth = .78 + max(0., sight) * brim_depth
     outer = ellipse(xx, yy, brim_radius, mouth)
-    inner = ellipse(xx, yy + .17 * axial, brim_radius - 2.41, max(.65, mouth - 1.36))
+    inner = ellipse(xx, yy + .17 * axial, (14.4 - 2.41) * breadth, max(.65, mouth - 1.36))
     front_lip = np.clip(.49 + .54 * yy / mouth, 0., 1.)
     lateral_light = gaussian(xx + 4.3, 7.4)
     bevel = (.53 + .47 * front_lip) * gaussian(outer - .32, .54)
@@ -159,7 +165,7 @@ def paint(texture, yaw, aperture, patina=None):
     if sight <= 0.:
         # Only the thick outside bead is visible through the raised-crown
         # views. Its near arc is the lower edge, not a painted oval over it.
-        lip_axis = lip_center - sight * brim_radius * close_to_rim + .54 * axial
+        lip_axis = lip_center + skew - sight * brim_depth * close_to_rim + .54 * axial
         bevel = gaussian(Y-lip_axis, .65)
         antique += bevel[..., None] * np.array((36., 34., 25.)) * lateral_light[...,None]
         lip = layer(antique, soft_edge(np.minimum(brim_radius-abs(xx), 1.11*axial-abs(Y-lip_axis))))
@@ -229,6 +235,7 @@ def bake(source, output, master=None, patina=None):
         "sight_interval": [SIGHT_MIN, SIGHT_MAX],
         "cell": [WIDTH, HEIGHT], "columns": COLUMNS, "rows": ROWS,
         "logical_pivot": [18, 6], "color": "RGBA8 premultiplied", "atlas": list(atlas.size),
+        "face_and_profile_radius": [FACE_RADIUS, PROFILE_RADIUS],
         "source": str(source), "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
         "patina": str(patina) if patina else None,
         "sha256": hashlib.sha256(output.read_bytes()).hexdigest(),

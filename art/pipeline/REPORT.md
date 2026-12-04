@@ -1,5 +1,23 @@
 # Raport konfiguracji — 19.10.2026
 
+**04.12.2026 — obrót dzwonu razem z tułowiem Dzwonnika**
+
+Rzut metalowego korpusu zależy od kierunku tułowia i rzeczywistego wychylenia dzwonu. Owalny przekrój zwęża obręcz z 28 do 18 pikseli logicznych z obu stron. Zdobienie i patyna obracają się z powierzchnią metalu. Zawieszenie podąża za kołnierzem, a bark stopniowo przysłania dzwon. [Projekt w Blenderze](C:/AI2D/animations/dzwonnik-obrot-brazu-20261204-173856/Dzwonnik-obrot.blend) · [Warstwy w Kricie](C:/AI2D/sprites/dzwonnik-obrot-brazu-20261204-173856/Dzwon-obrot.kra)
+
+Zaliczono 1739 kontroli grafiki, 1007 kontroli cieni oraz 180 klatek cichego startu na arenie. Podczas chodu bark obniżał widoczność metalu z 90% do 10% w trakcie obrotu o 33,75–36,56°. Render pięciu klatek w Blenderze trwał 6,51 s. Przechwycenie podglądu z gry trwało 9,75 s. [Obrót w grze](C:/AI2D/pipeline/runs/dzwonnik-obrot-brazu-20261204-173856/Dzwonnik-obrot.webp) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-obrot-brazu-20261204-173856/report.json)
+
+**04.12.2026 — osadzenie dzwonu w namalowanym kołnierzu**
+
+W Blenderze zapisano położenie zagłębienia pod kołnierzem oraz przebieg przedniej krawędzi barku dla obrotu w obie strony. Silnik wiąże zaczep z animowaną siatką płaszcza. Krawędź przysłony porusza się razem z namalowaną korą, a przy profilu odsłonięty brąz wystaje poza obrys postaci. [Zaczep i krawędź płaszcza w Blenderze](C:/AI2D/animations/dzwonnik-osadzenie-20261204-163615/Dzwonnik-zaczep-plaszcz.blend)
+
+Sprawdzono oznaczenia w 512 rysunkach kierunkowych oraz 256 przejść do chodu w bok. W teście GPU porównano 332 i 384 widoczne próbki metalu spoza obrysu po obu stronach, z maksymalną różnicą krycia jednego poziomu. Zaliczono 1738 kontroli grafiki, 1007 kontroli cieni i cichy start na arenie. Render trzech klatek w Blenderze trwał 4,19 s. Przechwycenie podglądu z gry trwało 9,91 s. [Pełny obrót w grze](C:/AI2D/pipeline/runs/dzwonnik-osadzenie-20261204-163615/Dzwonnik-obrot.webp) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-osadzenie-20261204-163615/report.json)
+
+**04.12.2026 — stałe mocowanie dzwonu Dzwonnika**
+
+Zaczep ma jeden punkt na klatce piersiowej wyznaczany przez kierunek tułowia i animowaną siatkę płaszcza. Krzywe Blendera zmniejszają boczne kołysanie w chodzie z 12,9° do 4,3°. W identycznej próbie skrętu w lewo maksymalne przesunięcie obręczy względem klatki spadło z 34,0 do 20,4 piksela logicznego. Przy zamachu widzianym zza barku przechył wygasa, a płaszcz stopniowo zasłania brąz. [Mocowanie i krzywe w Blenderze](C:/AI2D/animations/dzwonnik-staly-zaczep-20261204-145831/Dzwonnik-staly-zaczep.blend)
+
+Sprawdzono 256 przejść od pozycji frontalnej do chodu w bok. Żaden zaczep nie odbił się w przeciwnym kierunku. Zaliczono 1738 kontroli grafiki, 1007 kontroli cieni i cichy start na arenie Dzwonnika. Render trzech klatek w Blenderze trwał 3,94 s. Przechwycenie podglądu z gry trwało 9,51 s. [Pełny obrót w grze](C:/AI2D/pipeline/runs/dzwonnik-staly-zaczep-20261204-145831/Dzwonnik-obrot.webp) · [Pierwszy krok w lewo](C:/AI2D/pipeline/runs/dzwonnik-staly-zaczep-20261204-145831/Dzwonnik-pierwszy-krok.webp) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-staly-zaczep-20261204-145831/report.json)
+
 **03.12.2026 — matowa patyna dzwonu Dzwonnika**
 
 Korpus i obręcz mają oliwkowo-brązowy kolor oraz nieregularne przetarcia. Wbudowany GPT Image przygotował próbkę powierzchni. Lokalny węzeł RealESRGAN w ComfyUI dopracował drobne detale, a w Kricie dopasowano oliwkowy ton. Ślady korozji są wypieczone na powierzchni dzwonu we wszystkich 512 rzutach. W trakcie obrotu pozostają w tych samych miejscach na metalu. [Projekt dzwonu w Kricie](C:/AI2D/sprites/dzwonnik-patyna-20261203-181102/Dzwon-z-patyną.kra) · [Próbka patyny](C:/AI2D/sprites/dzwonnik-patyna-20261203-181102/Patyna-dzwonu.kra) · [Prompt](C:/AI2D/pipeline/runs/dzwonnik-patyna-20261203-181102/prompt.txt)

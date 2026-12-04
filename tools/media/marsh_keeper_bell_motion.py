@@ -10,6 +10,7 @@ from time import perf_counter
 import bpy
 
 import marsh_motion_blender as body
+import marsh_keeper_bell_fit as fit
 
 
 KEY_COUNT = 64
@@ -21,17 +22,18 @@ ATLAS_FACINGS, ATLAS_APERTURES = 32, 16
 ATLAS_SIZE = (ATLAS_COLUMNS * 72, ATLAS_ROWS * 84)
 SIGHT_MIN, SIGHT_MAX = -.82, .70
 FLOOR_SQUASH = .52
+REST_PITCH = .21
 
 
 def swing(clip, phase):
     beat = math.tau * phase
     if clip == 0:
-        return (.11 * math.sin(beat - .68) + .02 * math.sin(2 * beat - .35),
-                .075 * math.cos(2 * beat - .70))
+        return (.036 * math.sin(beat - .68) + .008 * math.sin(2 * beat - .35),
+                .034 * math.cos(2 * beat - .70))
     envelope = math.sin(math.pi * phase) ** 2
     if clip == 1:
         return (.52 * envelope * math.cos(beat - math.tau * .54),
-                .41 * envelope * math.cos(beat - math.tau * .46))
+                envelope * (.41 * math.cos(beat - math.tau * .46) + .16))
     return (-.19 * envelope * math.sin(2 * beat),
             .10 * envelope * math.sin(beat + .3))
 
@@ -135,31 +137,32 @@ def bell_plane(scene, image, parent):
     return bell, tiles
 
 
-def turn_ease(value):
+def easing(value):
     t = max(0., min(1., value))
-    return t*t*(3. - 2.*t)
+    return t*t*(3.-2.*t)
 
 
-def bell_stride_sway(yaw):
-    angle = abs(math.remainder(math.degrees(yaw) - 90., 360.))
-    return .06 + .94 * turn_ease((angle - 18.) / 48.)
+def projected_bell(across, forward, side, pitch):
+    sin_side, cos_side = math.sin(side), math.cos(side)
+    sin_pitch, cos_pitch = math.sin(pitch), math.cos(pitch)
+    cos_elevation = math.sqrt(1.-FLOOR_SQUASH*FLOOR_SQUASH)
+    lateral = sin_side*cos_pitch
+    down = cos_side*cos_pitch
+    right = across*sin_pitch+forward*lateral
+    nearward = forward*sin_pitch-across*lateral
+    span = cos_elevation*down+FLOOR_SQUASH*nearward
+    sight = cos_elevation*nearward-FLOOR_SQUASH*down
+    face = cos_elevation*(forward*cos_pitch+across*sin_side*sin_pitch)+FLOOR_SQUASH*cos_side*sin_pitch
+    flank = cos_elevation*across*cos_side-FLOOR_SQUASH*sin_side
+    return math.atan2(right, span), math.atan2(face, flank) % math.tau, sight
 
 
-def bell_socket(yaw):
-    """Match the projected mount in keeper::bellPose."""
-    angle = abs(math.remainder(math.degrees(yaw) - 90., 360.))
-    chest_radius = 12. + 12. * turn_ease(angle / 88.)
-    tuck = 12. * turn_ease((angle - 72.) / 80.)
-    lower = 13. * turn_ease((angle - 110.) / 62.)
-    return 102. + (chest_radius - tuck) * math.cos(yaw), 43. + 6.2 * math.sin(yaw) + lower
-
-
-def attach_bell(scene, atlas, bearing, poses, tracks):
+def attach_bell(scene, atlas, bearing, poses, tracks, guide):
     yaw = bearing * math.tau / 128
     across, forward = math.cos(yaw), math.sin(yaw)
-    facing = int(bearing * ATLAS_FACINGS / 128 + .5) % ATLAS_FACINGS
-    cell = bell_socket(yaw)
-    lateral_freedom = bell_stride_sway(yaw)
+    cell, _ = fit.measure(guide, bearing)
+    from_front = abs(math.remainder(math.degrees(yaw)-90., 360.))
+    behind = easing((from_front-73.)/75.)
     socket = bpy.data.objects.new("Zaczep na animowanym płaszczu", None)
     socket.empty_display_size = 2
     scene.collection.objects.link(socket)
@@ -181,19 +184,13 @@ def attach_bell(scene, atlas, bearing, poses, tracks):
             socket.keyframe_insert(data_path="location", frame=frame)
             socket.keyframe_insert(data_path="rotation_euler", frame=frame)
             side, pitch = tracks[clip][key]
-            if clip == 0:
-                side *= lateral_freedom
-            pitch += .37
-            along = math.sin(pitch)
-            lateral = math.sin(side) * math.cos(pitch)
-            down = math.cos(side) * math.cos(pitch)
-            rim_x = forward * lateral + across * along
-            toward = forward * along - across * lateral
-            cos_elevation = math.sqrt(1.-FLOOR_SQUASH*FLOOR_SQUASH)
-            rim_y = cos_elevation * down + FLOOR_SQUASH * toward
-            sight = cos_elevation*toward - FLOOR_SQUASH*down
-            bell.rotation_euler.z = math.atan2(rim_x, rim_y)
+            reach = 1.
+            if clip == 1:
+                reach -= behind*easing(min(phase,1.-phase)/.24)
+            angle, heading, sight = projected_bell(across,forward,side*reach,REST_PITCH+pitch*reach)
+            bell.rotation_euler.z = angle
             bell.keyframe_insert(data_path="rotation_euler", frame=frame)
+            facing = int(heading * ATLAS_FACINGS / math.tau + .5) % ATLAS_FACINGS
             aperture = max(0., min(1., (sight-SIGHT_MIN)/(SIGHT_MAX-SIGHT_MIN)))
             index = facing * ATLAS_APERTURES + int(aperture * (ATLAS_APERTURES - 1) + .5)
             tile = tiles.inputs["Location"]
@@ -209,7 +206,7 @@ def attach_bell(scene, atlas, bearing, poses, tracks):
                         point.interpolation = "CONSTANT"
 
 
-def run(repo, project, export, bell_atlas=None):
+def run(repo, project, export, bell_atlas=None, guide_header=None):
     assets = Path(repo) / "assets/media/mokradla-obrot"
     project, export = Path(project), Path(export)
     bell_atlas = Path(bell_atlas) if bell_atlas is not None else assets / "keeper-bell-turn.png"
@@ -221,8 +218,15 @@ def run(repo, project, export, bell_atlas=None):
     receipt = json.loads((assets / "motion-receipt.json").read_text(encoding="utf-8"))
     poses = body.motion_page(assets / "motion-3.png", receipt["species"][3]["decoded_geometry_sha256"])
     material, _ = body.artwork(assets / "neutral-3-0.png", "Kierunkowy płaszcz Dzwonnika")
+    guides = bpy.data.scenes.new("Dzwonnik | Zaczep i krawędź płaszcza")
+    guides.frame_start, guides.frame_end = 1, 361
+    guide = fit.author(guides)
+    guides.frame_set(181)
+    if guide_header:
+        fit.write_header(guide, guide_header)
     scenes = []
-    for bearing in (12, 32, 52):
+    bearings = (0, 12, 32, 52, 64)
+    for bearing in bearings:
         # The body has sixteen keys spaced by four frames. For this attachment
         # review match the 63-frame non-looping bell previews, sample for sample.
         scene, torso = body.add_scene(3, bearing, material, poses[bearing])
@@ -252,7 +256,7 @@ def run(repo, project, export, bell_atlas=None):
             tracks, digest = bake(control, export / "keeper-bell-motion.bin")
         else:
             scene.collection.objects.link(control)
-        attach_bell(scene, bell_atlas, bearing, poses[bearing], tracks)
+        attach_bell(scene, bell_atlas, bearing, poses[bearing], tracks, guide)
         scene.frame_end = 209
         scene.render.engine = "BLENDER_EEVEE"
         scene.render.threads_mode = "FIXED"
@@ -261,16 +265,16 @@ def run(repo, project, export, bell_atlas=None):
         scene.render.image_settings.color_mode = "RGBA"
         scene.frame_set(17)
         scenes.append(scene)
-    bpy.data.libraries.write(str(project), set(scenes), compress=True, fake_user=True)
+    bpy.data.libraries.write(str(project), {*scenes, guides}, compress=True, fake_user=True)
     export_time = perf_counter() - since
     since = perf_counter()
-    for i, (scene, frame) in enumerate(zip(scenes, (17, 108, 163))):
+    for i, (scene, frame) in enumerate(zip(scenes, (17, 17, 17, 108, 17))):
         scene.frame_set(frame)
         scene.render.filepath = str(project.parent / f"Dzwon-{i + 1}.png")
         with bpy.context.temp_override(scene=scene):
             bpy.ops.render.render(write_still=True, scene=scene.name)
     return {"export_seconds": round(export_time, 3), "render_seconds": round(perf_counter() - since, 3),
-            "rendered_frames": 3, "view_angles": [33.75, 90, 146.25],
+            "rendered_frames": len(scenes), "view_angles": [bearing * 360. / 128 for bearing in bearings],
             "tracks": list(TRACKS), "samples_per_track": KEY_COUNT,
             "atlas_sha256": hashlib.sha256(bell_atlas.read_bytes()).hexdigest(),
             "sha256": digest, "project": str(project), "asset": str(export / "keeper-bell-motion.bin")}
