@@ -14,6 +14,9 @@ constexpr Foot mill[]={{23,203,10,4},{46,182,4,2},{92,206,16,5},{134,201,8,4},{1
 constexpr Foot shrine[]={{57,201,7,3},{75,205,14,4},{91,207,16,4},{110,202,11,3},{126,196,5,2}};
 constexpr Foot fishTrap[]={{50,202,3,1.5f},{65,207,10,2.5f},{78,203.5f,8,2.5f},{94,196,6,2},{106,192,3,2}};
 constexpr Foot peatCart[]={{43,189.5f,6,2.4f},{108,161,5,2},{136,207,3.6f,1.8f},{160,197,3.2f,1.6f}};
+constexpr Foot causewayLantern[]={{70,201,4,2},{79,204,7,3},{90,207,9,3},{98,207,7,2.4f},{107,203,5,2}};
+constexpr Foot sluice[]={{19,206,5,2.2f},{35,216,10,3.8f},{51,215,10,3.4f},{62,212,5,2.4f},
+ {124,190,5,2.5f},{138,198,9,3.1f},{151,196,9,2.7f},{162,192,5,2.1f}};
 // Chest coordinates use the same (90,208) origin as props, translated from the 256 px cells.
 constexpr Foot closed[]={{2,199,5,3},{40,227,8,4},{50,227,11,4},{91,214,13,5},{142,201,12,5},{169,197,6,3}};
 constexpr Foot opened[]={{12,200,6,3},{45,227,8,4},{53,227,10,4},{92,216,14,5},{142,205,11,5},{170,201,6,3}};
@@ -24,7 +27,8 @@ template<size_t N> constexpr Profile profile(const Foot(&feet)[N],float relief,f
 }
 constexpr Profile profiles[]={profile(willow,.81f,10),profile(reeds,.76f,5),profile(hut,.73f,14),
  profile(belfry,.78f,10),profile(hull,.40f,7),profile(net,.74f,4),profile(mill,.74f,11),profile(shrine,.73f,8),
- profile(fishTrap,.43f,4),profile(peatCart,.67f,5),profile(closed,.67f,12),profile(opened,.67f,12),profile(gate,.78f,8)};
+ profile(fishTrap,.43f,4),profile(peatCart,.67f,5),profile(causewayLantern,.79f,5),profile(sluice,.74f,7),
+ profile(closed,.67f,12),profile(opened,.67f,12),profile(gate,.78f,8)};
 constexpr int ClosedChest=PropTypeCount-MarshPropStart,OpenChest=ClosedChest+1,Portal=ClosedChest+2;
 static_assert(std::size(profiles)==Portal+1);
 inline float groundRow(const Profile& p,float x){

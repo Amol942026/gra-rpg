@@ -1,19 +1,21 @@
 {
   "status": "PASS",
-  "source_manifest": "C:\\AI2D\\pipeline\\runs\\mokradla-20261125-2236\\torf.json",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\mokradla-torf-i-dzwonnik-20261205-172204\\mokradla-torf.json",
   "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-torf",
   "files": [
     {
       "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-torf\\torf.png",
-      "sha256": "a5ad3d9b80985c6909eed377cd0178e220c492d413ba0a8d140f67ba20bc7f75",
-      "bytes": 309534,
+      "sha256": "7a43c6fa45324c6799cec7af122fadfbeefac68125041e54b196940f2b93c939",
+      "bytes": 1728779,
       "role": "peat-detail"
     }
   ],
   "provenance": {
-    "recipe": "C:/AI2D/pipeline/runs/mokradla-20261125-2236/comfy-peat.py",
-    "source": "Emberfall forest-ground i forest-path",
-    "workflow": "Lokalne węzły ComfyUI UpscaleModelLoader i ImageUpscaleWithModel, RealESRGAN_x2plus"
+    "source": "Wbudowany GPT Image, lokalny RealESRGAN_x2plus w ComfyUI i warstwy Krity",
+    "master": "C:\\AI2D\\sprites\\mokradla-torf-i-dzwonnik-20261205-172204\\Mokry torf.kra",
+    "comfy_workflow": "C:\\AI2D\\pipeline\\runs\\mokradla-torf-i-dzwonnik-20261205-172204\\comfy-torf.json",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\mokradla-torf-i-dzwonnik-20261205-172204\\prompt.txt",
+    "license": "C:\\AI2D\\pipeline\\runs\\mokradla-torf-i-dzwonnik-20261205-172204\\Real-ESRGAN-LICENSE.txt"
   },
   "game_rebuilt": false,
   "runtime_audio_bindings_changed": false

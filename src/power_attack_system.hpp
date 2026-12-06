@@ -1,7 +1,7 @@
 #pragma once
 // Included inside Game.
 bool canHoldAttack()const{
- return !dead()&&!sandTrapped()&&!knockedBack()&&!allocationRequired&&!storyBlocked()&&!inTower()&&!rolling()&&attackCd<=0;
+ return !dead()&&!heroImmobilized()&&!knockedBack()&&!allocationRequired&&!storyBlocked()&&!inTower()&&!rolling()&&attackCd<=0;
 }
 bool holdingMelee()const{
  return heldAttackWeapon.count>0&&equipment[0].kind==heldAttackWeapon.kind&&equipment[0].tier==heldAttackWeapon.tier;
@@ -48,7 +48,7 @@ bool releaseMeleeHold(V aim){
 }
 void updatePowerMelee(float previousSwing){
  const auto style=activePowerMelee();
- if(style==PowerStyle::Count||sandTrapped()||knockedBack()||rolling()||inTower())return;
+ if(style==PowerStyle::Count||heroImmobilized()||knockedBack()||rolling()||inTower())return;
  const auto& attack=powerAttack(style);
  auto crossed=[&](float at){const float clock=attack.duration-at+.00001f;return previousSwing>clock&&swing<=clock;};
  if(!crossed(attack.contact)&&!(attack.second>0&&crossed(attack.second)))return;

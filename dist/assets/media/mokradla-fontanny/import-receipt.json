@@ -1,0 +1,42 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\mokradla-fontanny-20261205-023822\\asset-manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-fontanny",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-fontanny\\misy.png",
+      "sha256": "ac7c2132a532e0e25df3bf7bd79e9d3123c806aec3fc2ddafa5b781406d43332",
+      "bytes": 89186,
+      "role": "Dwie suche misy i dwie maski kamienia wokół ruchomej wody, RGBA8"
+    }
+  ],
+  "provenance": {
+    "generation": "GPT Image Sunburst, wbudowane narzędzie",
+    "prompt": "Use case: stylized-concept.\nAsset type: a single flat 2D game material swatch to texture a small medieval healing fountain in the isometric RPG Emberfall.\nPaint an even top-down macro view of damp old slate and pitted dark-gray limestone, mottled with lots of tiny weathered moss in olive, fern green and muted yellow-green. Make it one continuous aged stone face with scattered irregular moss colonies and delicate dark crevices. Moss should cover about a third of the surface as uneven soft patches, extremely fine fronds and worn edges, not distinct leaf shapes or plants. Muted peat-gray shadows, olive highlights, subdued restrained saturation; fine painterly texture and believable wet stone, in the dark high-detail illustrated game-asset style of the reference marsh props. Diffuse neutral lighting, no dominant highlight, no vignette. Edge-to-edge texture only, close-up with no objects, fountain, text, lines of brick, rocks with cast shadows, or empty margins. Rectangular square texture intended for a material layer. The reference image shows the surrounding game's dark olive style, not the desired composition.",
+    "comfy_model": "RealESRGAN_x2plus.pth",
+    "comfy_license": "C:\\AI2D\\pipeline\\runs\\mokradla-fontanny-20261205-023822\\Real-ESRGAN-LICENSE.txt",
+    "comfy_workflow": "C:\\AI2D\\pipeline\\runs\\mokradla-fontanny-20261205-023822\\comfy-fontanny.json",
+    "krita_master": "C:\\AI2D\\sprites\\mokradla-fontanny-20261205-023822\\Fontanny-Mokradel.kra",
+    "masonry_layers": "C:\\AI2D\\pipeline\\runs\\mokradla-fontanny-20261205-023822\\zloz-material.py",
+    "water_animation_sources": [
+      {
+        "path": "assets/sprites/fountain-volcano-mana.png",
+        "sha256": "fb41a129e36e4b47513cd98232c1cf2afd6d4befdef7b6cf30033b2a7eca996e"
+      },
+      {
+        "path": "assets/sprites/fountain-volcano-mana-empty.png",
+        "sha256": "6b308ec58a51f49a7c4f4859fb833708c0ce3542d7e17d3f378fd308d80f14b4"
+      },
+      {
+        "path": "assets/sprites/fountain-volcano-health.png",
+        "sha256": "034db70a850eb32edf43d7bf321faf4415c6b407981c0039aa80063c5825e885"
+      },
+      {
+        "path": "assets/sprites/fountain-volcano-health-empty.png",
+        "sha256": "8b6b5beb5f7dcc1f69fc1264bd6344db49d7377162b679e14040cad64c00e8f3"
+      }
+    ]
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

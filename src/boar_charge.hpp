@@ -48,8 +48,8 @@ float chargeObstacleTime(const Enemy& e,V delta)const{
  if(delta.x<0)first=std::min(first,std::max(0.f,(low-e.pos.x)/delta.x));
  if(delta.y>0)first=std::min(first,std::max(0.f,(high-e.pos.y)/delta.y));
  if(delta.y<0)first=std::min(first,std::max(0.f,(low-e.pos.y)/delta.y));
+ if(inVolcano()||inMarsh())for(V fountain:fountains())first=std::min(first,contact(fountain,radius+FountainRadius+.002f));
  if(inVolcano()){
-  for(V fountain:VolcanoFountains)first=std::min(first,contact(fountain,radius+FountainRadius+.002f));
   // A motion substep is short, but refine the bank contact before applying
   // the sweep against the hero. A target across lava stays out of reach.
   const float limit=std::min(1.f,first);
@@ -94,7 +94,7 @@ void advanceCharge(Enemy& e,float dt,V heroFrom,V heroTo,bool wasRolling,float r
   bool stoppedOnHero=false;
   if(!e.boarHit&&!dead()&&contact<=travel){
    e.boarHit=true;V heroAt=from+(to-from)*contact;
-   if(wasRolling&&!sandTrapped()&&rollAge+elapsed+used*contact<RollProtection){sound(Cue::Dodge,heroAt);effects.push_back({heroAt,"UNIK",.65f,3});}
+   if(wasRolling&&!heroImmobilized()&&rollAge+elapsed+used*contact<RollProtection){sound(Cue::Dodge,heroAt);effects.push_back({heroAt,"UNIK",.65f,3});}
    else{
     takeMonsterDamage(incomingDamage(float(e.damage()),DamageType::Physical)*charge.multiplier,heroAt,.25f,e.boarDirection);
     if(e.type==CinderhornType){sound(Cue::CinderhornAttack,e.pos+delta*contact);travel=contact;stoppedOnHero=true;}

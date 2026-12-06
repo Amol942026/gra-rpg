@@ -103,6 +103,52 @@ void verifyKeeperBellPaint(Check check,std::ostream& report){
 }
 
 template<class Check>
+void verifyKeeperGrassSeams(Check check,std::ostream& report){
+ using namespace marsh_art::keeper;
+ if(!shoulderGrass.id||shoulderGrass.height!=8*GrassSheetHeight){check(false,"keeper six-blade shoulder foliage atlas is loaded");return;}
+ constexpr int pixels=GrassW*GrassH;
+ int detached=0,weakStitches=0;
+ int leastFreeTip=pixels;
+ for(int facing=0;facing<2*PartViews;facing++)for(int layer:GrassCover){
+  if(layer==3)continue;
+  const auto alpha=[&](int sheet,int i){
+   const int tile=sheet*2*PartViews+facing;
+   return grassAlpha[(tile/GrassCols*GrassH+i/GrassW)*shoulderGrass.width+tile%GrassCols*GrassW+i%GrassW];
+  };
+  const int twig=grassStitch(layer);
+  const int pin=int(GrassOrigin.y-7.5f)*GrassW+int(GrassOrigin.x+twig*5.5f);
+  const int partner=layer==1?5:layer==5?1:layer==2?6:layer==6?2:layer==4?7:4;
+  int freeTip=0;
+  for(int i=25*GrassW;i<pixels;i++)freeTip+=alpha(layer,i)>=135&&int(alpha(layer,i))-alpha(partner,i)>80;
+  leastFreeTip=std::min(leastFreeTip,freeTip);
+  for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
+   const int i=pin+dy*GrassW+dx;
+   weakStitches+=std::min(alpha(layer,i),alpha(3,i))<150;
+  }
+  for(int opacity:{48,192}){
+   std::array<bool,pixels> attached{};
+   std::array<int,pixels> queue{};
+   int visited=0,n=0;
+   if(alpha(layer,pin)>=opacity){attached[pin]=true;queue[n++]=pin;}
+   while(visited<n){
+    const int at=queue[visited++],x=at%GrassW,y=at/GrassW;
+    for(int row=std::max(0,y-1);row<=std::min(GrassH-1,y+1);row++)
+     for(int col=std::max(0,x-1);col<=std::min(GrassW-1,x+1);col++){
+      const int i=row*GrassW+col;
+      if(!attached[i]&&alpha(layer,i)>=opacity){attached[i]=true;queue[n++]=i;}
+     }
+   }
+   for(int i=0;i<pixels;i++)detached+=alpha(layer,i)>=opacity&&!attached[i];
+  }
+ }
+ report<<"Keeper loose turf texels / weak collar stitches across both shoulders and all facings: "
+       <<detached<<" / "<<weakStitches<<'\n';
+ check(detached==0&&weakStitches==0,"each moving frond has one silhouette sewn into opaque collar pixels");
+ report<<"Keeper smallest independently painted free blade tip: "<<leastFreeTip<<" texels\n";
+ check(leastFreeTip>=12,"each of the six blades carries its own painted leaf tips in every direction");
+}
+
+template<class Check>
 void verifyMarshFalls(Check check,std::ostream& report){
  using namespace marsh_art;
  float toadScale=0.f,leechDrop=100.f,wispDrop=100.f,wispSpread=100.f,kneeDrop=100.f;
@@ -245,25 +291,147 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
   const auto rightArm=[](const auto& arms){
    return arms.front().side<0?arms.front():arms.back();
   };
-  const auto profileArm=[&](int bearing,float phase){
-   const ActorFrame p{3,bearing,clips::Attack,0,0.f,phase,0.f,0.f,{},true};
-   return rightArm(keeper::sleeves(p,buildSurface(p)));
+  const auto profileArm=[&](int bearing,float phase,int hand=KeeperRightHand,int arc=0){
+   ActorFrame p{3,bearing,clips::Attack,0,0.f,phase,0.f,0.f,{},true};
+   p.punchSide=hand;p.punchArc=arc;
+   const auto arms=keeper::sleeves(p,buildSurface(p));
+   return arms[arms[0].side!=hand];
   };
   bool forward=true;
   for(int facing:{0,Facings/2})for(int i=24;i<=90;i++){
    const float sign=facing==0?1.f:-1.f;
-   const auto arm=profileArm(facing,i/180.f);
+   const auto arm=profileArm(facing,i/180.f,facing==0?KeeperRightHand:KeeperLeftHand);
    forward&=sign*(arm.elbow.x-arm.shoulder.x)>8.f;
   }
   const auto chamber=profileArm(0,melee_data::KeeperStrikeSwingStart),impact=profileArm(0,.50f);
+  check(keeper::hasRaiseTrack,"keeper loads both Blender-guided links of the overhead strike");
+  check(keeper::skin.id&&keeper::hasBarkMotion&&chamber.grip>4.99f&&impact.grip>4.99f&&
+        profileArm(0,0.f).grip==0.f&&profileArm(0,1.f).grip==0.f,
+        "keeper closes the hand before impact and opens it again on returning to rest");
+  float largestPalmError=0.f;
+  for(int facing=0;facing<Facings;facing+=2)for(int tick=0;tick<=64;tick++){
+   const auto arm=profileArm(facing,tick/64.f);
+   const auto rows=keeper::skinRows(arm);
+   const auto wrist=rows[10].center,knuckle=rows[12].center;
+   const float forearm=std::hypot(arm.cuff.x-arm.elbow.x,arm.cuff.y-arm.elbow.y);
+   const float towardCamera=arm.grip/(keeper::GripSteps-1)*marsh_leech::ease((21.f-forearm)/15.f);
+   const float expected=interpolate(std::min(11.f,.49f*forearm),7.8f,towardCamera);
+   largestPalmError=std::max(largestPalmError,std::abs(std::hypot(knuckle.x-wrist.x,knuckle.y-wrist.y)-expected));
+  }
+  check(largestPalmError<.01f,"keeper wrist and knuckles stay registered as the elbow opens");
+  float leastPunchGap=1000.f,leastTollOrder=1000.f;
+  int closestView=0,closestTick=0;
+  for(int bearing=0;bearing<Facings;bearing+=2){
+   const float facing=std::sin((bearing+.125f)*(2.f*PI/Facings));
+   if(std::abs(facing)<.32f)continue;
+   for(bool melee:{false,true})for(int tick=0;tick<=64;tick++){
+    const float phase=tick/64.f;
+    ActorFrame p{3,bearing,clips::Attack,0,.125f,phase,0.f,0.f,{},melee};
+    const auto arms=keeper::sleeves(p,buildSurface(p));
+    const auto& left=arms[arms[0].side<0];
+    const auto& right=arms[arms[0].side>0];
+    const float x=left.cuff.x-right.cuff.x,y=left.cuff.y-right.cuff.y;
+    if(melee){
+     const float gap=std::hypot(x,y);
+     if(gap<leastPunchGap){leastPunchGap=gap;closestView=bearing;closestTick=tick;}
+    }else leastTollOrder=std::min(leastTollOrder,std::copysign(1.f,facing)*x);
+   }
+  }
+  report<<"Keeper oblique punch wrist clearance / signed hand separation during toll: "
+        <<leastPunchGap<<" / "<<leastTollOrder<<" px (closest at "<<closestView<<", "<<closestTick<<"/64)\n";
+  check(leastPunchGap>12.f,"keeper's free hand stays outside the punching fist in oblique and axial views");
+  check(leastTollOrder>16.f,"keeper opens both hands on their anatomical sides during the bell attack");
   check(forward&&chamber.cuff.y<-135.f&&
         impact.cuff.y>chamber.cuff.y+55.f&&impact.cuff.x>impact.shoulder.x+27.f,
         "keeper lifts the striking sleeve forward in both profiles and strikes down from above the hood");
+  float behindHip=0.f,frontWrist=1000.f,frontElbow=1000.f;
+  for(int hand:{KeeperLeftHand,KeeperRightHand})for(int view=0;view<Facings;view++){
+   const float toward=-float(hand);
+   if(toward*std::cos(view*2.f*PI/Facings)<.37f)continue;
+   const auto rest=profileArm(view,0.f,hand);
+   const float hip=toward*(rest.cuff.x-rest.shoulder.x);
+   for(int key=0;key<=26;key++){
+    const auto arm=profileArm(view,keeper::RaiseEnd*key/48.f,hand);
+    const float wrist=toward*(arm.cuff.x-arm.shoulder.x);
+    behindHip=std::max(behindHip,hip-wrist);
+    if(key>=18)frontWrist=std::min(frontWrist,wrist);
+    if(key>=21)frontElbow=std::min(frontElbow,toward*(arm.elbow.x-arm.shoulder.x));
+   }
+  }
+  report<<"Keeper side-on and oblique lift: backward travel from hip / forward wrist and elbow at chest: "
+        <<behindHip<<" / "<<frontWrist<<" / "<<frontElbow<<" px\n";
+  check(behindHip<2.f&&frontWrist>16.f&&frontElbow>5.f,
+        "both hands rise from the hip in front of the chest without a backswing when facing the hero");
+  float frontalWrist=1000.f,frontalElbow=1000.f;
+  for(int hand:{KeeperRightHand,KeeperLeftHand})for(int view=30;view<=34;view++)
+   for(int key=18;key<=34;key++){
+    const auto arm=profileArm(view,keeper::RaiseEnd*key/48.f,hand);
+    frontalWrist=std::min(frontalWrist,hand*(arm.cuff.x-arm.shoulder.x));
+    frontalElbow=std::min(frontalElbow,hand*(arm.elbow.x-arm.shoulder.x));
+   }
+  report<<"Keeper frontal lift, least outward wrist and elbow clearance: "<<frontalWrist<<" / "<<frontalElbow<<" px\n";
+  check(frontalWrist>15.f&&frontalElbow>2.f,"the frontal fist rises beside its own moss collar before coming above the brow");
   const auto elbowBend=[](const keeper::Sleeve& arm){
    const Vector2 upper{arm.elbow.x-arm.shoulder.x,arm.elbow.y-arm.shoulder.y};
    const Vector2 lower{arm.cuff.x-arm.elbow.x,arm.cuff.y-arm.elbow.y};
    return std::atan2(upper.x*lower.y-upper.y*lower.x,upper.x*lower.x+upper.y*lower.y)*180.f/PI;
   };
+  float aimedFold=0.f,aimedStep=0.f,aimedLink=1000.f;
+  for(int hand:{KeeperRightHand,KeeperLeftHand})for(bool headOn:{true,false}){
+   const int view=headOn?32:(hand==KeeperRightHand?23:41);
+   const float windupTicks=60.f*meleeWindup(BellKeeper);
+   float previous=0.f;
+   bool started=false;
+   for(int tick=0;tick<=int(std::ceil(windupTicks));tick++){
+    const float phase=keeperPlayback(std::min(.50f,.50f*tick/windupTicks));
+    if(phase<melee_data::KeeperStrikeSwingStart)continue;
+    ActorFrame p{3,view,clips::Attack,0,-hand*.32f,phase,0.f,0.f,{},true};
+    p.punchSide=hand;p.punchArc=headOn?-1:1;
+    p.punchAim={-hand*(headOn?.9f:27.f),headOn?-22.5f:-31.f};
+    const auto both=keeper::sleeves(p,buildSurface(p));
+    const auto& arm=both[both[0].side!=hand];
+    const float bend=elbowBend(arm);
+    aimedFold=std::max(aimedFold,std::abs(bend));
+    if(started)aimedStep=std::max(aimedStep,std::abs(std::remainder(bend-previous,360.f)));
+    aimedLink=std::min({aimedLink,std::hypot(arm.elbow.x-arm.shoulder.x,arm.elbow.y-arm.shoulder.y),
+                         std::hypot(arm.cuff.x-arm.elbow.x,arm.cuff.y-arm.elbow.y)});
+    previous=bend;started=true;
+   }
+  }
+  report<<"Keeper player-aimed elbows, maximum bend / tick change / shortest link: "
+        <<aimedFold<<" deg / "<<aimedStep<<" deg / "<<aimedLink<<" px\n";
+  check(keeper::hasOutsideStroke&&aimedFold<60.f&&aimedStep<10.f&&aimedLink>11.f,
+        "both aimed fists keep a linked, softly opening elbow throughout the frontal and diagonal blow");
+  float largestLiftBend=0.f,largestLiftSwing=0.f;
+  for(int bearing=0;bearing<Facings;bearing++)for(float residual:{0.f,.5f}){
+   float previous=0.f;
+   for(int key=0;key<=96;key++){
+    const float phase=melee_data::KeeperStrikeSwingStart*key/96.f;
+    const ActorFrame p{3,bearing,clips::Attack,0,residual,phase,0.f,0.f,{},true};
+    const float bend=elbowBend(rightArm(keeper::sleeves(p,buildSurface(p))));
+    largestLiftBend=std::max(largestLiftBend,std::abs(bend));
+    if(key)largestLiftSwing=std::max(largestLiftSwing,std::abs(bend-previous));
+    previous=bend;
+   }
+  }
+  report<<"Keeper overhead lift maximum elbow fold / change between samples: "
+        <<largestLiftBend<<" / "<<largestLiftSwing<<" degrees\n";
+  check(largestLiftBend<95.f&&largestLiftSwing<12.f,
+        "keeper lifts the fist on one linked elbow without folding back through the biceps in any bearing");
+  float largestLiftViewStep=0.f;
+  for(int arc:{-1,1})for(int key=0;key<=48;key++){
+   const float phase=melee_data::KeeperStrikeSwingStart*key/48.f;
+   auto previous=profileArm(Facings-1,phase,KeeperRightHand,arc);
+   for(int bearing=0;bearing<Facings;bearing++){
+    const auto arm=profileArm(bearing,phase,KeeperRightHand,arc);
+    const float dx=(arm.cuff.x-arm.shoulder.x)-(previous.cuff.x-previous.shoulder.x);
+    const float dy=(arm.cuff.y-arm.shoulder.y)-(previous.cuff.y-previous.shoulder.y);
+    largestLiftViewStep=std::max(largestLiftViewStep,std::hypot(dx,dy));
+    previous=arm;
+   }
+  }
+  report<<"Keeper overhead fist maximum travel between adjacent bearings: "<<largestLiftViewStep<<" px\n";
+  check(largestLiftViewStep<24.f,"keeper keeps the loaded fist continuous across the front and back foreshortened views");
   float largestImpactBend=0.f,minSwingLength=1000.f,largestWristError=0.f,profileBend=180.f;
   float maxReverseBend=0.f,maxElbowFold=0.f;
   for(int bearing=0;bearing<Facings;bearing++){
@@ -274,10 +442,11 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
     const Vector2 upper{arm.elbow.x-arm.shoulder.x,arm.elbow.y-arm.shoulder.y};
     const Vector2 lower{arm.cuff.x-arm.elbow.x,arm.cuff.y-arm.elbow.y};
     const float upperLength=std::hypot(upper.x,upper.y),lowerLength=std::hypot(lower.x,lower.y);
-    minSwingLength=std::min({minSwingLength,upperLength,lowerLength});
+    const bool inProfile=std::abs(std::sin(yaw))<.44f;
+    if(inProfile)minSwingLength=std::min({minSwingLength,upperLength,lowerLength});
     const float bend=elbowBend(arm);
-    if(std::abs(raised)>7.f)maxReverseBend=std::max(maxReverseBend,-std::copysign(1.f,raised)*bend);
-    maxElbowFold=std::max(maxElbowFold,std::abs(bend)-std::abs(raised));
+    if(inProfile&&std::abs(raised)>7.f)maxReverseBend=std::max(maxReverseBend,-std::copysign(1.f,raised)*bend);
+    if(inProfile)maxElbowFold=std::max(maxElbowFold,std::abs(bend)-std::abs(raised));
     if(phase<.50f)continue;
     largestImpactBend=std::max(largestImpactBend,std::abs(bend));
     if(bearing==0||bearing==64)profileBend=std::min(profileBend,std::abs(bend));
@@ -293,7 +462,51 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
   report<<"Keeper downswing maximum reverse bend / additional fold: "
         <<maxReverseBend<<" / "<<maxElbowFold<<" degrees\n";
   check(maxReverseBend<1.f&&maxElbowFold<5.f&&minSwingLength>16.f,
-        "keeper opens the elbow along one arc and keeps both painted links through the downswing");
+        "keeper extends both links in profile without reversing the elbow through impact");
+  bool crown=true,frontal=true,palmSolid=true;
+  float apexOffset=0.f,foreheadClearance=1000.f;
+  for(int bearing:{0,32,64,96}){
+   const ActorFrame p{3,bearing,clips::Attack,0,0.f,melee_data::KeeperStrikeSwingStart,0.f,0.f,{},true};
+   const auto shape=buildSurface(p);
+   const auto arm=profileArm(bearing,p.phase);
+   const auto hood=keeper::pointOnBody(shape,{float(turn::AnchorX[3]),float(viewRect(p).top)});
+   foreheadClearance=std::min(foreheadClearance,hood.y-arm.cuff.y);
+   if(bearing==32||bearing==96)apexOffset=std::max(apexOffset,std::abs(arm.cuff.x-hood.x));
+   for(int sample=0;sample<=32;sample++){
+    const auto moving=profileArm(bearing,interpolate(p.phase,.50f,sample/32.f));
+    const auto rows=keeper::skinRows(moving);
+    const auto wrist=rows[10].center,knuckle=rows[12].center;
+    if(bearing==0||bearing==64)frontal&=(bearing==0?1.f:-1.f)*(moving.cuff.x-moving.shoulder.x)>12.f;
+    else {
+     frontal&=std::abs(moving.cuff.x-moving.shoulder.x)<33.f;
+     palmSolid&=std::hypot(wrist.x-knuckle.x,wrist.y-knuckle.y)>5.f;
+    }
+   }
+  }
+  crown=foreheadClearance>0.f&&apexOffset<15.f;
+  report<<"Keeper overhead crown clearance / frontal offset: "<<foreheadClearance<<" / "<<apexOffset<<" px\n";
+  check(keeper::hasFrontalStroke&&crown&&frontal&&palmSolid,
+        "keeper chambers directly above the forehead and descends in front with solid knuckles");
+  float shortestArm=1000.f,shortestLink=1000.f,fastestJoint=0.f;
+  for(int hand:{KeeperRightHand,KeeperLeftHand})for(int view=0;view<Facings;view++){
+   keeper::Sleeve previous{};
+   for(int sample=0;sample<=64;sample++){
+    ActorFrame p{3,view,clips::Attack,0,.5f,melee_data::KeeperStrikeSwingStart*sample/64.f,0.f,0.f,{},true};
+    p.punchSide=hand;
+    const auto both=keeper::sleeves(p,buildSurface(p));
+    const auto& arm=both[both[0].side!=hand];
+    const auto span=[](Vector2 a,Vector2 b){return std::hypot(a.x-b.x,a.y-b.y);};
+    const float upper=span(arm.shoulder,arm.elbow),lower=span(arm.elbow,arm.cuff);
+    shortestArm=std::min(shortestArm,upper+lower);
+    shortestLink=std::min({shortestLink,upper,lower});
+    if(sample)fastestJoint=std::max({fastestJoint,span(arm.elbow,previous.elbow),span(arm.cuff,previous.cuff)});
+    previous=arm;
+   }
+  }
+  report<<"Keeper either-hand lift, minimum combined and single link / largest joint step: "
+        <<shortestArm<<" / "<<shortestLink<<" / "<<fastestJoint<<" px\n";
+  check(shortestArm>43.f&&shortestLink>18.f&&fastestJoint<12.f,
+        "both arms retain a readable projected length and rise smoothly at every half bearing");
   const float restingHeight=profileArm(0,0.f).shoulder.y;
   const float contactDrop=impact.shoulder.y-restingHeight;
   const float loadedDrop=profileArm(0,.56f).shoulder.y-restingHeight;
@@ -367,7 +580,7 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
         <<plantedRoots<<" / "<<rootSamples<<'\n';
   check(plantedRoots==rootSamples,"keeper keeps a fixed painted shoulder socket from the first to the last attack pose");
   float elbowStep=0.f,wristStep=0.f;
-  for(int bearing:{0,7,16,22,32,48,55,64,80,96,112,Facings-9}){
+  for(int bearing=0;bearing<Facings;bearing++){
    auto previous=profileArm(bearing,0.f);
    const float windupTicks=60.f*meleeWindup(BellKeeper),recoveryTicks=60.f*meleeRecovery(BellKeeper);
    for(int tick=1;tick<=int(std::ceil(windupTicks+recoveryTicks));tick++){
@@ -468,7 +681,9 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
    bool attached=target.id!=0,visible=attached,saved=attached;
    bool matchedStart=attached,matchedEnd=attached,brushStaysLocal=attached;
    int startPixels=0,endPixels=0,liftingMoss=0,settlingMoss=0,uncoveredEdge=0,coveredEdge=0;
+   std::array<int,2> dividedSleeve{};
    int visibleShoulder=0,shoulderSamples=0;
+   int sewnRoot=0,coveredRoot=0;
    int sleevePixels=0,coatPixels=0,bronzePixels=0,sleeveHidden=0,coatHidden=0,bronzeHidden=0;
    int coatDetailSamples=0;
    float restDetail=0.f,contactDetail=0.f;
@@ -489,17 +704,21 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
      const auto bell=keeper::bellPose(p,mesh);
      const auto lamp=project(bell.anchor);
      const auto lifting=keeperMantle(phase);
-     const auto paintBody=[&](Vector2 brush){
+     const auto paintBody=[&](bool move){
       const float yaw=bearing*(2.f*PI/Facings),across=std::cos(yaw);
-      const auto root=keeper::sleeveSocket(p,-1,across);
-      beginInk(p,0,{lamp.x,lamp.y,bell.angle,1.f},
-               {bell.heading,1.f,bell.opening},bell.cloak,
-               0,{0.f,0.f,root.x,root.y},brush);
-      drawSurface(p,mesh,WHITE,project);EndShaderMode();
+      const auto left=keeper::sleeveSocket(p,1,across),right=keeper::sleeveSocket(p,-1,across);
+      auto leaves=keeper::gaitFoliage(p,keeper::sleeves(p,mesh),{across,std::sin(yaw)},project);
+      if(!move){leaves.motion.x=leaves.motion.y=0.f;leaves.tips={};leaves.grassSide=0.f;}
+      for(int pass:{-1,1}){
+       beginInk(p,0,{lamp.x,lamp.y,bell.angle,1.f},{bell.heading,1.f,bell.opening},bell.cloak,
+                pass,{left.x,left.y,right.x,right.y},leaves);
+       drawSurface(p,mesh,WHITE,project);EndShaderMode();
+      }
+      if(move&&leaves.grassSide!=0.f)drawShoulderGrass(p,arm,WHITE,std::abs(leaves.grassSide),project);
      };
      Image sleeve=snapshot([&]{drawStrikeSleeve(arm,WHITE,0,project);});
      Image formed=snapshot([&]{drawLayers(p,mesh,WHITE,0,project);});
-     Image body=snapshot([&]{paintBody({});});
+     Image body=snapshot([&]{paintBody(false);});
      if(frame==contactFrame){
       ActorFrame idle=p;idle.phase=0.f;
       const auto rest=buildSurface(idle);
@@ -541,19 +760,30 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
      const bool settling=phase>.65f;
      if(bearing==7&&lifting.brush_moss>(settling?.48f:.85f)){
       auto& moved=settling?settlingMoss:liftingMoss;
-      const float yaw=bearing*(2.f*PI/Facings);
       const auto root=project(arm.shoulder);
-      Image swept=snapshot([&]{paintBody(keeper::mossBrush(std::cos(yaw),std::sin(yaw),lifting.brush_moss));});
+      Image swept=snapshot([&]{paintBody(true);});
       for(int y=0;y<swept.height;y++)for(int x=0;x<swept.width;x++){
        const auto a=GetImageColor(body,x,y),b=GetImageColor(swept,x,y);
        const float r=std::hypot(x+.5f-root.x,y+.5f-root.y);
-       brushStaysLocal&=a.a==b.a&&(r<44.f||same(a,b));
+       brushStaysLocal&=r<45.f||(a.a==b.a&&same(a,b));
        moved+=a.a>250&&b.a>250&&!same(a,b);
       }
       UnloadImage(swept);
      }
      const auto hand=project(arm.cuff);
-     if(phase>=.55f&&lifting.expose_sleeve>=1.f){
+     Image grass{},distal{};
+     if(lifting.expose_sleeve>=1.f){
+      grass=snapshot([&]{
+       drawLayers(p,mesh,WHITE,0,project,CoatView::ShoulderYoke);
+       if(keeper::shoulderGrass.id)drawShoulderGrass(p,arm,WHITE,keeper::grassLift(arm),project);
+      });
+      distal=snapshot([&]{drawStrikeSleeve(arm,WHITE,0,project,1.f,BarkSection::Swing);});
+     }
+     const auto grassInFront=[&](int x,int y){
+      return grass.data&&GetImageColor(grass,x,y).a>1&&GetImageColor(distal,x,y).a<252;
+     };
+     if(phase>=.50f&&lifting.expose_sleeve>=1.f){
+      Image beneath=snapshot([&]{drawLayers(p,mesh,WHITE,0,project,CoatView::UnderSleeve);});
       const auto shoulder=project(arm.shoulder);
       const float radius=melee_data::KeeperStrikeShoulderShade[1];
       const int pad=int(std::ceil(radius));
@@ -563,9 +793,17 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
         const Vector2 at{x+.5f-124.f,y+.5f-238.f};
         if(keeper::coverage(arm,0,at)<.99f||GetImageColor(body,x,y).a<252)continue;
         const auto ink=GetImageColor(sleeve,x,y);
+        const auto actual=GetImageColor(formed,x,y);
+        if(ink.a<=2&&std::hypot(x+.5f-shoulder.x,y+.5f-shoulder.y)<7.f){
+         const auto coat=GetImageColor(beneath,x,y);
+         sewnRoot++;
+         coveredRoot+=actual.a>=252&&same(actual,coat);
+        }
+        if(ink.a<252||grassInFront(x,y))continue;
         shoulderSamples++;
-        visibleShoulder+=ink.a>=252&&same(ink,GetImageColor(formed,x,y));
+        visibleShoulder+=same(ink,actual);
        }
+      UnloadImage(beneath);
      }
      int visibleHand=0;
      for(int y=0;y<sleeve.height;y++)for(int x=0;x<sleeve.width;x++){
@@ -575,11 +813,12 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
       const bool kept=same(ink,actual);
       if(lifting.expose_sleeve<1.f){
        const auto coat=GetImageColor(body,x,y);
-       if(bearing==7&&lifting.expose_sleeve>.12f&&lifting.expose_sleeve<.85f&&
+       if(lifting.expose_sleeve>.12f&&lifting.expose_sleeve<.85f&&
           coat.a>=252&&!kept&&!same(actual,coat))
         (settling?coveredEdge:uncoveredEdge)++;
        continue;
       }
+      if(grassInFront(x,y))continue;
       sleevePixels++;sleeveHidden+=!kept;
       if(kept&&std::abs(x+.5f-hand.x)<5.f&&std::abs(y+.5f-hand.y)<5.f)visibleHand++;
       if(GetImageColor(body,x,y).a<252)continue;
@@ -595,17 +834,460 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
       if(visibleHand<8)report<<"Keeper overhead fist obscured at "<<bearing<<", "<<phase<<": "<<visibleHand<<'\n';
       visible&=visibleHand>=8;
      }
-     if(!keeperPlates.empty()&&bearing==7){
-      Image under=snapshot([&]{drawLayers(p,mesh,WHITE,0,project,false);});
+     if(bearing==7){
       Image top=snapshot([&]{
        if(lifting.expose_sleeve>0.f)drawStrikeSleeve(arm,WHITE,0,project,lifting.expose_sleeve);
       });
-      saved&=savePlate(under,"tulow-i-dzwon",frame);
-      saved&=savePlate(top,"ramie",frame);
-      UnloadImage(under);UnloadImage(top);
+      if(lifting.expose_sleeve>.12f&&lifting.expose_sleeve<.85f){
+       int visibleInk=0,hiddenInk=0;
+       for(int y=0;y<top.height;y++)for(int x=0;x<top.width;x++){
+        if(GetImageColor(sleeve,x,y).a<250)continue;
+        const auto alpha=GetImageColor(top,x,y).a;
+        visibleInk+=alpha>245;
+        hiddenInk+=alpha<10;
+       }
+       dividedSleeve[settling]+=visibleInk>20&&hiddenInk>20;
+      }
+      if(!keeperPlates.empty()){
+       Image under=snapshot([&]{drawLayers(p,mesh,WHITE,0,project,CoatView::UnderSleeve);});
+       saved&=savePlate(under,"tulow-i-dzwon",frame);
+       saved&=savePlate(top,"ramie",frame);
+       UnloadImage(under);
+      }
+      UnloadImage(top);
      }
+     if(grass.data){UnloadImage(grass);UnloadImage(distal);}
      UnloadImage(body);UnloadImage(sleeve);UnloadImage(formed);
     }
+   int minKnuckles=1000,leastView=0,leastSide=0;
+   float leastPhase=0.f;
+   if(target.id)for(int hand:{KeeperRightHand,KeeperLeftHand})
+    for(int view:{0,7,16,24,32,48,64,76,88,96,108,120}){
+     for(int tick=0;tick<=18;tick++){
+      ActorFrame p{3,view,clips::Attack,0,.5f,interpolate(.05f,melee_data::KeeperStrikeSwingStart,tick/18.f),0.f,0.f,{},true};
+      p.punchSide=hand;
+      const auto mesh=buildSurface(p);
+      const auto both=keeper::sleeves(p,mesh);
+      const auto& arm=both[both[0].side!=hand];
+      const auto at=project(arm.cuff);
+      Image isolate=snapshot([&]{drawStrikeSleeve(arm,WHITE,0,project);});
+      Image actor=snapshot([&]{drawLayers(p,mesh,WHITE,0,project);});
+      int kept=0;
+      for(int y=int(at.y)-7;y<=int(at.y)+7;y++)for(int x=int(at.x)-7;x<=int(at.x)+7;x++){
+       const auto ink=GetImageColor(isolate,x,y),shown=GetImageColor(actor,x,y);
+       kept+=ink.a>245&&shown.a>245&&same(ink,shown);
+      }
+      if(kept<minKnuckles){minKnuckles=kept;leastView=view;leastSide=hand;leastPhase=p.phase;}
+      UnloadImage(isolate);UnloadImage(actor);
+     }
+    }
+   report<<"Keeper minimum visible knuckle pixels throughout either lift: "<<minKnuckles
+         <<" at "<<leastView<<", "<<leastSide<<", "<<leastPhase<<'\n';
+   check(target.id&&minKnuckles>=12,"both fists remain painted in front from the early lift through the overhead guard");
+   // Follow the painted centre of each link across the actual opaque chest.
+   // This reference uses the whole sleeve and its joints, independently of
+   // where the renderer divides the arm between the collar and foreground.
+   std::array<int,2> upperContact{},foreContact{},coveredContact{};
+   float leastOutside=1000.f,wristError=0.f;
+   if(target.id)for(int hand:{KeeperRightHand,KeeperLeftHand})for(bool frontal:{true,false}){
+    const int view=frontal?32:(hand==KeeperRightHand?23:41);
+    for(float phase:{.496f,.4985f,.50f,.524f,.559f,.592f}){
+     ActorFrame p{3,view,clips::Attack,0,-hand*.32f,phase,0.f,0.f,{},true};
+     p.punchSide=hand;p.punchArc=frontal?-1:1;
+     p.punchAim={-hand*(frontal?.9f:36.f),frontal?-22.5f:-25.2f};
+     const auto mesh=buildSurface(p);const auto both=keeper::sleeves(p,mesh);
+     const auto& arm=both[both[0].side!=hand];
+     const auto root=project(arm.shoulder),elbow=project(arm.elbow),fist=project(arm.cuff);
+     const int side=hand==KeeperLeftHand;
+     if(phase==.50f){
+      const Vector2 span{fist.x-root.x,fist.y-root.y},aim{p.punchAim.x-arm.shoulder.x,p.punchAim.y-arm.shoulder.y};
+      const float len=std::max(.01f,std::hypot(span.x,span.y)),cap=std::min(1.f,83.f/std::hypot(aim.x,aim.y));
+      leastOutside=std::min(leastOutside,hand*((elbow.x-root.x)*span.y-(elbow.y-root.y)*span.x)/len);
+      wristError=std::max(wristError,std::hypot(span.x-cap*aim.x,span.y-cap*aim.y));
+     }
+     const auto intact=snapshot([&]{drawStrikeSleeve(arm,WHITE,0,project);});
+     const auto torso=snapshot([&]{beginInk(p,0,{},{},{});drawSurface(p,mesh,WHITE,project);EndShaderMode();});
+     const auto beneath=snapshot([&]{drawLayers(p,mesh,WHITE,0,project,CoatView::WithoutStrikeGrass);});
+     const auto turf=snapshot([&]{drawShoulderGrass(p,arm,WHITE,keeper::grassLift(arm),project);});
+     const auto actor=snapshot([&]{drawLayers(p,mesh,WHITE,0,project);});
+     const auto checkLink=[&](Vector2 a,Vector2 b,float start,float end,int& samples){
+      const float dx=b.x-a.x,dy=b.y-a.y,length=std::max(.01f,std::hypot(dx,dy));
+      for(int y=int(std::min(a.y,b.y))-3;y<=int(std::max(a.y,b.y))+3;y++)
+       for(int x=int(std::min(a.x,b.x))-3;x<=int(std::max(a.x,b.x))+3;x++){
+        const float u=x+.5f-a.x,v=y+.5f-a.y,along=(dx*u+dy*v)/(length*length);
+        if(along<start||along>end||std::abs(dy*u-dx*v)>3.f*length)continue;
+        const auto bark=GetImageColor(intact,x,y);
+        if(bark.a<254||GetImageColor(torso,x,y).a<252)continue;
+        samples++;
+        const bool chestHidesArm=!same(bark,GetImageColor(beneath,x,y));
+        const bool clearOfGrass=GetImageColor(turf,x,y).a<=1;
+        coveredContact[side]+=chestHidesArm||(clearOfGrass&&!same(bark,GetImageColor(actor,x,y)));
+       }
+     };
+     checkLink(root,elbow,.67f,.96f,upperContact[side]);
+     checkLink(elbow,fist,.08f,.82f,foreContact[side]);
+     for(auto im:{intact,torso,beneath,turf,actor})UnloadImage(im);
+    }
+   }
+   report<<"Keeper player-aimed strike over chest, upper arm / forearm / hidden pixels (right, left): "
+         <<upperContact[0]<<", "<<upperContact[1]<<" / "<<foreContact[0]<<", "<<foreContact[1]
+         <<" / "<<coveredContact[0]<<", "<<coveredContact[1]<<'\n';
+   check(target.id&&std::min(upperContact[0],upperContact[1])>100&&std::min(foreContact[0],foreContact[1])>100
+         &&coveredContact[0]==0&&coveredContact[1]==0,
+         "both striking elbows and forearms stay in front wherever they cross the opaque chest during contact");
+   report<<"Keeper signed elbow clearance / maximum aimed cuff error at impact: "<<leastOutside<<" / "<<wristError<<" px\n";
+   check(leastOutside>8.5f&&wristError<.03f,"both aimed fists reach the player with the elbow kept to its own side");
+   // Compare the moving fringe with the same coat and paused moss. The crown
+   // preserves its pigment away from the contact. At the arm, look for a
+   // lifted rim covering bark above the resting outline.
+   std::array<int,2> heldPixels{},pierced{},onBiceps{},throughPad{},crownPixels{},crownErrors{};
+   std::array<int,2> rimOverSkin{},rimPierced{};
+   if(target.id)for(int hand:{KeeperRightHand,KeeperLeftHand})for(bool frontal:{true,false}){
+    const int view=frontal?32:(hand==KeeperRightHand?23:41);
+    for(float phase:{.16f,.20f,.24f,.28f,.31f,.336f,.381f,.422f,.463f,.4933f,.496f,.50f,.524f,.559f,.606f}){
+     ActorFrame p{3,view,clips::Attack,0,-hand*.32f,phase,0.f,0.f,{},true};
+     p.punchSide=hand;p.punchArc=frontal?-1:1;
+     p.punchAim={-hand*(frontal?.9f:36.f),frontal?-22.5f:-25.2f};
+     const auto mesh=buildSurface(p);const auto both=keeper::sleeves(p,mesh);
+     const auto& arm=both[both[0].side!=hand];auto hanging=arm;hanging.mossPressure=hanging.tipPressure=0.f;
+     const auto base=snapshot([&]{drawShoulderGrass(p,hanging,WHITE,1.f,project);});
+     const auto held=snapshot([&]{drawShoulderGrass(p,arm,WHITE,1.f,project);});
+     const auto bark=snapshot([&]{drawStrikeSleeve(arm,WHITE,0,project);});
+     const auto model=snapshot([&]{drawLayers(p,mesh,WHITE,0,project);});
+     const auto root=project(arm.shoulder),elbow=project(arm.elbow),fist=project(arm.cuff);
+     const auto contact=keeper::mossContact(arm);
+     const Vector2 upper{elbow.x-root.x,elbow.y-root.y},fore{fist.x-elbow.x,fist.y-elbow.y};
+     const float upperLength=std::max(.01f,std::hypot(upper.x,upper.y)),foreSquared=std::max(.01f,fore.x*fore.x+fore.y*fore.y);
+     const int side=hand==KeeperLeftHand;
+     for(int y=int(root.y)-52;y<int(root.y)+54;y++)for(int x=int(root.x)-55;x<int(root.x)+56;x++){
+      const auto old=GetImageColor(base,x,y),moss=GetImageColor(held,x,y),skin=GetImageColor(bark,x,y);
+      const auto local=keeper::grassLocal(arm,{x+.5f-124.f,y+.5f-238.f});
+      const float raise=keeper::rimLift(contact.rim,local.x);
+      if(local.y+keeper::GrassOrigin.y<18.5f&&old.a>=245&&raise<.01f){
+       crownPixels[side]++;
+       crownErrors[side]+=!same(old,moss);
+      }
+      if(moss.a<254||skin.a<253||same(moss,skin))continue;
+      const float dx=x+.5f-root.x,dy=y+.5f-root.y;
+      if(phase<.48f){
+       if(raise>2.f&&local.y+keeper::GrassOrigin.y+raise<20.f&&old.a<120){
+        rimOverSkin[side]++;
+        rimPierced[side]+=!same(moss,GetImageColor(model,x,y));
+       }
+       // Include a new blade covering a patch previously held down by
+       // another blade, as well as silhouette pixels newly laid over bark.
+       if((old.a>=192&&same(old,moss))||std::hypot(dx,dy)<7.f||local.y+keeper::GrassOrigin.y<=20.f)continue;
+       heldPixels[side]++;pierced[side]+=!same(moss,GetImageColor(model,x,y));
+      }else{
+       const float along=(dx*upper.x+dy*upper.y)/(upperLength*upperLength);
+       if(along<.20f||along>.55f||std::abs(dx*upper.y-dy*upper.x)>5.f*upperLength)continue;
+       const float ux=x+.5f-elbow.x,uy=y+.5f-elbow.y;
+       const float nearest=std::clamp((ux*fore.x+uy*fore.y)/foreSquared,0.f,1.f);
+       if(std::hypot(ux-nearest*fore.x,uy-nearest*fore.y)<11.f)continue;
+       onBiceps[side]++;throughPad[side]+=!same(moss,GetImageColor(model,x,y));
+      }
+     }
+     for(auto im:{base,held,bark,model})UnloadImage(im);
+    }
+   }
+   report<<"Keeper untouched crown pixels (right, left) / moved pixels: "
+         <<crownPixels[0]<<", "<<crownPixels[1]<<" / "<<crownErrors[0]<<", "<<crownErrors[1]<<'\n';
+   check(target.id&&std::min(crownPixels[0],crownPixels[1])>300&&crownErrors[0]==0&&crownErrors[1]==0,
+         "the unpressed part of the crown retains the original paint while the nearby edge rises");
+   report<<"Keeper lifted rim over the visible upper sleeve (right, left) / pierced samples: "
+         <<rimOverSkin[0]<<", "<<rimOverSkin[1]<<" / "<<rimPierced[0]<<", "<<rimPierced[1]<<'\n';
+   check(target.id&&std::min(rimOverSkin[0],rimOverSkin[1])>25&&rimPierced[0]==0&&rimPierced[1]==0,
+         "the visibly raised moss rim stays on top of the arm above its resting outline");
+   report<<"Keeper newly covered skin under flexed leaves (right, left) / pierced samples: "
+         <<heldPixels[0]<<", "<<heldPixels[1]<<" / "<<pierced[0]<<", "<<pierced[1]<<'\n';
+   check(target.id&&std::min(heldPixels[0],heldPixels[1])>35&&pierced[0]==0&&pierced[1]==0,
+         "painted leaf tips rise and stay above the sleeve where it pushes them aside");
+   report<<"Keeper supported moss over descending biceps (right, left) / pierced samples: "<<onBiceps[0]<<", "<<onBiceps[1]
+         <<" / "<<throughPad[0]<<", "<<throughPad[1]<<'\n';
+   check(target.id&&std::min(onBiceps[0],onBiceps[1])>50&&throughPad[0]==0&&throughPad[1]==0,
+         "both upper arms remain underneath the supported moss as the fist descends and reaches its target");
+   // Read pixels from the assembled actor. The same opaque piece of bark must be
+   // behind an actual grass blade, then become visible when that blade moves aside.
+   std::array<int,2> covered{},revealed{},wrong{},contactCover{},contactOpen{};
+   std::array<int,2> earlyCover{},elbowCover{},featherCover{};
+   std::array<float,2> elbowLift{};
+   int throughTurf=0;
+   std::array<int,2> yokeSamples{},yokeEdgeSamples{},yokeLeaks{};
+   std::array<int,2> bellUnderGrass{},bellRecoloured{};
+   std::array<int,2> chestSamples{},chestCrossings{},chestLeaks{};
+   const auto hem=keeper::shoulderHem.id?LoadImageFromTexture(keeper::shoulderHem):Image{};
+   float stitchDrift=0.f,collarDrift=0.f;
+   int grassEdgeChecks=0,grassEdgeErrors=0;
+   if(target.id&&keeper::shoulderGrass.id)for(int hand:{KeeperLeftHand,KeeperRightHand})
+    for(int view:{0,9,24,30,32,34,46,64,78,96,118})for(float phase:{.012f,.032f,.058f,.088f,.12f,.18f,.31f,.36f,.38f,.403f,.42f,.46f,.48f,.49f,.50f,.56f,.68f,.78f,.91f}){
+     ActorFrame p{3,view,clips::Attack,0,.0f,phase,0.f,0.f,{},true};p.punchSide=hand;
+     const auto mesh=buildSurface(p);const auto both=keeper::sleeves(p,mesh);
+     const auto& arm=both[both[0].side!=hand];
+     const float front=keeperMantle(phase).expose_sleeve;
+     const float weight=keeper::grassLift(arm);
+     Image assembled=snapshot([&]{drawLayers(p,mesh,WHITE,0,project);});
+     const auto barkUnderGrass=[&](float exposure){
+      drawStrikeSleeve(arm,WHITE,0,project,exposure,BarkSection::Shoulder);
+      drawStrikeSleeve(arm,WHITE,0,project,exposure,BarkSection::AgainstGrass);
+     };
+     Image shoulder=snapshot([&]{barkUnderGrass(front);});
+     Image forearm=snapshot([&]{drawStrikeSleeve(arm,WHITE,0,project,front,BarkSection::Swing);});
+     Image open=snapshot([&]{drawShoulderGrass(p,arm,WHITE,weight,project);});
+     auto relaxed=arm;relaxed.mossPressure=relaxed.tipPressure=0.f;
+     Image closed=snapshot([&]{drawShoulderGrass(p,relaxed,WHITE,weight,project);});
+     const auto socket=project(arm.shoulder);const int side=hand==KeeperLeftHand;
+     if(hem.data&&weight==1.f&&std::abs(arm.outward)>.55f){
+      constexpr float zoom=2.5f;
+      const auto close=[&](Vector2 at){return Vector2{124.f+zoom*(at.x-arm.shoulder.x),136.f+zoom*(at.y-arm.shoulder.y)};};
+      const auto binding=keeper::shoulderHem;keeper::shoulderHem={};
+      const Image free=snapshot([&]{drawShoulderGrass(p,arm,WHITE,weight,close);});
+      keeper::shoulderHem=binding;
+      const Image folded=snapshot([&]{drawShoulderGrass(p,arm,WHITE,weight,close);});
+      const Image resting=snapshot([&]{drawShoulderGrass(p,relaxed,WHITE,weight,close);});
+      const Image chest=snapshot([&]{drawLayers(p,mesh,WHITE,0,close,CoatView::WithoutStrikeGrass);});
+      const Image model=snapshot([&]{drawLayers(p,mesh,WHITE,0,close);});
+      const float coatAngle=std::atan2(arm.coatAxis.y,arm.coatAxis.x);
+      const int column=side*keeper::PartViews+arm.view;
+      for(int y=34;y<231;y++)for(int x=22;x<229;x++){
+       if(GetImageColor(resting,x,y).a>0)continue;
+       const Vector2 offset{(x+.5f-124.f)/zoom,(y+.5f-136.f)/zoom};
+       const Vector2 at{arm.shoulder.x+offset.x,arm.shoulder.y+offset.y};
+       if(bodyCoverage(p,mesh,at)<.999f)continue;
+       const auto delta=keeper::rotate(offset,-coatAngle);
+       const auto local=Vector2{delta.x+keeper::GrassOrigin.x,delta.y+keeper::GrassOrigin.y};
+       // Demand clearance on both sides of the filtered texel; inspect only the
+       // stationary chest well inside the hem, clear of its translucent fringe.
+       const auto limits=[&](float t,int d){return GetImageColor(hem,column,std::clamp(int(std::floor(t-.5f))+d,0,63));};
+       const auto row0=limits(local.y,0),row1=limits(local.y,1);
+       const float medial=arm.outward>0?std::min(row0.r,row1.r)*.25f-local.x:
+                                           local.x-std::max(row0.g,row1.g)*.25f;
+       const float above=std::min(limits(local.x,0).b,limits(local.x,1).b)*.25f-local.y;
+       if(std::max(medial,above)<3.f)continue;
+       chestSamples[side]++;
+       chestCrossings[side]+=GetImageColor(free,x,y).a>=40;
+       chestLeaks[side]+=GetImageColor(folded,x,y).a>1||!same(GetImageColor(model,x,y),GetImageColor(chest,x,y));
+      }
+      for(auto image:{free,folded,resting,chest,model})UnloadImage(image);
+     }
+     Image intact=snapshot([&]{barkUnderGrass(1.f);});
+     if(weight>.5f&&(view==24||view==32||view==46)){
+      const auto metal=keeper::bellPose(p,mesh);
+      const auto lamp=project(metal.anchor);
+      const auto original=snapshot([&]{
+       beginInk(p,0,{lamp.x,lamp.y,metal.angle,1.f},{metal.heading,1.f,metal.opening},metal.cloak);
+       drawSurface(p,mesh,WHITE,project);EndShaderMode();
+      });
+      for(int y=int(lamp.y)-5;y<=int(lamp.y)+35;y++)for(int x=int(lamp.x)-21;x<=int(lamp.x)+21;x++){
+       const Vector2 at{x+.5f-124.f,y+.5f-238.f};
+       if(keeper::bellAlpha(metal,at)<.999f||keeper::grassCoverage(arm,at)<.65f)continue;
+       Vector2 cell{};bodyCoverage(p,mesh,at,&cell);
+       if(keeper::bellInFront(metal,cell)<1.f)continue;
+       if(GetImageColor(intact,x,y).a||GetImageColor(forearm,x,y).a)continue;
+       const auto& other=both[both[0].side==hand];
+       if(keeper::coverage(other,0,at)>.001f||keeper::coverage(other,1,at)>.001f)continue;
+       bellUnderGrass[side]++;
+       bellRecoloured[side]+=!same(GetImageColor(assembled,x,y),GetImageColor(original,x,y));
+      }
+      UnloadImage(original);
+     }
+     Image yoke=snapshot([&]{drawLayers(p,mesh,WHITE,0,project,CoatView::ShoulderYoke);});
+     Image fringe=snapshot([&]{
+      drawStrikeSleeve(arm,WHITE,0,project,front,BarkSection::Shoulder);
+      drawLayers(p,mesh,WHITE,0,project,CoatView::ShoulderYoke);
+      drawStrikeSleeve(arm,WHITE,0,project,front,BarkSection::AgainstGrass);
+      drawShoulderGrass(p,arm,WHITE,weight,project);
+     });
+     if(view>=30&&view<=34&&front>=1.f)for(int arc:{-1,1}){
+      // Resolve individual fibres even where a frontal arm exposes less than one
+      // model texel. Cover both locked rails, including an attack restored from a save.
+      auto strike=p;strike.punchArc=arc;
+      const auto sleeves=keeper::sleeves(strike,mesh);
+      const auto& active=sleeves[sleeves[0].side!=hand];
+      const auto close=[&](Vector2 at){return Vector2{124.f+3.f*(at.x-active.shoulder.x),136.f+3.f*(at.y-active.shoulder.y)};};
+      const auto coat=snapshot([&]{beginInk(strike,0,{},{},{});drawSurface(strike,mesh,WHITE,close);EndShaderMode();});
+      const auto ridge=snapshot([&]{drawLayers(strike,mesh,WHITE,0,close,CoatView::ShoulderYoke);});
+      const auto skin=snapshot([&]{drawStrikeSleeve(active,WHITE,0,close,front,BarkSection::Shoulder);});
+      const auto foreground=snapshot([&]{
+       drawStrikeSleeve(active,WHITE,0,close,front,BarkSection::AgainstGrass);
+       drawShoulderGrass(strike,active,WHITE,weight,close);
+       drawStrikeSleeve(active,WHITE,0,close,front,BarkSection::Swing);
+      });
+      const auto actor=snapshot([&]{drawLayers(strike,mesh,WHITE,0,close);});
+      for(int y=25;y<112;y++)for(int x=55;x<=193;x++){
+       const int alpha=GetImageColor(ridge,x,y).a;
+       if(alpha<24||GetImageColor(foreground,x,y).a>1)continue;
+       const auto original=GetImageColor(coat,x,y),bark=GetImageColor(skin,x,y);
+       if(bark.a<254||original.a<254||same(bark,original))continue;
+       const auto mix=[&](int a,int b){return static_cast<unsigned char>((a*(255-alpha)+b*alpha+127)/255);};
+       const Color expected{mix(bark.r,original.r),mix(bark.g,original.g),mix(bark.b,original.b),255};
+       (alpha>=254?yokeSamples:yokeEdgeSamples)[side]++;
+       yokeLeaks[side]+=!same(GetImageColor(actor,x,y),expected);
+      }
+      for(auto image:{coat,ridge,skin,foreground,actor})UnloadImage(image);
+     }
+     auto low=arm;low.elbow={arm.shoulder.x,arm.shoulder.y+35.f};low.cuff={arm.shoulder.x,arm.shoulder.y+69.f};
+     for(int layer:keeper::GrassCover){
+      const auto card=keeper::grassCard(arm,layer);
+      for(std::size_t row=0;row<keeper::GrassRows.size();row++){
+       const float shift=std::hypot(card.ribs[row].x,card.ribs[row].y-keeper::GrassRows[row]);
+       if(layer==3)collarDrift=std::max(collarDrift,shift);
+       else if(keeper::GrassRows[row]<=20.f)stitchDrift=std::max(stitchDrift,shift);
+      }
+      if(layer!=3){
+       const auto lowered=keeper::grassCard(low,layer);
+       elbowLift[side]=std::max(elbowLift[side],std::hypot(card.ribs[6].x-lowered.ribs[6].x,card.ribs[6].y-lowered.ribs[6].y));
+      }
+     }
+     if(phase==.50f){
+      const auto shadow=snapshot([&]{drawLayers(p,mesh,WHITE,2,project);});
+      const auto highlight=snapshot([&]{drawLayers(p,mesh,WHITE,1,project);});
+      for(int y=int(socket.y)-31;y<int(socket.y)+32;y+=2)for(int x=int(socket.x)-41;x<int(socket.x)+42;x+=2){
+       if(GetImageColor(open,x,y).a<254)continue;
+       const Vector2 at{x+.5f-124.f,y+.5f-238.f};
+       if(bodyCoverage(p,mesh,at)>.15f||keeper::coverage(arm,0,at)>.15f||keeper::coverage(arm,1,at)>.15f)continue;
+       grassEdgeChecks++;
+       grassEdgeErrors+=!hit(p,mesh,at)||GetImageColor(shadow,x,y).a<245||GetImageColor(highlight,x,y).a<245;
+      }
+      UnloadImage(shadow);UnloadImage(highlight);
+     }
+     for(int y=int(socket.y)-20;y<=int(socket.y)+25;y++)for(int x=int(socket.x)-23;x<=int(socket.x)+23;x++){
+      const auto bark=GetImageColor(shoulder,x,y),blade=GetImageColor(open,x,y),old=GetImageColor(closed,x,y);
+      if(GetImageColor(forearm,x,y).a>1)continue;
+      const auto actual=GetImageColor(assembled,x,y);
+      const auto solid=GetImageColor(intact,x,y);
+      if(solid.a>=254&&blade.a>=254&&!same(blade,solid)){
+       if(phase<=.12f)earlyCover[side]++;
+       const auto elbow=project(arm.elbow);
+       if(std::hypot(x+.5f-elbow.x,y+.5f-elbow.y)<14.f)elbowCover[side]++;
+       throughTurf+=!same(actual,blade);
+      }
+      if(bark.a<254)continue;
+      if(blade.a>=24&&blade.a<=230){
+       featherCover[side]++;
+       throughTurf+=!same(actual,GetImageColor(fringe,x,y));
+      }
+      if(blade.a>=254&&!same(blade,bark)){
+       covered[side]++;contactCover[side]+=phase==.50f;wrong[side]+=!same(actual,blade);
+      }
+      if(blade.a<=1&&GetImageColor(yoke,x,y).a<=1&&old.a>=254&&!same(old,bark)){
+       revealed[side]++;contactOpen[side]+=phase==.50f;wrong[side]+=!same(actual,bark);
+      }
+     }
+     for(auto im:{assembled,shoulder,forearm,open,closed,intact,fringe,yoke})UnloadImage(im);
+    }
+   report<<"Keeper frontal ridge samples over solid bark / soft edges / wrong pixels (right, left): "
+         <<yokeSamples[0]<<", "<<yokeSamples[1]<<" / "<<yokeEdgeSamples[0]<<", "<<yokeEdgeSamples[1]<<" / "
+         <<yokeLeaks[0]<<", "<<yokeLeaks[1]<<'\n';
+   if(hem.data)UnloadImage(hem);
+   report<<"Keeper fixed chest samples / attempted crossings / leaked paint (right, left): "
+         <<chestSamples[0]<<", "<<chestSamples[1]<<" / "<<chestCrossings[0]<<", "<<chestCrossings[1]
+         <<" / "<<chestLeaks[0]<<", "<<chestLeaks[1]<<'\n';
+   check(std::min(chestSamples[0],chestSamples[1])>100&&chestLeaks[0]==0&&chestLeaks[1]==0,
+         "both shoulders protect the stationary chest while their loose ends fold aside");
+   report<<"Keeper unobstructed bronze under moving moss (right, left), sampled / recoloured: "
+         <<bellUnderGrass[0]<<", "<<bellUnderGrass[1]<<" / "<<bellRecoloured[0]<<", "<<bellRecoloured[1]<<'\n';
+   check(std::min(bellUnderGrass[0],bellUnderGrass[1])>120&&bellRecoloured[0]==0&&bellRecoloured[1]==0,
+         "moving shoulder moss leaves the exposed bronze intact on both attacks in the assembled actor");
+   check(std::min(yokeSamples[0],yokeSamples[1])>25&&std::min(yokeEdgeSamples[0],yokeEdgeSamples[1])>25&&
+         yokeLeaks[0]==0&&yokeLeaks[1]==0,
+         "both frontal strikes keep the original sewn moss ridge in front of the rising upper arm");
+   report<<"Keeper grass over shoulder / bark exposed by parted blades / wrong pigment (right, left): "
+         <<covered[0]<<", "<<covered[1]<<" / "<<revealed[0]<<", "<<revealed[1]<<" / "<<wrong[0]<<", "<<wrong[1]<<'\n';
+   check(covered[0]>100&&covered[1]>100&&wrong[0]==0&&wrong[1]==0,
+         "both striking shoulders remain under every opaque blade that crosses the joint");
+   check(revealed[0]>100&&revealed[1]>100&&wrong[0]==0&&wrong[1]==0,
+         "parting and returning blades expose the actual bark on both striking shoulders");
+   report<<"Keeper grass covering / revealing the joint at impact (right, left): "
+         <<contactCover[0]<<", "<<contactCover[1]<<" / "<<contactOpen[0]<<", "<<contactOpen[1]<<'\n';
+   check(contactCover[0]>20&&contactCover[1]>20&&contactOpen[0]>20&&contactOpen[1]>20,
+         "both shoulders show painted grass and uncovered bark in the damage frame");
+   report<<"Keeper turf samples at lift onset / over bent elbow / translucent rim (right, left); wrong pixels: "
+         <<earlyCover[0]<<", "<<earlyCover[1]<<" / "<<elbowCover[0]<<", "<<elbowCover[1]<<" / "
+         <<featherCover[0]<<", "<<featherCover[1]<<" / "<<throughTurf<<'\n';
+   check(std::min(earlyCover[0],earlyCover[1])>100&&std::min(elbowCover[0],elbowCover[1])>25&&
+         std::min(featherCover[0],featherCover[1])>100&&throughTurf==0,
+         "both elbows stay behind solid and feathered grass from the beginning of the lift");
+   report<<"Keeper largest leaf response to moving the elbow at a fixed phase: "
+         <<elbowLift[0]<<" / "<<elbowLift[1]<<" px\n";
+   check(std::min(elbowLift[0],elbowLift[1])>4.f,"projected elbow and wrist positions drive the individual leaf bends");
+   report<<"Keeper grass pixels beyond the original body in hover and shadow: "
+         <<grassEdgeChecks-grassEdgeErrors<<" / "<<grassEdgeChecks<<'\n';
+   check(grassEdgeChecks>25&&grassEdgeErrors==0,"parted grass shares its silhouette with selection and shadows");
+   verifyKeeperGrassSeams(check,report);
+   float lengthError=0.f,uvError=0.f;
+   for(int hand:{KeeperRightHand,KeeperLeftHand}){
+    for(float phase:{.074f,.252f,.381f,.50f,.622f,.822f}){
+     const auto arm=profileArm(32,phase,hand);
+     for(int layer:keeper::GrassCover){
+      if(layer==3)continue;
+      const auto card=keeper::grassCard(arm,layer);
+      const auto& spine=card.ribs;
+      for(std::size_t row=1;row<spine.size();row++){
+       const float h=keeper::GrassRows[row]-keeper::GrassRows[row-1];
+       const float dx=spine[row].x-spine[row-1].x,dy=spine[row].y-spine[row-1].y;
+       lengthError=std::max(lengthError,std::abs(std::hypot(dx,dy)-h));
+       for(float x:{18.5f,32.f,46.5f}){
+        const auto uv=keeper::grassUV(card,{x+spine[row-1].x+.6f*dx-keeper::GrassOrigin.x,
+                                          spine[row-1].y+.6f*dy-keeper::GrassOrigin.y});
+        uvError=std::max(uvError,std::hypot(uv.x-x,uv.y-(keeper::GrassRows[row-1]+.6f*h)));
+       }
+      }
+     }
+    }
+   }
+   report<<"Keeper fibre length / inverse pigment error: "<<lengthError<<" / "<<uvError<<" px\n";
+   check(lengthError<.001f&&uvError<.001f,"posed moss keeps fibre length and picks the same texel as the visible strips");
+   report<<"Keeper greatest drift at six frond stitches / whole crown: "<<stitchDrift<<" / "<<collarDrift<<" px\n";
+   check(target.id&&stitchDrift<.001f&&collarDrift<.001f,"the six sewn roots and the entire crown stay fixed to the coat");
+   // Watch the first contact and the release of each blade. A staggered whole
+   // patch can pass a timing-only test, so require a quiet blade beside a
+   // moving one and a bend within each blade with no drift below the stitch.
+   float shortestOpening=1.f,shortestSettling=1.f;
+   int leastLocalTicks=301;
+   bool reachedAll=true;
+   for(int hand:{KeeperRightHand,KeeperLeftHand})for(int view:{32,hand==KeeperRightHand?23:41}){
+    std::array<int,6> first,last;first.fill(301);last.fill(-1);
+    int localTicks=0;
+    for(int tick=0;tick<=300;tick++){
+     const auto arm=profileArm(view,tick/300.f,hand);
+     const auto contact=keeper::mossContact(arm);
+     int i=0,bent=0,quiet=0;
+     for(int layer:keeper::GrassCover){
+      if(layer==3)continue;
+      const auto card=keeper::grassCard(arm,layer,contact);
+      const float shift=std::hypot(card.ribs[6].x,card.ribs[6].y-keeper::GrassRows[6]);
+      if(shift>3.f){first[i]=std::min(first[i],tick);last[i]=tick;bent++;}
+      quiet+=shift<1.f;
+      i++;
+     }
+     localTicks+=bent>0&&quiet>0;
+    }
+    const auto ends=std::minmax_element(first.begin(),first.end()),settled=std::minmax_element(last.begin(),last.end());
+    reachedAll&=*ends.second<150&&*settled.first>=150;
+    shortestOpening=std::min(shortestOpening,(*ends.second-*ends.first)/300.f);
+    shortestSettling=std::min(shortestSettling,(*settled.second-*settled.first)/300.f);
+    leastLocalTicks=std::min(leastLocalTicks,localTicks);
+   }
+   report<<"Keeper sequential contact / release and minimum samples with local bends: "
+         <<shortestOpening<<" / "<<shortestSettling<<" / "<<leastLocalTicks<<'\n';
+   check(reachedAll&&shortestOpening>.05f&&shortestSettling>.06f&&leastLocalTicks>=16,
+         "locally bent tips stand next to quiet ones as the moss parts and settles on either shoulder");
+   int outsideHand=0,visiblePalm=0;
+   if(target.id&&keeper::skin.id)for(int hand:{KeeperLeftHand,KeeperRightHand})
+    for(int view:{0,12,24,36,45,58})for(float grip:{0.f,.5f,1.8f,3.7f,5.f}){
+     keeper::Sleeve arm{};
+     arm.shoulder={0,-73};arm.elbow={0,-37};arm.cuff={0,0};arm.width=1.f;
+     arm.continuousSkin=true;arm.side=hand;arm.view=view;arm.grip=grip;
+     // Four screen pixels per texel expose the half-texel at the packed knuckle boundary.
+     Image painted=snapshot([&]{drawStrikeSleeve(arm,WHITE,0,[](Vector2 v){return Vector2{124+4*v.x,120+4*v.y};});});
+     for(int x=101;x<=147;x++){
+      visiblePalm+=GetImageColor(painted,x,120).a>200;
+      outsideHand+=GetImageColor(painted,x,178).a>1||GetImageColor(painted,x,179).a>1;
+     }
+     UnloadImage(painted);
+    }
+   report<<"Keeper visible palm samples / stray texels beyond packed knuckles: "<<visiblePalm<<" / "<<outsideHand<<'\n';
+   check(visiblePalm>500&&outsideHand==0,"the free end of either fist cannot sample a strip of the neighbouring painting");
    if(target.id)UnloadRenderTexture(target);
    check(attached,"keeper keeps the sleeve rooted and both painted parts connected through the elbow");
    check(visible,"keeper shows the raised fist throughout the overhead guard in the near views");
@@ -615,15 +1297,19 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
          <<endPixels<<" / "<<settlingMoss<<" / "<<coveredEdge<<'\n';
    check(matchedStart&&startPixels>1000,"keeper's first attack frame preserves the idle shoulder and coat");
    check(brushStaysLocal&&liftingMoss>150&&settlingMoss>150,"keeper moves the moss locally while preserving coat coverage");
-   check(uncoveredEdge>100,"keeper reveals the sleeve progressively while the shoulder brushes the moss aside");
-   check(coveredEdge>100,"keeper gradually covers the returning sleeve as the moss settles");
+   report<<"Keeper distinct frames with opaque and covered parts of the same sleeve, opening / closing: "
+         <<dividedSleeve[0]<<" / "<<dividedSleeve[1]<<'\n';
+   check(uncoveredEdge>100&&dividedSleeve[0]>=2,"keeper reveals the sleeve progressively while the shoulder brushes the moss aside");
+   check(coveredEdge>100&&dividedSleeve[1]>=2,"keeper gradually covers the returning sleeve as the moss settles");
    check(matchedEnd&&endPixels>1000,"keeper's last attack frame matches the idle shoulder and coat");
    const float coatContrast=contactDetail/std::max(restDetail,1.f);
    report<<"Keeper rendered lower coat contrast at contact / samples: "<<coatContrast<<" / "<<coatDetailSamples<<'\n';
    check(coatDetailSamples>1000&&coatContrast>.82f,"keeper's lower coat retains the contrast of the painted bark at contact");
    report<<"Keeper shoulder pixels above the torso before moss returns: "<<visibleShoulder<<" / "<<shoulderSamples<<'\n';
-   check(shoulderSamples>1000&&visibleShoulder==shoulderSamples,
-         "keeper preserves the painted shoulder in front of the torso until the mantle begins to settle");
+   report<<"Keeper pinned moss seam over the upper arm: "<<coveredRoot<<" / "<<sewnRoot<<'\n';
+   check(sewnRoot>500&&coveredRoot==sewnRoot,"keeper leaves the stitched root of the shoulder underneath the actual painted mantle");
+   check(shoulderSamples>100&&visibleShoulder==shoulderSamples,
+         "keeper keeps exposed bark visible below the rooted moss before the mantle settles");
    report<<"Keeper strike pixels visible, entire sleeve / cloak overlap / bell overlap: "
          <<sleevePixels-sleeveHidden<<" / "<<sleevePixels<<", "
          <<coatPixels-coatHidden<<" / "<<coatPixels<<", "
@@ -979,9 +1665,24 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
   check(shoulders,"keeper sleeves overlap the opaque painted mantle at both shoulders in every pose");
   check(grounded,"keeper keeps sleeves above the ground at the end of the fall");
   check(clearance,"keeper elbows and cuffs keep an outward path in every stride on lateral and diagonal views");
-  check(keeper::sleeveCloakEdge(-1.f)==keeper::SleeveH&&keeper::sleeveCloakEdge(0.f)==keeper::SleeveH&&
-        keeper::sleeveCloakEdge(.65f)>keeper::sleeveCloakEdge(.85f)&&keeper::sleeveCloakEdge(1.f)==25.f,
-        "keeper cloak conceals far sleeves and exposes the near sleeve below the shoulder");
+  bool mossFollowsArm=true;
+  for(int bearing:{0,Facings/2})for(int side:{-1,1}){
+   float furthest=-100.f,nearest=100.f,open=0.f,closed=1.f;
+   for(int frame=0;frame<64;frame++){
+    const float phase=frame/64.f;
+    const ActorFrame p{3,bearing,clips::Walk,0,0.f,phase,phase,1.f};
+    const auto arms=keeper::sleeves(p,buildSurface(p));
+    const auto& arm=arms[arms[0].side!=side];
+    const float forward=(arm.elbow.x-arm.shoulder.x)*(bearing==0?1.f:-1.f);
+    if(forward>furthest){furthest=forward;open=arm.mossPressure;}
+    if(forward<nearest){nearest=forward;closed=arm.mossPressure;}
+   }
+   mossFollowsArm&=open>.90f&&closed<.06f;
+  }
+  check(mossFollowsArm,"keeper presses the moss tips at the forward reach of each upper arm and releases them on the backswing");
+  check(keeper::sleeveDepth(-1.f)==0.f&&keeper::sleeveDepth(0.f)==0.f&&keeper::sleeveDepth(.32f)==1.f&&
+        keeper::sleeveDepth(.10f)<keeper::sleeveDepth(.25f),
+        "keeper changes walking sleeve depth gradually between the two solid layer positions");
   bool anatomicalSides=!keeper::cloakEdges.empty(),smoothProfile=true,connectedSleeve=true,depthSeam=true;
   for(int step=0;step<16;step++){
    const float phase=step/16.f;
@@ -994,13 +1695,6 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
     const float lateral=std::sin(bearing*(2.f*PI/Facings));
     const auto torso=keeper::pointOnBody(mesh,{102.f,110.f});
     for(const auto& arm:keeper::sleeves(p,mesh)){
-     const auto axis=keeper::sleeveAxis(arm);
-     const float edge=keeper::sleeveCloakEdge(arm.depth);
-     const auto front=[&](Vector2 at){
-      const float row=16.f+(at.x-arm.shoulder.x)*axis.x+(at.y-arm.shoulder.y)*axis.y;
-      const float t=std::clamp((row-edge)/keeper::SleeveSeamFeather,0.f,1.f);
-      return t*t*(3.f-2.f*t);
-     };
      if(std::abs(lateral)>=.55f){
       const float outward=arm.side*std::copysign(1.f,lateral);
       anatomicalSides&=(arm.elbow.x-torso.x)*outward>3.f&&(arm.cuff.x-torso.x)*outward>8.f;
@@ -1009,7 +1703,7 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
      smoothProfile&=std::hypot(arm.cuff.x-last.x,arm.cuff.y-last.y)<9.f;
      last=arm.cuff;
      if(arm.depth>=.78f){
-      depthSeam&=front(arm.shoulder)==0.f&&front(arm.elbow)==1.f;
+      depthSeam&=keeper::sleeveDepth(arm.depth)==1.f;
       for(int part=0;part<2;part++){
        const auto start=part?arm.elbow:arm.shoulder,end=part?arm.cuff:arm.elbow;
        for(int i=part?0:4;i<=(part?8:10);i++){
@@ -1019,13 +1713,13 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
         for(int x=-4;x<=4;x++){
          const auto offset=keeper::rotate({float(x),0.f},part?arm.lowerAngle:arm.upperAngle);
          const Vector2 tap{center.x+offset.x,center.y+offset.y};
-         painted+=front(tap)*keeper::coverage(arm,part,tap)>.6f;
+         painted+=keeper::coverage(arm,part,tap)>.6f;
         }
         connectedSleeve&=painted>=3;
        }
       }
      }
-     if(arm.depth<=0.f)depthSeam&=keeper::sleeveReveal(arm.depth,1.f).x==0.f;
+     if(arm.depth<=0.f)depthSeam&=keeper::sleeveReveal(arm.depth,1.f,1.f).x==0.f;
     }
    }
   }
@@ -1033,20 +1727,66 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
   check(smoothProfile,"keeper both wrists change continuously through both profiles and the loop seam");
   check(connectedSleeve,"keeper each near sleeve has connected painted upper and lower links across the stride");
   check(depthSeam,"keeper both sleeves emerge below the mantle and obey near and far occlusion");
+  if(keeper::shoulderGrass.id){
+   float previousSwing=0.f,swing=0.f,lift=0.f,step=0.f,stitch=0.f;
+   for(int bearing=0;bearing<Facings;bearing+=4)for(int frame=0;frame<32;frame++){
+    const float phase=frame/32.f;
+    ActorFrame p{3,bearing,clips::Walk,0,.37f,phase,phase,1.f};
+    const auto arms=keeper::sleeves(p,buildSurface(p));
+    p.bearing=(p.bearing+1)%Facings;
+    p.gaitPhase=p.phase=std::fmod(phase+1.f/64.f,1.f);
+    const auto next=keeper::sleeves(p,buildSurface(p));
+    for(const auto& arm:arms){
+     const auto contact=keeper::mossContact(arm);
+     auto former=arm;
+     former.walkingHem=false;
+     const auto key=keeper::sampleMossPress(std::max(arm.mossPressure,arm.tipPressure),false);
+     former.canopyLift=key.lift;former.brushReach=key.brush;
+     const auto swinging=keeper::mossContact(former);
+     const auto after=keeper::mossContact(next[next[0].side!=arm.side]);
+     for(int col=0;col<int(contact.rim.size());col++){
+      lift=std::max(lift,contact.rim[col]);
+      step=std::max(step,std::abs(after.rim[col]-contact.rim[col]));
+     }
+     for(int layer:keeper::GrassCover){
+      const auto leaves=keeper::grassCard(arm,layer,contact),old=keeper::grassCard(former,layer,swinging);
+      for(std::size_t row=0;row<leaves.ribs.size();row++){
+       swing=std::max(swing,std::abs(leaves.ribs[row].x));
+       previousSwing=std::max(previousSwing,std::abs(old.ribs[row].x));
+       if(row>2)continue;
+       const float y=leaves.ribs[row].y-keeper::GrassOrigin.y;
+       const float rises=keeper::carryRim(arm,y,keeper::rimLift(contact.rim,leaves.ribs[row].x));
+       stitch=std::max(stitch,std::hypot(leaves.ribs[row].x,leaves.ribs[row].y-keeper::GrassRows[row]-rises));
+      }
+     }
+    }
+   }
+   report<<"Keeper walking moss maximum sideways travel before / after, rise / step / stitch motion: "
+         <<previousSwing<<" / "<<swing<<", "<<lift<<" / "<<step<<" / "<<stitch<<" px\n";
+   check(stitch<.001f&&swing<3.f&&swing<.40f*previousSwing&&lift>2.f&&lift<7.15f&&step<1.1f,
+         "keeper's gait keeps the upper moss fixed and flexes just the lower tips with a continuous shoulder load");
+  }
   {
    const auto target=LoadRenderTexture(224,208);
    const auto project=[](Vector2 v){return Vector2{112.f+v.x,176.f+v.y};};
    std::array<int,2> protectedPixels{},hemPixels{},clearCoatPixels{},coveredCoatPixels{},openAirPixels{};
+   std::array<int,2> solidViews{},visibleForearms{};
+   std::array<int,2> uncoveredSockets{},mossPigment{},edgeOnFlex{};
+   std::array<int,2> rigidSamples{},rigidMatches{};
+   std::array<int,2> bronzeSamples{},bronzeMatches{};
+   std::array<int,2> mossOverBark{},piercedMoss{};
+   int fixedRoots=0,shiftedRoots=0;
    bool clothIntact=target.id!=0;
-   int biggestCoatDelta=0,biggestAirDelta=0;
-   if(clothIntact)for(int bearing:{0,7,15,49,57,64,71,77,107,113,121})for(float phase:{.08f,.36f,.72f}){
-    const ActorFrame p{3,bearing,clips::Walk,0,0,phase,phase,1.f};
+   int biggestCoatDelta=0,biggestAirDelta=0,depthOrderErrors=0,biggestDepthDelta=0;
+   if(clothIntact)for(int bearing=0;bearing<Facings;bearing+=2)for(float phase:{.08f,.24f,.36f,.53f,.72f,.89f}){
+    const ActorFrame p{3,bearing,clips::Walk,0,.375f,phase,phase,1.f};
     const auto mesh=buildSurface(p);
-    const auto arm=keeper::sleeves(p,mesh).back();
+    const auto arms=keeper::sleeves(p,mesh);
+    const auto& arm=arms.back();
     const auto metal=keeper::bellPose(p,mesh);
-    const auto lamp=project(metal.anchor);
+    const auto lamp=project(metal.anchor),unit=project({metal.anchor.x+1.f,metal.anchor.y});
     const Vector4 bell{lamp.x,lamp.y,metal.angle,1.f};
-    const Vector3 bellView{metal.heading,1.f,metal.opening};
+    const Vector3 bellView{metal.heading,1.f/std::max(unit.x-lamp.x,.001f),metal.opening};
     BeginTextureMode(target);ClearBackground(BLANK);
     beginInk(p,0,bell,bellView,metal.cloak);
     drawSurface(p,mesh,WHITE,project);
@@ -1089,26 +1829,223 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
     drawLayers(p,mesh,WHITE,0,project);
     EndTextureMode();
     Image assembled=LoadImageFromTexture(target.texture);ImageFlipVertical(&assembled);
-    const auto axis=keeper::sleeveAxis(arm);
-    const auto socket=keeper::sleeveSocket(p,arm.side,std::cos(bearing*(2.f*PI/Facings)));
-    for(float y:{11.f,13.f,15.f,17.f,19.f,20.f})for(float x:{-9.f,-6.f,-3.f,0.f,3.f,6.f,9.f}){
-     if(y>19.f&&std::abs(x)>6.f)continue;
-     const auto at=keeper::pointOnBody(mesh,{socket.x+x,socket.y+y});
-     const float formerRow=16.f+(at.x-arm.shoulder.x)*axis.x+(at.y-arm.shoulder.y)*axis.y;
-     if(formerRow<keeper::sleeveCloakEdge(arm.depth)+keeper::SleeveSeamFeather||
-        keeper::coverage(arm,0,at)<.75f)continue;
-     const auto pixel=project(at);
-     const auto expected=GetImageColor(cloth,int(pixel.x),int(pixel.y));
-     if(expected.a!=255)continue;
-     const auto actual=GetImageColor(assembled,int(pixel.x),int(pixel.y));
-     protectedPixels[arm.side>0]++;
-     if(y>=19.f)hemPixels[arm.side>0]++;
-     clothIntact&=std::abs(int(expected.r)-actual.r)<=1&&std::abs(int(expected.g)-actual.g)<=1&&
-                  std::abs(int(expected.b)-actual.b)<=1&&actual.a==255;
+    if(arm.depth>=marsh_keeper_shoulder::NearFull){
+     // Reference with each sleeve drawn whole, once on its own side of the
+     // coat. Sampling the arm in isolation also proves the forearm is opaque.
+     const float yaw=(bearing+p.residual)*(2.f*PI/Facings),across=std::cos(yaw);
+     const auto left=keeper::sleeveSocket(p,1,across),right=keeper::sleeveSocket(p,-1,across);
+     const Vector4 mantle{left.x,left.y,right.x,right.y};
+     const auto sleeve=[&](const keeper::Sleeve& worn){
+      beginPartInk(0);drawSleeve(worn,WHITE,project);EndShaderMode();
+     };
+     const auto drawCovers=[&](Vector2 covers,bool relaxed){
+      for(auto sleeve:arms){
+       const float opacity=sleeve.side>0?covers.x:covers.y;
+       if(opacity<=0.f)continue;
+       if(relaxed)sleeve.mossPressure=sleeve.tipPressure=sleeve.canopyLift=sleeve.brushReach=0.f;
+       drawShoulderGrass(p,sleeve,WHITE,opacity,project,0,&metal);
+      }
+     };
+     const auto compose=[&](FoliagePose foliage,bool relaxed=false){
+      const auto coat=[&](int pass){
+       beginInk(p,0,bell,bellView,metal.cloak,pass,mantle,foliage);
+       drawSurface(p,mesh,WHITE,project);EndShaderMode();
+      };
+      BeginTextureMode(target);ClearBackground(BLANK);
+      if(keeper::footInk.id)for(const auto& leg:keeper::legs(p,mesh)){
+       beginPartInk(0);drawLeg(leg,WHITE,project);EndShaderMode();
+      }
+      sleeve(arms.front());coat(-1);sleeve(arm);coat(1);
+      drawCovers(foliage.covers,relaxed);
+      EndTextureMode();
+      Image frame=LoadImageFromTexture(target.texture);ImageFlipVertical(&frame);
+      return frame;
+     };
+     const auto foliage=keeper::gaitFoliage(p,arms,{across,std::sin(yaw)},project);
+     Image reference=compose(foliage);
+     const int bytes=GetPixelDataSize(assembled.width,assembled.height,assembled.format);
+     int largest=0;
+     if(reference.data&&assembled.data){
+      const auto* expected=static_cast<const unsigned char*>(reference.data);
+      const auto* actual=static_cast<const unsigned char*>(assembled.data);
+      if(std::memcmp(expected,actual,bytes))
+       for(int i=0;i<bytes;i++)largest=std::max(largest,std::abs(int(expected[i])-actual[i]));
+     }else largest=255;
+     biggestDepthDelta=std::max(biggestDepthDelta,largest);
+     if(largest<=1)
+      solidViews[arm.side>0]++;
+     else{
+      depthOrderErrors++;
+      report<<"Keeper sleeve depth mismatch at bearing "<<bearing<<" and phase "<<phase<<": "<<largest<<'\n';
+     }
+     UnloadImage(reference);
+     // On opaque torso pixels in front of the painted mantle, the bell
+     // should retain its original colour after adding both moving leaves.
+     for(int y=int(lamp.y)-9;y<=int(lamp.y)+39;y+=2)for(int x=int(lamp.x)-29;x<=int(lamp.x)+29;x+=2){
+      const Vector2 at{x+.5f-112.f,y+.5f-176.f};
+      if(keeper::bellAlpha(metal,at)<.999f)continue;
+      Vector2 cell{};
+      if(bodyCoverage(p,mesh,at,&cell)<.99f||keeper::bellInFront(metal,cell)!=1.f)continue;
+      const Color expected=GetImageColor(cloth,x,y),actual=GetImageColor(assembled,x,y);
+      if(expected.a!=255)continue;
+      const bool side=arm.side>0;
+      bronzeSamples[side]++;
+      bronzeMatches[side]+=actual.a==255&&std::abs(int(expected.r)-actual.r)<=2&&
+                           std::abs(int(expected.g)-actual.g)<=2&&std::abs(int(expected.b)-actual.b)<=2;
+     }
+     const bool edgeOn=std::abs(arm.side*std::sin(yaw)-across*marsh_keeper_shoulder::FoliageHinge[3])<.13f;
+     if(arm.depth>.83f||edgeOn){
+      auto restingFoliage=foliage;
+      restingFoliage.motion.x=restingFoliage.motion.y=0.f;
+      restingFoliage.tips={};
+      Image closed=compose(restingFoliage,true),stationary=compose({});
+      const auto fallback=keeper::gaitFoliage(p,arms,{across,std::sin(yaw)},project,false);
+      Image unlayered=compose(fallback);
+      BeginTextureMode(target);ClearBackground(BLANK);
+      sleeve(arm);
+      EndTextureMode();
+      Image exposed=LoadImageFromTexture(target.texture);ImageFlipVertical(&exposed);
+      const auto isolatedMoss=[&](bool relaxed){
+       BeginTextureMode(target);ClearBackground(BLANK);
+       drawCovers(foliage.covers,relaxed);
+       EndTextureMode();
+       Image sample=LoadImageFromTexture(target.texture);ImageFlipVertical(&sample);
+       return sample;
+      };
+      Image moss=isolatedMoss(false),closedMoss=isolatedMoss(true);
+      const auto difference=[](Color a,Color b){
+       return std::max({std::abs(int(a.r)-b.r),std::abs(int(a.g)-b.g),std::abs(int(a.b)-b.b)});
+      };
+      const auto socketUV=arm.side>0?left:right;
+      const auto root=project(arm.shoulder),farRoot=project(arms.front().shoulder);
+      const auto axis=keeper::sleeveAxis(arm);
+      // The reference has the same moving arm and a resting hem. Measure
+      // the hem itself as well as exposed bark wherever the coat permits it.
+      for(int y=int(root.y)-16;y<=int(root.y)+29;y++)for(int x=int(root.x)-20;x<=int(root.x)+20;x++){
+       const Color expected=GetImageColor(exposed,x,y),original=GetImageColor(cloth,x,y);
+       const Color resting=GetImageColor(closed,x,y),actual=GetImageColor(assembled,x,y);
+       const Color leaf=GetImageColor(moss,x,y);
+       if(leaf.a==255&&expected.a>=246&&difference(leaf,expected)>9){
+        mossOverBark[arm.side>0]++;
+        piercedMoss[arm.side>0]+=difference(leaf,actual)>2;
+       }
+       if(original.a!=255||resting.a!=255||actual.a!=255)continue;
+       if(y<std::min(root.y,farRoot.y)-7.f&&std::abs(x-root.x)<4.f){
+        fixedRoots++;
+        shiftedRoots+=difference(resting,actual)>1;
+       }
+       // The shorter bend often reveals only part of a texel through a
+       // feathered leaf. Verify that real moss coverage retreats and the
+       // assembled colour gets closer to the opaque bark underneath.
+       const int opening=int(GetImageColor(closedMoss,x,y).a)-leaf.a;
+       if(opening>=18&&difference(resting,actual)>7){
+        if(edgeOn)edgeOnFlex[arm.side>0]++;
+        if(expected.a>=246&&difference(expected,resting)-difference(expected,actual)>5)
+         uncoveredSockets[arm.side>0]++;
+       }
+       if(expected.a<16&&difference(resting,actual)>9)mossPigment[arm.side>0]++;
+      }
+      for(float y:{11.f,13.f,15.f,17.f,19.f,20.f})for(float x:{-9.f,-6.f,-3.f,0.f,3.f,6.f,9.f}){
+       if(y>19.f&&std::abs(x)>6.f)continue;
+       const auto at=keeper::pointOnBody(mesh,{socketUV.x+x,socketUV.y+y});
+       const float row=16.f+(at.x-arm.shoulder.x)*axis.x+(at.y-arm.shoulder.y)*axis.y;
+       if(row<keeper::sleeveCloakEdge(arm.depth)+keeper::SleeveSeamFeather||
+          keeper::coverage(arm,0,at)<.75f)continue;
+       const auto pixel=project(at);
+       const auto expected=GetImageColor(cloth,int(pixel.x),int(pixel.y));
+       if(expected.a!=255)continue;
+       const auto actual=GetImageColor(stationary,int(pixel.x),int(pixel.y));
+       protectedPixels[arm.side>0]++;
+       if(y>=19.f)hemPixels[arm.side>0]++;
+       clothIntact&=difference(expected,actual)<=1&&actual.a==255;
+      }
+      const auto& hinge=marsh_keeper_shoulder::FoliageHinge;
+      const float pressure=arm.side>0?fallback.motion.x:fallback.motion.y;
+      const float outward=std::clamp(arm.side*foliage.view.y-across*hinge[3],-1.f,1.f);
+      if(pressure>.20f)for(int twig:{-1,1}){
+       const auto& rect=viewRect(p);
+       const auto& tex=viewPainting(p).pages[rect.page].texture;
+       const Vector2 uv{rect.x-rect.left+socketUV.x,rect.y-rect.top+socketUV.y};
+       const auto& sprigs=marsh_keeper_shoulder::FoliageSprigs;
+       const Vector2 pivot{-outward*hinge[0]-twig*sprigs[0],hinge[1]};
+       const float lag=arm.side>0?fallback.tips.x:fallback.tips.y;
+       const float angle=-(twig<0?pressure:lag)*(outward*hinge[2]+twig*sprigs[1]);
+       const auto spun=keeper::rotate(pivot,angle);
+       const Vector2 position{root.x+pivot.x-spun.x,root.y+pivot.y-spun.y};
+       // Compare interior leaf texels with a regular rigid DrawTexturePro
+       // card sampled from the same paint, independently of the coat mesh.
+       BeginTextureMode(target);ClearBackground(BLANK);
+       DrawTexturePro(tex,{uv.x-12.f,uv.y+6.f,24.f,16.f},{position.x,position.y,24.f,16.f},
+                     {12.f,-6.f},angle*(180.f/PI),WHITE);
+       EndTextureMode();
+       Image card=LoadImageFromTexture(target.texture);ImageFlipVertical(&card);
+       for(float y:{14.f,16.f,18.f})for(float distance:{7.f,8.f,9.f}){
+        const float x=twig*distance;
+        const auto tip=keeper::rotate({x,y},angle);
+        const int px=int(position.x+tip.x),py=int(position.y+tip.y);
+        const Vector2 otherPivot{-outward*hinge[0]+twig*sprigs[0],hinge[1]};
+        const auto other=keeper::rotate({px+.5f-root.x-otherPivot.x,py+.5f-root.y-otherPivot.y},
+                                        (twig<0?lag:pressure)*(outward*hinge[2]-twig*sprigs[1]));
+        if(twig*(other.x+otherPivot.x+.16f*(other.y+otherPivot.y-16.f))<3.f)continue;
+        Vector2 cell{};
+        const Vector2 at{px+.5f-112.f,py+.5f-176.f};
+        if(bodyCoverage(p,mesh,at,&cell)<.99f||cell.y<socketUV.y+11.5f||
+           visibleBellAlpha(p,mesh,metal,at)>.02f)continue;
+        const Color expected=GetImageColor(card,px,py),actual=GetImageColor(unlayered,px,py);
+        if(expected.a!=255||actual.a!=255)continue;
+        rigidSamples[arm.side>0]++;
+        rigidMatches[arm.side>0]+=difference(expected,actual)<=2;
+       }
+       UnloadImage(card);
+      }
+      for(float t:{.33f,.49f,.65f,.79f}){
+       const auto at=project({interpolate(arm.elbow.x,arm.cuff.x,t),interpolate(arm.elbow.y,arm.cuff.y,t)});
+       for(int y=int(at.y)-2;y<=int(at.y)+2;y++)for(int x=int(at.x)-4;x<=int(at.x)+4;x++){
+        const Color expected=GetImageColor(exposed,x,y),original=GetImageColor(cloth,x,y);
+        const Color actual=GetImageColor(assembled,x,y);
+        if(original.a==255&&expected.a>=246&&actual.a>=246&&difference(expected,actual)<=5&&
+           difference(original,actual)>10)
+         visibleForearms[arm.side>0]++;
+       }
+      }
+      UnloadImage(exposed);UnloadImage(closed);UnloadImage(stationary);
+      UnloadImage(moss);UnloadImage(closedMoss);UnloadImage(unlayered);
+     }
     }
     UnloadImage(assembled);UnloadImage(cloth);
    }
    UnloadRenderTexture(target);
+   report<<"Keeper solid sleeve layers (right, left) / wrong depth order: "
+         <<solidViews[0]<<", "<<solidViews[1]<<" / "<<depthOrderErrors
+         <<", max RGBA difference: "<<biggestDepthDelta<<'\n';
+   report<<"Keeper opaque forearm samples over the near flank (right, left): "
+         <<visibleForearms[0]<<", "<<visibleForearms[1]<<'\n';
+   report<<"Keeper shoulder pixels uncovered / leaf pigment moved / fixed seam (right, left): "
+         <<uncoveredSockets[0]<<", "<<uncoveredSockets[1]<<" / "<<mossPigment[0]<<", "<<mossPigment[1]
+         <<" / "<<fixedRoots-shiftedRoots<<" of "<<fixedRoots<<'\n';
+   report<<"Keeper rigid leaf texels compared to a flat rotated card (right, left): "
+         <<rigidMatches[0]<<" of "<<rigidSamples[0]<<", "<<rigidMatches[1]<<" of "<<rigidSamples[1]<<'\n';
+   report<<"Keeper visible bell preserves its bronze (right, left): "
+         <<bronzeMatches[0]<<" of "<<bronzeSamples[0]<<", "<<bronzeMatches[1]<<" of "<<bronzeSamples[1]<<'\n';
+   check(rigidSamples[0]>35&&rigidSamples[1]>35&&rigidMatches[0]==rigidSamples[0]&&rigidMatches[1]==rigidSamples[1],
+         "keeper leaf details match the original paint under a rigid rotation and translation");
+   check(bronzeSamples[0]>200&&bronzeSamples[1]>200&&bronzeMatches==bronzeSamples,
+         "keeper the visible bell stays in front of the shoulder paint with full bronze colour");
+   check(uncoveredSockets[0]>10&&uncoveredSockets[1]>10&&mossPigment[0]>50&&mossPigment[1]>50,
+         "keeper both hems flex over the swinging sleeves and reveal bark on their exposed edge");
+   report<<"Keeper moving hem pixels looking along the foliage hinge, right / left: "
+         <<edgeOnFlex[0]<<" / "<<edgeOnFlex[1]<<'\n';
+   check(edgeOnFlex[0]>10&&edgeOnFlex[1]>10,
+         "keeper both leafy hems flex when seen end-on, including where the intact coat hides the shoulder");
+   check(fixedRoots>150&&shiftedRoots==0,"keeper the top of each leaf hem remains sewn to the moving torso");
+   check(solidViews[0]>40&&solidViews[1]>40&&depthOrderErrors==0,
+         "keeper near and far sleeves match the solid depth order under the mantle throughout the turn");
+   report<<"Keeper solid walking moss pixels over bark (right, left) / pierced: "
+         <<mossOverBark[0]<<", "<<mossOverBark[1]<<" / "<<piercedMoss[0]<<", "<<piercedMoss[1]<<'\n';
+   check(mossOverBark[0]>150&&mossOverBark[1]>150&&piercedMoss[0]==0&&piercedMoss[1]==0,
+         "each moving shoulder stays below the solid portions of the lifted moss");
+   check(visibleForearms[0]>40&&visibleForearms[1]>40,
+         "keeper keeps each visible forearm solid over its flank in profile");
    report<<"Keeper protected mantle pixels, right and left: "<<protectedPixels[0]<<", "<<protectedPixels[1]<<'\n';
    report<<"Keeper protected lower mantle hem, right and left: "<<hemPixels[0]<<", "<<hemPixels[1]<<'\n';
    check(clothIntact&&hemPixels[0]>30&&hemPixels[1]>30,
@@ -1537,8 +2474,8 @@ void verifyJackalTurn(Check check,std::ostream& report){
  report<<"Jackal sampled walking frames: "<<sampled<<'\n';
 }
 
-inline Image marshReviewImage(RenderTexture2D target){
- BeginTextureMode(target);ClearBackground(Ink);BeginMode2D({{0,0},{0,0},0,1});
+inline Image marshReviewImage(RenderTexture2D target,Camera2D camera={{0,0},{0,0},0,1}){
+ BeginTextureMode(target);ClearBackground(Ink);BeginMode2D(camera);
  native_world::beginOpaqueFrame();drawWorld();native_world::finishOpaqueBackground();actor_art::finishShadowFrame();
  EndMode2D();EndTextureMode();
  Image image=LoadImageFromTexture(target.texture);
@@ -1626,7 +2563,7 @@ inline bool captureMarshRig(const fs::path& output,bool leechReview=false,bool s
  return passed;
 }
 
-inline void prepareMarshBestiary(){
+inline void prepareMarshBestiary(bool clearForeground=true){
  game=Game(12593);
  game.activateField(WorldLocation::Swamp);
  welcome=paused=help=false;intro={};towerStory={};
@@ -1636,10 +2573,300 @@ inline void prepareMarshBestiary(){
  game.enemies.clear();
  mouse={-9900,-9900};hovered={};
  prepareCanvas(1.f);
- game.props.erase(std::remove_if(game.props.begin(),game.props.end(),[](const Prop& prop){
+ if(clearForeground)game.props.erase(std::remove_if(game.props.begin(),game.props.end(),[](const Prop& prop){
   const auto at=screen(prop.pos);
   return at.x>120&&at.x<930&&at.y>224&&at.y<748;
  }),game.props.end());
+}
+
+inline bool captureMarshLandmarkReview(const fs::path& output){
+ prepareMarshBestiary(false);
+ const auto target=LoadRenderTexture(WorldW,H);
+ if(!target.id)return false;
+ const auto start=GetTime();
+ struct View{int type;V approach;const char* file;};
+ constexpr View views[]={{MarshCausewayLantern,{2.1f,-.25f},"Latarnia-groblowa.png"},
+                         {MarshSluice,{.1f,-2.65f},"Stary-upust.png"}};
+ bool passed=marsh_art::landmarks.id!=0;
+ for(const auto& view:views){
+  const auto prop=std::find_if(game.props.begin(),game.props.end(),[&](const Prop& p){return p.type==view.type;});
+  if(prop==game.props.end()){passed=false;continue;}
+  bool found=false;
+  for(V offset:{view.approach,view.approach+V{1,0},view.approach+V{0,-1},V{-2.8f,0}}){
+   const auto at=prop->pos+offset;
+   if(!game.walkable(at))continue;
+   game.player=at;
+   found=true;
+   break;
+  }
+  if(!found){passed=false;continue;}
+  game.facing=normalized(prop->pos-game.player);
+  game.animation.face(game.facing.x,game.facing.y);
+  prepareLiveWorld();
+  const auto at=screen(prop->pos);
+  auto frame=marshReviewImage(target);
+  ImageCrop(&frame,{at.x-214,at.y-198,536,343});
+  passed&=frame.data&&frame.width==536&&frame.height==343&&ExportImage(frame,(output/view.file).string().c_str());
+  UnloadImage(frame);
+ }
+ std::ofstream(output/"review-seconds.txt")<<GetTime()-start;
+ UnloadRenderTexture(target);
+ return passed;
+}
+
+inline bool verifyRootCastMoss(std::ostream& report){
+ using namespace marsh_art;
+ if(!keeper::shoulderGrass.id||!keeper::skin.id)return false;
+ int resting=0,earlyLift=0,engaged=0,settled=0,maxDelay=0,staggered=0,lastOverhang=0;
+ float riseStep=0.f,fallStep=0.f,overhang=0.f;
+ for(int bearing=0;bearing<Facings;bearing++){
+  std::array<int,2> firstTouch{-1,-1},firstLift{-1,-1};
+  std::array<int,2> lastTouch{-1,-1};
+  std::array<float,2> freeLift{};
+  std::array<keeper::MossRim,2> previous{},crest{};
+  std::array<std::array<int,keeper::RimColumns.size()>,2> lastRaised{};
+  for(int step=0;step<=200;step++){
+   ActorFrame pose{3,bearing,clips::Attack,0,0.f,step*.005f,0.f,0.f};
+   pose.rootCast=true;
+   for(const auto& arm:keeper::sleeves(pose,buildSurface(pose))){
+    const int side=arm.side>0;
+    const auto rim=keeper::mossContact(arm).rim;
+    if(keeper::castHemDepth(arm)>0.f){
+     if(firstTouch[side]<0)firstTouch[side]=step;
+     lastTouch[side]=step;
+     freeLift[side]=0.f;
+    }else if(firstTouch[side]<0){
+     resting++;
+     earlyLift+=arm.coverBlend>0.f||arm.canopyLift>0.f||arm.brushReach>0.f;
+    }else{
+     freeLift[side]=std::max(freeLift[side],*std::max_element(rim.begin(),rim.end()));
+    }
+    for(std::size_t col=0;col<rim.size();col++){
+     const float travel=rim[col]-previous[side][col];
+     riseStep=std::max(riseStep,travel);
+     fallStep=std::max(fallStep,-travel);
+     crest[side][col]=std::max(crest[side][col],rim[col]);
+     if(rim[col]>1.f)lastRaised[side][col]=step;
+    }
+    previous[side]=rim;
+    if(firstLift[side]<0&&arm.canopyLift>.025f)firstLift[side]=step;
+   }
+  }
+  for(int side=0;side<2;side++){
+   if(firstTouch[side]>0&&firstLift[side]>=firstTouch[side]){
+    engaged++;
+    maxDelay=std::max(maxDelay,firstLift[side]-firstTouch[side]);
+   }
+   settled+=*std::max_element(previous[side].begin(),previous[side].end())==0.f;
+   overhang=std::max(overhang,freeLift[side]);
+   lastOverhang=std::max(lastOverhang,*std::max_element(lastRaised[side].begin(),lastRaised[side].end())-lastTouch[side]);
+   int firstStrip=201,lastStrip=0;
+   for(std::size_t col=0;col<crest[side].size();col++)if(crest[side][col]>8.f){
+    firstStrip=std::min(firstStrip,lastRaised[side][col]);
+    lastStrip=std::max(lastStrip,lastRaised[side][col]);
+   }
+   staggered+=firstStrip<lastStrip;
+  }
+ }
+ report<<"Keeper roots moss timing rest samples / early lifts / shoulders engaged / max delay: "
+       <<resting<<" / "<<earlyLift<<" / "<<engaged<<" / "<<maxDelay*.005f<<" cast phase\n";
+ report<<"Keeper roots moss easing rise / fall per .005 phase / settled: "
+       <<riseStep<<" / "<<fallStep<<" px / "<<settled<<" shoulders\n";
+ report<<"Keeper roots moss landing staggered shoulders / free lift / time above one pixel: "
+       <<staggered<<" / "<<overhang<<" px / "<<lastOverhang*.005f<<" cast phase\n";
+ const auto target=LoadRenderTexture(248,272);
+ if(!target.id)return false;
+ const auto project=[](Vector2 p){return Vector2{124.f+p.x,233.f+p.y};};
+ const auto capture=[&](const auto& draw){
+  BeginTextureMode(target);ClearBackground(BLANK);native_world::beginSourceOver();
+  draw();EndBlendMode();EndTextureMode();
+  auto image=LoadImageFromTexture(target.texture);ImageFlipVertical(&image);
+  return image;
+ };
+ std::array<int,2> covered{},lifted{},pierced{},underCollar{},collarLeaks{},freeHands{};
+ std::array<float,2> oldRise{},newRise{};
+ bool pinned=true;
+ for(int bearing:{0,15,32,49,64,80,96,112})
+  for(float phase:{.20f,.25f,.31f,.37f,.43f,.48f,.53f,.61f,.72f}){
+   ActorFrame pose{3,bearing,clips::Attack,0,0.f,phase,0.f,0.f};
+   pose.rootCast=true;
+   const auto mesh=buildSurface(pose);
+   const auto arms=keeper::sleeves(pose,mesh);
+   const auto lamp=keeper::bellPose(pose,mesh);
+   const auto old=rootsGesture(phase);
+   const float load=old.weight*marsh_leech::ease((old.upper-.70f)/1.30f);
+   auto previous=arms;
+   for(auto& arm:previous){
+    arm.castingHem=false;
+    arm.castSeat=0.f;
+    arm.coverBlend=marsh_leech::ease(load/.65f);
+    arm.mossPressure=arm.tipPressure=load;
+    const auto key=keeper::sampleMossPress(load,false);
+    arm.canopyLift=key.lift;arm.brushReach=key.brush;
+   }
+   const auto moss=[&](const auto& sleeves){
+    return capture([&]{
+     for(const auto& arm:sleeves)if(arm.coverBlend>0.f)
+      drawShoulderGrass(pose,arm,WHITE,arm.coverBlend,project,0,&lamp);
+    });
+   };
+   const auto front=moss(arms),oldFront=moss(previous);
+   const auto full=capture([&]{drawLayers(pose,mesh,WHITE,0,project);});
+   const auto coat=capture([&]{drawLayers(pose,mesh,WHITE,0,project,CoatView::WithoutSleeves);});
+   for(std::size_t n=0;n<arms.size();n++){
+    const auto& arm=arms[n];
+    const int side=arm.side>0;
+    const auto raised=keeper::mossContact(arm),former=keeper::mossContact(previous[n]);
+    oldRise[side]=std::max(oldRise[side],*std::max_element(former.rim.begin(),former.rim.end()));
+    newRise[side]=std::max(newRise[side],*std::max_element(raised.rim.begin(),raised.rim.end()));
+    for(float amount:raised.rim)pinned&=keeper::carryRim(arm,-24.f,amount)==0.f;
+    const auto bark=capture([&]{beginPartInk(0);drawBarkArm(arm,WHITE,project);EndShaderMode();});
+    const auto center=project(arm.shoulder);
+    const auto difference=[](Color a,Color b){
+     return std::max({std::abs(int(a.r)-b.r),std::abs(int(a.g)-b.g),std::abs(int(a.b)-b.b)});
+    };
+    const Vector2 upper{arm.elbow.x-arm.shoulder.x,arm.elbow.y-arm.shoulder.y};
+    const float lengthSquared=upper.x*upper.x+upper.y*upper.y;
+    for(int y=int(center.y)-37;y<int(center.y)+20;y++)
+     for(int x=int(center.x)-32;x<int(center.x)+32;x++){
+      const auto leaves=GetImageColor(front,x,y),skin=GetImageColor(bark,x,y);
+      const auto assembled=GetImageColor(full,x,y),mantle=GetImageColor(coat,x,y);
+      const float along=((x+.5f-center.x)*upper.x+(y+.5f-center.y)*upper.y)/lengthSquared;
+      // Check the places where the moving moss has openings. At the sewn
+      // end, the original opaque collar must still be in front of the bark.
+      if(arm.depth>=0.f&&arm.castSeat>=.999f&&along>-.05f&&along<.45f&&leaves.a<195&&
+         mantle.a==255&&skin.a>=235&&difference(skin,mantle)>13){
+       underCollar[side]++;
+       collarLeaks[side]+=difference(assembled,mantle)>3;
+      }
+      if(leaves.a!=255||skin.a<225)continue;
+      if(difference(leaves,skin)<12)continue;
+      covered[side]++;
+      pierced[side]+=difference(leaves,assembled)>3;
+      lifted[side]+=y+.5f<center.y-2.f&&GetImageColor(oldFront,x,y).a<120;
+     }
+    if(arm.shoulder.y-arm.cuff.y>12.f){
+     const auto hand=project(arm.cuff);
+     for(int y=int(hand.y)-9;y<=int(hand.y)+9;y++)for(int x=int(hand.x)-9;x<=int(hand.x)+9;x++){
+      const auto ink=GetImageColor(bark,x,y),base=GetImageColor(coat,x,y),actual=GetImageColor(full,x,y);
+      freeHands[side]+=ink.a>=235&&actual.a>=235&&difference(actual,ink)<=3&&
+                       (base.a<20||difference(ink,base)>13);
+     }
+    }
+    UnloadImage(bark);
+   }
+   for(auto image:{front,oldFront,full,coat})UnloadImage(image);
+  }
+ UnloadRenderTexture(target);
+ report<<"Keeper roots moss lift before / after (right, left): "<<oldRise[0]<<", "<<oldRise[1]
+       <<" / "<<newRise[0]<<", "<<newRise[1]<<" px\n";
+ report<<"Keeper roots moss above sleeve (right, left) / newly covered / pierced: "
+       <<covered[0]<<", "<<covered[1]<<" / "<<lifted[0]<<", "<<lifted[1]<<" / "<<pierced[0]<<", "<<pierced[1]<<'\n';
+ report<<"Keeper roots sewn bark samples (right, left) / leaks / free hand samples: "
+       <<underCollar[0]<<", "<<underCollar[1]<<" / "<<collarLeaks[0]<<", "<<collarLeaks[1]<<" / "
+       <<freeHands[0]<<", "<<freeHands[1]<<'\n';
+ return resting>0&&earlyLift==0&&engaged==2*Facings&&maxDelay<=13&&settled==2*Facings&&riseStep<6.f&&fallStep<6.f&&
+        staggered>=2*Facings-4&&overhang<3.f&&lastOverhang<=5&&
+        pinned&&std::min(newRise[0],newRise[1])>34.f&&std::max(oldRise[0],oldRise[1])<8.f&&
+        std::min(covered[0],covered[1])>150&&std::min(lifted[0],lifted[1])>15&&pierced[0]==0&&pierced[1]==0&&
+        std::min(underCollar[0],underCollar[1])>100&&collarLeaks[0]==0&&collarLeaks[1]==0&&
+        std::min(freeHands[0],freeHands[1])>100;
+}
+
+inline bool captureMarshRoots(const fs::path& output){
+ using namespace marsh_art;
+ if(!marsh_art::ready()||!marsh_roots_art::atlas.id)return false;
+ prepareMarshBestiary();
+ game.level=100;game.hp=game.maxHp();game.mana=game.maxMana();
+ const V toward=normalized(V{1.f,.32f}),base=game.player;
+ const float health=enemyInfo(BellKeeper).health;
+ V boss{},heroAt{};bool found=false;
+ for(int ring=0;ring<=13&&!found;ring++)for(int y=-ring;y<=ring&&!found;y++)for(int x=-ring;x<=ring&&!found;x++){
+  const V at=base+V{float(x),float(y)},aim=at+toward*3.35f;
+  if(!game.walkable(aim)||!game.enemyPositionClear(at,enemyInfo(BellKeeper).radius)||
+     !game.clearEnemySegment(at,aim,enemyInfo(BellKeeper).radius))continue;
+  boss=at;heroAt=aim;found=true;
+ }
+ if(!found)return false;
+ game.player=heroAt;game.facing=toward*-1.f;game.animation.face(game.facing.x,game.facing.y);
+ prepareLiveWorld();
+ const auto heroScreen=screen(heroAt),bossScreen=screen(boss);
+ const Vector2 center{(heroScreen.x+bossScreen.x)*.5f,(heroScreen.y+bossScreen.y)*.5f-75.f};
+ constexpr float width=314,heightPixels=376,zoom=1.12f;
+ const Rectangle crop{center.x-width*.5f,center.y-heightPixels*.5f,width,heightPixels};
+ const auto target=LoadRenderTexture(WorldW,H);
+ if(!target.id)return false;
+ Enemy keeper{510,BellKeeper,boss,boss,health,health};
+ keeper.abilityCd=enemyAbilityProfile(BellKeeper).cooldown;
+ keeper.keeperRootsCd=.12f;keeper.animation.faceAim(toward.x,toward.y,true);
+ game.enemies.assign(1,keeper);
+ int warning=-1,bound=-1,release=-1,attackFrames=0;
+ std::array<float,2> restWrist{};
+ float handLift=0.f,leastGap=1000.f,aboveShoulders=0.f,handMargin=heightPixels;
+ bool passed=true;
+ constexpr float tick=1.f/60.f;
+ const auto begin=GetTime();
+ std::ofstream trace(output/"wiezy.tsv");
+ trace<<"tick\twarning\tbound\troot_time\thero_x\thero_y\tattack\thand_lift\tabove_shoulders"
+      <<"\tleft_contact\tright_contact\tleft_moss\tright_moss\tleft_rim\tright_rim\n";
+ for(int frame=0;frame<262&&passed;frame++){
+  auto& caster=game.enemies.front();
+  const bool attempt=game.rootBound();
+  const V previous=game.player;
+  game.sounds.clear();
+  game.update(tick,attempt?toward:V{},attempt,true);
+  const bool casting=caster.keeperRootsCasting;
+  const bool held=game.rootBound();
+  if(warning<0&&casting)warning=frame;
+  if(bound<0&&held)bound=frame;
+  if(bound>=0&&!held&&release<0)release=frame;
+  if(held&&attempt){
+   passed&=distance(previous,game.player)<.001f&&game.swing==0&&!game.attack(toward)&&!game.startRoll(toward);
+   attackFrames++;
+  }
+  float height=0.f,raised=0.f;
+  std::array<float,2> contact{},moss{},rim{};
+  if(casting){
+   const auto pose=actorFrame(caster);
+   const auto arms=marsh_art::keeper::sleeves(pose,buildSurface(pose));
+   if(frame==warning)restWrist={arms[0].cuff.y,arms[1].cuff.y};
+   height=std::min(restWrist[0]-arms[0].cuff.y,restWrist[1]-arms[1].cuff.y);
+   raised=std::min(arms[0].shoulder.y-arms[0].cuff.y,arms[1].shoulder.y-arms[1].cuff.y);
+   aboveShoulders=std::max(aboveShoulders,raised);
+   handLift=std::max(handLift,height);
+   leastGap=std::min(leastGap,std::hypot(arms[0].cuff.x-arms[1].cuff.x,arms[0].cuff.y-arms[1].cuff.y));
+   const auto at=screen(caster.pos);
+   const float scale=actorScale(pose.species);
+   for(const auto& arm:arms){
+    const int side=arm.side==KeeperRightHand;
+    contact[side]=marsh_art::keeper::castHemDepth(arm);
+    moss[side]=arm.canopyLift;
+    const auto edge=marsh_art::keeper::mossContact(arm).rim;
+    rim[side]=*std::max_element(edge.begin(),edge.end());
+    const float x=zoom*(at.x+arm.cuff.x*scale-center.x),y=zoom*(at.y+arm.cuff.y*scale-center.y);
+    handMargin=std::min({handMargin,width*.5f-std::abs(x),heightPixels*.5f-std::abs(y)});
+   }
+  }
+  trace<<frame<<'\t'<<casting<<'\t'<<held<<'\t'<<game.marshRootsRemaining<<'\t'
+       <<game.player.x<<'\t'<<game.player.y<<'\t'<<game.swing<<'\t'<<height<<'\t'<<raised<<'\t'
+       <<contact[0]<<'\t'<<contact[1]<<'\t'<<moss[0]<<'\t'<<moss[1]<<'\t'<<rim[0]<<'\t'<<rim[1]<<'\n';
+  game.messageTime=0;
+  prepareLiveWorld();
+  auto image=marshReviewImage(target,{center,center,0,zoom});
+  ImageCrop(&image,crop);
+  passed&=image.data&&image.width==width&&image.height==heightPixels&&
+           ExportImage(image,(output/TextFormat("%03d.png",frame)).string().c_str());
+  UnloadImage(image);
+ }
+ const V before=game.player;
+ game.update(tick,toward,false);
+ const bool releasedMove=distance(before,game.player)>.005f;
+ std::ofstream(output/"events.tsv")<<warning<<'\t'<<bound<<'\t'<<release<<'\t'<<attackFrames<<'\t'
+                                   <<handLift<<'\t'<<leastGap<<'\t'<<releasedMove<<'\t'<<aboveShoulders<<'\t'<<handMargin<<'\n';
+ std::ofstream(output/"review-seconds.txt")<<GetTime()-begin;
+ UnloadRenderTexture(target);
+ return passed&&warning>=0&&bound-warning>=53&&release-bound>=131&&attackFrames>=130&&
+        aboveShoulders>32.f&&leastGap>8.f&&handMargin>13.f&&releasedMove;
 }
 
 inline bool captureMarshKeeperReview(const fs::path& output){
@@ -1755,7 +2982,12 @@ inline bool captureMarshMelee(const fs::path& output){
  if(!marsh_art::ready()||!marsh_art::leech::ready())return false;
  const auto target=LoadRenderTexture(WorldW,H);
  if(!target.id)return false;
+ const auto contactTarget=LoadRenderTexture(248,272);
+ if(!contactTarget.id){UnloadRenderTexture(target);return false;}
+ int shortSleeveSamples=0,shortSleeveLeaks=0;
  std::ofstream events(output/"melee-events.tsv");
+ std::ofstream path(output/"keeper-rail.tsv");
+ path<<"take\ttick\tphase\thand\tshoulder_x\tshoulder_y\telbow_x\telbow_y\tfist_x\tfist_y\n";
  const auto begin=GetTime();
  constexpr float tick=1.f/60.f;
  constexpr int ReviewTicks=184;
@@ -1764,10 +2996,16 @@ inline bool captureMarshMelee(const fs::path& output){
                         {BellKeeper,{.96f,-.44f},"dzwonnik"},
                         {BellKeeper,{.80f,.30f},"dzwonnik-skos"},
                         {BellKeeper,{-.94f,.37f},"dzwonnik-drugi-bok"},
-                        {BellKeeper,{-.88f,-.47f},"dzwonnik-od-tylu"}};
+                        {BellKeeper,{-.88f,-.47f},"dzwonnik-od-tylu"},
+                        {BellKeeper,{1.f,.97f},"dzwonnik-przod-prawa"},
+                        {BellKeeper,{.97f,1.f},"dzwonnik-przod-lewa"}};
  bool passed=true;
  for(const auto& take:takes){
   const int type=take.type;
+  const bool rearView=std::string_view(take.name)=="dzwonnik-od-tylu";
+  const bool headOn=std::string_view(take.name).find("dzwonnik-przod-")==0;
+  const bool shoulderReview=std::getenv("EMBERFALL_MARSH_SHOULDER_REVIEW")&&
+           (headOn||std::string_view(take.name)=="dzwonnik-skos"||std::string_view(take.name)=="dzwonnik-drugi-bok");
   const int stride=type==BellKeeper?1:2;
   const V direction=normalized(take.bearing);
   prepareMarshBestiary();
@@ -1789,6 +3027,7 @@ inline bool captureMarshMelee(const fs::path& output){
   const V anchor=start+(hero-start)*.52f;
   const auto folder=output/take.name;
   fs::create_directories(folder);
+  if(shoulderReview)fs::create_directories(output/"bark"/take.name);
   const float hp=enemyInfo(type).health;
   Enemy foe{510,type,start,start,hp,hp};
   foe.abilityCd=60.f;
@@ -1796,6 +3035,12 @@ inline bool captureMarshMelee(const fs::path& output){
   game.enemies.assign(1,foe);
   auto& e=game.enemies.front();
   int wind=-1,hit=-1;
+  int locked=0;
+  bool handStayed=true;
+  int frontLiftSamples=0;
+  bool clearsCollar=true;
+  float stepHandX=0.f,backwardFromStep=0.f;
+  const int expectedHand=hero.x-start.x-(hero.y-start.y)<0.f?KeeperLeftHand:KeeperRightHand;
   float approach=0.f,wait=0.f,burst=0.f;
   Vector2 fistDelta{};
   for(int frame=0;frame<ReviewTicks/stride&&passed;frame++){
@@ -1806,7 +3051,38 @@ inline bool captureMarshMelee(const fs::path& output){
     game.sounds.clear();game.update(tick,{},false);
     game.effects.clear();game.messageTime=0.f;
     const int step=stride*frame+sub;
-    if(wind<0&&e.windup>0.f)wind=step;
+    if(wind<0&&e.windup>0.f){
+     wind=step;
+     if(type==BellKeeper){
+      locked=e.keeperPunchSide;
+      auto crossing=game;
+      crossing.player=crossing.enemies.front().pos-direction*.9f;
+      crossing.update(tick,{},false);
+      handStayed&=crossing.enemies.front().keeperPunchSide==locked&&crossing.enemies.front().keeperPunchArc==e.keeperPunchArc;
+      const auto crossingPose=marsh_art::actorFrame(crossing.enemies.front());
+      handStayed&=crossingPose.punchArc==e.keeperPunchArc&&crossingPose.punchSide==locked;
+     }
+    }
+    if(type==BellKeeper&&wind>=0&&(e.windup>0.f||e.strike>0.f)){
+     handStayed&=e.keeperPunchSide==locked;
+     auto struck=e;struck.flash=.08f;
+     const auto raised=marsh_art::actorFrame(struck);
+     handStayed&=raised.melee&&raised.punchSide==locked;
+     const auto joints=marsh_art::keeper::sleeves(raised,marsh_art::buildSurface(raised));
+     const auto& arm=joints[joints[0].side!=locked];
+     const float forward=-locked*(arm.cuff.x-arm.shoulder.x);
+     if(step==wind)stepHandX=forward;
+     if(raised.phase<=.25f)backwardFromStep=std::max(backwardFromStep,stepHandX-forward);
+     if(headOn&&raised.phase>=.16f&&raised.phase<=.33f){
+      // In an axial view horizontal motion is lateral. Follow the actual striking
+      // side and require both joints to clear the collar on the way up.
+      frontLiftSamples++;
+      clearsCollar&=locked*(arm.cuff.x-arm.shoulder.x)>18.f&&locked*(arm.elbow.x-arm.shoulder.x)>3.f;
+     }
+     path<<take.name<<'\t'<<step<<'\t'<<raised.phase<<'\t'<<locked<<'\t'
+         <<arm.shoulder.x<<'\t'<<arm.shoulder.y<<'\t'<<arm.elbow.x<<'\t'<<arm.elbow.y<<'\t'
+         <<arm.cuff.x<<'\t'<<arm.cuff.y<<'\n';
+    }
     if(hit<0&&game.hp<health){
      hit=step;
      if(type==BellKeeper){
@@ -1814,7 +3090,7 @@ inline bool captureMarshMelee(const fs::path& output){
       const auto mesh=marsh_art::buildSurface(pose);
       const auto body=screen(e.pos),target=screen(game.player);
       const float scale=marsh_art::actorScale(pose.species);
-      for(const auto& arm:marsh_art::keeper::sleeves(pose,mesh))if(arm.side<0)
+      for(const auto& arm:marsh_art::keeper::sleeves(pose,mesh))if(arm.side==e.keeperPunchSide)
        fistDelta={body.x+arm.cuff.x*scale-target.x,body.y+arm.cuff.y*scale-(target.y-73.f)};
      }
     }
@@ -1826,6 +3102,37 @@ inline bool captureMarshMelee(const fs::path& output){
     }
     if(e.strike>0.f)e.attack=60.f;
    }
+   if(rearView&&e.strike>0.f){
+    using namespace marsh_art;
+    const auto pose=actorFrame(e);
+    const auto mesh=buildSurface(pose);
+    const auto arms=keeper::sleeves(pose,mesh);
+    const auto& arm=arms[arms[0].side!=locked];
+    if(pose.phase<=.60f&&sleeveWrap(arm)>=.999f){
+     const auto project=[](Vector2 p){return Vector2{124.f+p.x,238.f+p.y};};
+     const auto snap=[&](const auto& draw){
+      BeginTextureMode(contactTarget);ClearBackground(BLANK);native_world::beginSourceOver();
+      draw();EndBlendMode();EndTextureMode();
+      auto im=LoadImageFromTexture(contactTarget.texture);ImageFlipVertical(&im);return im;
+     };
+     auto onTop=arm;onTop.striking=false;
+     const auto grass=snap([&]{drawShoulderGrass(pose,arm,WHITE,keeper::grassLift(arm),project);});
+     const auto palm=snap([&]{drawStrikeSleeve(onTop,WHITE,0,project,1.f,BarkSection::Swing);});
+     const auto full=snap([&]{drawLayers(pose,mesh,WHITE,0,project);});
+     const auto root=project(arm.shoulder);
+     const auto colorDistance=[](Color a,Color b){
+      return std::max({std::abs(int(a.r)-b.r),std::abs(int(a.g)-b.g),std::abs(int(a.b)-b.b)});
+     };
+     for(int y=int(root.y)-24;y<=int(root.y)+24;y++)for(int x=int(root.x)-24;x<=int(root.x)+24;x++){
+      if(std::hypot(x+.5f-root.x,y+.5f-root.y)>=24.f)continue;
+      const auto leaf=GetImageColor(grass,x,y),skin=GetImageColor(palm,x,y);
+      if(leaf.a!=255||skin.a<180||colorDistance(leaf,skin)<=10)continue;
+      shortSleeveSamples++;
+      shortSleeveLeaks+=colorDistance(leaf,GetImageColor(full,x,y))>5;
+     }
+     for(auto im:{grass,palm,full})UnloadImage(im);
+    }
+   }
    prepareLiveWorld();
    Image image=marshReviewImage(target);
    const auto pos=screen(anchor);
@@ -1833,8 +3140,35 @@ inline bool captureMarshMelee(const fs::path& output){
    passed=image.data&&image.width==346&&image.height==287&&
           ExportImage(image,(folder/TextFormat("%03d.png",frame)).string().c_str());
    UnloadImage(image);
+   if(shoulderReview&&passed&&frame>=41&&frame<=143){
+    // Include the area ahead of the fist both in overhead guard and at contact.
+    const Vector2 center{pos.x+(headOn?5.f*expectedHand:expectedHand==KeeperRightHand?3.f:-26.f),
+                         pos.y-(headOn?113.f:121.f)};
+    const int width=headOn?248:232,height=headOn?260:264;
+    const float zoom=headOn?1.35f:1.5f;
+    auto detail=marshReviewImage(target,{center,center,0,zoom});
+    ImageCrop(&detail,{center.x-width*.5f,center.y-height*.5f,float(width),float(height)});
+    passed=detail.data&&detail.width==width&&detail.height==height&&
+           ExportImage(detail,(output/"bark"/take.name/TextFormat("%03d.png",frame)).string().c_str());
+    if(headOn&&(e.windup>0.f||e.strike>0.f)){
+     const auto p=marsh_art::actorFrame(e);
+     const auto arms=marsh_art::keeper::sleeves(p,marsh_art::buildSurface(p));
+     const auto& fist=arms[arms[0].side!=expectedHand].cuff;
+     const auto feet=screen(e.pos);
+     const float scale=marsh_art::actorScale(p.species);
+     passed&=zoom*std::abs(feet.x+scale*fist.x-center.x)<width*.5f-9.f&&
+             zoom*std::abs(feet.y+scale*fist.y-center.y)<height*.5f-9.f;
+    }
+    UnloadImage(detail);
+   }
   }
   events<<type<<'\t'<<wind<<'\t'<<hit<<'\t'<<approach<<'\t'<<wait<<'\t'<<burst<<'\t'<<take.name<<'\n';
+  if(type==BellKeeper){
+   std::ofstream hands(output/"keeper-hands.tsv",std::ios::app);
+   hands<<take.name<<'\t'<<locked<<'\t'<<handStayed<<'\t'<<fistDelta.x<<'\t'<<fistDelta.y<<'\n';
+   const bool lift=headOn?(frontLiftSamples>8&&clearsCollar):backwardFromStep<3.f;
+   passed&=locked==expectedHand&&handStayed&&lift&&std::hypot(fistDelta.x,fistDelta.y)<15.f;
+  }
   passed&=wind>=0&&hit>wind&&approach>.35f&&e.abilityCasts==0;
   if(type==MarshLeech)passed&=wait<.03f&&burst>.30f&&burst<.65f;
   else if(take.name==std::string_view("dzwonnik")){
@@ -1845,9 +3179,11 @@ inline bool captureMarshMelee(const fs::path& output){
   }
   if(!passed)break;
  }
+ std::ofstream(output/"keeper-wrap.tsv")<<shortSleeveSamples<<'\t'<<shortSleeveLeaks<<'\n';
  std::ofstream(output/"review-seconds.txt")<<GetTime()-begin;
+ UnloadRenderTexture(contactTarget);
  UnloadRenderTexture(target);
- return passed;
+ return passed&&shortSleeveSamples>100&&shortSleeveLeaks==0;
 }
 
 inline bool checkLeechShadowOnMarshGround(std::ostream& report){
@@ -1957,7 +3293,10 @@ inline bool captureMarshBestiary(const fs::path& output,MarshBestiaryView kind=M
 template<class Check>
 void verifyMarshRoad(Check check,std::ostream& report){
  const auto texture=marsh_art::roadDetail;
- check(texture.id&&texture.width==512&&texture.height==512&&texture.mipmaps>1,
+ const auto soil=marsh_art::peat;
+ check(soil.id&&soil.width==1024&&soil.height==1024&&soil.mipmaps==11,
+       "painted marsh peat loads at native resolution with its full mip chain");
+ check(texture.id&&texture.width==1024&&texture.height==1024&&texture.mipmaps==11,
        "the marsh causeway material loads with its full mip chain");
  if(!marsh_art::floorReady||!texture.id)return;
  const Game saved=game;
@@ -1993,6 +3332,14 @@ void verifyMarshRoad(Check check,std::ostream& report){
  game=saved;prepareCanvas(scale);
 }
 
+inline Image sampleMarshGround(RenderTexture2D target,float time,bool mist){
+ game.time=time;
+ BeginTextureMode(target);marsh_art::ground(mist);EndTextureMode();
+ Image image=LoadImageFromTexture(target.texture);
+ ImageFlipVertical(&image);
+ return image;
+}
+
 template<class Check>
 void verifyMarshWater(Check check,std::ostream& report){
  const auto& texture=marsh_art::waterDetail;
@@ -2004,11 +3351,7 @@ void verifyMarshWater(Check check,std::ostream& report){
  prepareCanvas(1);
  game=Game{};game.activateField(WorldLocation::Swamp);game.player={24.5f,97.5f};
  const auto target=LoadRenderTexture(WorldW,H);
- const auto sample=[&](float time){
-  game.time=time;
-  BeginTextureMode(target);marsh_art::ground();EndTextureMode();
-  Image image=LoadImageFromTexture(target.texture);ImageFlipVertical(&image);return image;
- };
+ const auto sample=[&](float time){return sampleMarshGround(target,time,false);};
  constexpr float beginning=.5f;
  const auto origin=screenFlat({0,0});
  constexpr float next=beginning+.83f;
@@ -2075,6 +3418,95 @@ void verifyMarshWater(Check check,std::ostream& report){
  UnloadRenderTexture(target);game=savedGame;prepareCanvas(oldScale);
 }
 
+template<class Check>
+void verifyMarshMist(Check check,std::ostream& report){
+ if(!marsh_art::floorReady)return;
+ const auto savedGame=game;
+ const float oldScale=renderScale;
+ prepareCanvas(1.f);
+ game=Game{};game.activateField(WorldLocation::Swamp);game.player=marsh::Pools[0].center-V{5.8f,6.2f};
+ const auto target=LoadRenderTexture(WorldW,H);
+ constexpr float start=.40f,later=1.96f;
+ const auto liftedSource=[](float time){
+  return marsh_art::sampleMotion(marsh_mist_data::Motion,marsh_mist_data::Period,time).z/40.f;
+ };
+ const float stillLift=liftedSource(start),laterLift=liftedSource(later);
+ const auto origin=screenFlat({0,0});
+ const Image still=sampleMarshGround(target,start,true),clear=sampleMarshGround(target,start,false);
+ const Image drifting=sampleMarshGround(target,later,true),clearLater=sampleMarshGround(target,later,false);
+ const Image loop=sampleMarshGround(target,start+marsh_mist_data::Period,true);
+ game.player=game.player+V{1.f,-.5f};
+ const auto movedOrigin=screenFlat({0,0});
+ const int dx=int(movedOrigin.x-origin.x),dy=int(movedOrigin.y-origin.y);
+ const Image shifted=sampleMarshGround(target,start,true),shiftedClear=sampleMarshGround(target,start,false);
+ const auto green=[](Image pixels,int x,int y){return int(static_cast<const Color*>(pixels.data)[y*WorldW+x].g);};
+ int deep=0,dense=0,animated=0,dry=0,landTint=0,peak=0,seam=0,registrations=0,shiftErrors=0;
+ int aboveBank=0;
+ int smoothSamples=0,hardEdges=0;
+ float peakOpacityStep=0.f;
+ if(still.data&&clear.data&&drifting.data&&clearLater.data&&loop.data&&shifted.data&&shiftedClear.data){
+  for(int y=64;y<H-64;y+=4)for(int x=72;x<WorldW-72;x+=4){
+   const float u=(x+.5f-origin.x)/80.f,v=(y+.5f-origin.y)/40.f;
+   const V tile{u+v,v-u};
+   const auto at=green(still,x,y);
+   const int vapor=at-green(clear,x,y);
+   const int next=green(drifting,x,y)-green(clearLater,x,y);
+   const float shore=marsh::shore(tile);
+   peak=std::max({peak,vapor,next});
+   seam=std::max(seam,std::abs(at-green(loop,x,y)));
+   if(shore>=3.15f){++dry;landTint+=vapor!=0||next!=0;}
+   if(shore>=.20f){
+    const bool lifted=(vapor>=12&&marsh::shore(tile+V{stillLift,stillLift})<-.55f)||
+                      (next>=12&&marsh::shore(tile+V{laterLift,laterLift})<-.55f);
+    aboveBank+=lifted;
+   }
+   if(shore>-2.4f)continue;
+   ++deep;
+   dense+=std::min(vapor,next)>=45;
+   animated+=std::abs(vapor-next)>=4;
+   if(shore<-3.75f){
+    constexpr float tint=255.f*marsh_art::MistColor.y;
+    const auto smooth=[&](Image fog,Image base,int strength){
+     const float range=tint-green(base,x,y);
+     if(range<90.f)return;
+     for(const auto& [nx,ny]:{std::pair{x+1,y},std::pair{x,y+1}}){
+      const float adjacentRange=tint-green(base,nx,ny);
+      if(adjacentRange<90.f)continue;
+      // Infer opacity from the tint blend, so wave contrast is not a mist edge.
+      const int adjacent=green(fog,nx,ny)-green(base,nx,ny);
+      const float step=std::abs(adjacent/adjacentRange-strength/range);
+      ++smoothSamples;
+      peakOpacityStep=std::max(peakOpacityStep,step);
+      // Allow the smooth field's steepest slope plus 8-bit framebuffer rounding.
+      hardEdges+=step>.085f;
+     }
+    };
+    smooth(still,clear,vapor);
+    smooth(drifting,clearLater,next);
+   }
+   if(vapor>=4){
+    ++registrations;
+    const int moved=green(shifted,x+dx,y+dy)-green(shiftedClear,x+dx,y+dy);
+    shiftErrors+=std::abs(vapor-moved)>2;
+   }
+  }
+ }
+ report<<"Marsh mist dense / deep, changing, peak, raised fringe, dry differences / tested, seam, camera mismatches / tested: "
+       <<dense<<'/'<<deep<<", "<<animated<<", "<<peak<<", "<<aboveBank<<", "<<landTint<<'/'<<dry<<", "
+       <<seam<<", "<<shiftErrors<<'/'<<registrations<<'\n';
+ check(deep>1000&&dense>.58f*deep&&peak>=85&&peak<=153,
+       "dense marsh mist remains clearly visible over the lake across the drift cycle");
+ check(aboveBank>=30&&dry>1000&&landTint==0,
+       "raised mist projects past the waterline and fades before reaching the dry interior");
+ check(animated>.11f*deep&&seam<=1,"the mist drifts independently of ripples and wraps without a seam");
+ check(registrations>300&&shiftErrors<.004f*registrations,"marsh mist stays at the same world location when the camera moves");
+ report<<"Marsh mist one-pixel discontinuities / tested, peak opacity step: "
+       <<hardEdges<<'/'<<smoothSamples<<", "<<peakOpacityStep<<'\n';
+ check(smoothSamples>1000&&hardEdges==0,"drifting wisps have no hard seams between noise cells");
+ for(Image image:{still,clear,drifting,clearLater,loop,shifted,shiftedClear})UnloadImage(image);
+ UnloadRenderTexture(target);game=savedGame;prepareCanvas(oldScale);
+}
+
 inline bool captureMarshRoad(const fs::path& output){
  game=Game(12593);game.activateField(WorldLocation::Swamp);
  welcome=paused=help=false;intro={};towerStory={};game.messageTime=0;
@@ -2095,6 +3527,88 @@ inline bool captureMarshRoad(const fs::path& output){
   if(!shot.data){passed=false;break;}
   passed&=ExportImage(shot,(output/(std::string(name)+".png")).string().c_str());
   UnloadImage(shot);
+ }
+ std::ofstream(output/"review-seconds.txt")<<GetTime()-start;
+ UnloadRenderTexture(target);
+ return passed;
+}
+
+inline bool captureMarshTreasure(const fs::path& output){
+ game=Game(12593);game.activateField(WorldLocation::Swamp);
+ welcome=paused=help=false;intro={};towerStory={};game.time=1.28f;prepareCanvas(1);
+ const auto target=LoadRenderTexture(WorldW,H);
+ if(!target.id)return false;
+ const double start=GetTime();
+ bool passed=true;
+ for(const int id:{MarshFerryChestId,MarshMillChestId}){
+  game.closeCorpse();game.messageTime=0;mouse={-9900,-9900};hovered={};
+  const auto& chest=game.chests[id];
+  game.player=chest.pos+V{1.5f,0};
+  prepareLiveWorld();
+  const auto anchor=screen(chest.pos);
+  const auto capture=[&](const char* state){
+   Image image=marshReviewImage(target);
+   if(!image.data)return false;
+   ImageCrop(&image,{anchor.x-143,anchor.y-123,320,204});
+   const auto path=output/(std::to_string(id)+"-"+state+".png");
+   const bool exported=ExportImage(image,path.string().c_str());
+   UnloadImage(image);
+   return exported;
+  };
+  passed&=game.walkable(game.player)&&treasure_art::realm(chest)==3&&treasure_art::frame(chest)==0;
+  passed&=capture("closed");
+  for(float y=anchor.y-50;y<anchor.y;y+=5){
+   const auto hit=pickWorld({anchor.x,y});
+   if(hit.kind!=HoverKind::Chest||hit.index!=id)continue;
+   mouse={anchor.x,y};break;
+  }
+  passed&=rightClickWorldOrInventory()&&game.openedChest==id&&treasure_art::frame(chest)==1;
+  mouse={-9900,-9900};hovered={};
+  passed&=capture("open");
+ }
+ std::ofstream(output/"review-seconds.txt")<<GetTime()-start;
+ UnloadRenderTexture(target);
+ return passed;
+}
+
+inline bool captureMarshFountains(const fs::path& output){
+ game=Game(12593);game.activateField(WorldLocation::Swamp);
+ welcome=paused=help=false;intro={};towerStory={};prepareCanvas(1);
+ const auto target=LoadRenderTexture(WorldW,H);
+ if(!target.id)return false;
+ const double start=GetTime();
+ const auto masonry=fountain_art::marshMasonry;
+ bool passed=masonry.id&&masonry.width==2*fountain_art::CellWidth&&masonry.height==2*fountain_art::CellHeight;
+ for(int id=0;id<FountainCount;id++){
+  game.time=1.28f;game.messageTime=0;mouse={-9900,-9900};hovered={};
+  game.player=game.fountains()[id]+V{1.6f,0};
+  game.hp=17;game.mana=6;
+  prepareLiveWorld();
+  const auto anchor=screen(game.fountains()[id]);
+  const auto capture=[&](const char* state){
+   Image image=marshReviewImage(target);
+   if(!image.data)return false;
+   ImageCrop(&image,{anchor.x-151,anchor.y-172,320,228});
+   const auto path=output/(std::to_string(id)+"-"+state+".png");
+   const bool exported=ExportImage(image,path.string().c_str());
+   UnloadImage(image);
+   return exported;
+  };
+  passed&=capture("full");
+  game.time+=.23f;
+  passed&=capture("moving");
+  for(float y=anchor.y-105;y<anchor.y;y+=5){
+   const auto hit=pickWorld({anchor.x,y});
+   if(hit.kind!=HoverKind::Fountain||hit.index!=id)continue;
+   mouse={anchor.x,y};break;
+  }
+  passed&=rightClickWorldOrInventory()&&game.fountainSpent(id)&&game.fountainDraining(id)>0;
+  passed&=(id==0?game.mana==game.maxMana():game.hp==game.maxHp());
+  mouse={-9900,-9900};game.messageTime=0;
+  for(int frame=0;frame<21;frame++)game.update(.05f,{},false);
+  passed&=game.fountainDraining(id)==0;
+  prepareLiveWorld();
+  passed&=capture("dry");
  }
  std::ofstream(output/"review-seconds.txt")<<GetTime()-start;
  UnloadRenderTexture(target);
@@ -2132,12 +3646,39 @@ inline bool captureMarshWater(const fs::path& output){
  return passed;
 }
 
+inline bool captureMarshMist(const fs::path& output){
+ prepareMarshBestiary(false);
+ const auto hut=marsh::FishingHuts[1].pos;
+ game.player=hut+marsh::HutPorch;
+ game.animation.direction=Direction::NE;
+ const auto target=LoadRenderTexture(WorldW,H);
+ if(!target.id)return false;
+ constexpr int Fps=20,FrameCount=int(marsh_mist_data::Period*Fps+.5f);
+ const auto frames=output/"mist-frames";
+ fs::create_directories(frames);
+ const double start=GetTime();
+ bool passed=true;
+ for(int f=0;f<FrameCount&&passed;f++){
+  game.time=float(f)/Fps;
+  prepareLiveWorld();
+  Image image=marshReviewImage(target);
+  if(!image.data){passed=false;break;}
+  ImageCrop(&image,{304,16,744,566});
+  passed=ExportImage(image,(frames/TextFormat("%03d.png",f)).string().c_str());
+  UnloadImage(image);
+ }
+ std::ofstream(output/"review-seconds.txt")<<GetTime()-start;
+ UnloadRenderTexture(target);
+ return passed;
+}
+
 bool runGraphicsQA(const char* marshReview=nullptr){
  fs::create_directories("qa-v21");std::ofstream report("qa-v21/graphics-tests.txt");int checks=0,failures=0;
  auto check=[&](bool ok,const char* label){checks++;failures+=!ok;report<<(ok?"PASS: ":"FAIL: ")<<label<<'\n';report.flush();};
  check(marsh_art::floorReady,"marsh terrain shader compiles and binds shoreline, peat, map size and time on this GPU");
  verifyMarshRoad(check,report);
  verifyMarshWater(check,report);
+ verifyMarshMist(check,report);
  check(marsh_art::scenery.id&&marsh_art::scenery.width==1800&&marsh_art::scenery.height==1380&&
        propArt[MarshFishingHut].texture.width==720&&propArt[MarshFishingHut].texture.height==920&&
        std::any_of(propMasks[MarshFishingHut].begin(),propMasks[MarshFishingHut].end(),[](auto pixel){return pixel!=0;}),
@@ -2148,6 +3689,7 @@ bool runGraphicsQA(const char* marshReview=nullptr){
  const fs::path keeperPlates=marshReview&&*marshReview&&std::getenv("EMBERFALL_MARSH_MELEE_REVIEW")?
                             fs::path(marshReview)/"warstwy-dzwonnika":fs::path{};
  verifyMarshActors(check,report,keeperPlates);
+ check(verifyRootCastMoss(report),"both raised sleeves stay behind the moss they lift in the roots cast");
  verifyJackalTurn(check,report);
  {
   const double started=GetTime();
@@ -2849,10 +4391,24 @@ bool runGraphicsQA(const char* marshReview=nullptr){
  check(checkLeechShadowOnMarshGround(report),"leech shadow remains visibly darker than marsh ground beside the rendered body");
  if(marshReview&&*marshReview){
   const fs::path output(marshReview);
-  const bool captured=std::getenv("EMBERFALL_MARSH_ROAD_REVIEW")?captureMarshRoad(output):
+  using Capture=bool(*)(const fs::path&);
+  struct Review {const char* flag;const char* folder;Capture capture;};
+  const Review reviews[]={{"EMBERFALL_MARSH_ROOTS_REVIEW","roots",captureMarshRoots},
+                          {"EMBERFALL_MARSH_ROAD_REVIEW","ground",captureMarshRoad},
+                          {"EMBERFALL_MARSH_MIST_REVIEW","mist",captureMarshMist},
+                          {"EMBERFALL_MARSH_LANDMARK_REVIEW","landmarks",captureMarshLandmarkReview},
+                          {"EMBERFALL_MARSH_KEEPER_REVIEW","walk",captureMarshKeeperReview},
+                          {"EMBERFALL_MARSH_MELEE_REVIEW","melee",captureMarshMelee}};
+  const auto selected=std::count_if(std::begin(reviews),std::end(reviews),[](const Review& r){return std::getenv(r.flag);});
+  bool captured=true;
+  for(const auto& r:reviews)if(std::getenv(r.flag)){
+   const auto directory=selected>1?output/r.folder:output;
+   fs::create_directories(directory);
+   captured=r.capture(directory)&&captured;
+  }
+  if(!selected)captured=std::getenv("EMBERFALL_MARSH_FOUNTAIN_REVIEW")?captureMarshFountains(output):
+   std::getenv("EMBERFALL_MARSH_TREASURE_REVIEW")?captureMarshTreasure(output):
    std::getenv("EMBERFALL_MARSH_WATER_REVIEW")?captureMarshWater(output):
-   std::getenv("EMBERFALL_MARSH_MELEE_REVIEW")?captureMarshMelee(output):
-   std::getenv("EMBERFALL_MARSH_KEEPER_REVIEW")?captureMarshKeeperReview(output):
    std::getenv("EMBERFALL_MARSH_TOAD_FALL_REVIEW")?captureMarshBestiary(output,MarshBestiaryView::ToadFall):
    std::getenv("EMBERFALL_MARSH_FALL_REVIEW")?captureMarshBestiary(output,MarshBestiaryView::Falls):
    std::getenv("EMBERFALL_MARSH_BESTIARY")?captureMarshBestiary(output):

@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <cstring>
 #include "generated/marsh_keeper_bell_fit_data.hpp"
+#include "generated/marsh_keeper_shoulder_data.hpp"
 #include "generated/marsh_turn_frames.hpp"
 #include "marsh_leech_art.hpp"
 
@@ -39,8 +40,14 @@ inline std::array<std::vector<Marks>,4> walkingMarks{};
 inline std::array<MotionAtlas,4> rigs{};
 inline Shader bodyInk{};
 inline int inkLimits=-1,inkMode=-1,inkLimbReveal=-1,inkLimbPlane=-1;
-inline int inkMantleSockets=-1,inkMantlePass=-1,inkClothMotion=-1;
+inline int inkMantleSockets=-1,inkMantlePass=-1,inkClothMotion=-1,inkFoliage=-1;
+inline int inkFoliageRoots=-1,inkFoliageView=-1;
 inline int inkSleeveVolume=-1;
+inline int inkGripBlend=-1;
+inline int inkSkinSocket=-1,inkCastSeat=-1,inkBarkDivision=-1,inkBarkWrap=-1,inkMossStencil=-1,inkMossFacing=-1;
+inline int inkLeafTips=-1,inkLeafAxis=-1,inkArmLeaves=-1;
+inline int inkGrassSide=-1,inkGrassCovers=-1,inkGrassPaint=-1,inkGrassSource=-1;
+inline int inkGrassContact=-1,inkGrassHem=-1,inkGrassRidgeLift=-1;
 inline PaintPage bellPaint{};
 constexpr int BellTileW=72,BellTileH=84;
 constexpr float BellSightMin=-.82f,BellSightMax=.70f;
@@ -97,8 +104,96 @@ inline std::vector<unsigned char> footAlpha;
 inline Texture2D footInk{};
 inline std::array<std::array<Vector2,2>,ViewCount> sockets{};
 inline bool hasSockets=false;
+constexpr int RaiseKeys=49;
+constexpr float RaiseEnd=melee_data::KeeperStrikeSwingStart;
+using RaiseKey=std::array<std::int16_t,4>;
+inline std::array<std::array<RaiseKey,RaiseKeys>,Facings> raiseTrack{},outsideRaise{};
+inline bool hasRaiseTrack=false;
+constexpr int StrokeKeys=33;
+inline std::array<std::array<RaiseKey,StrokeKeys>,Facings> strokeTrack{},outsideStroke{};
+inline bool hasFrontalStroke=false,hasOutsideRaise=false,hasOutsideStroke=false;
 inline std::vector<unsigned char> alpha;
 inline Texture2D ink{};
+constexpr int GripSteps=6,SkinColumns=32,SkinRows=18;
+inline Texture2D skin{};
+constexpr int GrassW=64,GrassH=64,GrassCols=32;
+constexpr Vector2 GrassOrigin{32.f,24.f};
+// Each pair shares a stitch. Paint the sewn crown over the six free blades.
+constexpr std::array<int,7> GrassCover{1,5,2,6,4,7,3};
+constexpr int GrassSheetHeight=2*PartViews/GrassCols*GrassH;
+inline Texture2D shoulderGrass{};
+inline Texture2D shoulderHem{};
+inline std::vector<unsigned char> grassAlpha;
+inline std::vector<unsigned char> skinAlpha;
+struct BarkMotion {float grip,canopy,extension,tips;};
+inline std::array<BarkMotion,65> barkMotion{};
+inline bool hasBarkMotion=false;
+struct MossMotion {float middle,carry,nearCurl,farCurl,middleCurl;};
+inline std::array<MossMotion,257> mossMotion{};
+inline bool hasMossMotion=false;
+
+inline void loadSkin(){
+ Image layers=LoadImage("assets/media/mokradla-obrot/keeper-shoulder-grass.png");
+ if(layers.data){
+  if(layers.width==GrassCols*GrassW&&(layers.height==8*GrassSheetHeight||layers.height==5*GrassSheetHeight)){
+   ImageFormat(&layers,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+   shoulderGrass=LoadTextureFromImage(layers);
+   if(shoulderGrass.id){
+    SetTextureFilter(shoulderGrass,TEXTURE_FILTER_BILINEAR);
+    const auto* pixels=static_cast<const Color*>(layers.data);
+    grassAlpha.resize(layers.width*layers.height);
+    std::transform(pixels,pixels+grassAlpha.size(),grassAlpha.begin(),[](Color c){return c.a;});
+   }
+  }
+  UnloadImage(layers);
+ }
+ if(shoulderGrass.id){
+  Image hem=LoadImage("assets/media/mokradla-obrot/keeper-moss-hem.png");
+  if(hem.data){
+   if(hem.width==2*PartViews&&hem.height==GrassH){
+    shoulderHem=LoadTextureFromImage(hem);
+    if(shoulderHem.id)SetTextureFilter(shoulderHem,TEXTURE_FILTER_BILINEAR);
+   }
+   UnloadImage(hem);
+  }
+ }
+ const char* path="assets/media/mokradla-obrot/keeper-bark-motion.bin";
+ int bytes=0;
+ auto* data=LoadFileData(path,&bytes);
+ hasMossMotion=data&&bytes==4+int(sizeof(barkMotion)+sizeof(mossMotion))&&!std::memcmp(data,"KBA3",4);
+ hasBarkMotion=hasMossMotion||(data&&bytes==4+int(sizeof(barkMotion))&&!std::memcmp(data,"KBA2",4));
+ if(hasBarkMotion)std::memcpy(barkMotion.data(),data+4,sizeof(barkMotion));
+ else if(data&&bytes==4+65*3*int(sizeof(float))&&!std::memcmp(data,"KBA1",4)){
+  for(std::size_t i=0;i<barkMotion.size();i++){
+   std::array<float,3> key{};
+   std::memcpy(key.data(),data+4+sizeof(key)*i,sizeof(key));
+   barkMotion[i]={key[0],key[1],key[2],key[1]};
+  }
+  hasBarkMotion=true;
+ }
+ if(hasBarkMotion)hasBarkMotion=std::all_of(barkMotion.begin(),barkMotion.end(),[](BarkMotion k){
+  return k.grip>=0&&k.grip<=1&&k.canopy>=0&&k.canopy<=1&&k.extension>=0&&k.extension<=1&&k.tips>=0&&k.tips<=1;
+ });
+ if(hasMossMotion){
+  std::memcpy(mossMotion.data(),data+4+sizeof(barkMotion),sizeof(mossMotion));
+  hasMossMotion=hasBarkMotion&&std::all_of(mossMotion.begin(),mossMotion.end(),[](MossMotion k){
+   return k.middle>=0&&k.middle<=1&&k.carry>=0&&k.carry<=1&&
+          std::abs(k.nearCurl)<=.75f&&std::abs(k.farCurl)<=.75f&&std::abs(k.middleCurl)<=.75f;
+  });
+ }
+ if(data)UnloadFileData(data);
+ Image image=LoadImage("assets/media/mokradla-obrot/keeper-arm-skin.png");
+ if(!image.data)return;
+ if(image.width==SkinColumns*SleeveW&&image.height==SkinRows*SleeveH){
+  ImageFormat(&image,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  const auto* pixels=static_cast<const Color*>(image.data);
+  skinAlpha.resize(image.width*image.height);
+  std::transform(pixels,pixels+skinAlpha.size(),skinAlpha.begin(),[](Color c){return c.a;});
+  skin=LoadTextureFromImage(image);
+  if(skin.id)SetTextureFilter(skin,TEXTURE_FILTER_BILINEAR);
+ }
+ UnloadImage(image);
+}
 inline constexpr int CloakFirstRow=64,CloakRowStep=8,CloakRows=10;
 inline constexpr int StrikeFirstRow=4,StrikeRowStep=4,StrikeRows=38;
 inline std::vector<std::array<Vector2,CloakRows>> cloakEdges;
@@ -186,6 +281,17 @@ inline void loadFeet(){
 }
 
 inline void load(){
+ int raiseBytes=0;
+ auto* raise=LoadFileData("assets/media/mokradla-obrot/keeper-raise.bin",&raiseBytes);
+ hasOutsideStroke=raise&&raiseBytes==4+int(2*sizeof(raiseTrack)+2*sizeof(strokeTrack))&&!std::memcmp(raise,"KRP4",4);
+ if(hasOutsideStroke)std::memcpy(outsideStroke.data(),raise+raiseBytes-sizeof(outsideStroke),sizeof(outsideStroke));
+ hasOutsideRaise=hasOutsideStroke||(raise&&raiseBytes==4+int(2*sizeof(raiseTrack)+sizeof(strokeTrack))&&!std::memcmp(raise,"KRP3",4));
+ hasFrontalStroke=hasOutsideRaise||(raise&&raiseBytes==4+int(sizeof(raiseTrack)+sizeof(strokeTrack))&&!std::memcmp(raise,"KRP2",4));
+ if(hasOutsideRaise)std::memcpy(outsideRaise.data(),raise+4+sizeof(raiseTrack)+sizeof(strokeTrack),sizeof(outsideRaise));
+ hasRaiseTrack=hasFrontalStroke||(raise&&raiseBytes==4+int(sizeof(raiseTrack))&&!std::memcmp(raise,"KRP1",4));
+ if(hasRaiseTrack)std::memcpy(raiseTrack.data(),raise+4,sizeof(raiseTrack));
+ if(hasFrontalStroke)std::memcpy(strokeTrack.data(),raise+4+sizeof(raiseTrack),sizeof(strokeTrack));
+ if(raise)UnloadFileData(raise);
  const char* track="assets/media/mokradla-obrot/keeper-arms.bin";
  if(!FileExists(track))return;
  int size=0;
@@ -206,6 +312,7 @@ inline void load(){
  }))return;
  loadPartPaint("assets/media/mokradla-obrot/keeper-sleeves.png",SleeveW,SleeveH,ink,alpha);
  if(ink.id){
+  loadSkin();
   loadSleeveEdges(cloakEdges,CloakFirstRow,CloakRowStep,{74.f,130.f});
   loadSleeveEdges(strikeEdges,StrikeFirstRow,StrikeRowStep,{102.f,102.f});
  }
@@ -232,6 +339,15 @@ inline void unloadActors(){
  if(bodyInk.id)UnloadShader(bodyInk);
  if(bellPaint.texture.id)UnloadTexture(bellPaint.texture);
  if(keeper::ink.id)UnloadTexture(keeper::ink);
+ if(keeper::skin.id)UnloadTexture(keeper::skin);
+ if(keeper::shoulderGrass.id)UnloadTexture(keeper::shoulderGrass);
+ keeper::shoulderGrass={};
+ if(keeper::shoulderHem.id)UnloadTexture(keeper::shoulderHem);
+ keeper::shoulderHem={};
+ keeper::grassAlpha.clear();
+ keeper::skin={};
+ keeper::skinAlpha.clear();
+ keeper::hasBarkMotion=keeper::hasMossMotion=false;
  if(keeper::footInk.id)UnloadTexture(keeper::footInk);
  bodyInk={};
  bellPaint={};
@@ -240,6 +356,8 @@ inline void unloadActors(){
  keeper::alpha.clear();
  keeper::footAlpha.clear();
  keeper::hasSockets=false;
+ keeper::hasRaiseTrack=false;
+ keeper::hasFrontalStroke=keeper::hasOutsideRaise=keeper::hasOutsideStroke=false;
  keeper::cloakEdges.clear();
  keeper::strikeEdges.clear();
  toad::unload();
@@ -477,14 +595,36 @@ inline void loadActors(){
  uniform vec4 bellPose;
  uniform vec3 bellView;
  uniform vec4 bellCloak;
- uniform vec2 bellCellOrigin;
+ uniform vec4 bellCellOrigin;
  uniform vec3 bellCoverRows;
  uniform vec4 limbReveal;
- uniform vec3 limbPlane;
+ uniform vec4 limbPlane;
  uniform vec4 mantleSockets;
- uniform vec3 clothMotion;
+ uniform float lowerSleeve;
+ uniform vec4 foliage;
+ uniform vec4 foliageRoots;
+ uniform vec2 foliageView;
+ uniform vec4 foliageHinge;
+ uniform vec2 foliageSprigs;
  uniform int mantlePass;
  uniform float sleeveVolume;
+ uniform float gripBlend;
+ uniform vec4 skinSocket;
+ uniform float castSeat;
+ uniform vec4 barkDivision;
+ uniform float barkWrap;
+ uniform sampler2D mossStencil;
+ uniform float mossFacing;
+ uniform vec2 leafTips;
+ uniform vec2 leafAxis;
+ uniform vec4 armLeaves;
+ uniform float grassSide;
+ uniform vec2 grassCovers;
+ uniform sampler2D grassPaint;
+ uniform vec4 grassSource;
+ uniform vec4 grassContact;
+ uniform float grassRidgeLift[17];
+ uniform sampler2D grassHem;
  uniform int mode;
  out vec4 finalColor;
  vec4 bellTile(vec2 p,float tile,vec2 grid){
@@ -502,11 +642,58 @@ inline void loadActors(){
   if(any(notEqual(textureSize(bellTexture,0),bellFrames.xy*ivec2(72,84))))return vec4(0.);
   return directionalBell(uv,vec2(bellFrames.xy),float(bellFrames.z),float(bellFrames.w));
  }
- float mantleAt(vec2 pixel,vec2 socket){
+ float mantleAt(vec2 pixel,vec2 socket,float sleeveSide){
   vec2 local=pixel-socket;
   float across=abs(local.x);
   float hem=22.25-.014*local.x*local.x;
+  if(mossFacing>=0. && across<25.){
+   float cell=(sleeveSide>0.?8.:7.)*64.+mossFacing;
+   vec2 tile=vec2(mod(cell,32.)*52.,floor(cell/32.)*104.);
+   hem=40.*texture(mossStencil,(tile+vec2(26.+local.x,63.5))/vec2(1664.,1872.)).r;
+  }
   return (1.-smoothstep(19.5,24.5,across))*(1.-smoothstep(hem-.6,hem+.7,local.y));
+ }
+ float leafCut(vec2 local,float sleeveSide){
+  return mantleAt(local,vec2(0.),sleeveSide)*smoothstep(6.,11.,local.y);
+ }
+ vec4 layerOver(vec4 back,vec4 top){
+  float exposed=back.a*(1.-top.a),alpha=top.a+exposed;
+  return vec4((top.rgb*top.a+back.rgb*exposed)/max(.0001,alpha),alpha);
+ }
+ vec2 leafLocal(vec2 at,float pressure,float outward,float twig){
+  vec2 pivot=vec2(-outward*foliageHinge.x-twig*foliageSprigs.x,foliageHinge.y);
+  float a=-pressure*(outward*foliageHinge.z+twig*foliageSprigs.y),c=cos(a),s=sin(a);
+  return pivot+mat2(c,-s,s,c)*(at-pivot);
+ }
+ vec2 onCoat(vec2 delta){return mat2(leafAxis.x,-leafAxis.y,leafAxis.y,leafAxis.x)*delta;}
+ vec2 bladeCut(vec2 local,float side,float twig){
+  if(abs(local.x)>25.||local.y< -4.||local.y>31.)return vec2(0.);
+  float cell=(side>0.?8.:7.)*64.+max(mossFacing,0.);
+  vec2 tile=vec2(mod(cell,32.)*52.,floor(cell/32.)*104.);
+  vec4 mask=texture(mossStencil,(tile+vec2(26.,70.)+local)/vec2(1664.,1872.));
+  if(mossFacing>=0.&&mask.a>.5)return vec2(twig<0.?mask.r:mask.g,mask.b);
+  float split=smoothstep(-.7,.7,local.x);
+  return vec2(leafCut(local,side)*(twig<0.?1.-split:split),1.);
+ }
+ vec4 leafSprig(vec2 socket,vec2 at,float pressure,float outward,float twig,float sleeveSide,vec2 size){
+  vec2 local=leafLocal(at,pressure,outward,twig);
+  float cut=bladeCut(local,sleeveSide,twig).x;
+  if(cut<=0.)return vec4(0.);
+  vec4 leaf=texture(texture0,clamp((socket+local)/size,viewLimits.xy,viewLimits.zw));
+  return vec4(leaf.rgb,leaf.a*cut);
+ }
+ vec4 leafPlate(vec2 socket,vec2 root,float lift,float lag,float sleeveSide,vec2 size){
+  vec2 local=onCoat((posedPosition-root)*foliageView.x);
+  if(abs(local.x)>41.||local.y< -12.||local.y>41.)return vec4(0.);
+  float outward=clamp(sleeveSide*foliageView.y-foliage.z*foliageHinge.w,-1.,1.);
+  vec4 left=leafSprig(socket,local,lift,outward,-1.,sleeveSide,size);
+  vec4 right=leafSprig(socket,local,lag,outward,1.,sleeveSide,size);
+  return outward>0.?layerOver(left,right):layerOver(right,left);
+ }
+ float strikeFront(float t,float row){
+  if(t<=0.||t>=1.)return clamp(t,0.,1.);
+  float seam=mix(110.,-6.,t);
+  return smoothstep(seam-4.,seam+4.,row);
  }
  float sleeveLight(vec2 pixel){
   float row=mod(pixel.y,104.);
@@ -518,36 +705,117 @@ inline void loadActors(){
   float across=clamp((mod(pixel.x,52.)-center)/radius,-1.,1.);
   return .76+.31*sqrt(1.-across*across)-.08*across;
  }
+ vec4 handInk(vec2 pixel,vec2 size,float stage,bool leftHand){
+  // The upper sleeve stays in the open-hand drawing. Only the wrist band changes.
+  float shift=leftHand&&stage>0.?208.*(stage-6.)-60.:leftHand?0.:208.*stage;
+  return texture(texture0,(pixel+vec2(0.,shift))/size);
+ }
  void main(){
   // Each side of the cropped rectangle has a transparent gutter. Keep the
   // complete animation mesh while sampling only this one facing on the page.
-  vec4 color=texture(texture0,clamp(fragTexCoord,viewLimits.xy,viewLimits.zw));
+  vec4 color=texture(texture0,grassSource.z>0.?fragTexCoord:clamp(fragTexCoord,viewLimits.xy,viewLimits.zw));
   vec2 size=vec2(textureSize(texture0,0));
-  vec2 pixel=fragTexCoord*size,rightMantlePixel=pixel;
-  if(any(notEqual(clothMotion.xy,vec2(0.)))){
-   // Move the painted moss and its hem together, tethered at the sides of the coat.
-   vec2 local=pixel-mantleSockets.zw;
-   float influence=1.-smoothstep(.42,1.,length((local-vec2(0.,9.))/vec2(29.,27.)));
-   rightMantlePixel=pixel-clothMotion.xy*influence;
-   vec4 moved=texture(texture0,clamp(rightMantlePixel/size,viewLimits.xy,viewLimits.zw));
-   color.rgb=mix(color.rgb,moved.rgb,smoothstep(.25,.94,moved.a));
+  vec2 pixel=fragTexCoord*size;
+  // Grip poses reuse rows inside other atlas cells. Clamp to the last texel
+  // centre before applying their offset so filtering cannot borrow the next row.
+  if(skinSocket.z>0.)pixel=clamp(pixel,viewLimits.xy*size,viewLimits.zw*size);
+  if(grassSource.z>0.){
+   // Read the pigment from the very torso painting that the frond peeled off.
+   vec2 rest=mod(pixel,64.);
+   vec2 source=(grassSource.xy+rest-vec2(32.,24.))*grassSource.zw;
+   vec4 pigment=texture(grassPaint,clamp(source,viewLimits.xy,viewLimits.zw));
+   color.rgb=mix(color.rgb,pigment.rgb,smoothstep(.15,.80,pigment.a));
+   int tile=int(floor(pixel.y/64.))*32+int(floor(pixel.x/64.));
+   if(grassContact.z>0. && color.a>0.){
+    // Compare the moved texel with the painted hem at its destination on the coat.
+    // R/G follow the two sides of each row. B follows the fixed ridge above it.
+    vec2 local=onCoat((posedPosition-grassContact.xy)*grassContact.z);
+    vec2 at=local+vec2(32.,24.);
+    float column=(float(tile%128)+.5)/128.;
+    vec2 scan=clamp(at,vec2(.5),vec2(63.5))/64.;
+    vec2 edges=texture(grassHem,vec2(column,scan.y)).rg*63.75;
+    float crown=texture(grassHem,vec2(column,scan.x)).b*63.75;
+    float side=grassContact.w;
+    float medial=side>0.?edges.x-at.x:at.x-edges.y;
+    float chest=smoothstep(-.65,.65,medial)*smoothstep(.06,.48,abs(side));
+    // The raised sleeve carries the short crest in front of its old
+    // ridge. The chest and the bell still mask the inner part of the hem.
+    float ridgeColumn=clamp((local.x+32.)/4.,0.,16.);
+    int lo=min(int(ridgeColumn),15);
+    float lift=.90*mix(grassRidgeLift[lo],grassRidgeLift[lo+1],ridgeColumn-float(lo));
+    float aboveRidge=crown-at.y-lift;
+    float ridge=smoothstep(-.65,.65,aboveRidge);
+    vec2 uv=(grassSource.xy+local)*grassSource.zw;
+    float cloth=texture(grassPaint,clamp(uv,viewLimits.xy,viewLimits.zw)).a;
+    float ridgeDepth=max(aboveRidge,medial*smoothstep(.06,.48,abs(side)));
+    if(ridgeDepth>1.){
+     // The cutout follows the laid-on shoulder, while the coat is projected
+     // on its own mesh. Sample the inner seam conservatively between them.
+     vec2 pixel=grassSource.zw*1.35;
+     cloth=max(cloth,texture(grassPaint,clamp(uv+vec2(pixel.x,pixel.y),viewLimits.xy,viewLimits.zw)).a);
+     cloth=max(cloth,texture(grassPaint,clamp(uv+vec2(-pixel.x,pixel.y),viewLimits.xy,viewLimits.zw)).a);
+     cloth=max(cloth,texture(grassPaint,clamp(uv-vec2(pixel.x,pixel.y),viewLimits.xy,viewLimits.zw)).a);
+     cloth=max(cloth,texture(grassPaint,clamp(uv+vec2(pixel.x,-pixel.y),viewLimits.xy,viewLimits.zw)).a);
+    }
+    // Keep the paint at the stitches. Only displaced fibres can cross the
+    // ridge of the fixed coat, where their tips must tuck behind it.
+    float moved=smoothstep(.005,.045,length(local-(rest-vec2(32.,24.))));
+    // Inside the hem the stationary chest is always in front. Keep the
+    // pigment-based feather at its edge, where the leaf can meet the sleeve.
+    float innerCoat=smoothstep(1.25,2.60,medial)*smoothstep(.40,.54,abs(side))*
+                    smoothstep(-1.,.5,at.y)*(1.-smoothstep(63.5,65.,at.y));
+    color.a*=1.-moved*max(innerCoat,max(chest,ridge)*smoothstep(.26,.85,cloth));
+   }
   }
-  if(clothMotion.z>0.){
-   // This sleeve also draws above the coat. Keep its total coverage as it rises.
-   color.a*=(1.-clothMotion.z)/max(.0001,1.-color.a*fragColor.a*clothMotion.z);
+  if(gripBlend!=0. && mod(pixel.y,104.)>72.){
+   float grip=abs(gripBlend),stage=floor(grip);
+   vec4 held=handInk(pixel,size,stage,gripBlend<0.);
+   vec4 next=handInk(pixel,size,min(stage+1.,5.),gripBlend<0.);
+   vec4 ink=mix(vec4(held.rgb*held.a,held.a),vec4(next.rgb*next.a,next.a),grip-stage);
+   color=vec4(ink.rgb/max(.0001,ink.a),ink.a);
+  }
+  if(mode==0 && skinSocket.z>0. && mod(pixel.y,104.)<37.){
+   // The sewn root belongs to the coat. Only bark near the socket goes under
+   // it: a raised forearm can freely cross this same screen position.
+   vec2 v=(posedPosition-skinSocket.xy)*skinSocket.z;
+   float cs=cos(skinSocket.w),sn=sin(skinSocket.w);
+   vec2 local=mat2(cs,-sn,sn,cs)*(v+vec2(0.,6.));
+   float stitch=(1.-smoothstep(3.,7.,abs(local.x)))*smoothstep(-6.,-2.,local.y)*
+                (1.-smoothstep(5.,11.,local.y));
+   color.a*=1.-stitch;
+  }
+  if(mode==0 && armLeaves.w!=0. && mod(pixel.y,104.)<51.){
+   vec2 local=onCoat((posedPosition-skinSocket.xy)*skinSocket.z);
+   if(abs(local.x)<41. && abs(local.y)<41.){
+    float side=sign(armLeaves.w);
+    vec2 l=bladeCut(leafLocal(local,armLeaves.x,armLeaves.z,-1.),side,-1.);
+    vec2 r=bladeCut(leafLocal(local,armLeaves.y,armLeaves.z,1.),side,1.);
+    float cover=1.-(1.-l.x*l.y)*(1.-r.x*r.y);
+    color.a*=1.-cover*abs(armLeaves.w)*(1.-smoothstep(41.,51.,mod(pixel.y,104.)));
+   }
+  }
+  if(lowerSleeve>0.){
+   float top=strikeFront(lowerSleeve,mod(pixel.y,104.));
+   color.a*=(1.-top)/max(.0001,1.-color.a*fragColor.a*top);
   }
   if(limbReveal.x!=0.){
    float texelY=pixel.y;
-   if(limbReveal.y<0.){
+   if(limbReveal.y<=-1.){
     // Give the attachment a shallow contact shadow without erasing the sleeve.
-    if(mod(texelY,208.)<104.){
+    if(skinSocket.z>0.?mod(texelY,104.)<52.:mod(texelY,208.)<104.){
      float seam=smoothstep(limbReveal.z,limbReveal.w,length(posedPosition-limbPlane.xy));
      color.rgb*=mix(.90,1.,seam);
     }
-    color.a*=limbReveal.x;
+    color.a*=strikeFront(limbReveal.x,mod(texelY,104.));
    }else{
     float row=limbReveal.y>0.?mod(texelY,limbReveal.y):dot(posedPosition,limbPlane.xy)+limbPlane.z;
-    float front=smoothstep(limbReveal.z,limbReveal.w,row);
+    float actionFront=smoothstep(limbReveal.z,limbReveal.w,row);
+    // Both links of the walking sleeve use the same camera depth. The
+    // action clips can still move a separate portion in front of the coat.
+    float front=limbReveal.y<0.?mix(actionFront,limbPlane.w,-2.*limbReveal.y):actionFront;
+    // At the raised shoulder the bark remains sewn under its collar.
+    // Both passes share the same feather, leaving the free arm visible.
+    if(skinSocket.z>0.)front*=mix(1.,smoothstep(33.,60.,mod(pixel.y,104.)),castSeat);
     if(limbReveal.x>0.)color.a*=limbReveal.x*front;
     else{
      // Match source-over opacity when both passes meet on a transparent edge.
@@ -555,10 +823,28 @@ inline void loadActors(){
     }
    }
   }
+  if(skinSocket.z>0. && barkDivision.y>0.){
+   float row=mod(pixel.y,104.),edge=abs(barkDivision.x);
+   float front=smoothstep(edge-barkDivision.y,edge+barkDivision.y,row);
+   if(barkDivision.x>0.)color.a*=front;
+   else color.a*=(1.-front)/max(.0001,1.-fragColor.a*color.a*front);
+  }
+  if(skinSocket.z>0. && barkDivision.w>0.){
+   // Only the part in contact slides underneath the lifted shoulder pad.
+   // Its two passes reconstitute the original edge on transparent texels.
+   float row=mod(pixel.y,104.),edge=abs(barkDivision.z);
+   float front=smoothstep(edge-barkDivision.w,edge+barkDivision.w,row);
+   float distance=length(posedPosition-skinSocket.xy)*skinSocket.z;
+   front*=1.-barkWrap*(1.-smoothstep(24.,30.,distance));
+   if(barkDivision.z>0.)color.a*=front;
+   else color.a*=(1.-front)/max(.0001,1.-fragColor.a*color.a*front);
+  }
   if(mode==2){if(color.a<.62)discard;finalColor=vec4(fragColor.a);return;}
   if(mode==0&&sleeveVolume>0.)
    color.rgb*=sleeveLight(pixel);
-  if(bellPose.w>0.){
+  vec4 metal=vec4(0.);
+  float metalFront=0.;
+  if(bellPose.w!=0.){
    vec2 delta=(posedPosition-bellPose.xy)*bellView.y;
    float c=cos(bellPose.z),s=sin(bellPose.z);
    // Use the posed plane so the animated cloth cannot stretch the metal.
@@ -566,27 +852,99 @@ inline void loadActors(){
    const vec2 cellSize=vec2(36.,42.);
    if(all(greaterThanEqual(p,vec2(0.)))&&all(lessThan(p,cellSize))){
     // The leading mantle follows the painted collar in torso texture space.
-    vec2 coat=rightMantlePixel-bellCellOrigin;
+    vec2 coat=bellPose.w<0.?bellCellOrigin.xy+onCoat(delta):pixel-bellCellOrigin.xy;
     vec2 t=clamp((coat.y-bellCoverRows.xy)/(bellCoverRows.yz-bellCoverRows.xy),0.,1.);
     float barkEdge=mix(bellCloak.x,bellCloak.y,t.x)+(bellCloak.z-bellCloak.y)*t.y;
-    float inFront=smoothstep(-.5,.5,coat.x*bellCloak.w-barkEdge);
-    if(inFront>0.||color.a<1.){
-     vec4 metal=bronzeView(p/cellSize);
-     if(metal.a>0.){
-      vec3 base=color.rgb*color.a*(1.-metal.a*inFront);
-      vec3 bronze=metal.rgb*(1.-color.a*(1.-inFront));
-      color.a=color.a*(1.-metal.a)+metal.a;
-      color.rgb=(base+bronze)/max(color.a,.0001);
-     }
+    metalFront=smoothstep(-.5,.5,coat.x*bellCloak.w-barkEdge);
+    metal=bronzeView(p/cellSize);
+    // The shoulder blades lie against the coat, behind the hanging bronze.
+    // Mask only their pigment. A foreground arm can still pass over the bell.
+    if(bellPose.w<0.){
+     vec2 torsoUV=(bellCellOrigin.zw+onCoat(delta))*grassSource.zw;
+     float cloth=texture(grassPaint,clamp(torsoUV,viewLimits.xy,viewLimits.zw)).a;
+     color.a*=1.-metal.a*(1.-cloth*(1.-metalFront));
+     metal=vec4(0.);
     }
    }
   }
+  float stationary=1.;
   if(mantlePass!=0){
    // The lappets are cut from the same painted torso UVs. Composite them
    // in front of the sleeves and preserve the body's original edge alpha.
-   float cover=max(mantleAt(pixel,mantleSockets.xy),mantleAt(rightMantlePixel,mantleSockets.zw));
-   if(mantlePass>0)color.a*=cover;
-   else color.a*=(1.-cover)/max(.0001,1.-color.a*fragColor.a*cover);
+   vec2 supported=max(grassCovers,vec2(max(0.,grassSide),-min(0.,grassSide)));
+   float left=mantleAt(pixel,mantleSockets.xy,1.),right=mantleAt(pixel,mantleSockets.zw,-1.);
+   float cover=max(left,right),frontAlpha=color.a*cover;
+   if(foliage.w>0.){
+    float leftCut=leafCut(pixel-mantleSockets.xy,1.),rightCut=leafCut(pixel-mantleSockets.zw,-1.);
+    bool rightNear=foliage.z>0.;
+    float side=smoothstep(.16,.62,abs(foliage.z))*foliage.w;
+    float leftFixed=left-leftCut*foliage.w,rightFixed=right-rightCut*foliage.w;
+    float fixedCover=mix(max(leftFixed,rightFixed),rightNear?rightFixed:leftFixed,side);
+    vec4 a=leafPlate(mantleSockets.xy,foliageRoots.xy,foliage.x,leafTips.x,1.,size);
+    vec4 b=leafPlate(mantleSockets.zw,foliageRoots.zw,foliage.y,leafTips.y,-1.,size);
+    a.a*=1.-supported.x;
+    b.a*=1.-supported.y;
+    vec4 nearLeaf=rightNear?b:a,farLeaf=rightNear?a:b;
+    float front=nearLeaf.a*foliage.w,back=farLeaf.a*foliage.w*(1.-side)*(1.-front);
+    float floating=front+back;
+    float moving=min(floating,1.-fixedCover);
+    stationary=1.-smoothstep(0.,.12,moving);
+    cover=fixedCover+moving;
+    // A shifted frond carries its own silhouette past the edge of the chest.
+    // Multiplying it by the old torso alpha would cut holes in it over the shoulder.
+    frontAlpha=color.a*fixedCover+moving;
+    if(mantlePass>0&&moving>0.){
+     vec3 pigment=(nearLeaf.rgb*front+farLeaf.rgb*back)/floating;
+     color.rgb=mix(color.rgb,pigment,moving/frontAlpha);
+    }else if(mantlePass<0){
+     // Reveal a stationary piece of bark under the cutout's resting edge.
+     float rest=mix(max(leftCut,rightCut),rightNear?rightCut:leftCut,side)*foliage.w;
+     float open=max(0.,rest-moving);
+     if(open>0.){
+      vec2 barkAt=(pixel+vec2(0.,14.))/size;
+      vec4 bark=texture(texture0,clamp(barkAt,viewLimits.xy,viewLimits.zw));
+      color.rgb=mix(color.rgb,bark.rgb,open*smoothstep(.82,.98,bark.a));
+     }
+    }
+   }
+   if(mantlePass>0)color.a=frontAlpha;
+   else color.a=max(0.,color.a-frontAlpha)/max(.0001,1.-fragColor.a*frontAlpha);
+   for(int layer=0;layer<2;layer++){
+    bool left=layer==0;
+    float support=left?supported.x:supported.y;
+    if(support<=0.)continue;
+    // Both coat passes expose the same underpainting so each leaf is drawn once.
+    vec2 local=pixel-(left?mantleSockets.xy:mantleSockets.zw)+vec2(32.,24.);
+    if(all(greaterThanEqual(local,vec2(0.)))&&all(lessThan(local,vec2(64.)))){
+     float cell=(left?64.:0.)+mossFacing;
+     vec2 tile=vec2(mod(cell,32.),floor(cell/32.))*64.;
+     vec4 bark=texture(grassPaint,(tile+local)/vec2(textureSize(grassPaint,0)));
+     color.rgb=mix(color.rgb,bark.rgb,bark.a*support);
+     stationary*=1.-smoothstep(0.,.12,bark.a*support);
+    }
+   }
+  }
+  if(metal.a>0.){
+   // The bronze is its own layer. Put it behind the whole coat or in front
+   // of the finished mantle so that the moving leaves cannot colour it.
+   float exposed=metal.a*metalFront;
+   if(mantlePass<=0){
+    float behind=(metal.a-exposed)/max(.0001,1.-exposed*fragColor.a);
+    color=layerOver(vec4(metal.rgb,behind),color);
+   }
+   if(mantlePass>=0)color=layerOver(color,vec4(metal.rgb,exposed));
+   stationary*=1.-smoothstep(0.,.12,exposed);
+  }
+  if(mantlePass>=2){
+   // Divide the original painted front layer between the two sides of the
+   // biceps. Its antialiased outer edge must contribute exactly once.
+   vec2 local=pixel-(grassSide>0.?mantleSockets.xy:mantleSockets.zw);
+   float across=abs(local.x);
+   float ridge=(1.-smoothstep(24.,31.,across))*smoothstep(-43.,-36.,local.y)
+               *(1.-smoothstep(-6.,2.,local.y+.008*across*across));
+   float top=color.a*stationary*ridge*smoothstep(.68,.94,foliageView.y);
+   if(mantlePass==2)color.a=top;
+   else color.a=(color.a-top)/max(.0001,1.-fragColor.a*top);
   }
   finalColor=vec4(mode==1?fragColor.rgb:color.rgb*fragColor.rgb,fragColor.a*color.a);
  }
@@ -606,7 +964,29 @@ inline void loadActors(){
  inkLimbPlane=GetShaderLocation(bodyInk,"limbPlane");
  inkMantleSockets=GetShaderLocation(bodyInk,"mantleSockets");
  inkMantlePass=GetShaderLocation(bodyInk,"mantlePass");
- inkClothMotion=GetShaderLocation(bodyInk,"clothMotion");
+ inkClothMotion=GetShaderLocation(bodyInk,"lowerSleeve");
+ inkArmLeaves=GetShaderLocation(bodyInk,"armLeaves");
+ inkGrassSide=GetShaderLocation(bodyInk,"grassSide");
+ inkGrassCovers=GetShaderLocation(bodyInk,"grassCovers");
+ inkGrassPaint=GetShaderLocation(bodyInk,"grassPaint");
+ inkGrassSource=GetShaderLocation(bodyInk,"grassSource");
+ inkGrassContact=GetShaderLocation(bodyInk,"grassContact");
+ inkGrassRidgeLift=GetShaderLocation(bodyInk,"grassRidgeLift[0]");
+ inkGrassHem=GetShaderLocation(bodyInk,"grassHem");
+ inkLeafTips=GetShaderLocation(bodyInk,"leafTips");
+ inkLeafAxis=GetShaderLocation(bodyInk,"leafAxis");
+ inkFoliage=GetShaderLocation(bodyInk,"foliage");
+ inkFoliageRoots=GetShaderLocation(bodyInk,"foliageRoots");
+ inkFoliageView=GetShaderLocation(bodyInk,"foliageView");
+ SetShaderValue(bodyInk,GetShaderLocation(bodyInk,"foliageHinge"),marsh_keeper_shoulder::FoliageHinge,SHADER_UNIFORM_VEC4);
+ SetShaderValue(bodyInk,GetShaderLocation(bodyInk,"foliageSprigs"),marsh_keeper_shoulder::FoliageSprigs,SHADER_UNIFORM_VEC2);
  inkSleeveVolume=GetShaderLocation(bodyInk,"sleeveVolume");
+ inkGripBlend=GetShaderLocation(bodyInk,"gripBlend");
+ inkSkinSocket=GetShaderLocation(bodyInk,"skinSocket");
+ inkCastSeat=GetShaderLocation(bodyInk,"castSeat");
+ inkBarkDivision=GetShaderLocation(bodyInk,"barkDivision");
+ inkBarkWrap=GetShaderLocation(bodyInk,"barkWrap");
+ inkMossStencil=GetShaderLocation(bodyInk,"mossStencil");
+ inkMossFacing=GetShaderLocation(bodyInk,"mossFacing");
 }
 }

@@ -74,6 +74,7 @@ bool rightClickWorldOrInventory(){
 bool castGameplaySpell(){return gameplayInputAllowed()&&dragging.place==Place::None&&castSelectedSpell();}
 bool activateGameplaySkill(Skill skill){
  if(!gameplayInputAllowed()||dragging.place!=Place::None)return false;
+ if(game.rootBound()&&skill!=Skill::Healing){game.say("Więzy topieli blokują ataki.");game.sound(Cue::Reject,game.player);return false;}
  bool used=skill==Skill::PiercingArrow?game.preparePiercingArrow():skill==Skill::Healing?game.heal():
            game.useMeleeSkill(skill,worldPointerAllowed(mouse)?combatAimFromPointer():game.facing);
  if(!used){game.say(game.sandTrapped()&&skill!=Skill::Healing?"Piaskowe więzienie blokuje ataki.":game.skillRank(skill)<=0?"Najpierw naucz się tej umiejętności (U).":!game.skillWeaponMatches(skill)?"Ta umiejętność wymaga odpowiedniej broni.":skill==Skill::Healing&&game.hp>=game.maxHp()?"Zdrowie jest już pełne.":"Za mało many, brak strzał lub odnowienie umiejętności.");game.sound(Cue::Reject,game.player);}

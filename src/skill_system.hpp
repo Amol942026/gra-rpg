@@ -35,7 +35,7 @@ bool skillWeaponMatches(Skill skill)const{
 bool skillAllowed(Skill skill)const{
  if(dead()||knockedBack()||allocationRequired||storyBlocked()||rolling()||skillRank(skill)<=0||!skillWeaponMatches(skill))return false;
  if(skill==Skill::Healing)return healingCd<=0&&mana>=HealingCost&&hp<maxHp();
- if(inTower()||sandTrapped())return false;
+ if(inTower()||heroImmobilized())return false;
  if(skill==Skill::PiercingArrow)return piercingArrowCd<=0&&mana>=PiercingArrowCost&&ammoCount()>0;
  return skillCooldown(skill)<=0&&attackCd<=0&&mana>=skillProfile(skill).mana;
 }

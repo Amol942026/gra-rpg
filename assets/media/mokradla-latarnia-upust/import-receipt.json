@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\mokradla-latarnia-i-upust-20261206-215920\\manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-latarnia-upust",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-latarnia-upust\\latarnia-i-upust.png",
+      "sha256": "7518b62ee7203e4278c2b9bc23cb372ad9bf6d11795d4c7b956be17a0a378afd",
+      "bytes": 176303,
+      "role": "marsh-causeway-lantern-and-mill-sluice"
+    }
+  ],
+  "provenance": {
+    "source": "Autorskie obiekty Emberfall. GPT Image Sunburst przez wbudowane narzędzie, lokalny ColorTransfer ComfyUI, retusz światła i eksport w Kricie 5.3.4.1.",
+    "master": "C:\\AI2D\\sprites\\mokradla-latarnia-i-upust-20261206-215920\\Latarnia-i-upust.kra",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\mokradla-latarnia-i-upust-20261206-215920\\prompty.txt",
+    "workflow": "C:\\AI2D\\pipeline\\runs\\mokradla-latarnia-i-upust-20261206-215920\\paleta.py",
+    "sources": [
+      {
+        "file": "C:\\AI2D\\pipeline\\runs\\mokradla-latarnia-i-upust-20261206-215920\\sunburst\\latarnia.png",
+        "sha256": "fdd258dd132942d3d98a05a2f235ca318b55bbc65312dea88bd217ecfd592b2c"
+      },
+      {
+        "file": "C:\\AI2D\\pipeline\\runs\\mokradla-latarnia-i-upust-20261206-215920\\sunburst\\upust.png",
+        "sha256": "571436f6f2538fe1455edfe530924e54565d77239d1cc7508f4c2dd7f55f8c08"
+      }
+    ]
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

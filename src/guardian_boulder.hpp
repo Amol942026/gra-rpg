@@ -24,7 +24,7 @@ void cancelBoulderAttacks(){
  cancelCharges();
  boulders.clear();boulderImpacts.clear();
  clearHeroHitReaction();
- heroKnockback={};heroKnockbackRemaining=heroKnockdownRemaining=0;heroKnockdownFacing=0;
+ clearHeroKnockback();
  for(auto& e:enemies){if(e.boulderWindup>0||e.boulderRecovery>0)e.boulderCd=std::max(e.boulderCd,BoulderFirstDelay);e.boulderWindup=e.boulderRecovery=0;}
 }
 float updateHeroKnockback(float dt){

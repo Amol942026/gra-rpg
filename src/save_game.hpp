@@ -25,7 +25,7 @@
 namespace ember::saves {
 namespace fs=std::filesystem;
 constexpr size_t MaxBytes=4*1024*1024,MaxEntries=8192;
-constexpr int CurrentVersion=36;
+constexpr int CurrentVersion=42;
 struct Error:std::runtime_error {using std::runtime_error::runtime_error;};
 inline void require(bool ok){if(!ok)throw Error("Nieprawidłowy lub niezgodny zapis gry.");}
 struct Snapshot {Game game;IntroSequence intro;TowerSequence tower;std::string date;};
@@ -76,6 +76,18 @@ inline void visit(Archive& a,Enemy& v){
  else if(a.reading)v.deathDirection={};
  if(a.version>=32&&v.type==VolcanoBossType)a(v.varkhorPunch.target,v.varkhorPunch.arm);
  else if(a.reading)v.varkhorPunch={};
+ if(a.version>=39&&v.type==BellKeeper)a(v.keeperPunchSide,v.keeperPunchArc,v.keeperPunchAim);
+ else if(a.reading){v.keeperPunchSide=KeeperRightHand;v.keeperPunchArc=0;v.keeperPunchAim={};}
+ if(v.type==BellKeeper){
+  if(a.version>=40)a(v.keeperStepPhase,v.keeperStepWeight);
+  else if(a.reading){
+   v.keeperStepPhase=v.animation.phase;v.keeperStepWeight=v.animation.moveBlend;
+   if(a.version==39&&v.windup>0.f&&length(v.keeperPunchAim)>.001f)
+    v.keeperPunchArc=keeperTargetLiftArc(v.keeperPunchAim,v.keeperPunchSide);
+  }
+  if(a.version>=41)a(v.keeperRootsCd,v.keeperRootsCasting,v.keeperRootsTarget);
+  else if(a.reading){v.keeperRootsCd=MarshRootsFirstDelay;v.keeperRootsCasting=false;v.keeperRootsTarget={};}
+ }
  if(a.reading&&a.version>=2&&a.version<6){v.boulderCd*=BoulderCooldown/4.5f;v.boulderWindup*=BoulderWindup/2.2f;v.boulderRecovery*=BoulderRecovery/.6f;}
 }
 EF_SAVE(FieldState,v.enemies,v.props,v.forage)
@@ -99,7 +111,9 @@ EF_SAVE(SoundEvent,v.cue,v.x,v.y)
 EF_SAVE(IntroSequence,v.phase,v.line,v.age,v.time,v.revealed,v.arrivalPending)
 inline void visit(Archive& a,TowerSequence& v){a(v.phase,v.line,v.age,v.time,v.returning,v.revealed,v.arrivalPending,v.completionPending,v.offerDesert,v.desertArrivalPending,v.fragments);if(a.version>=9)a(v.offerVolcano,v.travelVolcano);if(a.version>=11)a(v.missingDesertShard,v.missingVolcanoShard);if(a.version>=34)a(v.offerMarsh,v.travelMarsh,v.missingMarshShard);}
 inline void visit(Archive& a,Game& v){
- for(int i=0;i<(a.version>=34?TreasureCount:a.version>=9?6:4);i++)a(v.chests[i]);
+ // The chest array is a fixed prefix in the old formats. Missing entries retain their seeded defaults.
+ const int chestCount=a.version>=37?TreasureCount:a.version>=34?MarshFerryChestId:a.version>=9?6:4;
+ for(int i=0;i<chestCount;i++)a(v.chests[i]);
  a(v.openedChest,v.rng,v.combatRng,v.player,v.facing,v.animation);
  if(a.version>=22)a(v.developerSession,v.bag);
  else for(auto& item:v.bag)a(item);
@@ -114,6 +128,7 @@ inline void visit(Archive& a,Game& v){
  if(a.version>=9)a(v.volcanoCreated,v.volcanoBossDead,v.volcanoState,v.volcanoFountainUsed,v.volcanoFountainDrain,v.cinders,v.fissures);
  if(a.reading&&a.version<31)for(auto& b:v.cinders)if(const auto* e=v.findEnemy(b.owner))v.setCinderLaunch(b,*e,v.player);
  if(a.version>=34)a(v.marshCreated,v.marshBossDead,v.marshState);
+ if(a.version>=38)a(v.marshFountainUsed,v.marshFountainDrain);
  if(a.version>=10)a(v.volcanoSceneryVersion);
  if(a.version>=11)a(v.venomGlobs);
  if(a.version>=12)a(v.worldExpansionVersion);else if(a.reading)v.worldExpansionVersion=0;
@@ -132,6 +147,8 @@ inline void visit(Archive& a,Game& v){
  else if(a.reading)v.clearHeroHitReaction();
  if(a.version>=30)a(v.bowReleaseQueued);
  else if(a.reading)v.bowReleaseQueued=false;
+ if(a.version>=41)a(v.marshRootsRemaining,v.marshRootsAnchor);
+ else if(a.reading)v.clearMarshRoots();
  if(a.reading&&a.version<7){
   require(v.level>=1&&v.level<=100000&&v.xp>=0&&v.xp<std::int64_t(v.level)*80);
   v.xp=v.xp*experienceForLevel(v.level)/(std::int64_t(v.level)*80); // Keep legacy level and fractional progress.
@@ -173,8 +190,20 @@ inline void validateField(const std::vector<Enemy>& enemies,const std::vector<Pr
   require(e.varkhorPunch.arm==0||e.varkhorPunch.arm==4||e.varkhorPunch.arm==5);
   if(e.varkhorPunch.arm)validatePos(e.varkhorPunch.target);
  }
- for(const auto& e:enemies){const auto& spec=enemyAbilityProfile(e.type);require(e.abilityCd>=0&&e.abilityCd<=spec.cooldown+.001f&&e.abilityAge>=-1&&e.abilityCasts>=0&&e.abilityMask>=0&&e.abilityMask<=7&&length(e.abilityDirection)<=1.001f);
-  require(enemyAbility(e.type)==EnemyAbility::EmberBreath?(e.abilityMask==0||e.abilityMask==1||e.abilityMask==3||e.abilityMask==7):e.abilityMask<=1);
+ for(const auto& e:enemies)if(e.type==BellKeeper){
+  require((e.keeperPunchSide==KeeperRightHand||e.keeperPunchSide==KeeperLeftHand)&&
+          e.keeperPunchArc>=-1&&e.keeperPunchArc<=1&&length(e.keeperPunchAim)<=enemyInfo(BellKeeper).attackReach+.001f&&
+          e.keeperStepPhase>=0.f&&e.keeperStepPhase<=1.f&&e.keeperStepWeight>=0.f&&e.keeperStepWeight<=1.f);
+  require(e.keeperRootsCd>=0&&e.keeperRootsCd<=MarshRoots.cooldown+.001f);
+  if(e.keeperRootsCasting){require(e.abilityBusy());validatePos(e.keeperRootsTarget);}
+  else require(length(e.keeperRootsTarget)==0);
+ }
+ for(const auto& e:enemies){
+  const auto& spec=e.abilityProfile();
+  require(e.abilityCd>=0&&e.abilityCd<=enemyAbilityProfile(e.type).cooldown+.001f&&e.abilityAge>=-1&&e.abilityCasts>=0&&e.abilityMask>=0&&e.abilityMask<=7&&length(e.abilityDirection)<=1.001f);
+  if(e.activeAbility()==EnemyAbility::EmberBreath)require(e.abilityMask==0||e.abilityMask==1||e.abilityMask==3||e.abilityMask==7);
+  else if(e.keeperRootsCasting)require(e.abilityMask==0||e.abilityMask==1||e.abilityMask==3);
+  else require(e.abilityMask<=1);
   if(e.abilityAge>=0)require(e.alive&&enemyAbility(e.type)!=EnemyAbility::None&&e.abilityCasts>0&&e.abilityAge<spec.duration()&&std::abs(length(e.abilityDirection)-1)<.001f);
   else require(e.abilityMask==0&&length(e.abilityDirection)==0);
  }
@@ -185,6 +214,11 @@ inline void validate(const Snapshot& s){
  const auto& g=s.game;require(range(g.location,5)&&range(g.fieldLocation,5)&&g.fieldLocation!=WorldLocation::MageTower&&range(g.dawnQuest,3)&&range(g.selectedSpell,int(Spell::Count)));
  require(g.bowDrawTime>=-BowNockDuration&&g.bowDrawTime<=BowDrawDuration);
  require(!g.bowReleaseQueued||(g.bowDrawing&&g.bowDrawTime<=BowMinDrawTime));
+ require(g.marshRootsRemaining>=0&&g.marshRootsRemaining<=MarshRootsHold+MarshRootsFade+.001f);
+ if(g.marshRootsRemaining>0){
+  require(g.inMarsh()||(g.developerSession&&!g.inTower()));
+  validatePos(g.marshRootsAnchor);
+ }else require(length(g.marshRootsAnchor)==0);
  require((g.learnedSpells&~7u)==0&&(g.selectedSpell==Spell::None||g.knowsSpell(g.selectedSpell))&&g.spellCooldownTotal>=FireballCooldown&&g.spellCooldownTotal<=60);
  require(g.fireballs.size()<=MaxEntries&&g.explosions.size()<=MaxEntries);
  for(const auto& projectile:g.fireballs){validatePos(projectile.pos);require(validSpell(projectile.spell)&&projectile.age>=0&&projectile.age<=30&&projectile.remaining>=0&&projectile.remaining<=spellDefinition(projectile.spell).range+.001f&&length(projectile.velocity)<=20&&projectile.damage>=0&&projectile.damage<=1000000000);}
@@ -211,7 +245,12 @@ inline void validate(const Snapshot& s){
  require(g.worldExpansionVersion>=0&&g.worldExpansionVersion<=WorldExpansionRevision);
  for(const auto& b:g.cinders){validatePos(b.pos);require((g.inVolcano()||g.testSummon(b.owner))&&std::abs(length(b.velocity)-7.5f)<.01f&&b.aimRange>=0&&b.aimRange<=7&&b.remaining>0&&b.remaining<=7&&b.damage>=0&&b.damage<=1000&&std::any_of(g.enemies.begin(),g.enemies.end(),[&](const Enemy& e){return e.id==b.owner&&e.alive&&Game::volcanoRanged(e.type);}));}
  for(const auto& f:g.fissures){validatePos(f.pos);require((g.inVolcano()||g.testSummon(f.owner))&&f.age>=0&&f.delay>=.9f&&f.delay<=1.5f&&f.age<=f.delay+.651f&&f.damage>=0&&f.damage<=1000&&f.struck==(f.age>=f.delay)&&std::any_of(g.enemies.begin(),g.enemies.end(),[&](const Enemy& e){return e.id==f.owner&&e.alive&&e.type==VolcanoBossType;}));}
- for(int i=0;i<FountainCount;i++)require(g.volcanoFountainDrain[i]>=0&&g.volcanoFountainDrain[i]<=FountainDrainDuration&&(!g.volcanoFountainDrain[i]||g.volcanoFountainUsed[i]));
+ for(int i=0;i<FountainCount;i++){
+  const auto validateDrain=[](float drain,bool used){require(drain>=0&&drain<=FountainDrainDuration&&(!drain||used));};
+  validateDrain(g.fountainDrain[i],g.fountainUsed[i]);
+  validateDrain(g.volcanoFountainDrain[i],g.volcanoFountainUsed[i]);
+  validateDrain(g.marshFountainDrain[i],g.marshFountainUsed[i]);
+ }
  for(auto& e:g.sounds)require(range(e.cue,int(Cue::Count)));
  for(const auto& arrow:g.arrows){
   const auto& launch=arrow.launch;
@@ -228,7 +267,6 @@ inline void validate(const Snapshot& s){
   require(distance(b.pos,b.origin+(b.target-b.origin)*(b.age/b.duration))<.001f);
  }
  for(const auto& b:g.boulderImpacts){validatePos(b.pos);require(b.life>=0&&b.life<=.401f);}
- for(int i=0;i<FountainCount;i++)require(g.fountainDrain[i]>=0&&g.fountainDrain[i]<=FountainDrainDuration&&(!g.fountainDrain[i]||g.fountainUsed[i]));
  require(g.heroKnockbackRemaining>=0&&g.heroKnockbackRemaining<=BoulderKnockbackDuration+.00001f&&length(g.heroKnockback)<=BoulderKnockbackDistance+.001f);
  require(!g.knockedBack()||g.location==WorldLocation::Forest||(g.developerSession&&!g.inTower()));
  require(g.heroKnockdownRemaining>=0&&g.heroKnockdownRemaining<=HeroKnockdownDuration+.00001f&&std::abs(g.heroKnockdownFacing)<=7);
@@ -276,14 +314,17 @@ inline Snapshot decode(const std::string& bytes){
  if(version<26)result.game.refreshForestScenery();
  if(version<27)result.game.refreshDesertGroves();
  if(version<33)result.game.restoreDesertReinforcements();
- if(version<36&&result.game.marshCreated){
+ if(version<42&&result.game.marshCreated){
   auto& g=result.game;
   const bool current=g.fieldLocation==WorldLocation::Swamp;
   auto& scenery=current?g.props:g.marshState.props;
   const auto& occupants=current?g.enemies:g.marshState.enemies;
   const V visitor=g.inMarsh()?g.player:marsh::Arrival;
-  g.refreshMarshHuts(scenery,occupants,visitor);
-  if(version<35)g.addMarshWorksites(scenery,occupants,visitor);
+  if(version<36){
+   g.refreshMarshHuts(scenery,occupants,visitor);
+   if(version<35)g.addMarshWorksites(scenery,occupants,visitor);
+  }
+  g.addMarshLandmarks(scenery,occupants,visitor);
  }
  // Older marsh saves can place the hero between the former wall and the new porch.
  if(result.game.inMarsh()){
@@ -303,12 +344,19 @@ inline Snapshot decode(const std::string& bytes){
    }
   }
  }
- if(movedCircleChest&&result.game.location==WorldLocation::Forest&&distance(result.game.player,ForestRitualCircle)<ChestRadius){
+ const auto keepHeroClear=[&](V center,float radius){
+  if(distance(result.game.player,center)>=radius)return;
   for(V offset:{V{1.5f,0},V{0,1.5f},V{-1.5f,0},V{0,-1.5f}}){
-   const V approach=ForestRitualCircle+offset;
-   if(result.game.walkable(approach)){result.game.player=approach;break;}
+   const V approach=center+offset;
+   if(result.game.walkable(approach)){result.game.player=approach;return;}
   }
+ };
+ for(const auto& chest:result.game.chests){
+  const bool movedCircle=movedCircleChest&&chest.id==ForestCircleChestId;
+  const bool addedMarshChest=version<37&&chest.location==WorldLocation::Swamp&&chest.id>=MarshFerryChestId;
+  if((movedCircle||addedMarshChest)&&chest.location==result.game.location)keepHeroClear(chest.pos,ChestRadius);
  }
+ if(version<38&&result.game.inMarsh())for(V center:marsh::Fountains)keepHeroClear(center,FountainRadius);
  validate(result);return result;
 }
 inline std::string now(){std::time_t t=std::time(nullptr);std::tm local{};

@@ -1,8 +1,10 @@
 #pragma once
 // Included inside ember after V and realm IDs. Existing attack clips supply
 // the poses; these profiles only schedule their anticipation/action/recovery.
-enum class EnemyAbility {None,VenomFan,CopperWave,ObsidianCleave,EmberBreath};
+enum class EnemyAbility {None,VenomFan,CopperWave,ObsidianCleave,EmberBreath,MarshRoots};
 struct EnemyAbilityProfile {const char* name;float windup,active,recovery,cooldown,minRange,maxRange,damageScale;DamageType damageType;float duration()const{return windup+active+recovery;}};
+inline constexpr float MarshRootsFirstDelay=5.4f,MarshRootsRadius=1.03f,MarshRootsHold=2.2f,MarshRootsFade=.36f;
+inline constexpr EnemyAbilityProfile MarshRoots{"Więzy topieli",.92f,.30f,.50f,13.f,.65f,5.6f,0.f,DamageType::Magic};
 inline EnemyAbility enemyAbility(int type){return type==BellKeeper?EnemyAbility::CopperWave:type==10?EnemyAbility::VenomFan:type==9?EnemyAbility::CopperWave:type==16?EnemyAbility::ObsidianCleave:type==17?EnemyAbility::EmberBreath:EnemyAbility::None;}
 inline const EnemyAbilityProfile& enemyAbilityProfile(int type){
  static constexpr std::array<EnemyAbilityProfile,5> values={{{"",0,0,0,3,0,0,0,DamageType::Physical},

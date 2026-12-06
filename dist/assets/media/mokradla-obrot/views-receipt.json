@@ -50,7 +50,7 @@
   {
     "species": 3,
     "frames": 512,
-    "sources_sha256": "e67643def851db39c7d68401230bfa67b1c3018f3cbf7d9932cb67ac3fc876ce",
+    "sources_sha256": "304b761ac601449c07e6e1196b805e44d2e1f41148f92ddfd8254ecec640d3a8",
     "pages": [
       {
         "file": "views-3-0.png",
@@ -58,7 +58,7 @@
           2047,
           2048
         ],
-        "sha256": "4c562267ed261118738f9e8e7d2502df27e89d6b3ce1082449ae22be8a1bf47b"
+        "sha256": "da88f6bb897c05299f71d4430c333557ecef8b9090b5f8fe240081e9bd2d73f3"
       },
       {
         "file": "views-3-1.png",
@@ -66,9 +66,16 @@
           2046,
           640
         ],
-        "sha256": "e159e16e01bcde42254cd970fb190d1c6eeb58c843e14f37675b604cae090578"
+        "sha256": "8591d532b82a24d6208f030d6eaccac2c109fddc94f5d59010d1ceaad6af6a52"
       }
     ],
-    "index_sha256": "853a712087615ebbaa3d31d82758a3ec394b0024d4b54e70f9d535cf970b4a55"
+    "index_sha256": "853a712087615ebbaa3d31d82758a3ec394b0024d4b54e70f9d535cf970b4a55",
+    "cloak_retouch": {
+      "native_master": "C:/AI2D/sprites/dzwonnik-spojne-ramiona-20261204-212036/Plaszcz-Dzwonnika.kra",
+      "native_master_sha256": "f538dfbbc9961602dcab43f425e74a59c1c8f10fff3c9b86ca90c145fecdd6fb",
+      "masked_paint": "C:/AI2D/sprites/dzwonnik-spojne-ramiona-20261204-212036/Plaszcz-retusz.png",
+      "masked_paint_sha256": "6afbbcf087c81aeae7ac5d9f26a25a55385eafc4d8eee73c0277778233614579",
+      "rgba_alpha_unchanged": true
+    }
   }
 ]

@@ -12,6 +12,7 @@ void refreshMarshHuts(std::vector<Prop>& scenery,const std::vector<Enemy>& resid
       pos.x<MapWalkMin+radius||pos.y<MapWalkMin+radius||porch.x>MapWalkMax||porch.y>MapWalkMax||
       nearTreasure(pos,WorldLocation::Swamp,radius+ChestRadius+.4f)||
       nearTreasure(porch,WorldLocation::Swamp,ChestRadius+.3f)||distance(pos,visitor)<radius+.4f)return false;
+   if(marsh::nearFountain(pos,radius+1)||marsh::nearFountain(porch,.3f))return false;
    for(const auto& p:scenery)if(!isHut(p)){
     const float gap=propRadius(p.type);
     if(distance(pos,p.pos)<radius+gap+.3f||distance(porch,p.pos)<gap+.3f)return false;
@@ -49,7 +50,7 @@ void addMarshWorksites(std::vector<Prop>& scenery,const std::vector<Enemy>& resi
    const float shore=marsh::shore(pos);
    if(plot.type==MarshFishTrap?(shore<-.8f||shore>1.5f):shore<2.6f)return false;
    if(marsh::road(pos)<2.7f||nearFieldSite(WorldLocation::Swamp,pos,2.8f)||
-      nearTreasure(pos,WorldLocation::Swamp,1.7f)||distance(pos,visitor)<radius+.6f)return false;
+      nearTreasure(pos,WorldLocation::Swamp,1.7f)||marsh::nearFountain(pos,radius+1)||distance(pos,visitor)<radius+.6f)return false;
    for(const auto& p:scenery)if(distance(pos,p.pos)<radius+propRadius(p.type)+.45f)return false;
    for(const auto& e:residents)if(distance(pos,e.pos)<radius+e.radius()+.35f)return false;
    return true;
@@ -67,13 +68,48 @@ void addMarshWorksites(std::vector<Prop>& scenery,const std::vector<Enemy>& resi
   }
  }
 }
+void addMarshLandmarks(std::vector<Prop>& scenery,const std::vector<Enemy>& residents,V visitor)const{
+ constexpr Prop plots[]={{marsh::CausewayLantern,MarshCausewayLantern,.98f},{marsh::MillSluice,MarshSluice,1.f}};
+ for(const auto& plot:plots){
+  if(std::any_of(scenery.begin(),scenery.end(),[&](const Prop& p){return p.type==plot.type;}))continue;
+  const float radius=propRadius(plot.type);
+  const auto fits=[&](V at){
+   if(at.x<MapWalkMin+radius||at.y<MapWalkMin+radius||at.x>MapWalkMax-radius||at.y>MapWalkMax-radius)return false;
+   const float road=marsh::road(at),shore=marsh::shore(at);
+   if(road<2.35f+radius||nearFieldSite(WorldLocation::Swamp,at,3.f)||marsh::nearFountain(at,radius+1.f)||
+      nearTreasure(at,WorldLocation::Swamp,radius+ChestRadius+.4f)||distance(at,visitor)<radius+.65f)return false;
+   if(plot.type==MarshCausewayLantern){
+    if(shore<1.f||road>4.5f)return false;
+   }else{
+    // Both piers sit on the shallow edge of the millpond.
+    if(shore<-.25f||shore>1.75f||marsh::deep(at+V{-.55f,.95f})||marsh::deep(at+V{.55f,-.95f}))return false;
+   }
+   for(const auto& prop:scenery)if(distance(at,prop.pos)<radius+propRadius(prop.type)+.45f)return false;
+   for(const auto& e:residents){
+    const float gap=radius+e.radius()+.45f;
+    if(distance(at,e.pos)<gap||(e.alive&&distance(at,e.home)<gap))return false;
+   }
+   return true;
+  };
+  bool placed=false;
+  // Keep the landmark in its own area if a saved character occupies the preferred spot.
+  for(int ring=0;ring<=10&&!placed;ring++)for(int i=0;i<(ring?12:1);i++){
+   const float angle=i*.52359878f;
+   const V at=plot.pos+V{std::cos(angle),std::sin(angle)}*(ring*.55f);
+   if(!fits(at))continue;
+   scenery.push_back({at,plot.type,plot.size});
+   placed=true;
+   break;
+  }
+ }
+}
 void buildMarsh(){
  props.clear();enemies.clear();forage.clear();
  const auto encounter=[&](V p,int type){
   const auto& species=enemyInfo(type);
   const auto clear=[&](V point){
    if(point.x<MapWalkMin+species.radius||point.y<MapWalkMin+species.radius||point.x>MapWalkMax-species.radius||point.y>MapWalkMax-species.radius||marsh::deep(point,species.radius))return false;
-   if(nearTreasure(point,WorldLocation::Swamp,species.radius+ChestRadius+.1f))return false;
+   if(nearTreasure(point,WorldLocation::Swamp,species.radius+ChestRadius+.1f)||marsh::nearFountain(point,species.radius+.1f))return false;
    for(const auto& prop:props)if(distance(point,prop.pos)<species.radius+propRadius(prop.type)+.1f)return false;
    for(const auto& e:enemies)if(distance(point,e.pos)<species.radius+e.radius()+.2f)return false;
    return true;
@@ -95,6 +131,7 @@ void buildMarsh(){
   const float bank=marsh::shore(p);
   const bool waterside=design==4||design==6;
   if(bank<(waterside?-3.f:-.55f)||nearTreasure(p,WorldLocation::Swamp)||distance(p,marsh::Arrival)<4||distance(p,marsh::Guardian)<3)return;
+  if(marsh::nearFountain(p,propRadius(MarshPropStart+design)+1))return;
   for(const auto& prop:props)if(distance(p,prop.pos)<2.7f)return;
   props.push_back({p,MarshPropStart+design,size});
  };
@@ -123,6 +160,7 @@ void buildMarsh(){
  encounter(marsh::Ferry+V{3,-2},PeatToad);encounter(marsh::Village+V{2,-1},MarshLeech);
  encounter(marsh::Isle+V{-2,1},MarshLight);encounter(marsh::Guardian,BellKeeper);
  addMarshWorksites(props,enemies,marsh::Arrival);
+ addMarshLandmarks(props,enemies,marsh::Arrival);
  marshCreated=true;
 }
 bool canTravelMarsh()const{return mageReachable()&&recoveredDawnPart(2);}
@@ -132,6 +170,6 @@ bool travelToMarsh(){
  say("Mokradła Cichych Dzwonów. Grobla prowadzi przez zatopioną osadę do dzwonnicy.");return true;
 }
 bool useMarshPortal(){
- if(!inMarsh()||dead()||allocationRequired||storyBlocked()||rolling()||knockedBack()||distance(player,marsh::Portal)>2.8f)return false;
+ if(!inMarsh()||dead()||allocationRequired||storyBlocked()||heroImmobilized()||rolling()||knockedBack()||distance(player,marsh::Portal)>2.8f)return false;
  enterMageTower();sound(Cue::TeleportArrival,player);dawnQuest=DawnQuest::AtTower;return true;
 }

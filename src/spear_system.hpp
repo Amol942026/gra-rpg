@@ -56,7 +56,7 @@ float weaponContactBlock(V delta,float padding)const{
  return block;
 }
 void updateTimedWeaponAttack(float previousSwing){
- if(previousSwing<=0||sandTrapped()||knockedBack()||rolling()||inTower())return;
+ if(previousSwing<=0||heroImmobilized()||knockedBack()||rolling()||inTower())return;
  const Kind weapon=archetype(equipment[0].kind);
  const bool spear=weapon==Kind::Spear&&meleeDuration==SpearDuration;
  const bool axe=weapon==Kind::Axe&&meleeDuration==AxeAttackDuration;

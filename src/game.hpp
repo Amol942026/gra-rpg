@@ -133,6 +133,16 @@ inline V flankImpulse(const AnimationState& state,int side){
 constexpr int FirstSummonedEnemyId=10000;
 constexpr bool summonedEnemyId(int id){return id>=FirstSummonedEnemyId;}
 struct VarkhorPunchAim {V target{};int arm=0;};
+constexpr int KeeperRightHand=-1,KeeperLeftHand=1;
+inline int keeperLiftArc(float across,float depth){
+ // Seen head-on, the outside of either arm is the negative rail in its own
+ // coordinates. Following the horizontal target sign carries the fist across the other shoulder.
+ if(depth>0.f&&std::abs(across)<.34f*depth)return -1;
+ return (std::abs(across)>.0001f*std::abs(depth)?across:depth)<0.f?-1:1;
+}
+inline int keeperTargetLiftArc(V toHero,int hand){
+ return keeperLiftArc(-hand*(toHero.x-toHero.y),(toHero.x+toHero.y)*.5f/ActorGroundSquash);
+}
 struct Enemy {
  int id,type; V pos,home; float hp,maxHp,attack=0,flash=0,windup=0; bool alive=true; AnimationState animation{}; float strike=0;
  V recoil{};
@@ -147,6 +157,12 @@ struct Enemy {
  bool chargeBusy()const{return chargingSpecies(type)&&(boarWindup>0||boarRush>0||boarRecovery>0);}
  float eruptionCd=2.8f,eruptionWindup=0;int eruptions=0;
  VarkhorPunchAim varkhorPunch{};
+ int keeperPunchSide=KeeperRightHand,keeperPunchArc=0;
+ V keeperPunchAim{};
+ float keeperStepPhase=0,keeperStepWeight=0;
+ float keeperRootsCd=MarshRootsFirstDelay;
+ bool keeperRootsCasting=false;
+ V keeperRootsTarget{};
  float abilityCd=3.f,abilityAge=-1;V abilityDirection{};int abilityMask=0,abilityCasts=0;
  V hitDirection{}; // Short-lived visual impulse, independent of collision recoil.
  V deathDirection{}; // World-space impulse of the last hit, retained by the corpse.
@@ -191,12 +207,15 @@ struct Enemy {
   return {strength*projected.x,strength*.62f*projected.y};
  }
  bool abilityBusy()const{return abilityAge>=0&&enemyAbility(type)!=EnemyAbility::None;}
+ EnemyAbility activeAbility()const{return keeperRootsCasting?EnemyAbility::MarshRoots:enemyAbility(type);}
+ const EnemyAbilityProfile& abilityProfile()const{return keeperRootsCasting?MarshRoots:enemyAbilityProfile(type);}
+ void endAbility(){abilityAge=-1;abilityMask=0;abilityDirection={};keeperRootsCasting=false;keeperRootsTarget={};}
  bool plantedAttack()const{
   return windup>0||strike>0||boulderWindup>0||boulderRecovery>0||eruptionWindup>0||
          sandCastPulse>0||abilityBusy()||boarWindup>0||boarRecovery>0;
  }
  float abilityAction()const{
-  if(!abilityBusy())return -1;const auto& spec=enemyAbilityProfile(type);
+  if(!abilityBusy())return -1;const auto& spec=abilityProfile();
   if(abilityAge<spec.windup)return .45f*abilityAge/spec.windup;
   if(abilityAge<spec.windup+spec.active)return .65f;
   return .65f+.35f*std::clamp((abilityAge-spec.windup-spec.active)/spec.recovery,0.f,1.f);
@@ -208,7 +227,7 @@ struct Enemy {
   return -1;
  }
  float attackPose()const{
-  if(abilityBusy())return abilityAge<enemyAbilityProfile(type).windup?-.85f*abilityAge/enemyAbilityProfile(type).windup:.8f;
+  if(abilityBusy())return abilityAge<abilityProfile().windup?-.85f*abilityAge/abilityProfile().windup:.8f;
   // Reuse the existing boar attack pose and distance-driven locomotion.
   if(type==BoarType){
    if(boarWindup>0)return .7f*(1-boarWindup/BoarChargeWindup);
@@ -311,7 +330,7 @@ struct Game {
  bool chestReachable(int id)const{auto* c=findChest(id);return c&&distance(player,c->pos)<=ChestUseRange;}
  bool openChest(int id){
   auto* chest=findChest(id);
-  if(!chest||dead()||allocationRequired||storyBlocked()||rolling()||sandTrapped())return false;
+  if(!chest||dead()||allocationRequired||storyBlocked()||rolling()||heroImmobilized())return false;
   if(!chestReachable(id)){say("Podejdź do skrzyni (maks. 2,5 pola).");return false;}
   cancelBow();openedCorpse=-1;openedChest=id;chest->opened=true;sound(Cue::ChestOpen,chest->pos);
   say("Skrzynia otwarta. Przeciągnij wyposażenie do plecaka.");return true;
@@ -325,18 +344,26 @@ struct Game {
  std::array<float,FountainCount> fountainDrain{};
  std::array<bool,FountainCount> volcanoFountainUsed{};
  std::array<float,FountainCount> volcanoFountainDrain{};
- bool hasFountains()const{return inDesert()||inVolcano();}
- const auto& fountains()const{return inVolcano()?VolcanoFountains:DesertFountains;}
- bool fountainSpent(int id)const{return (inVolcano()?volcanoFountainUsed:fountainUsed)[id];}
- float fountainDraining(int id)const{return (inVolcano()?volcanoFountainDrain:fountainDrain)[id];}
+ std::array<bool,FountainCount> marshFountainUsed{};
+ std::array<float,FountainCount> marshFountainDrain{};
+ bool hasFountains()const{return inDesert()||inVolcano()||inMarsh();}
+ const auto& fountains()const{if(inMarsh())return marsh::Fountains;return inVolcano()?VolcanoFountains:DesertFountains;}
+ bool fountainSpent(int id)const{if(inMarsh())return marshFountainUsed[id];return (inVolcano()?volcanoFountainUsed:fountainUsed)[id];}
+ float fountainDraining(int id)const{if(inMarsh())return marshFountainDrain[id];return (inVolcano()?volcanoFountainDrain:fountainDrain)[id];}
+ const char* fountainLabel(int id)const{return inMarsh()?(id==0?"Fontanna many":"Fontanna zdrowia"):fountainName(id);}
  bool useFountain(int id){
-  if(!hasFountains()||id<0||id>=FountainCount||dead()||allocationRequired||storyBlocked()||rolling()||sandTrapped()||knockedBack())return false;
+  if(!hasFountains()||id<0||id>=FountainCount||dead()||allocationRequired||storyBlocked()||rolling()||heroImmobilized()||knockedBack())return false;
   if(distance(player,fountains()[id])>FountainUseRange){say("Podejdź do fontanny (maks. 2,5 pola).");return false;}
   if(fountainSpent(id)){say("Źródło zostało wyczerpane. Pozostała sucha misa.");return false;}
   if((id==0?mana:hp)>=(id==0?maxMana():maxHp())){say(id==0?"Mana jest już pełna. Źródło zachowuje moc.":"Zdrowie jest już pełne. Źródło zachowuje moc.");return false;}
-  cancelBow();(inVolcano()?volcanoFountainUsed:fountainUsed)[id]=true;(inVolcano()?volcanoFountainDrain:fountainDrain)[id]=FountainDrainDuration;
+  auto& used=inMarsh()?marshFountainUsed:(inVolcano()?volcanoFountainUsed:fountainUsed);
+  auto& drain=inMarsh()?marshFountainDrain:(inVolcano()?volcanoFountainDrain:fountainDrain);
+  cancelBow();used[id]=true;drain[id]=FountainDrainDuration;
   if(id==0){mana=float(maxMana());manaRegenTime=0;}else{hp=float(maxHp());healingPulse=HealingDuration;}
-  sound(Cue::Spell,fountains()[id]);say(id==0?"Błękitna Pieczęć odnowiła całą manę. Źródło wyschło.":"Szkarłatny Świt odnowił całe zdrowie. Źródło wyschło.");return true;
+  sound(Cue::Spell,fountains()[id]);
+  if(inMarsh())say(id==0?"Fontanna many odnowiła całą manę. Źródło wyschło.":"Fontanna zdrowia odnowiła całe zdrowie. Źródło wyschło.");
+  else say(id==0?"Błękitna Pieczęć odnowiła całą manę. Źródło wyschło.":"Szkarłatny Świt odnowił całe zdrowie. Źródło wyschło.");
+  return true;
  }
  bool useNearestFountain(){
   if(!hasFountains())return false;int id=-1;float nearest=FountainUseRange;
@@ -384,6 +411,7 @@ struct Game {
  void clearHeroHitReaction(){heroHitDirection={};heroHitReactionRemaining=0;}
  V heroKnockback{};float heroKnockbackRemaining=0;
  float heroKnockdownRemaining=0,heroKnockdownFacing=0;
+ void clearHeroKnockback(){heroKnockback={};heroKnockbackRemaining=heroKnockdownRemaining=heroKnockdownFacing=0;}
  bool knockedBack()const{return heroKnockbackRemaining>0||heroKnockdownRemaining>0;}
  float knockdownProgress()const{return heroKnockdownRemaining>0?std::clamp(1-heroKnockdownRemaining/HeroKnockdownDuration,0.f,1.f):-1;}
  float knockdownFacingAngle()const{
@@ -395,6 +423,19 @@ struct Game {
  float sandPrisonRemaining=0;
  bool sandTrapped()const{return sandPrisonRemaining>0;}
  void clearSandPrison(){sandPrisonRemaining=0;}
+ float marshRootsRemaining=0; // Includes the short retreat after movement is restored.
+ V marshRootsAnchor{};
+ bool rootBound()const{return marshRootsRemaining>MarshRootsFade;}
+ bool heroImmobilized()const{return sandTrapped()||rootBound();}
+ void clearMarshRoots(){marshRootsRemaining=0;marshRootsAnchor={};}
+ void bindMarshRoots(){
+  marshRootsRemaining=MarshRootsHold+MarshRootsFade;
+  marshRootsAnchor=player;
+  cancelBow();rollRemaining=0;swing=0;swingStrong=false;
+  clearHeroKnockback();
+  animation.moving=false;animation.moveBlend=0;animation.stopSprint();stepDistance=0;
+  say("Więzy topieli! Korzenie blokują ruch i ataki.");
+ }
  void imprisonInSand(Enemy& caster){
   if(dead()||(!inDesert()&&!testSummon(caster.id))||!caster.alive||caster.type!=DesertBossType)return;
   sandPrisonRemaining=SandPrisonDuration;cancelBow();rollRemaining=0;swing=0;swingStrong=false;
@@ -569,7 +610,7 @@ struct Game {
  float swingProgress()const{return swing>0?std::clamp(1-swing/meleeDuration,0.f,1.f):-1.f;}
  float rollProgress()const{return rolling()?1-rollRemaining/RollDuration:-1.f;}
  bool startRoll(V input){
-  if(sandTrapped()||knockedBack()||dead()||allocationRequired||storyBlocked()||rolling()||rollCd>0)return false;
+  if(heroImmobilized()||knockedBack()||dead()||allocationRequired||storyBlocked()||rolling()||rollCd>0)return false;
   const V directions[]={{1,-1},{1,0},{1,1},{0,1},{-1,1},{-1,0},{-1,-1},{0,-1}};
   rollDirection=normalized(length(input)>.001f?input:directions[int(animation.direction)]);
   facing=rollDirection;animation.face(facing.x,facing.y);animation.moving=false;animation.stopSprint();
@@ -686,11 +727,11 @@ struct Game {
   for(int i=0;i<int(bag.size());i++)if(bag[i].kind==k&&!bag[i].empty())return use({Place::Bag,i});
   say("Brak mikstury w plecaku.");return false;
  }
- bool walkable(V p)const{if(inTower())return towerWalkable(p,towerFloor);if(inMarsh()&&marsh::deep(p))return false;if(inVolcano()&&(volcanoLava(p)||nearVolcanoFountain(p)))return false;if(inDesert()&&(desertWater(p)||nearDesertFountain(p)))return false;if(p.x<MapWalkMin||p.y<MapWalkMin||p.x>MapWalkMax||p.y>MapWalkMax)return false;for(const auto& c:chests)if(c.location==location&&distance(p,c.pos)<ChestRadius)return false;for(auto&q:props){float radius=propRadius(q.type);if(!outsideCircleBounds(p-q.pos,radius)&&distance(p,q.pos)<radius)return false;}return true;}
+ bool walkable(V p)const{if(inTower())return towerWalkable(p,towerFloor);if(inMarsh()&&(marsh::deep(p)||marsh::nearFountain(p)))return false;if(inVolcano()&&(volcanoLava(p)||nearVolcanoFountain(p)))return false;if(inDesert()&&(desertWater(p)||nearDesertFountain(p)))return false;if(p.x<MapWalkMin||p.y<MapWalkMin||p.x>MapWalkMax||p.y>MapWalkMax)return false;for(const auto& c:chests)if(c.location==location&&distance(p,c.pos)<ChestRadius)return false;for(auto&q:props){float radius=propRadius(q.type);if(!outsideCircleBounds(p-q.pos,radius)&&distance(p,q.pos)<radius)return false;}return true;}
  float elevation(V p)const{return terrain_height::height(location,p);}
  float surfaceDistance(V a,V b)const{return terrain_height::surfaceDistance(location,a,b);}
  void move(V delta,bool turn=true,terrain_height::Travel travel=terrain_height::Travel::Surface){
-  if(sandTrapped())return;
+  if(heroImmobilized())return;
   int steps=inTower()?std::max(1,int(std::ceil(length(delta)/.08f))):1;V step=delta*(1.f/steps);
   auto pace=[&](V at,V delta){return travel==terrain_height::Travel::Surface?terrain_height::step(location,at,delta):delta;};
   for(int i=0;i<steps;i++){V p=player+pace(player,step);if(walkable(p))player=p;else{p=player+pace(player,{step.x,0});if(walkable(p))player=p;p=player+pace(player,{0,step.y});if(walkable(p))player=p;}}
@@ -707,7 +748,7 @@ struct Game {
    if(e.eruptionWindup>0)return (VarkhorFirstFissure-e.eruptionWindup)/VarkhorEruptionGesture;
    for(const auto& fissure:fissures)if(fissure.owner==e.id&&fissure.age<VarkhorEruptionGesture)return fissure.age/VarkhorEruptionGesture;
   }
-  return e.abilityBusy()?e.abilityAge/enemyAbilityProfile(e.type).duration():-1.f;
+  return e.abilityBusy()?e.abilityAge/e.abilityProfile().duration():-1.f;
  }
  void beginEnemyDeath(Enemy& e,float previousFlash){
   e.deathMotion=e.animation;e.deathDirection=e.hitDirection;e.deathElapsed=0;
@@ -788,7 +829,7 @@ struct Game {
   sound(enemyDyingCue(e.type),e.pos);
   e.alive=false;e.hp=0;e.animation.moving=false;e.windup=e.strike=e.flash=e.boulderWindup=e.boulderRecovery=0;e.recoil={};e.patrolGoalActive=false;e.behavior=EnemyBehavior::Idle;
   e.boarWindup=e.boarRush=e.boarRecovery=0;e.boarDirection=e.boarAim={};e.boarHit=false;e.eruptionWindup=0;
-  e.abilityAge=-1;e.abilityMask=0;e.abilityDirection={};venomGlobs.erase(std::remove_if(venomGlobs.begin(),venomGlobs.end(),[&](const auto& p){return p.owner==e.id;}),venomGlobs.end());
+  e.endAbility();venomGlobs.erase(std::remove_if(venomGlobs.begin(),venomGlobs.end(),[&](const auto& p){return p.owner==e.id;}),venomGlobs.end());
   cinders.erase(std::remove_if(cinders.begin(),cinders.end(),[&](const auto& b){return b.owner==e.id;}),cinders.end());
   fissures.erase(std::remove_if(fissures.begin(),fissures.end(),[&](const auto& b){return b.owner==e.id;}),fissures.end());
   boulders.erase(std::remove_if(boulders.begin(),boulders.end(),[&](const Boulder& b){return b.owner==e.id;}),boulders.end());
@@ -804,7 +845,7 @@ struct Game {
   while(xp>=experienceForLevel(level)){xp-=experienceForLevel(level);level++;attributePoints+=PointsPerLevel;skillPoints+=SkillPointsPerLevel;allocationRequired=true;cancelBow();hp=float(maxHp());mana=float(maxMana());manaRegenTime=0;sound(Cue::LevelUp,player);effects.push_back({player,"NOWY POZIOM",2,3});}
  }
  bool attack(V aim={}){
-  if(sandTrapped()||knockedBack()||dead()||allocationRequired||storyBlocked()||inTower()||rolling()||attackCd>0||archetype(equipment[0].kind)==Kind::Bow)return false;
+  if(heroImmobilized()||knockedBack()||dead()||allocationRequired||storyBlocked()||inTower()||rolling()||attackCd>0||archetype(equipment[0].kind)==Kind::Bow)return false;
   aimMelee(aim);
   const Kind weapon=archetype(equipment[0].kind);
   if(weapon==Kind::Spear)return startSpear();
@@ -824,7 +865,7 @@ struct Game {
   }
  }
  bool spell(V aim={}){
-  if(sandTrapped()||knockedBack()||dead()||allocationRequired||storyBlocked()||inTower()||rolling()||spellCd>0||bowDrawing)return false;
+  if(heroImmobilized()||knockedBack()||dead()||allocationRequired||storyBlocked()||inTower()||rolling()||spellCd>0||bowDrawing)return false;
   if(!knowsSpell(selectedSpell)){say("Najpierw poznaj zaklęcie u Eldrina. K otwiera księgę czarów.");sound(Cue::Reject,player);return false;}
   const auto& definition=spellDefinition(selectedSpell);
   if(mana<definition.mana){say(std::string(definition.name)+" — potrzebujesz "+std::to_string(int(definition.mana))+" many.");sound(Cue::Reject,player);return false;}
@@ -951,6 +992,7 @@ struct Game {
   for(auto& e:boulderImpacts)e.life-=dt*(BoulderImpactClock/guardian_break::Duration);boulderImpacts.erase(std::remove_if(boulderImpacts.begin(),boulderImpacts.end(),[](const auto& e){return e.life<=0;}),boulderImpacts.end());
   if(inDesert())for(auto& drain:fountainDrain)tick(drain);
   if(inVolcano())for(auto& drain:volcanoFountainDrain)tick(drain);
+  if(inMarsh())for(auto& drain:marshFountainDrain)tick(drain);
   if(dead()){cancelBoulderAttacks();clearSandPrison();cancelBow();animation.moving=false;animation.stopSprint();rollRemaining=0;closeCorpse();return;}
   if(bowDrawing){
    if(!canReleaseBow())cancelBow();
@@ -962,8 +1004,11 @@ struct Game {
   }
   if(holdingMelee()&&canHoldAttack())heldAttackTime=std::min(PowerHoldTime,heldAttackTime+dt);
   else cancelMeleeHold();
-  const float movementDt=std::max(0.f,dt-std::min(dt,sandPrisonRemaining));
+  const float boundTime=std::max(sandPrisonRemaining,marshRootsRemaining-MarshRootsFade);
+  const float movementDt=std::max(0.f,dt-boundTime);
   tick(sandPrisonRemaining);if(sandPrisonRemaining<.00001f)sandPrisonRemaining=0;
+  tick(marshRootsRemaining);
+  if(marshRootsRemaining<=0)clearMarshRoots();
   const bool wasRolling=rolling(),wasKnockedBack=knockedBack();const float rollElapsed=RollDuration-rollRemaining;
   V before=player;float walkTime=movementDt;
   walkTime=std::max(0.f,walkTime-updateHeroKnockback(dt));
@@ -1041,6 +1086,10 @@ struct Game {
    const float contactReach=e.type==MarshLeech?marsh_leech::BiteContact:e.type==BellKeeper?reach:
                             large?LargeBossMeleeReach:reach+.35f;
    const bool heavyMelee=e.type==3||e.type==7;
+   if(e.type==BellKeeper&&e.windup>0.f){
+    const V delta=player-e.pos;
+    e.keeperPunchAim=normalized(delta)*std::min(length(delta),contactReach);
+   }
    if(e.type==VolcanoBossType){
     if(e.windup>0){
      const V toHero=player-e.pos;
@@ -1051,7 +1100,7 @@ struct Game {
    }
    if(e.windup>0){float impactTime=e.windup;e.windup-=dt;if(e.windup<=(heavyMelee?.00001f:0.f)){e.windup=0;e.strike=meleeRecovery(e.type)-(heavyMelee?std::max(0.f,dt-impactTime):0.f);if(!ranged)sound(enemyAttackCue(e.type),e.pos);if(ranged){if(visible&&d<EnemySightRange)launchCinder(e);}
    else if(d<contactReach&&visible){
-    if(wasRolling&&!sandTrapped()&&rollElapsed+impactTime<RollProtection){sound(Cue::Dodge,player);effects.push_back({player,"UNIK",.65f,3});}
+    if(wasRolling&&!heroImmobilized()&&rollElapsed+impactTime<RollProtection){sound(Cue::Dodge,player);effects.push_back({player,"UNIK",.65f,3});}
     else if(!dead()){
      const V away=player-e.pos;
      const auto type=e.attackType();
@@ -1072,6 +1121,16 @@ struct Game {
     e.behavior=EnemyBehavior::Chase;e.patrolGoalActive=false;e.patrolBlocked=0;e.patrolWait=.7f;
     if(d<(ranged?4.5f:large?1.9f:reach)&&e.attack<=0){
      const V toHero=player-e.pos;
+     if(e.type==BellKeeper){
+      // The isometric camera projects world X - Y onto horizontal screen space.
+      // Choose once so a dodge across the boss cannot swap hands mid-swing.
+      const float across=toHero.x-toHero.y;
+      if(std::abs(across)>.0001f)e.keeperPunchSide=across<0.f?KeeperLeftHand:KeeperRightHand;
+      e.keeperPunchArc=keeperTargetLiftArc(toHero,e.keeperPunchSide);
+      e.keeperPunchAim=toHero;
+      e.keeperStepPhase=e.animation.phase;
+      e.keeperStepWeight=e.animation.moveBlend;
+     }
      faceEnemyTowards(e,toHero);e.attack=enemyInfo(e.type).cooldown;e.windup=meleeWindup(e.type);
      if(e.type==VolcanoBossType)e.varkhorPunch={player,toHero.x-toHero.y<-.08f?4:5};
     }

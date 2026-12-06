@@ -5,31 +5,60 @@ static void faceEnemyAbility(Enemy& e){
  const V d=e.abilityDirection;e.animation.faceAim(d.x,d.y,smoothEnemyTurn(e.type));
 }
 void cancelEnemyAbilities(){
- venomGlobs.clear();for(auto& e:enemies){if(e.abilityAge>=0)e.abilityCd=std::max(e.abilityCd,1.2f);e.abilityAge=-1;e.abilityMask=0;e.abilityDirection={};}
+ clearMarshRoots();
+ venomGlobs.clear();
+ for(auto& e:enemies){
+  if(e.abilityAge>=0&&!e.keeperRootsCasting)e.abilityCd=std::max(e.abilityCd,1.2f);
+  e.endAbility();
+ }
 }
 bool enemyAbilityAvailable(const Enemy& e)const{
  return enemyAbilityRealm(e.type,location)||(testSummon(e.id)&&enemyAbility(e.type)!=EnemyAbility::None);
 }
 bool prepareEnemyAbility(Enemy& e,float dt,bool visible,float range){
  if(!enemyAbilityAvailable(e))return false;
- if(visible||e.abilityAge>=0)e.abilityCd=std::max(0.f,e.abilityCd-dt);
+ if(visible||e.abilityAge>=0){
+  e.abilityCd=std::max(0.f,e.abilityCd-dt);
+  if(e.type==BellKeeper)e.keeperRootsCd=std::max(0.f,e.keeperRootsCd-dt);
+ }
  if(e.abilityAge>=0)return true;
+ if(dt<=0||!visible||e.windup>0||e.strike>0||e.attack>0)return false;
+ const auto inRange=[&](const EnemyAbilityProfile& p){return range>=p.minRange&&range<=p.maxRange;};
+ const bool roots=e.type==BellKeeper&&e.keeperRootsCd<=.00001f&&!heroImmobilized()&&
+                  !dead()&&inRange(MarshRoots)&&walkable(player);
  const auto& spec=enemyAbilityProfile(e.type);
- if(dt<=0||!visible||range<spec.minRange||range>spec.maxRange||e.abilityCd>.00001f||e.windup>0||e.strike>0||e.attack>0)return false;
+ if(!roots&&(!inRange(spec)||e.abilityCd>.00001f))return false;
  e.abilityDirection=normalized(player-e.pos);if(length(e.abilityDirection)<.5f)return false;
- e.abilityAge=0;e.abilityCd=spec.cooldown;e.abilityMask=0;e.abilityCasts++;e.behavior=EnemyBehavior::Chase;e.patrolGoalActive=false;e.patrolBlocked=0;e.recoil={};
+ e.keeperRootsCasting=roots;
+ if(roots){e.keeperRootsTarget=player;e.keeperRootsCd=MarshRoots.cooldown;}
+ else e.abilityCd=spec.cooldown;
+ e.abilityAge=0;e.abilityMask=0;e.abilityCasts++;e.behavior=EnemyBehavior::Chase;e.patrolGoalActive=false;e.patrolBlocked=0;e.recoil={};
  faceEnemyAbility(e);sound(enemyAttackCue(e.type),e.pos);return true;
 }
 void enemyAbilityDamage(float amount,DamageType type,V at,bool wasRolling,float rollAge,float impactTime,V away={}){
  if(dead())return;
- if(wasRolling&&!sandTrapped()&&rollAge+impactTime<RollProtection){sound(Cue::Dodge,at);effects.push_back({at,"UNIK",.65f,3});return;}
+ if(wasRolling&&!heroImmobilized()&&rollAge+impactTime<RollProtection){sound(Cue::Dodge,at);effects.push_back({at,"UNIK",.65f,3});return;}
  takeMonsterDamage(incomingDamage(amount,type),at,.25f,away,type);
 }
 void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasRolling,float rollAge){
  if(e.abilityAge<0||!e.alive||dt<=0)return;
- if(!enemyAbilityAvailable(e)){e.abilityAge=-1;e.abilityMask=0;e.abilityDirection={};return;}
- const auto& spec=enemyAbilityProfile(e.type);EnemyAbility kind=enemyAbility(e.type);float before=e.abilityAge,after=before+dt;
+ if(!enemyAbilityAvailable(e)){e.endAbility();return;}
+ const auto& spec=e.abilityProfile();EnemyAbility kind=e.activeAbility();float before=e.abilityAge,after=before+dt;
  auto point=[&](float event){float t=std::clamp((event-before)/dt,0.f,1.f);return std::pair<V,V>{casterBefore+(e.pos-casterBefore)*t,heroBefore+(player-heroBefore)*t};};
+ if(kind==EnemyAbility::MarshRoots&&e.abilityMask==0&&after+.000001f>=spec.windup){
+  e.abilityMask=1;
+  const V at=point(spec.windup).second;
+  const float impact=std::clamp(spec.windup-before,0.f,dt);
+  sound(Cue::WoodAttack,e.keeperRootsTarget);
+  if(!dead()&&!heroImmobilized()&&distance(at,e.keeperRootsTarget)<=MarshRootsRadius){
+   if(wasRolling&&rollAge+impact<RollProtection){
+    sound(Cue::Dodge,at);effects.push_back({at,"UNIK",.65f,3});
+   }else{
+    e.abilityMask=3;
+    bindMarshRoots();
+   }
+  }
+ }
  if(kind==EnemyAbility::VenomFan&&!(e.abilityMask&1)&&after+.000001f>=spec.windup){
   e.abilityMask|=1;V origin=point(spec.windup).first+e.abilityDirection*.5f;
   if(venomGlobs.size()<=21)for(float angle:{-.28f,0.f,.28f})venomGlobs.push_back({origin,rotateAbilityDirection(e.abilityDirection,angle)*6.f,7.f,e.damage()*spec.damageScale,e.id});
@@ -57,7 +86,7 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
   if(before<spec.windup)sound(Cue::CopperWave,e.pos);
  }
  e.abilityAge=after;
- if(e.abilityAge>=spec.duration()){e.abilityAge=-1;e.abilityMask=0;e.abilityDirection={};}
+ if(e.abilityAge>=spec.duration())e.endAbility();
 }
 void updateVenomGlobs(float dt,V heroBefore,bool wasRolling,float rollAge){
  if(venomGlobs.empty()||dt<=0)return;

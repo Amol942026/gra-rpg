@@ -26,9 +26,10 @@ constexpr bool smoothEnemyTurn(int type){
 constexpr int ForestDecorationStart=18,DesertDecorationStart=23,VolcanoDecorationStart=28;
 constexpr int DecorationsPerRealm=5,VolcanoLandmarkCount=4;
 constexpr int VolcanoLandmarkStart=VolcanoDecorationStart+DecorationsPerRealm;
-constexpr int MarshPropStart=VolcanoLandmarkStart+VolcanoLandmarkCount,PropTypeCount=MarshPropStart+10;
+constexpr int MarshPropStart=VolcanoLandmarkStart+VolcanoLandmarkCount;
 constexpr int MarshFishingHut=MarshPropStart+2;
 constexpr int MarshFishTrap=MarshPropStart+8,MarshPeatCart=MarshPropStart+9;
+constexpr int MarshCausewayLantern=MarshPropStart+10,MarshSluice=MarshPropStart+11,PropTypeCount=MarshSluice+1;
 inline constexpr bool volcanoLandmark(int type){return type>=VolcanoLandmarkStart&&type<MarshPropStart;}
 inline constexpr bool volcanoSceneryProp(int type){return type>=LegacyPropTypeCount&&type<ForestDecorationStart;}
 constexpr int RegionalEnemyTypeCount=CinderhornType-SporekinType+1;
@@ -109,7 +110,8 @@ inline const PropInfo& propInfo(int type) {
         {"Chata na palach","Zatopiona osada"},{"Niemy dzwon","Ruina dzwonnicy"},
         {"Łódź przewoźnika","Przystań"},{"Suszarnia sieci","Sprzęt rybacki"},
         {"Koło dawnego młyna","Ruina młyna"},{"Kapliczka wotywna","Miejsce pamięci"},
-        {"Wiklinowy więcierz","Pułapka rybacka"},{"Wózek torfiarza","Wózek do przewozu torfu"}
+        {"Wiklinowy więcierz","Pułapka rybacka"},{"Wózek torfiarza","Wózek do przewozu torfu"},
+        {"Latarnia groblowa","Oświetlenie szlaku"},{"Stary upust","Budowla przy młynie"}
     };
     static_assert(sizeof(entries)/sizeof(entries[0])==PropTypeCount);
     return entries[std::clamp(type,0,PropTypeCount-1)];
@@ -117,7 +119,7 @@ inline const PropInfo& propInfo(int type) {
 inline bool treeProp(int type){return type==0||type==4||type==5||type==12;}
 inline float propRadius(int type){
     static constexpr float decorations[]={.65f,.32f,.74f,.49f,.35f,.42f,.60f,.32f,.54f,.75f,.56f,.49f,.46f,.59f,.73f,
-                                          .78f,.91f,.69f,.34f,.68f,.25f,1.85f,1.2f,.67f,.54f,.79f,.45f,.47f,.83f};
+                                          .78f,.91f,.69f,.34f,.68f,.25f,1.85f,1.2f,.67f,.54f,.79f,.45f,.47f,.83f,.43f,1.17f};
     static_assert(sizeof(decorations)/sizeof(*decorations)==PropTypeCount-ForestDecorationStart);
     if(type>=ForestDecorationStart&&type<PropTypeCount)return decorations[type-ForestDecorationStart];
     return type==14?.82f:type==15?.45f:type==16?.75f:type==17?.62f:type==13?.78f:type==9?.65f:type==7||type==8?.58f:type==11?.28f:treeProp(type)?.52f:type==6?.27f:.4f;

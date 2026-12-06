@@ -23,6 +23,14 @@ inline bool breathBehind(const Enemy& e){
 inline void drakeBreath(const Enemy& e);
 inline void ground(){
  for(const auto& e:game.enemies){if(!e.alive||!e.abilityBusy()||!game.enemyAbilityAvailable(e))continue;
+  if(e.keeperRootsCasting){
+   if(e.abilityAge<MarshRoots.windup)marsh_roots_art::warning(e);
+   else if(marsh_roots_art::visibleMiss(e)){
+    const float elapsed=e.abilityAge-MarshRoots.windup;
+    marsh_roots_art::soil(e.keeperRootsTarget,elapsed,1.f-marsh_leech::ease((elapsed-MarshRoots.active)/MarshRootsFade));
+   }
+   continue;
+  }
   Vector2 at=screen(e.pos);if(at.x<-340||at.x>WorldW+340||at.y<-180||at.y>H+300)continue;
   const auto& spec=enemyAbilityProfile(e.type);EnemyAbility ability=enemyAbility(e.type);Color tint=color(ability);float progress=std::min(1.f,e.abilityAge/spec.windup);bool warning=e.abilityAge<spec.windup,active=e.abilityAge<spec.windup+spec.active;
   float alpha=warning?.1f+.12f*progress:active?.3f:.08f;

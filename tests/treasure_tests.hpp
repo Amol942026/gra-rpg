@@ -1,12 +1,15 @@
 #pragma once
 void treasureTests(){
  int common=0,rare=0;std::array<bool,EquipSize> slots{};bool varied=false;
- std::array<std::array<bool,ItemKindCount>,TreasureCount/2> weaponsByRealm{};
+ constexpr std::array realms{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp};
+ std::array<std::array<bool,ItemKindCount>,realms.size()> weaponsByRealm{};
  auto original=makeTreasure(0);
  for(unsigned seed=0;seed<1000;seed++){
   auto chests=makeTreasure(seed),same=makeTreasure(seed);int forest=0,desert=0,volcano=0,swamp=0;
   for(int c=0;c<TreasureCount;c++){
    const auto& chest=chests[c];forest+=chest.location==WorldLocation::Forest;desert+=chest.location==WorldLocation::Desert;volcano+=chest.location==WorldLocation::Volcano;swamp+=chest.location==WorldLocation::Swamp;
+   const auto realm=std::find(realms.begin(),realms.end(),chest.location);
+   check(realm!=realms.end(),"treasure belongs to a field realm");
    check(chest.id==c&&!chest.opened,"stable chest IDs start closed");
    for(int i=0;i<ChestLootSize;i++){
     Item value=chest.loot[i];auto rarity=itemRarity(value);
@@ -15,17 +18,17 @@ void treasureTests(){
     check(value.kind==same[c].loot[i].kind,"seed reproduces chest contents");
     for(int j=0;j<i;j++)check(value.kind!=chest.loot[j].kind,"a chest contains distinct kinds of gear");
     common+=rarity==Rarity::Common;rare+=rarity==Rarity::Rare;slots[gearSlot(value.kind)]=true;
-    if(value.kind>=Kind::TrailFalchion)weaponsByRealm[c/2][int(value.kind)]=true;
+    if(value.kind>=Kind::TrailFalchion)weaponsByRealm[realm-realms.begin()][int(value.kind)]=true;
     varied|=value.kind!=original[c].loot[i].kind;
    }
   }
-  check(forest==2&&desert==2&&volcano==2&&swamp==2,"exactly two treasure chests per field");
+  check(forest==2&&desert==2&&volcano==2&&swamp==4,"the marsh has four chests and each other field has two");
  }
  check(varied&&rare>TreasureCount*ChestLootSize*225&&rare<TreasureCount*ChestLootSize*275&&common+rare==TreasureCount*ChestLootSize*1000,"new seeds vary treasure and maintain the 75/25 rarity roll");
  for(bool seen:slots)check(seen,"treasure can supply every equipment slot");
  for(const auto& realm:weaponsByRealm)for(int id=int(Kind::TrailFalchion);id<=int(Kind::AshBow);id++)
   check(realm[id],"all ten weapons can roll in each realm's treasure pool");
- for(WorldLocation location:{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp}){
+ for(WorldLocation location:realms){
   Game g(9876),control(9876);g.activateField(location);
   int active=0;
   for(const auto& layout:TreasureLayout){
@@ -60,6 +63,6 @@ void treasureTests(){
    g.closeCorpse();g.openChest(c->id);bool empty=true;for(auto value:c->loot)empty&=value.empty();
    check(empty,"empty chest stays empty after reopening");
   }
-  check(active==2&&g.rng()==control.rng()&&g.combatRng()==control.combatRng(),"treasure is independent of combat and enemy-loot random streams");
+  check(active==(location==WorldLocation::Swamp?4:2)&&g.rng()==control.rng()&&g.combatRng()==control.combatRng(),"treasure is independent of combat and enemy-loot random streams");
  }
 }

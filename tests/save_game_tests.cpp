@@ -19,6 +19,7 @@ int main(int argc,char** argv){
  try{
   fs::path root=argc>2?fs::path(argv[2]):fs::path("dist")/("qa-save-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
   marshCampaignTests();
+  marshRootsTests();
   enemyAbilitySaveTests();
   worldExpansionSaveTests();
   audioSaveTests();
@@ -245,6 +246,66 @@ int main(int argc,char** argv){
          "a restored charged melee swing advances at the new release speed");
   }
   auto envelope=[](saves::Snapshot snapshot,int version){saves::Archive payload(false,{},std::min(version,saves::CurrentVersion));payload(snapshot);saves::Archive file(false);std::string magic="EMBERFALL-SAVE";size_t size=payload.bytes.size();uint64_t hash=saves::checksum(payload.bytes);file(magic,version,size,hash);return file.bytes+payload.bytes;};
+  {
+   saves::Snapshot swamp;swamp.game.activateField(WorldLocation::Swamp);
+   auto& monsters=swamp.game.enemies;
+   auto boss=std::find_if(monsters.begin(),monsters.end(),[](const Enemy& e){return e.type==BellKeeper;});
+   check(boss!=monsters.end(),"swamp contains the Bell Keeper");
+   if(boss!=monsters.end()){
+    const auto index=std::size_t(boss-monsters.begin());
+    boss->windup=.64f;boss->keeperStepPhase=.71f;boss->keeperStepWeight=.83f;
+    for(int hand:{KeeperLeftHand,KeeperRightHand}){
+     boss->keeperPunchSide=hand;boss->keeperPunchArc=-hand;boss->keeperPunchAim={.60f,.80f};
+     auto loaded=saves::decode(saves::encode(swamp));
+     const auto& kept=loaded.game.enemies.at(index);
+     check(kept.keeperPunchSide==hand&&kept.keeperPunchArc==-hand&&distance(kept.keeperPunchAim,boss->keeperPunchAim)<.0001f&&kept.windup==boss->windup,"mid-windup save preserves the selected hand");
+     check(kept.keeperStepPhase==boss->keeperStepPhase&&kept.keeperStepWeight==boss->keeperStepWeight,
+           "loading the keeper's punch preserves the arm pose of the last walking step");
+     const auto old=saves::decode(envelope(swamp,39)).game.enemies.at(index);
+     check(old.keeperPunchArc==keeperTargetLiftArc(boss->keeperPunchAim,hand)&&old.keeperStepPhase==boss->animation.phase,
+           "v39 keeper attacks resume on the forward rail with the saved stride");
+    }
+    boss->keeperPunchSide=KeeperLeftHand;
+    auto old=saves::decode(envelope(swamp,38));
+    check(old.game.enemies.at(index).keeperPunchSide==KeeperRightHand&&old.game.enemies.at(index).windup==boss->windup,
+          "v38 saves continue the original right-handed windup");
+    boss->keeperPunchSide=0;
+    rejects([&]{saves::encode(swamp);},"invalid keeper hand rejected");
+   }
+  }
+  for(bool developer:{false,true}){
+   saves::Snapshot prior;auto& g=prior.game;g.developerSession=developer;g.activateField(WorldLocation::Swamp);
+   g.player=g.fountains()[developer?0:1];g.fountainUsed[0]=g.volcanoFountainUsed[1]=true;
+   const auto before=g.player;
+   auto upgraded=saves::decode(envelope(prior,37));auto& field=upgraded.game;
+   check(field.inMarsh()&&field.developerSession==developer&&field.fountainUsed[0]&&field.volcanoFountainUsed[1]&&
+         !field.fountainSpent(0)&&!field.fountainSpent(1),"v37 player and DEV saves gain unused marsh fountains and retain past uses elsewhere");
+   check(field.walkable(field.player)&&distance(field.player,before)<=FountainUseRange,
+         "a hero saved where a new fountain stands loads on the nearby clearing");
+   roundtrip(upgraded);
+   upgraded.game.marshFountainDrain[0]=.5f;
+   rejects([&]{saves::encode(upgraded);},"an unused marsh fountain cannot be draining");
+  }
+  for(bool stored:{false,true}){
+   saves::Snapshot prior;auto& g=prior.game;g.activateField(WorldLocation::Swamp);
+   g.chests[6].opened=true;g.chests[6].loot={Item{},item(Kind::Cloak),Item{}};
+   g.player=g.chests[MarshFerryChestId].pos;
+   if(stored)g.enterMageTower();
+   auto restored=saves::decode(envelope(prior,36));auto& field=restored.game;
+   if(stored)field.activateField(WorldLocation::Swamp);
+   else check(field.walkable(field.player)&&field.chestReachable(MarshFerryChestId),
+              "an old position on the new chest footprint loads beside it on dry ground");
+   check(field.chests[6].opened&&field.chests[6].loot[0].empty()&&field.chests[6].loot[1].kind==Kind::Cloak&&field.chests[6].loot[2].empty(),
+         "loading a previous-format marsh keeps the existing chest's exact loot state");
+   for(int id:{MarshFerryChestId,MarshMillChestId}){
+    const auto* chest=field.findChest(id);
+    check(chest&&!chest->opened&&std::none_of(chest->loot.begin(),chest->loot.end(),[](const Item& value){return value.empty();}),
+          "both added marsh chests are stocked in previous-format saves");
+    field.player=chest->pos+V{1.5f,0};
+    check(field.openChest(id)&&field.quickTransfer({Place::Chest,0,id}),"added marsh treasure can be opened and collected");
+   }
+   restored.game.enterMageTower();roundtrip(restored);
+  }
   for(int version:{34,35})for(bool stored:{false,true}){
    saves::Snapshot prior;auto& g=prior.game;g.activateField(WorldLocation::Swamp);
    const V visitor=version<35?V{70.5f,123}:marsh::FishingHuts[0].pos+V{.5f,.5f};
@@ -269,6 +330,26 @@ int main(int argc,char** argv){
                     "marsh scenery migrations keep the saved player's position clear");
    auto roundTrip=saves::decode(saves::encode(restored));
    check(roundTrip.game.props.size()==field.props.size(),"new marsh scenery is not duplicated on reload");
+  }
+  for(bool stored:{false,true}){
+   saves::Snapshot prior;
+   auto& g=prior.game;
+   g.activateField(WorldLocation::Swamp);
+   g.props.erase(std::remove_if(g.props.begin(),g.props.end(),[](const Prop& p){
+    return p.type==MarshCausewayLantern||p.type==MarshSluice;
+   }),g.props.end());
+   const V visitor=marsh::CausewayLantern;
+   g.player=visitor;
+   if(stored)g.enterMageTower();
+   auto upgraded=saves::decode(envelope(prior,41));
+   auto& restored=upgraded.game;
+   if(stored)restored.activateField(WorldLocation::Swamp);
+   else check(distance(restored.player,visitor)<.01f&&restored.walkable(visitor),"new lantern leaves the legacy player's spot clear");
+   for(int type:{MarshCausewayLantern,MarshSluice})
+    check(std::count_if(restored.props.begin(),restored.props.end(),[&](const Prop& p){return p.type==type;})==1,
+          "v41 active and stored marshes gain exactly one of each landmark");
+   auto reloaded=saves::decode(saves::encode(upgraded));
+   check(reloaded.game.props.size()==restored.props.size(),"reloading the new scenery keeps its placements without duplicates");
   }
   {
    saves::Snapshot prior;prior.game.dawnQuest=DawnQuest::AtTower;prior.game.collectedFragments=3;

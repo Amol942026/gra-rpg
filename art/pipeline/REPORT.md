@@ -1,5 +1,239 @@
 # Raport konfiguracji — 19.10.2026
 
+**Gęsta mgła nad jeziorkami**
+
+Jasnoszare kłęby gęstnieją nad głęboką wodą i dryfują wyżej nad taflą. Shader próbkuje maskę jeziora na trzech wysokościach rzutu, dzięki czemu mgła miękko wychodzi ponad linię brzegu i rozprasza się przy lądzie. [Krzywe ruchu w Blenderze](C:/AI2D/animations/mokradla-gesta-mgla-20261206-235716/Gesta-mgla-nad-jeziorkami.blend)
+
+Test potwierdził gęstą mgłę w 20 499 z 20 515 próbek nad głębią w obu badanych fazach ruchu. Przeszło 1793 kontroli grafiki i 1015 kontroli cieni. Render podglądu zajął 9,08 s. [Wyniki](C:/AI2D/pipeline/runs/mokradla-gesta-mgla-20261206-235716/report.json)
+
+Zmniejszenie i stratne kodowanie podglądu wprowadzały widoczne bloki w gradiencie mgły. Eksport bezstratny zachowuje 744 × 566 px, 96 klatek i pętlę 4,8 s. Po zdekodowaniu wszystkie klatki są zgodne piksel w piksel z renderem. [Podgląd z gry](C:/AI2D/pipeline/runs/mokradla-mgla-czysty-podglad-20261207-000644/Gesta-mgla-bezstratnie.webp) · [Weryfikacja eksportu](C:/AI2D/pipeline/runs/mokradla-mgla-czysty-podglad-20261207-000644/report.json)
+
+**Mgła nad wodą na Mokradłach**
+
+Niskie, półprzezroczyste pasma dryfują nad taflą i stopniowo zanikają na płyciznach. Shader korzysta z istniejącej maski głębokości, a ruch pasm opisują zapętlone krzywe z Blendera. [Projekt Blendera](C:/AI2D/animations/mokradla-mgla-20261206-233724/Mgla-nad-woda.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/mokradla-mgla-20261206-233724-odbior/Mgla-nad-mokradlami.webp)
+
+Sprawdzono ruch względem kamery, suchy brzeg, ciągłość pętli i przejścia między pasmami. Przeszło 1793 kontroli grafiki i 1015 kontroli cieni. Render 96 klatek przy chacie rybackiej zajął 9,21 s. [Wyniki](C:/AI2D/pipeline/runs/mokradla-mgla-20261206-233724-odbior/report.json)
+
+**Latarnia groblowa i Stary upust na Mokradłach**
+
+Latarnia stoi przy grobli z Szepczących Szuwarów na Wyspę Wotywną. Dwa kamienne przyczółki upustu opierają się na płytkim brzegu stawu przy Martwym Młynie. Paletę obu sprite'ów Sunburst dopasowano do torfu i istniejącej osady przez lokalny ColorTransfer ComfyUI. Refleks w szybie wykonano w Kricie, a osadzenie wykorzystuje osobno wyznaczone punkty styku i cienie. [Atlas](../../assets/media/mokradla-latarnia-upust/latarnia-i-upust.png) · [Master KRA](C:/AI2D/sprites/mokradla-latarnia-i-upust-20261206-215920/Latarnia-i-upust.kra) · [Prompty](C:/AI2D/pipeline/runs/mokradla-latarnia-i-upust-20261206-215920/prompty.txt)
+
+Do obu obiektów da się dojść z grobli. Zapis v42 dodaje je do wcześniej odwiedzonych Mokradeł z zapisów v41 i starszych. Gdy stary zapis ma zajęte miejsce, obiekt trafia na pobliskie wolne stanowisko. Przeszło 624 996 kontroli logiki i animacji, 11 393 zapisu, 1788 grafiki i 1015 cieni. Po przebudowie sprawdzono cichy start na Mokradłach. Render dwóch ujęć zajął 0,10 s. [Podgląd z gry](C:/AI2D/pipeline/runs/mokradla-latarnia-i-upust-20261206-215920/Latarnia-i-upust-w-grze.jpg) · [Wyniki](C:/AI2D/pipeline/runs/mokradla-latarnia-i-upust-20261206-215920/report.json)
+
+**Układanie mchu razem z opuszczanymi rękawami**
+
+Podczas opuszczania rąk pasma mchu podążają za obrysem rękawów. Najpierw osiadają pasma przy szwach, a potem luźne brzegi. W ujęciu z gry po utracie podparcia widoczne ugięcie powyżej jednego piksela modelu trwa najwyżej jedną klatkę przy próbkowaniu 60 Hz. [Krzywa w Blenderze](C:/AI2D/animations/dzwonnik-mech-z-rekawami-20261206-212311/Dzwonnik-mech-z-rekawami.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-mech-z-rekawami-20261206-212311/Wiezy-topieli-mech-z-rekawami.webp)
+
+Stopniowe osiadanie potwierdzono na obu barkach we wszystkich 128 kierunkach. Maksymalne uniesienie po utracie podparcia wyniosło 1,89 px modelu. Przeszło 1786 kontroli grafiki i 1007 cieni. Render ujęcia Więzów topieli zajął 9,56 s. [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-mech-z-rekawami-20261206-212311/report.json)
+
+**Płynne unoszenie i osiadanie mchu Dzwonnika**
+
+Po kontakcie z rękawem kolejne pasma uginają się wzdłuż jego toru. Gdy ramię opada, końcówki wracają na bark z lekkim opóźnieniem. W ujęciu z gry widoczny ruch trwa jeszcze przez około 0,12 s po utracie podparcia. Skrót perspektywiczny rękawa przy ruchu do kamery stopniowo zmniejsza rzut ramienia i ogranicza gwałtowne przesunięcie podpieranych pasm. [Krzywe w Blenderze](C:/AI2D/animations/dzwonnik-osiadanie-mchu-20261206-210008-final/Dzwonnik-osiadanie-mchu.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-osiadanie-mchu-20261206-210008-final/Wiezy-topieli-osiadanie.webp)
+
+Sprawdzono oba barki w 128 kierunkach. Wszystkie próbki przed kontaktem zachowały spoczynkowe ułożenie mchu, a po geście wszystkie pasma wróciły na barki. Przeszło 1786 kontroli grafiki i 1007 cieni. Render ujęcia Więzów topieli zajął 9,50 s. [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-osiadanie-mchu-20261206-210008-final/report.json)
+
+**Początek unoszenia mchu podczas Więzów topieli**
+
+Każdy bark reaguje na zetknięcie malowanego obrysu rękawa z krawędzią mchu. W ujęciu z gry lewy bark zaczął unosić mech w klatce kontaktu, a prawy w kolejnej klatce przy próbkowaniu 60 Hz. Oba zachowują maksymalne uniesienie około 37 px modelu. [Krzywa nacisku w Blenderze](C:/AI2D/animations/dzwonnik-mech-po-styku-20261206-204537/Dzwonnik-nacisk-na-mech.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-mech-po-styku-20261206-204537/Wiezy-topieli-mech.webp)
+
+W ośmiu kierunkach sprawdzono 788 próbek przed kontaktem. Każda zachowała spoczynkowe ułożenie mchu względem barku. Przeszło 1786 kontroli grafiki i 1007 cieni. Render ujęcia Więzów topieli zajął 9,59 s. [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-mech-po-styku-20261206-204537/report.json)
+
+**Styk mchu z barkami w szczycie Więzów topieli**
+
+Kształt uniesionego brzegu wynika z rzutu malowanego rękawa. Maksymalny ruch brzegu wzrósł z około 25 do 37 px modelu. Rękawy pozostają pod szwem kołnierza, a przedramiona wychodzą spod ruchomych pasm. [Projekt Blendera](C:/AI2D/animations/dzwonnik-styk-wiez-20261206-195209/Dzwonnik-styk-mchu.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-styk-wiez-20261206-195209/Wiezy-topieli-mech.webp)
+
+Sprawdzono 4052 próbki kory przy szwie, także w prześwitach mchu, oraz 13 338 próbek mchu przed rękawami. W sprawdzonych miejscach nie wystąpiło przebicie. Przeszło 1786 kontroli grafiki i 1007 cieni. Render ujęcia Więzów topieli zajął 9,59 s. [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-styk-wiez-20261206-195209/report.json)
+
+**Mech nad ramionami podczas Więzów topieli**
+
+Każdy rękaw unosi mech na swoim barku. Uniesienie zaczyna się wcześniej, a jego miejsce podąża za łokciem. Krawędź mchu pozostaje przed rękawem, a pasma osiadają po opuszczeniu rąk. Maksymalne uniesienie ruchomej krawędzi w skali modelu wzrosło z 6,17 do 24,92 px. [Projekt Blendera](C:/AI2D/animations/dzwonnik-mech-wiezy-20261206-194222/Dzwonnik-mech-nad-ramionami.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-mech-wiezy-20261206-194222/Wiezy-topieli-mech.webp)
+
+W ośmiu ujęciach 23 609 próbek potwierdziło osłonięcie rękawów. W 2600 miejscach uniesiony mech przykrył korę powyżej barku, która wcześniej była odsłonięta. Przeszło 1786 kontroli grafiki i 1007 cieni. Render ujęcia Więzów topieli zajął 9,56 s. [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-mech-wiezy-20261206-194222/report.json)
+
+**Stabilne barki Dzwonnika w chodzie**
+
+Nasady mchu poruszają się razem z płaszczem. Nacisk rękawa unosi wolne końcówki w pobliżu miejsca styku. W próbkach pełnego obrotu maksymalne boczne wychylenie końcówek spadło z 29,62 do 2,41 px modelu. [Projekt Blendera](C:/AI2D/animations/dzwonnik-stabilny-chod-20261206-181946/Dzwonnik-stabilny-chod.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-stabilny-chod-20261206-181946/Dzwonnik-chod.webp)
+
+Odbiór mierzy ugięcie brzegu i częściowe odsłanianie kory między pasmami. Wszystkie 480 próbek przy szwach pozostało nieruchomych względem płaszcza. Żadna z 33 730 próbek nieprzezroczystego mchu nad rękawami nie wykazała przebicia. Przeszło 1785 kontroli grafiki i 1007 cieni. Render ujęć chodu zajął 6,99 s. [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-stabilny-chod-20261206-181946/report.json)
+
+**Chód Dzwonnika i uniesienie rąk przed Więzami topieli**
+
+Przednie pasma mchu uginają się niezależnie pod naciskiem każdego rękawa. Ich nasady pozostają przy szwie płaszcza także przy skręcie. Przed wypuszczeniem korzeni Dzwonnik unosi obie dłonie ponad barki, a potem kieruje je ku ziemi. W ujęciu z gry oba nadgarstki znalazły się jednocześnie co najmniej 40,9 px modelu powyżej barków. [Projekt Blendera](C:/AI2D/animations/dzwonnik-chod-i-uniesienie-20261206-173018/Dzwonnik-chod-i-uniesienie.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-chod-i-uniesienie-20261206-173018/Dzwonnik-chod-i-wiezy.webp)
+
+W 13 927 próbkach nieprzezroczystego mchu nad rękawami nie wystąpiło przebicie. Wszystkie 250 próbek przy szwach zachowało swoje położenie. Przeszło 1784 kontroli grafiki i 1007 cieni. Render ujęć chodu zajął 7,03 s, a Więzów topieli 9,37 s. [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-chod-i-uniesienie-20261206-173018/report.json)
+
+**Więzy topieli Dzwonnika**
+
+Dzwonnik unosi obie ręce i wyznacza na ziemi krąg. Po 0,92 s korzenie wychodzą z torfu i zaciskają się wokół nóg bohatera, jeśli pozostał w kręgu. Przez 2,2 s blokują ruch, uniki i ataki. Umiejętność odnawia się przez 13 s aktywnej walki. W Blenderze zapisano gest i 32 klatki korzeni z osobnymi planami przed i za bohaterem. [Projekt Blendera](C:/AI2D/animations/dzwonnik-wiezy-topieli-20261206-180811/Wiezy-topieli.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-wiezy-topieli-20261206-180811/Wiezy-topieli.webp)
+
+W scenie testowej sprawdzono 132 próby ruchu i ataku podczas unieruchomienia. Zapis zachowuje stan więzów, a po ich ustąpieniu ruch i ataki wracają. Przeszło 624 986 sprawdzeń logiki i animacji, 11 378 zapisu, 1783 grafiki i 1007 cieni. Render ujęcia z gry zajął 7,93 s, a render klatek w Blenderze 3,13 s. [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-wiezy-topieli-20261206-180811/report.json)
+
+**05.12.2026 — kontakt rękawa z mchem Dzwonnika Topieli**
+
+Krawędź mchu unosi się pod naciskiem malowanego obrysu barku i łokcia. Ugięcie przesuwa się w poprzek ramienia, a pozostałe liście przylegają do płaszcza. Przy ujęciu od tyłu ramię w skrócie perspektywicznym jest rysowane pod mchem przy barku. Próbki odbioru z sześciu ujęć potwierdzają widoczny styk liści z korą i brak oderwanych kępek. W tym samym fragmencie ataku od tyłu liczba próbek przebicia spadła z 1063 do zera. [Projekt Blendera](C:/AI2D/animations/dzwonnik-styk-ramienia-20261206-173358/Dzwonnik-krawedz-mchu.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-styk-ramienia-20261206-173358/Dzwonnik-ramie-pod-mchem.webp)
+
+Przeszło 1784 kontroli grafiki i 1007 kontroli cieni. Render ujęć walki zajął 48,43 s, a chodu 6,78 s. [Pomiary i wyniki](C:/AI2D/pipeline/runs/dzwonnik-styk-ramienia-20261206-173358/report.json)
+
+**05.12.2026 — uginanie liści na barkach Dzwonnika Topieli**
+
+Nasada mchu i szwy przylegają do płaszcza przez cały cios. Pozycje łokcia i przedramienia wyznaczają, które krótkie odcinki liści uginają się w danej chwili. Przy powrocie ręki pasma układają się pojedynczo. W ujęciach na wprost i po skosie jedno pasmo ugina się obok spokojnego pasma przez odpowiednio 35 i 24 klatki. [Projekt Blendera](C:/AI2D/animations/dzwonnik-ugiecie-lisci-20261206-171407/Dzwonnik-ugięcie-liści.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-ugiecie-lisci-20261206-171407/Dzwonnik-liscie-na-barku.webp)
+
+Przeszło 1783 kontroli grafiki i 1007 kontroli cieni. Render ujęć walki zajął 47,98 s, a chodu 6,81 s. [Pomiary i wyniki](C:/AI2D/pipeline/runs/dzwonnik-ugiecie-lisci-20261206-171407/report.json)
+
+**05.12.2026 — pasma mchu na barkach Dzwonnika Topieli**
+
+Sześć pasm z oryginalnego malowidła ma osobne punkty nacisku. Łokieć i przedramię odchylają najbliższe liście, kolejne pasma uginają się w miarę zamachu, a końcówki zwisają nad ramieniem. Przy opuszczaniu pięści liście stopniowo przykrywają bark. W ujęciach prawego ciosu na wprost i po skosie pierwsze oraz ostatnie pasmo przekroczyły 3 px samodzielnego ruchu w odstępie odpowiednio 15 i 11 klatek. [Projekt Blendera](C:/AI2D/animations/dzwonnik-pasma-mchu-20261206-022708/Dzwonnik-pasma-mchu.blend) · [Podgląd z rozgrywki](C:/AI2D/pipeline/runs/dzwonnik-pasma-mchu-20261206-022708/Dzwonnik-pasma-mchu.webp)
+
+W sześciu ujęciach sprawdzono przyczepienie mchu. Oba barki przeszły kontrole zakrywania ramienia, widoczności dzwonu i ciągłości szwów. Przeszło 1784 kontroli grafiki i 1007 kontroli cieni. Render ujęć walki zajął 48,06 s, a chodu 6,81 s. [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-pasma-mchu-20261206-022708/report.json)
+
+**05.12.2026 — prawa ręka Dzwonnika podnosi mech**
+
+Kępa na barku obraca się wokół wewnętrznego szwu kołnierza. Unoszące się ramię niesie całą kępę wraz z trzema pasmami liści. Przy opuszczaniu pięści mech dalej spoczywa na ramieniu i osiada po ciosie. W ujęciach prawej ręki od przodu i po skosie środek widocznego mchu w klatce zamachu podniósł się odpowiednio o 12 i 11 pikseli modelu względem poprzedniej wersji. [Projekt Blendera](C:/AI2D/animations/dzwonnik-podparcie-mchu-20261206-014949/Dzwonnik-prawy-bark-podpiera-mech.blend) · [Dwa ujęcia prawego ciosu z gry](C:/AI2D/pipeline/runs/dzwonnik-podparcie-mchu-20261206-014949/Dzwonnik-prawa-reka-pod-mchem.webp)
+
+Na tych dwóch ujęciach sprawdzono 2987 próbek nowo uniesionego mchu nad ręką i 3215 próbek nad opuszczanym ramieniem. We wszystkich kępa zasłaniała korę. W sześciu próbach walki pięść trafiła gracza w tej samej klatce co przed korektą. Przeszło 1782 kontroli grafiki i 1007 kontroli cieni. Render ujęć walki zajął 48,80 s, a chodu 6,86 s. [Pomiary i wyniki](C:/AI2D/pipeline/runs/dzwonnik-podparcie-mchu-20261206-014949/report.json)
+
+**05.12.2026 — widoczność uderzającej ręki Dzwonnika Topieli**
+
+W obu ciosach odsłonięta część ręki przechodzi przed tułowiem i mchem. Podczas opuszczania pięści brzeg odsłonięcia przesuwa się od dłoni w stronę barku. Po trafieniu wraca wzdłuż ręki. Przy celowaniu na wprost i po skosie łokieć prowadzi uderzenie z boku. Pozycje barku i pięści porównano ze wcześniejszym nagraniem tej samej walki. [Projekt Blendera](C:/AI2D/animations/dzwonnik-reka-przy-trafieniu-20261206-012915/Dzwonnik-cios-przed-plaszczem.blend) · [Dwa uderzenia z gry](C:/AI2D/pipeline/runs/dzwonnik-reka-przy-trafieniu-20261206-012915/Dzwonnik-cios-przed-tulowiem.webp)
+
+W sześciu ujęciach przez 14 klatek wokół trafienia sprawdzono 21 052 próbki malowanego ramienia i przedramienia na tle tułowia. Wszystkie były widoczne. W każdej próbie pięść trafiła gracza w tej samej klatce co poprzednio. Przeszło 1780 kontroli grafiki i 1007 kontroli cieni. Render ujęć walki zajął 47,97 s, a chodu 6,81 s. [Pomiary i wyniki](C:/AI2D/pipeline/runs/dzwonnik-reka-przy-trafieniu-20261206-012915/report.json)
+
+**05.12.2026 — mech przy klatce piersiowej Dzwonnika Topieli**
+
+W obu zamachach kępki odginają się na zewnątrz barku. Ich końcówki chowają się za nieruchomym brzegiem płaszcza tam, gdzie zachodzą na pierś. Obrys odtworzono z malowanych warstw obu barków w 64 kierunkach. [Projekt Blendera](C:/AI2D/animations/dzwonnik-mech-na-plaszczu-20261206-010748/Dzwonnik-mech-na-zewnatrz-barkow.blend) · [Dwa ciosy na mokradłach](C:/AI2D/pipeline/runs/dzwonnik-mech-na-plaszczu-20261206-010748/Dzwonnik-mech-na-barkach.webp)
+
+W powiększeniu sprawdzono 82 próbki przy prawym barku i 163 przy lewym. We wszystkich kolor tułowia był prawidłowy. W sześciu ujęciach z gry pięść dosięgła celu w klatce trafienia. Przeszło 1778 kontroli grafiki i 1007 kontroli cieni. Render ujęć walki zajął 47,87 s, a chodu 6,81 s. [Pomiary i wyniki](C:/AI2D/pipeline/runs/dzwonnik-mech-na-plaszczu-20261206-010748/report.json)
+
+**05.12.2026 — ruch mchu nad barkami Dzwonnika Topieli**
+
+Przy unoszeniu ręki najpierw ustępuje kępka, której dotyka bark. Dłuższe końcówki zginają się chwilę później. Po ciosie mech stopniowo osiada na opuszczanym ramieniu. W Blenderze obie strony mają osobne warstwy z włóknami zamocowanymi przy kołnierzu. [Projekt Blendera](C:/AI2D/animations/dzwonnik-ruch-mchu-20261206-0045/Dzwonnik-darn-na-barkach.blend) · [Dwa uderzenia z gry](C:/AI2D/pipeline/runs/dzwonnik-ruch-mchu-20261206-0045/Dzwonnik-ruch-mchu.webp)
+
+W sześciu ujęciach pięść dosięgła celu w klatce zadania obrażeń. Na obu barkach sprawdzono długość włókien podczas zginania i odsłanianie dzwonu. Przeszło 1776 kontroli grafiki i 1007 kontroli cieni. Render ujęć walki zajął 48,20 s, a chodu 6,68 s. [Pomiary i wyniki](C:/AI2D/pipeline/runs/dzwonnik-ruch-mchu-20261206-0045/report.json)
+
+**05.12.2026 — łokcie Dzwonnika Topieli i widoczność dzwonu**
+
+W obu ciosach Dzwonnika łokieć i nadgarstek poruszają się razem od zamachu nad czołem aż do trafienia. W Blenderze zapisano po 33 klatki opuszczania ręki dla 128 kierunków i obu torów zamachu. W dwóch ujęciach na wprost największa zmiana kąta łokcia między kolejnymi klatkami opuszczania ręki spadła z 81° i 87° do 3,9°. W sześciu ujęciach z rozgrywki pięść dosięgła celu w klatce zadania obrażeń. [Projekt Blendera](C:/AI2D/animations/dzwonnik-lokcie-i-dzwon-20261206-0016/Dzwonnik-cios-obiema-rekami.blend) · [Oba ciosy w grze](C:/AI2D/pipeline/runs/dzwonnik-lokcie-i-dzwon-20261206-0016/Dzwonnik-lokcie-i-dzwon.webp)
+
+Mech odsuwa się nad barkiem i przepuszcza widoczny fragment dzwonu. W pełnym modelu wszystkie 14 284 sprawdzone piksele kryjącego brązu, przed którymi przechodziły kępki, zachowały kolor dzwonu. W ujęciu od tyłu pod kątem usunięto także przesłanianie dolnej krawędzi wystającej poza płaszcz. Przeszły 1774 kontrole grafiki i 1007 kontroli cieni. Render ujęć walki trwał 47,95 s, a chodu 6,90 s. [Pomiary i wyniki](C:/AI2D/pipeline/runs/dzwonnik-lokcie-i-dzwon-20261206-0016/report.json)
+
+**05.12.2026 — przedni widok barków Dzwonnika Topieli**
+
+W ujęciu od przodu Dzwonnik unosi łokieć i pięść wzdłuż własnego barku, po czym prowadzi pięść nad czoło. Krzywe z Blendera obejmują 19 kierunków wokół osi frontalnej. Brzeg mchu jest częścią malowanego płaszcza i zakrywa górę ramienia. Po obu stronach jego półprzezroczyste włókna zachowują pojedynczy obrys. [Projekt Blendera](C:/AI2D/animations/dzwonnik-bark-od-przodu-20261205-2324/Dzwonnik-zamach-przy-barku.blend) · [Dwa ciosy od przodu w grze](C:/AI2D/pipeline/runs/dzwonnik-bark-od-przodu-20261205-2324/Dzwonnik-bark-od-przodu.webp)
+
+Na odpowiadających sobie klatkach obu ataków wcześniejsza wersja pokazywała korę ramienia w 248 sprawdzonych miejscach nieruchomego brzegu. Po poprawce wynik wyniósł zero. W dodatkowej kontroli w powiększeniu wszystkie 6498 próbek kryjącego mchu i miękkich krawędzi miało oczekiwany kolor. Obie pięści dosięgły celu w klatce zadania obrażeń. Przeszły 1772 kontrole grafiki i 1007 kontroli cieni. Render serii ujęć walki zajął 47,76 s, a chodu 6,80 s. [Pomiary i wyniki](C:/AI2D/pipeline/runs/dzwonnik-bark-od-przodu-20261205-2324/report.json)
+
+**05.12.2026 — oderwany fragment przed ręką Dzwonnika**
+
+W obu rękawach trzy ruchome kępki mają wspólne, kryjące punkty mocowania z kołnierzem. Oczyszczone wycięcia zapisano jako warstwy Krity, a w Blenderze ustawiono obrót liści wokół szwów. Przy lewej pięści filtrowanie sięgało do sąsiedniego pasa tekstury. Gra próbkuje teraz każdą fazę chwytu w obrębie jej własnych pikseli. [Projekt Blendera](C:/AI2D/animations/dzwonnik-spojne-listowie-20261205-2255/Dzwonnik-szew-przy-uderzeniu.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-spojne-listowie-20261205-2255/Dzwonnik-uderzenie.webp)
+
+W tych samych 200 klatkach czterech ciosów liczba osobnych fragmentów sylwetki spadła z 50 do zera. Sprawdzono także odsłonięcie barku w momencie trafienia i ponowne zakrycie po ciosie. Przeszło 1770 kontroli grafiki i 1007 kontroli cieni. Render ujęć walki w grze trwał 31,17 s, chodu 6,81 s, a klatki źródłowej w Blenderze 3,31 s. [Pomiary i wyniki testów](C:/AI2D/pipeline/runs/dzwonnik-spojne-listowie-20261205-2255/report.json)
+
+**05.12.2026 — darń nad unoszonym barkiem Dzwonnika**
+
+Od początku zamachu łokieć podnosi środkowy płat mchu. Dwie boczne kępki trawy rozchodzą się z różnym opóźnieniem i opadają na bark po ciosie. Nasada zostaje przy płaszczu. Źdźbła zachowują długość i pobierają kolor z malowidła dla bieżącego kierunku. W czterech ujęciach z gry, po dwóch na każdą rękę, pięść dosięgła bohatera w klatce trafienia. [Zbliżenie z gry](C:/AI2D/pipeline/runs/dzwonnik-rozsuniecie-darni-20261205-2125/Dzwonnik-mech.webp) · [Projekt Blendera](C:/AI2D/animations/dzwonnik-rozsuniecie-darni-20261205-2125/Dzwonnik-ruch-darni.blend)
+
+Test objął początek unoszenia, zgięty łokieć i półprzezroczyste brzegi źdźbeł na obu barkach. Przeszło 1767 kontroli grafiki i 1007 kontroli cieni. Render ujęć walki w grze trwał 31,00 s, chodu 6,66 s, a klatki źródłowej w Blenderze 1,32 s. [Pomiary i wyniki testów](C:/AI2D/pipeline/runs/dzwonnik-rozsuniecie-darni-20261205-2125/report.json)
+
+**05.12.2026 — przedni zamach Dzwonnika Topieli**
+
+W Blenderze wyznaczono tor łokcia i pięści od biodra, przed klatką piersiową i nad czoło. Przy rozpoczęciu ciosu z chodu gra przejmuje ułożenie ręki z ostatniego kroku. Druga dłoń zostaje przy biodrze do czasu, aż miną się obie pięści. W czterech próbach walki, po dwóch na każdą rękę, pięść dosięgła bohatera w klatce zadania obrażeń. [Animacja z gry](C:/AI2D/pipeline/runs/dzwonnik-zamach-przed-soba-20261205-2054/Dzwonnik.webp) · [Źródło w Blenderze](C:/AI2D/animations/dzwonnik-zamach-przed-soba-20261205-2054/Dzwonnik-zamach-przed-soba.blend)
+
+Przeszło 1765 kontroli grafiki i 1007 kontroli cieni. Render ujęć walki w grze trwał 26,76 s, chodu 6,80 s, a klatki źródłowej w Blenderze 1,06 s. [Pomiary i wyniki testów](C:/AI2D/pipeline/runs/dzwonnik-zamach-przed-soba-20261205-2054/report.json)
+
+**05.12.2026 — mech rozchylany barkiem Dzwonnika podczas ciosu**
+
+W ośmiu scenach Blendera kępki trawy przy uderzającym barku obracają się na osobnych nasadach. Druga kępka opada chwilę po pierwszej. Obie pochodzą z malowidła płaszcza dla danego kierunku. W grze bark leży pod źdźbłami, a łokieć i pięść mogą przejść przed nimi. Na 416 ustawieniach kępek maksymalna zmiana długości przekątnej wyniosła mniej niż 0,00001 piksela modelu. [Projekt Blendera](C:/AI2D/animations/dzwonnik-liscie-nad-barkiem-20261205-2025/Dzwonnik-rozchylanie-mchu.blend)
+
+W klatce trafienia potwierdzono zakrycie 758 próbek prawego barku i 828 lewego. W miejscach odsłoniętych przez trawę było widać korę na 427 i 406 próbkach. Obrys i cień objęły wszystkie 177 sprawdzonych punktów na źdźbłach wystających poza ciało. Gra przeszła 1764 kontrole grafiki i 1007 kontroli cieni. Render ujęć walki trwał 26,55 s, chodu 6,88 s, a klatki źródłowej w Blenderze 1,03 s. [Zbliżenie z gry](C:/AI2D/pipeline/runs/dzwonnik-liscie-nad-barkiem-20261205-2025/Dzwonnik-mech.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-liscie-nad-barkiem-20261205-2025/report.json)
+
+**05.12.2026 — lewy i prawy cios znad głowy Dzwonnika Topieli**
+
+Dzwonnik wybiera rękę według położenia bohatera na ekranie w chwili rozpoczęcia ataku. Przy tej samej współrzędnej poziomej zachowuje ostatnio używaną rękę, a pierwszy taki atak wykonuje prawą. W Blenderze zapisano dwa tory unoszenia łokcia i pięści. W czterech próbach walki nadgarstek dochodził do bohatera w klatce zadania obrażeń. Test obejmował również zmianę strony przez bohatera i otrzymanie ciosu przez bossa podczas zamachu. [Projekt Blendera](C:/AI2D/animations/dzwonnik-obie-piesci-20261205-194648/Dzwonnik-cios-oburacz-naprzemiennie.blend)
+
+Podczas unoszenia pięści w przebadanych ujęciach pozostawało widocznych co najmniej 58 pikseli jej sylwetki. Przeszło 1760 kontroli grafiki, 1007 cieni, 624986 rozgrywki i animacji oraz 11234 zapisów. Render prób walki w grze trwał 28,08 s, chodu 8,15 s, a klatki źródłowej w Blenderze 3,21 s. [Oba ciosy w grze](C:/AI2D/pipeline/runs/dzwonnik-obie-piesci-20261205-194648/Dzwonnik.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-obie-piesci-20261205-194648/report.json)
+
+**05.12.2026 — ruch liści na barkach i cios znad czoła Dzwonnika Topieli**
+
+W Blenderze rozdzielono listowie przy każdym barku na dwie kępki. Każda obraca się wokół własnej nasady i w swoim tempie wraca na ramię. W 5280 sprawdzonych pozach długość przekątnej każdego płata pozostała stała z dokładnością do 0,00002 piksela. W ujęciach z przodu i z tyłu pięść na szczycie zamachu znajduje się do 8 pikseli od środka kaptura, a w obu profilach przez cały cios pozostaje przed barkiem. [Projekt Blendera](C:/AI2D/animations/dzwonnik-listowie-i-cios-sprzed-czola-20261205-191020/Dzwonnik-zamach-i-listowie.blend)
+
+Render ujęć chodu w grze trwał 6,55 s, prób walki 26,30 s, a klatki źródłowej w Blenderze 3,51 s. Przeszło 1758 kontroli grafiki i 1007 kontroli cieni. [Podgląd z rozgrywki](C:/AI2D/pipeline/runs/dzwonnik-listowie-i-cios-sprzed-czola-20261205-191020/Dzwonnik.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-listowie-i-cios-sprzed-czola-20261205-191020/report.json)
+
+**05.12.2026 — pięść Dzwonnika i osłona barków**
+
+Kora na ramieniu i przedramieniu tworzy jeden rysunek ze wspólnym łokciem. W Blenderze zapisano zamach, stopniowe zaciskanie pięści i odchylanie obu okryw przy barkach. Dolny brzeg każdej okrywy pochodzi z wyciętego mchu. Nasada pozostaje przy tułowiu, gdy pięść przechodzi przed listowiem i dzwonem. Materiał powstał w GPT Image, lokalnym ComfyUI i Kricie. [Projekt Blendera](C:/AI2D/animations/dzwonnik-piesc-i-okrywa-20261205-182518/Dzwonnik-piesc-i-ramie.blend) · [Warstwy Krity](<C:/AI2D/sprites/dzwonnik-piesc-i-okrywa-20261205-182518/Ramię Dzwonnika.kra>)
+
+Gotowa gra przeszła 1757 kontroli grafiki i 1007 kontroli cieni. We wszystkich 3188 sprawdzonych punktach mocowania mchu widać właściwą warstwę płaszcza. Render ujęć chodu w grze trwał 6,93 s, prób walki 26,52 s, a klatki źródłowej w Blenderze 1,00 s. [Podgląd z gry](C:/AI2D/pipeline/runs/dzwonnik-piesc-i-okrywa-20261205-182518/Dzwonnik.webp) · [Wyniki](C:/AI2D/pipeline/runs/dzwonnik-piesc-i-okrywa-20261205-182518/report.json)
+
+**05.12.2026 — zamach Dzwonnika Topieli i mech na barkach**
+
+W Blenderze przez lokalny MCP powiązano tor prawej pięści ze zgięciem łokcia. W 128 kierunkach największe zgięcie podczas unoszenia ręki zmalało ze 179,7° do 74,6°. W chwili trafienia łokieć pozostaje lekko ugięty. Podczas chodu nacisk ramienia unosi dwie końcówki mchu przy każdym barku. Ich nasady pozostają przy płaszczu. [Projekt Blendera](C:/AI2D/animations/dzwonnik-lokiec-i-mech-20261205-175521/Dzwonnik-lokiec-i-ukorzeniony-mech.blend) · [Chód i cios w grze](C:/AI2D/pipeline/runs/dzwonnik-lokiec-i-mech-20261205-175521/Dzwonnik.webp)
+
+Zaliczono 1754 kontrole grafiki i 1007 kontroli cieni. Render ujęć chodu w grze trwał 6,85 s, prób walki 26,72 s, a osobnej klatki w Blenderze 1,29 s. [Wyniki i pomiary](C:/AI2D/pipeline/runs/dzwonnik-lokiec-i-mech-20261205-175521/report.json)
+
+**05.12.2026 — mokry torf, groble i ruch barków Dzwonnika**
+
+Gleba i ścieżka używają zapętlonych materiałów 1024 × 1024 z pełnym zestawem mipmap. Torf ma odrębną fakturę wilgotnych grudek ziemi, mchu i włókien trzcin. Na ścieżce ziarno, kolor i krawędzie kamyków pochodzą z tego samego fragmentu obrazu. Pierwowzory pochodzą z wbudowanego GPT Image, lokalnego RealESRGAN w ComfyUI i warstw Krity. [Torf w Kricie](<C:/AI2D/sprites/mokradla-torf-i-dzwonnik-20261205-172204/Mokry torf.kra>) · [Grobla w Kricie](<C:/AI2D/sprites/mokradla-torf-i-dzwonnik-20261205-172204/Ubita grobla.kra>) · [Kadr z gry](C:/AI2D/pipeline/runs/mokradla-torf-i-dzwonnik-20261205-172204/Grobla-i-torf.png)
+
+W Blenderze przez lokalny MCP przygotowano boczną gardę lewej ręki, prowadzenie obu odcinków prawej ręki i ruch sztywnych płatów trawy pod karczkiem. Silnik korzysta z 49 kluczy zamachu dla każdego ze 128 kierunków. W ataku dzwonem obie ręce otwierają się względem własnego barku. [Projekt Blendera](C:/AI2D/animations/mokradla-torf-i-dzwonnik-20261205-172204/Dzwonnik-ramiona-i-mech.blend) · [Animacja z gry](C:/AI2D/pipeline/runs/mokradla-torf-i-dzwonnik-20261205-172204/Dzwonnik.webp)
+
+Zaliczono 1751 kontroli grafiki i 1007 kontroli cieni. Render ujęć terenu trwał 0,59 s, przeglądu chodu i dzwonu 6,76 s, a prób walki 26,25 s. [Wyniki i pomiary](C:/AI2D/pipeline/runs/mokradla-torf-i-dzwonnik-20261205-172204/report.json)
+
+**05.12.2026 — fontanny zdrowia i many na Mokradłach**
+
+Fontanna zdrowia stoi przy Szepczących Szuwarach, a fontanna many przy grobli do Dzwonnicy Topieli. Każda odnawia cały właściwy zasób raz na wyprawę. Zapis v38 zachowuje zużycie i fazę opadania wody. Przy wczytaniu v37 obie nowe fontanny są dostępne.
+
+Wbudowany GPT Image przygotował fakturę mokrego łupku i mchu. Lokalny RealESRGAN w ComfyUI dopracował drobny relief, a w Kricie dopasowano warstwę mchu i kolor kryształów. Atlas 256 × 320 zawiera dwie suche misy i dwie maski kamienia. Gra korzysta ze wspólnej animacji ruchu i odpływu wody. [Projekt Krity](C:/AI2D/sprites/mokradla-fontanny-20261205-023822/Fontanny-Mokradel.kra) · [Manifest i prompt](C:/AI2D/pipeline/runs/mokradla-fontanny-20261205-023822/asset-manifest.json)
+
+W rendererze sprawdzono kliknięcie obu mis, ruch ich wody i wyschnięcie. Zaliczono 1745 kontroli grafiki, 1007 kontroli cieni oraz 11229 kontroli zapisu. Render i zapis sześciu ujęć trwały 0,17 s. [Ujęcia z gry](C:/AI2D/pipeline/runs/mokradla-fontanny-20261205-023822/Fontanny-na-Mokradlach.jpg) · [Wyniki](C:/AI2D/pipeline/runs/mokradla-fontanny-20261205-023822/report.json)
+
+**05.12.2026 — mocowania liści i osobna warstwa dzwonu Dzwonnika**
+
+Płaty liści odchylają się wokół nasad w płaszczu i opadają z opóźnieniem względem wymachu. W Blenderze sprawdzono 1040 położeń mocowań, a w grze porównano sztywność malowidła z obróconą kartą. Dzwon jest lekko odchylony od piersi i nadal wisi na zarejestrowanym zaczepie. Silnik składa przednią część brązu po warstwach płaszcza i liści, a dalszą część przed rysowaniem tułowia. [Projekt Blendera](C:/AI2D/animations/dzwonnik-zawieszenie-lisci-20261205-021103/Dzwonnik-liscie-i-zawieszenie.blend)
+
+Na dwóch profilach porównano 5598 kryjących próbek brązu z ujęciami samego dzwonu i płaszcza. Test obrotu sprawdza także zasłanianie dzwonu w widokach od tyłu. Zaliczono 1745 kontroli grafiki i 1007 kontroli cieni. Render dwóch klatek w Blenderze trwał 2,07 s. Przechwycenie podglądu z gry trwało 6,62 s. [Chód ze skrętem](C:/AI2D/pipeline/runs/dzwonnik-zawieszenie-lisci-20261205-021103/Dzwonnik-skret.webp) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-zawieszenie-lisci-20261205-021103/report.json)
+
+**05.12.2026 — sztywne liściaste płaty barków Dzwonnika**
+
+Liściaste płaty są wycinankami 2D o stałym obrysie. W chodzie każdy płat unosi się i obraca w całości przy górnym mocowaniu, odsłaniając bark. Pod płatem pozostaje nieruchoma faktura kory. W Blenderze zmierzono 576 odcinków na liściach przy różnych fazach kroku. W silniku pozycja płata wynika z położenia barku, a jego próbki są pobierane jednym sztywnym przekształceniem w rzucie kamery. [Projekt Blendera](C:/AI2D/animations/dzwonnik-sztywne-platy-20261205-014650/Dzwonnik-sztywne-platy.blend)
+
+W grze porównano 690 próbek liści z niezależnym obróceniem płaskiej karty z oryginalnym malowidłem. Wszystkie próbki mieszczą się w tolerancji dwóch poziomów koloru. Test potwierdził odsłonięcie obu barków i stałe mocowania. Zaliczono 1744 kontroli grafiki i 1007 kontroli cieni. Render dwóch klatek w Blenderze trwał 1,93 s. Przechwycenie podglądu z gry trwało 6,55 s. [Chód ze skrętem](C:/AI2D/pipeline/runs/dzwonnik-sztywne-platy-20261205-014650/Dzwonnik-sztywne-liscie.webp) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-sztywne-platy-20261205-014650/report.json)
+
+**05.12.2026 — ruch liściastych osłon barków Dzwonnika**
+
+Każda osłona barku unosi się zgodnie z fazą własnej ręki i opada po kroku. W Blenderze zapisano 65 próbek ugięcia z zamknięciem cyklu. Silnik przesuwa fakturę i krawędź osłony razem, na istniejącej warstwie tułowia. W 72 pozach Blendera oraz w funkcji ruchu w grze zachowano ustawienia stawów. [Projekt Blendera](C:/AI2D/animations/dzwonnik-liscie-na-barkach-20261205-010152/Dzwonnik-liscie-na-barkach.blend)
+
+Na stałej pozie porównano ten sam rękaw z opadniętymi i podniesionymi liśćmi. Na obu barkach odsłonięto odpowiednio 313 i 265 kryjących pikseli, wykazano osobno ruch pigmentu liści oraz potwierdzono 344 próbek przy górnym mocowaniu. Zaliczono 1743 kontroli grafiki i 1007 kontroli cieni. Render dwóch klatek w Blenderze trwał 1,97 s. Przechwycenie podglądu z gry trwało 6,65 s. [Chód ze skrętem](C:/AI2D/pipeline/runs/dzwonnik-liscie-na-barkach-20261205-010152/Dzwonnik-liscie.webp) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-liscie-na-barkach-20261205-010152/report.json)
+
+**05.12.2026 — głębokość całych rękawów Dzwonnika przy obrocie**
+
+Bliższy rękaw jest rysowany przed płaszczem w całości. Płaszcz zakrywa dalszy rękaw i nasadę bliższego. Górna część rękawa i przedramię zmieniają głębokość razem. Przejście przy zmianie strony jest płynne. Przywrócono miejscowy retusz namalowanego rękawa z wcześniejszego projektu Krity. Zarejestrowano niezmienione położenie stawów w 112 pozach Blendera i zgodność funkcji ruchu w silniku. [Projekt Blendera](C:/AI2D/animations/dzwonnik-glebia-rekawow-20261205-001355/Dzwonnik-rekawy-i-plaszcz.blend) · [Pochodzenie retuszu](C:/AI2D/pipeline/runs/dzwonnik-spojne-ramiona-20261204-212036/retusz.json)
+
+Odbiór porównuje gotowe klatki z osobnym narysowaniem całych rękawów i warstwy mchu. Wszystkie 150 sprawdzone ustawienia warstw są zgodne z wzorcem. Zaliczono 1741 kontroli grafiki i 1007 kontroli cieni. Render klatki w Blenderze trwał 1,07 s. Przechwycenie podglądu z gry trwało 6,74 s. [Chód ze skrętem](C:/AI2D/pipeline/runs/dzwonnik-glebia-rekawow-20261205-001355/Dzwonnik-skret.webp) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-glebia-rekawow-20261205-001355/report.json)
+
+**04.12.2026 — miejscowe osłonięcie barków Dzwonnika**
+
+Przywrócono ruch rąk i tekstury z wersji sprzed korekt barków. W Blenderze dopasowano przesłonę mchu w lokalnych współrzędnych górnego rękawa. Przesłona wygasa przy łokciu i podąża za istniejącym stawem przy skręcie. W 112 pozach riga położenia części zgadzają się z oryginałem. [Projekt Blendera](C:/AI2D/animations/dzwonnik-osadzenie-ramion-20261204-214414/Dzwonnik-naramienniki.blend)
+
+Test GPU odzyskał 7520 i 7885 pikseli okrycia przy obu barkach. Porównanie z pierwotną kompozycją potwierdza brak różnic większych niż jeden poziom barwy poza nasadą rękawa. Zaliczono 1740 kontroli grafiki i 1007 kontroli cieni. Render klatki w Blenderze trwał 1,14 s. Przechwycenie podglądu z gry trwało 6,62 s. [Chód ze skrętem](C:/AI2D/pipeline/runs/dzwonnik-osadzenie-ramion-20261204-214414/Dzwonnik-barki.webp) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-osadzenie-ramion-20261204-214414/report.json)
+
+**04.12.2026 — usunięcie śladu rękawa z płaszcza Dzwonnika**
+
+Na bocznych powierzchniach malowanego płaszcza znajdowały się fałdy pochodzące z rękawów obecnych na ilustracji źródłowej. Pozostawały widoczne w widoku tułowia z ukrytymi ruchomymi ramionami. Wbudowany GPT Image przygotował fragment czystej kory i mchu. Lokalny RealESRGAN w ComfyUI dopracował pigment, a w Kricie złożono dwie łatki w układzie pasma płaszcza. Ten sam retusz zapisano w 512 rzutach i gęstych atlasach zapasowych. Alfa i współrzędne wszystkich wycinków są zgodne z oryginałem. [Próba samego płaszcza](C:/AI2D/pipeline/runs/dzwonnik-spojne-ramiona-20261204-212036/plaszcz-przed-i-po.jpg) · [Projekt Krity](C:/AI2D/sprites/dzwonnik-spojne-ramiona-20261204-212036/Plaszcz-Dzwonnika.kra) · [Manifest i prompt](C:/AI2D/pipeline/runs/dzwonnik-spojne-ramiona-20261204-212036/retusz.json)
+
+W Blenderze zmniejszono odchylenie ramienia i przedramienia w profilu. Zaktualizowany rig korzysta z retuszowanego płaszcza. W silniku sprawdzono 192 pozy skrętu. Rękawy pozostają widoczne poza krawędzią płaszcza po obu stronach. Zaliczono 1739 kontroli grafiki i 1007 kontroli cieni. Render klatki w Blenderze trwał 1,11 s, a przechwycenie podglądów z gry 6,56 s. [Projekt Blendera](C:/AI2D/animations/dzwonnik-spojne-ramiona-20261204-212036/Dzwonnik-plaszcz-i-ramiona.blend) · [Skręt w grze](C:/AI2D/pipeline/runs/dzwonnik-spojne-ramiona-20261204-212036/Dzwonnik-ramiona.webp) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-spojne-ramiona-20261204-212036/report.json)
+
+**04.12.2026 — tor ramion Dzwonnika w profilu**
+
+W Blenderze zapisano osobne krzywe ramienia i przedramienia przy przejściu do profilu. Łokieć prowadzi rękaw ku tylnej krawędzi płaszcza. W czasie chodu cały rękaw przechodzi pod malowaną warstwą tułowia, dzięki czemu zakres jej przysłaniania wynika z faktycznej sylwetki. Uniesienie pięści podczas zamachu jest nadal osobnym gestem. [Projekt Blendera](C:/AI2D/animations/dzwonnik-tor-barkow-20261204-205953/Dzwonnik-tor-barkow-final.blend) · [Skrypt wypieku](C:/AI2D/pipeline/runs/dzwonnik-tor-barkow-20261204-205953/tor-blender-final.py)
+
+W 192 pozach skrętu porównano 1078167 kryjących pikseli tułowia i dzwonu z ujęciami bez rękawów. Kompozycja zachowała ich barwy, a w obu profilach łokieć i przedramię były widoczne poza płaszczem. Największy ruch nadgarstka pomiędzy próbkami pełnego obrotu wyniósł 7.97 piksela logicznego. Zaliczono 1739 kontroli grafiki i 1007 kontroli cieni. Render klatki w Blenderze trwał 0,87 s, a przechwycenie podglądów z gry 6,55 s. [Chód ze skrętem](C:/AI2D/pipeline/runs/dzwonnik-tor-barkow-20261204-205953/Dzwonnik-skret.webp) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-tor-barkow-20261204-205953/report.json)
+
+**04.12.2026 — osłonięcie barków Dzwonnika przy skręcie**
+
+W Blenderze zapisano 65 próbek przesłony zależnych od kierunku. W chodzie płaszcz przykrywa nasadę i górną część rękawa, a część przy łokciu i przedramię pojawiają się stopniowo po stronie kamery. Odsłonięcie zależy od położenia pikseli na samym rękawie. Chód, reakcja na trafienie i zamach korzystają z tej samej przesłony, także na granicach póz. [Projekt Blendera](C:/AI2D/animations/dzwonnik-barki-przy-skrecie-20261204-203931/Dzwonnik-osadzenie-barkow.blend) · [Skrypt wypieku](C:/AI2D/pipeline/runs/dzwonnik-barki-przy-skrecie-20261204-203931/barki-blender.py)
+
+W renderze silnika sprawdzono 207 próbek przy jednym barku i 170 przy drugim. Oba przedramiona pozostają widoczne w skosach, a pierwsza klatka i wirtualne domknięcie pętli chodu są identyczne. Zaliczono 1740 kontroli grafiki i 1007 kontroli cieni. Render klatki w Blenderze trwał 1,41 s, a przechwycenie podglądów z gry 6,70 s. [Chód ze skrętem](C:/AI2D/pipeline/runs/dzwonnik-barki-przy-skrecie-20261204-203931/Dzwonnik-barki.webp) · [Pomiary](C:/AI2D/pipeline/runs/dzwonnik-barki-przy-skrecie-20261204-203931/report.json)
+
 **04.12.2026 — obrót dzwonu razem z tułowiem Dzwonnika**
 
 Rzut metalowego korpusu zależy od kierunku tułowia i rzeczywistego wychylenia dzwonu. Owalny przekrój zwęża obręcz z 28 do 18 pikseli logicznych z obu stron. Zdobienie i patyna obracają się z powierzchnią metalu. Zawieszenie podąża za kołnierzem, a bark stopniowo przysłania dzwon. [Projekt w Blenderze](C:/AI2D/animations/dzwonnik-obrot-brazu-20261204-173856/Dzwonnik-obrot.blend) · [Warstwy w Kricie](C:/AI2D/sprites/dzwonnik-obrot-brazu-20261204-173856/Dzwon-obrot.kra)

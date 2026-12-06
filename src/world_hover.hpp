@@ -33,6 +33,14 @@ std::vector<DrawObject> worldDrawOrder() {
     for(int i=0;i<int(game.fireballs.size());i++)objects.push_back({game.fireballs[i].pos.x+game.fireballs[i].pos.y,3,i});
     for(int i=0;i<int(game.cinders.size());i++)objects.push_back({game.cinders[i].pos.x+game.cinders[i].pos.y,14,i});
     for(int i=0;i<int(game.venomGlobs.size());i++)objects.push_back({game.venomGlobs[i].pos.x+game.venomGlobs[i].pos.y,15,i});
+    for(int i=0;i<int(game.enemies.size());i++)if(marsh_roots_art::visibleMiss(game.enemies[i])){
+        const auto at=game.enemies[i].keeperRootsTarget;
+        objects.push_back({at.x+at.y+game.elevation(at)*.8f,MarshRootPatchDrawType,i});
+    }
+    if(game.marshRootsRemaining>0&&!game.rootBound()){
+        const auto at=game.marshRootsAnchor;
+        objects.push_back({at.x+at.y+game.elevation(at)*.8f,MarshRootPatchDrawType,-1});
+    }
     for(int i=0;i<int(game.duneDust.size());i++){
         const V at=game.duneDust[i].center();
         objects.push_back({at.x+at.y+game.elevation(at)*.8f,16,i});
@@ -135,7 +143,7 @@ WorldHover pickWorld(Vector2 point) {
     // Reverse of the actual drawing order: never select an enemy through a tree.
     auto objects=worldDrawOrder();
     for(auto it=objects.rbegin();it!=objects.rend();++it){
-        if(it->type==10||it->type==11||it->type==16)continue; // Scattered particles do not obstruct inspection.
+        if(it->type==10||it->type==11||it->type==16||it->type==MarshRootPatchDrawType)continue; // Effects do not obstruct inspection.
         if(it->type==3||it->type==5||it->type==14||it->type==15)continue; // Projectiles do not obstruct mouse inspection.
         V position{};bool touched=false;HoverKind kind=HoverKind::None;int id=it->index;
         if(it->type==12){
@@ -218,7 +226,7 @@ void drawHoveredTile() {
 void drawHoveredName() {
     if(hovered.kind!=HoverKind::Prop&&hovered.kind!=HoverKind::Corpse&&hovered.kind!=HoverKind::Forage&&hovered.kind!=HoverKind::Mage&&hovered.kind!=HoverKind::TowerObject&&hovered.kind!=HoverKind::TowerStair&&hovered.kind!=HoverKind::Chest&&hovered.kind!=HoverKind::Fountain)return;
     std::string name;Color color=Gold;
-    if(hovered.kind==HoverKind::Fountain){name=std::string(fountainName(hovered.index))+(game.fountainUsed[hovered.index]?" · wyczerpane":" · E / LPM / PPM");color=hovered.index==0?Blue:rgb(238,123,123);}
+    if(hovered.kind==HoverKind::Fountain){name=std::string(game.fountainLabel(hovered.index))+(game.fountainSpent(hovered.index)?" · wyczerpane":" · E / LPM / PPM");color=hovered.index==0?Blue:rgb(238,123,123);}
     else if(hovered.kind==HoverKind::TowerStair){name=hovered.index==1?"Schody w górę · E / PPM":"Schody w dół · E / PPM";}
     else if(hovered.kind==HoverKind::Chest){name="Skrzynia skarbów · E / LPM / PPM";}
     else if(hovered.kind==HoverKind::TowerObject){const auto& object=towerFurnishings(game.towerFloor)[hovered.index];name=towerObjectName(object.type);if(towerInteractive(object.type))name+=" · E / PPM";}

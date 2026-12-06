@@ -1,0 +1,125 @@
+{
+  "asset": "keeper-raise.bin",
+  "sha256": "c2d8388d3ac509b80db47dd28cadb13c2b9a1854914d53ddac4816f1e27f6fe6",
+  "source": "C:/AI2D/animations/dzwonnik-lokcie-i-dzwon-20261206-0016/Dzwonnik-cios-obiema-rekami.blend",
+  "bake": "C:/AI2D/pipeline/runs/dzwonnik-lokcie-i-dzwon-20261206-0016/zamach.py",
+  "motion": "Obie pięści wznoszą się nad czoło po własnej stronie. W opadaniu bark, łokieć i nadgarstek poruszają się razem. Dwa tory zachowują ugięcie łokcia podczas celowania.",
+  "facings": 128,
+  "keys_per_facing": {
+    "raise": 49,
+    "stroke": 33,
+    "outside_raise": 49,
+    "outside_stroke": 33
+  },
+  "format": "KRP4, tablice uniesienia, ciosu, zewnętrznego uniesienia i zewnętrznego ciosu. Cztery składowe int16 little-endian na klatkę, 128 jednostek na piksel modelu.",
+  "layers": [
+    {
+      "path": "keeper-arm-skin.png",
+      "role": "Sześć faz chwytu dla obu dłoni, kora rękawów i sztywne liście. Nadgarstki lewej dłoni są w górnych pasach pięciu komórek prawego chwytu.",
+      "sha256": "927b87d32504e39cb3b1cf297d8b801f6fd3e7405ae820206c0fb7920312f858"
+    },
+    {
+      "path": "keeper-bark-motion.bin",
+      "role": "KBA3. 65 próbek chwytu, podparcia mchu i otwarcia łokcia. 257 próbek ruchu środkowej kępki, podtrzymania po uderzeniu i zgięcia trzech końcówek.",
+      "sha256": "572063727ad1a15ff6b61047d6aa76a6dcff75d50a8d889651a3d59b0454a01f",
+      "shoulder_animation": "C:\\AI2D\\animations\\dzwonnik-ruch-mchu-20261206-0045\\Dzwonnik-darn-na-barkach.blend",
+      "bake": "C:\\AI2D\\pipeline\\runs\\dzwonnik-ruch-mchu-20261206-0045\\animuj-mech.py"
+    },
+    {
+      "path": "keeper-shoulder-grass.png",
+      "sha256": "c72597099e23861f3eff28ae8e6783c0d7e595f65557630c31216cfe3facf3bb",
+      "role": "Podmalówka korpusu, kołnierz i trzy poruszające się kępki. Każda kępka obraca się wokół wspólnego, kryjącego szwu z kołnierzem.",
+      "source": "C:\\AI2D\\animations\\dzwonnik-spojne-listowie-20261205-2255\\Dzwonnik-szew-przy-uderzeniu.blend",
+      "pigment": "C:\\AI2D\\pipeline\\runs\\dzwonnik-spojne-listowie-20261205-2255\\zszycie.json",
+      "kra": "C:/AI2D/sprites/dzwonnik-spojne-listowie-20261205-2255/Nasady-mchu.kra",
+      "tile": [
+        64,
+        64
+      ],
+      "pivot": [
+        32,
+        24
+      ],
+      "stitches": [
+        [
+          26.5,
+          16.5
+        ],
+        [
+          37.5,
+          16.5
+        ],
+        [
+          32,
+          16.5
+        ]
+      ]
+    },
+    {
+      "path": "keeper-moss-hem.png",
+      "sha256": "ed853544f1c1c2d30af8e1bdaff42b8103f144749c2f4fb7afe93d7ceabce839",
+      "role": "Wewnętrzne brzegi obu barków i górna krawędź płaszcza w 64 kierunkach. Mech odkłada się na bok i chowa za nieruchomym brzegiem klatki.",
+      "source": "C:\\AI2D\\animations\\dzwonnik-mech-na-plaszczu-20261206-010748\\Dzwonnik-mech-na-zewnatrz-barkow.blend",
+      "bake": "C:\\AI2D\\pipeline\\runs\\dzwonnik-mech-na-plaszczu-20261206-010748\\brzeg-plaszcza.py",
+      "source_paint": "keeper-shoulder-grass.png",
+      "source_paint_sha256": "c72597099e23861f3eff28ae8e6783c0d7e595f65557630c31216cfe3facf3bb"
+    }
+  ],
+  "material": {
+    "origin": "GPT Image Sunburst, lokalny RealESRGAN_x2plus w ComfyUI, Krita",
+    "kra": "C:/AI2D/sprites/dzwonnik-piesc-i-okrywa-20261205-182518/Ramię Dzwonnika.kra",
+    "atlas_script": "C:/AI2D/pipeline/runs/dzwonnik-piesc-i-okrywa-20261205-182518/atlas.py",
+    "rgba8_bytes": 12460032,
+    "atlas_size": [
+      1664,
+      1872
+    ],
+    "cut": "C:/AI2D/pipeline/runs/dzwonnik-listowie-i-cios-sprzed-czola-20261205-191020/cut.py",
+    "left_hand_registration": "C:/AI2D/pipeline/runs/dzwonnik-obie-piesci-20261205-194648/left_grip.py"
+  },
+  "controls": "C:/AI2D/pipeline/runs/dzwonnik-lokcie-i-dzwon-20261206-0016/zamach.py",
+  "strike_contact": {
+    "role": "Granica rękawa nad mchem i prowadzenie łokcia podczas wyprowadzania ciosu w stronę gracza.",
+    "source": "C:\\AI2D\\animations\\dzwonnik-reka-przy-trafieniu-20261206-012915\\Dzwonnik-cios-przed-plaszczem.blend",
+    "bake": "C:\\AI2D\\pipeline\\runs\\dzwonnik-reka-przy-trafieniu-20261206-012915\\cios-przed-plaszczem.py",
+    "keys": 56,
+    "target": "src/generated/marsh_keeper_shoulder_data.hpp",
+    "track_sha256": "d98afab4365dbe2cdaaa8f0e46b8e53d0b06a9bbc1c1dfa34e8ed4eb692571e8"
+  },
+  "moss_support": {
+    "role": "Podparcie całej kępy i przejście ręki pod listowiem podczas zamachu.",
+    "source": "C:\\AI2D\\animations\\dzwonnik-podparcie-mchu-20261206-014949\\Dzwonnik-prawy-bark-podpiera-mech.blend",
+    "bake": "C:\\AI2D\\pipeline\\runs\\dzwonnik-podparcie-mchu-20261206-014949\\podparcie.py",
+    "keys": 83,
+    "target": "src/generated/marsh_keeper_shoulder_data.hpp",
+    "track_sha256": "ad939bb48bf8ce69bb28846edaef380461c10fb30fa730b83a85739c5e6d4c53"
+  },
+  "moss_blades": {
+    "role": "Sześć pasm odchylanych kolejno przez nacisk ramienia i przedramienia. Wspólne szwy pozostają pod kołnierzem.",
+    "source": "C:\\AI2D\\animations\\dzwonnik-pasma-mchu-20261206-022708\\Dzwonnik-pasma-mchu.blend",
+    "bake": "C:\\AI2D\\pipeline\\runs\\dzwonnik-pasma-mchu-20261206-022708\\animuj.py",
+    "keys": 101,
+    "target": "src/generated/marsh_keeper_shoulder_data.hpp",
+    "shape_source": "C:\\AI2D\\animations\\dzwonnik-pasma-mchu-20261206-022708\\Warstwy\\keeper-shoulder-grass.png",
+    "atlas_target": "assets/media/mokradla-obrot/keeper-shoulder-grass.png",
+    "atlas_sha256": "a9b79fcbd6c5c15587d7323ebb4f479cb53fba9b510b5cb7a43bc2d85a90eac8",
+    "rig_sha256": "55664abec85f2fdc31322a8a2b99229e94f5015b5c50d1ef46f80b20dc2747e5"
+  },
+  "moss_flex": {
+    "role": "Łodygi przytwierdzone do płaszcza. Krzywe kontaktu i osiadania poniżej nieruchomych szwów.",
+    "source": "C:\\AI2D\\animations\\dzwonnik-ugiecie-lisci-20261206-171407\\Dzwonnik-ugięcie-liści.blend",
+    "script": "C:\\AI2D\\pipeline\\runs\\dzwonnik-ugiecie-lisci-20261206-171407\\uginanie.py",
+    "track_sha256": "69ea682ae76dc14b4c62bbbe60767dd3f4d49450fc9f3352b0e3ebf763d13d2c",
+    "track": "src/generated/marsh_keeper_shoulder_data.hpp",
+    "atlas": "keeper-shoulder-grass.png",
+    "atlas_sha256": "a9b79fcbd6c5c15587d7323ebb4f479cb53fba9b510b5cb7a43bc2d85a90eac8"
+  },
+  "moss_contact": {
+    "role": "Lokalny kontakt górnego brzegu mchu z malowanym obrysem rękawa.",
+    "source": "C:\\AI2D\\animations\\dzwonnik-styk-ramienia-20261206-173358\\Dzwonnik-krawedz-mchu.blend",
+    "script": "C:\\AI2D\\pipeline\\runs\\dzwonnik-styk-ramienia-20261206-173358\\kontakt.py",
+    "track": "src/generated/marsh_keeper_shoulder_data.hpp",
+    "track_sha256": "d40192e48baa07b58cf4ad528cc9bb73c0d9bd6ba2d78973e13bc3e9a2492bca",
+    "atlas_sha256": "a9b79fcbd6c5c15587d7323ebb4f479cb53fba9b510b5cb7a43bc2d85a90eac8"
+  }
+}

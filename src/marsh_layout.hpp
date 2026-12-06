@@ -2,6 +2,10 @@
 namespace marsh {
 inline constexpr V Arrival{17,118},Portal{15,119},Guardian{114,27};
 inline constexpr V Village{74,76},Ferry{44,100},Reedbed{28,54},Isle{61,23},Mill{109,100},Peat{70,128};
+inline constexpr V CausewayLantern{32.25f,46.f},MillSluice{110.75f,91.f};
+// Mana on the way to the belfry, health at the reedbed clearing.
+inline constexpr std::array<V,FountainCount> Fountains={{{103,38},{31,58}}};
+inline bool nearFountain(V p,float padding=0){for(V f:Fountains)if(distance(p,f)<FountainRadius+padding)return true;return false;}
 struct Route{V a,b;};
 inline constexpr Route Routes[]={{Arrival,Ferry},{Ferry,Village},{Village,{92,52}},{{92,52},Guardian},{Ferry,Reedbed},{Reedbed,Isle},{Isle,Guardian},{Village,Mill},{Mill,Peat},{Peat,Arrival}};
 inline float road(V p){

@@ -1,8 +1,9 @@
 #pragma once
 // Included after V and WorldLocation. Stable IDs keep loot with its realm.
-constexpr int TreasureCount=8,ChestLootSize=3;
+constexpr int TreasureCount=10,ChestLootSize=3;
 constexpr float ChestUseRange=2.5f,ChestRadius=.65f;
 inline constexpr int ForestCircleChestId=1;
+inline constexpr int MarshFerryChestId=8,MarshMillChestId=9;
 struct TreasureChest {
  int id;V pos;WorldLocation location;bool opened=false;
  std::array<Item,ChestLootSize> loot{};
@@ -15,7 +16,9 @@ inline constexpr std::array<TreasureChest,TreasureCount> TreasureLayout{{
  {4,{17,23},WorldLocation::Volcano},
  {5,{55,52},WorldLocation::Volcano},
  {6,{72,75},WorldLocation::Swamp},
- {7,{60,24},WorldLocation::Swamp}
+ {7,{60,24},WorldLocation::Swamp},
+ {MarshFerryChestId,{43,94},WorldLocation::Swamp},
+ {MarshMillChestId,{104,98},WorldLocation::Swamp}
 }};
 inline bool nearTreasure(V p,WorldLocation location,float radius=2.4f){
  for(const auto& chest:TreasureLayout)if(chest.location==location&&distance(p,chest.pos)<radius)return true;

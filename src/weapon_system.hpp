@@ -69,7 +69,7 @@ void updateArrows(float dt){
   Arrow shot=std::move(arrows[i]);arrows.erase(arrows.begin()+i);
   float initialRemaining=shot.remaining;float travel=std::min(shot.remaining,length(shot.velocity)*std::max(0.f,dt));
   V delta=normalized(shot.velocity)*travel;float block=2;
-  if(inDesert())for(V f:DesertFountains)block=std::min(block,segmentCircle(shot.pos,delta,f,FountainRadius+.06f));
+  if(inDesert()||inMarsh())for(V f:fountains())block=std::min(block,segmentCircle(shot.pos,delta,f,FountainRadius+.06f));
   if(!inTower())for(const auto& prop:props)block=std::min(block,segmentCircle(shot.pos,delta,prop.pos,propRadius(prop.type)+.06f));
   V end=shot.pos+delta;
   for(int axis=0;axis<2;axis++){

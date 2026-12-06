@@ -4,10 +4,57 @@ out vec4 finalColor;
 uniform sampler2D texture0,peat,waterDetail,roadDetail;
 uniform vec2 origin;
 uniform vec4 waterMotion;
+uniform vec4 mistMotion;
+uniform vec3 mistColor;
 const int BreakerKeys=31;
 uniform vec4 shoreBreaker[BreakerKeys];
 uniform float mapSize;
 float seed(vec2 tile){return fract(sin(dot(tile,vec2(37.13,91.7)))*4375.73);}
+
+float wispNoise(vec2 p){
+ uvec2 cell=uvec2(ivec2(floor(p)));
+ vec2 f=fract(p);
+ f=f*f*(3.-2.*f);
+ // Adjacent cells must get identical corner values even after shader optimization.
+ uvec4 x=cell.x+uvec4(0u,1u,0u,1u),y=cell.y+uvec4(0u,0u,1u,1u);
+ uvec4 hash=(x*1597334677u)^(y*3812015801u);
+ hash=(hash^(hash>>16u))*0x7feb352du;
+ hash=(hash^(hash>>15u))*0x846ca68bu;
+ vec4 knots=vec4((hash^(hash>>16u))>>8u)*(1./16777215.);
+ float low=mix(knots.x,knots.y,f.x),high=mix(knots.z,knots.w,f.x);
+ return mix(low,high,f.y);
+}
+
+float fogWater(float packedDepth){
+ return smoothstep(.28,2.35,8.*(.5-packedDepth));
+}
+
+float floatingMist(vec2 s,vec2 tile,float packedDepth,float basin,float boundary){
+ if(mistMotion.w<=0.||basin>=2.95||boundary<=0.)return 0.;
+ // Trace downward from the visible fog into the lake at three heights.
+ vec2 rise=vec2(mistMotion.z/40.);
+ float foot=fogWater(packedDepth);
+ float middle=fogWater(textureLod(texture0,(tile+rise*.48)/mapSize,0.).r);
+ float upper=fogWater(textureLod(texture0,(tile+rise)/mapSize,0.).r);
+ if(foot+middle+upper<=0.)return 0.;
+
+ vec2 at=s+vec2(.24,.54)*mistMotion.z-mistMotion.xy;
+ vec2 wind=vec2(at.x+.24*at.y,at.y-.085*at.x);
+ vec2 billow=wind/vec2(206.,65.);
+ float eddy=wispNoise((wind+1.55*mistMotion.xy)/vec2(126.,74.)+vec2(13.2,23.1));
+ billow.y+=(eddy-.5)*.52;
+ float body=wispNoise(billow);
+ float tendrils=wispNoise(billow*vec2(1.69,1.66)+vec2(1.4,-5.7));
+ float cloud=smoothstep(.22,.80,.62*body+.24*eddy+.14*tendrils);
+ float crest=smoothstep(.31,.77,.45*body+.19*eddy+.36*tendrils);
+
+ float low=foot*(.18+.16*cloud);
+ float core=middle*(.22+.38*cloud);
+ float high=upper*(.08+.31*crest);
+ float density=1.-(1.-low)*(1.-core)*(1.-high);
+ float shoreFade=(1.-smoothstep(.72,2.95,basin))*smoothstep(0.,2.1,boundary);
+ return mistMotion.w*shoreFade*density;
+}
 
 vec3 breakingWave(vec2 s,vec2 p,float depth,float aa,vec2 slope,vec3 fine){
  float slope2=dot(slope,slope);
@@ -50,12 +97,15 @@ void main(){
  vec2 s=fragTexCoord*vec2(1050.,900.)-origin;
  vec2 p=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
  vec4 m=texture(texture0,p/mapSize);
- vec2 paint=vec2(s.x*.0018,s.y*.0029);
- float grit=dot(texture(peat,paint).rgb,vec3(.25,.58,.17));
- float grain=dot(texture(peat,paint*3.37+.27).rgb,vec3(.27,.55,.18));
+ vec2 paint=s/vec2(538.,308.);
+ vec2 crossPaint=mat2(.80,-.60,.60,.80)*paint+vec2(.37,.61);
+ float peatPatch=sin(dot(p,vec2(.34,.15)))+.67*sin(dot(p,vec2(-.14,.42))+.9);
+ vec3 peatColor=mix(texture(peat,paint).rgb,texture(peat,crossPaint).rgb,smoothstep(-.36,.41,peatPatch));
+ float grit=dot(peatColor,vec3(.25,.58,.17));
+ float grain=dot(texture(peat,mat2(.90,-.43,.43,.90)*paint*.58+.27,2.).rgb,vec3(.27,.55,.18));
  float mottling=clamp((grit-.23)*2.9+(grain-.26)*.7+.5,0.,1.);
- vec3 mud=mix(vec3(.15,.17,.11),vec3(.35,.36,.225),mottling);
- vec2 trackUV=s/vec2(438.,232.);
+ vec3 mud=peatColor*(.95+.17*grain)+vec3(.035,.044,.023)*(grain-.26);
+ vec2 trackUV=s/vec2(482.,265.);
  vec2 gravelUV=1.86*mat2(.96,-.27,.27,.96)*trackUV+vec2(.31,.43);
  vec2 trackDx=dFdx(trackUV),trackDy=dFdy(trackUV);
  vec2 gravelDx=dFdx(gravelUV),gravelDy=dFdy(gravelUV);
@@ -69,11 +119,13 @@ void main(){
   float verge=smoothstep(.68,1.32,shoulder)*(1.-smoothstep(1.74,2.39,shoulder));
   float turf=smoothstep(.40,.81,.56*mottling+.61*grains.r);
   cover*=1.-.43*turf*verge;
-  float tone=clamp(.35+.22*moisture+.32*mottling,0.,1.);
+  float tone=clamp(.29+.27*moisture+.25*mottling,0.,1.);
   vec3 track=mix(vec3(.218,.190,.141),vec3(.416,.360,.259),tone);
-  track+=(earth.r-.32)*vec3(.139,.128,.110)+(grains.g-.30)*vec3(.074,.071,.062);
-  float pebbles=smoothstep(.62,.95,earth.g)*smoothstep(.30,.67,earth.r);
-  track+=vec3(.083,.084,.069)*pebbles;
+  // The keyed ridge and pigment describe the same stone or reed at the same UV.
+  track+=(earth.r-.39)*vec3(.228,.209,.166)+(earth.g-.50)*vec3(.123,.117,.094);
+  track+=(grains.r-.39)*vec3(.046,.044,.034);
+  float pebbles=smoothstep(.66,.95,earth.g)*smoothstep(.42,.78,earth.r);
+  track+=vec3(.050,.052,.044)*pebbles;
   float damp=(1.-smoothstep(.45,.88,m.x))*(1.-smoothstep(.15,.55,moisture));
   track*=1.-.13*damp;
   float trodden=1.-smoothstep(.92,2.10,shoulder);
@@ -98,9 +150,10 @@ void main(){
  vec2 detailUV=mat2(.97,-.24,.24,.97)*macroUV*1.87+vec2(.31,.17);
  vec2 macroDx=dFdx(macroUV),macroDy=dFdy(macroUV);
  vec2 detailDx=dFdx(detailUV),detailDy=dFdy(detailUV);
- vec3 mist=vec3(.65,.92,.80)*(.010+.007*sin((p.x+p.y)*.51+sin(p.y*.25)+waterMotion.w*.44));
+ vec3 haze=vec3(.65,.92,.80)*(.010+.007*sin((p.x+p.y)*.51+sin(p.y*.25)+waterMotion.w*.44));
+ float vapor=floatingMist(s,p,m.x,basin,boundary);
  if(bank>=1.){
-  finalColor=vec4(shoreSoil+mist,1.);
+  finalColor=vec4(mix(shoreSoil+haze,mistColor,vapor),1.);
   return;
  }
  vec2 swell=vec2(sin(s.y*.018-waterMotion.x),cos(s.x*.012+s.y*.021-waterMotion.x));
@@ -144,5 +197,5 @@ void main(){
    shore=mix(shore,mix(vec3(.21,.27,.14),vec3(.36,.39,.19),cluster),pad*.88*(1.-bank));
   }
  }
- finalColor=vec4(shore+mist,1.);
+ finalColor=vec4(mix(shore+haze,mistColor,vapor),1.);
 }

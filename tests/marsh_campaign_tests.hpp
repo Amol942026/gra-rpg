@@ -1,4 +1,101 @@
 #pragma once
+void marshRootsTests(){
+ saves::Snapshot scene;
+ auto& g=scene.game;
+ g.activateField(WorldLocation::Swamp);
+ g.props.clear();g.forage.clear();g.enemies.clear();
+ const V toward=normalized(V{1,.32f});
+ V boss{};
+ bool found=false;
+ for(int y=-12;y<=12&&!found;y++)for(int x=-12;x<=12&&!found;x++){
+  const V at=marsh::Guardian+V{float(x),float(y)};
+  const V mark=at+toward*3.35f;
+  if(g.enemyPositionClear(at,enemyInfo(BellKeeper).radius)&&g.walkable(mark)&&
+     g.walkable(mark+toward*1.35f)&&g.clearEnemySegment(at,mark,.05f)){
+   boss=at;g.player=mark;found=true;
+  }
+ }
+ check(found,"the roots test has dry space to cast and evade");
+ g.level=100;g.hp=g.maxHp();g.mana=g.maxMana();
+ g.learnedSpells=spellBit(Spell::Fireball);g.selectedSpell=Spell::Fireball;
+ g.skillRanks[int(Skill::StrongCut)]=1;
+ const auto health=enemyInfo(BellKeeper).health;
+ g.enemies.assign(1,Enemy{989,BellKeeper,boss,boss,health,health});
+ auto& caster=g.enemies.front();
+ caster.abilityCd=5.f;caster.keeperRootsCd=0.f;
+ const auto mark=g.player;
+ check(g.prepareEnemyAbility(caster,.016f,true,distance(boss,mark))&&caster.activeAbility()==EnemyAbility::MarshRoots&&
+       distance(caster.keeperRootsTarget,mark)<.001f&&caster.abilityCd>4.9f,
+       "the keeper picks and marks a ground position on a separate cooldown from the bell");
+ roundtrip(scene);
+ auto escape=saves::decode(saves::encode(scene));
+ auto dodge=escape;
+ auto archer=escape;
+ auto& escaped=escape.game.enemies.front();
+ escape.game.player=mark+toward*1.35f;
+ for(int i=0;i<60;i++)escape.game.advanceEnemyAbility(escaped,1.f/60,boss,escape.game.player,false,0);
+ check(!escape.game.rootBound()&&escaped.abilityMask==1&&distance(escaped.keeperRootsTarget,mark)<.001f,
+       "leaving the warning area avoids the fixed root target");
+ auto& dodged=dodge.game.enemies.front();
+ dodged.abilityAge=MarshRoots.windup-.015f;
+ dodge.game.advanceEnemyAbility(dodged,.02f,boss,mark,true,0.f);
+ check(!dodge.game.rootBound()&&dodged.abilityMask==1,"a protected roll can evade the roots at the moment they rise");
+
+ check(g.beginMeleeHold(toward),"hero starts a hold during the warning");
+ for(int i=0;i<60;i++)g.advanceEnemyAbility(caster,1.f/60,boss,mark,false,0);
+ check(g.rootBound()&&!g.holdingMelee()&&caster.abilityMask==3&&
+       distance(g.marshRootsAnchor,mark)<.001f,"roots catch and cancel the player's held attack");
+ const float mana=g.mana;
+ check(!g.attack(toward)&&!g.beginMeleeHold(toward)&&!g.spell(toward)&&
+       !g.strongCut(toward)&&!g.startRoll(toward)&&g.mana==mana,"roots block melee, power attacks, spells, offensive skills and rolling");
+ auto held=saves::decode(saves::encode(scene));
+ check(held.game.rootBound()&&held.game.marshRootsRemaining==g.marshRootsRemaining&&
+       held.game.enemies.front().keeperRootsCasting,"the captured hero and active cast survive a save and reload");
+ archer.game.enemies.front().abilityAge=MarshRoots.windup-.015f;
+ archer.game.equipment[0]=item(Kind::Bow);
+ archer.game.bag[0]=item(Kind::Arrow,0,9);
+ check(archer.game.beginBow(toward)&&archer.game.releaseBow(true),"an archer can queue a release during the warning");
+ const int arrows=archer.game.ammoCount();
+ archer.game.advanceEnemyAbility(archer.game.enemies.front(),.02f,boss,mark,false,0);
+ check(archer.game.rootBound()&&!archer.game.bowDrawing&&!archer.game.bowReleaseQueued&&
+       !archer.game.beginBow(toward)&&!archer.game.releaseBow()&&archer.game.ammoCount()==arrows,
+       "roots cancel a pending shot and block a new one without consuming arrows");
+ roundtrip(scene);
+ caster.attack=30.f;
+ for(int i=0;i<120;i++)g.update(1.f/60,toward,true,true);
+ check(g.rootBound()&&distance(g.player,mark)<.001f&&g.swing==0,"movement and attack input are suppressed throughout the hold");
+ for(int i=0;i<17;i++)g.update(1.f/60,{},false);
+ g.move(toward*.1f);
+ check(!g.rootBound()&&g.marshRootsRemaining>0&&distance(g.player,mark)>.04f&&g.attack(toward),
+       "movement and attacks resume as the remaining roots sink");
+ g.enterMageTower();
+ check(g.marshRootsRemaining==0&&!g.enemies.front().keeperRootsCasting,"leaving the field clears the trap and pending cast");
+
+ auto legacy=escape;
+ auto& former=legacy.game.enemies.front();
+ former.endAbility();former.abilityCd=0.f;former.keeperRootsCd=MarshRootsFirstDelay;
+ legacy.game.player=mark;
+ check(legacy.game.prepareEnemyAbility(former,.02f,true,3.35f)&&former.activeAbility()==EnemyAbility::CopperWave,
+       "the keeper uses the original bell wave while the roots are recharging");
+ saves::Archive payload(false,{},40);payload(legacy);
+ saves::Archive file(false);
+ std::string magic="EMBERFALL-SAVE";int version=40;size_t bytes=payload.bytes.size();
+ uint64_t hash=saves::checksum(payload.bytes);file(magic,version,bytes,hash);
+ const auto restored=saves::decode(file.bytes+payload.bytes);
+ check(restored.game.enemies.front().activeAbility()==EnemyAbility::CopperWave&&
+       restored.game.enemies.front().keeperRootsCd==MarshRootsFirstDelay&&!restored.game.rootBound(),
+       "version 40 resumes an existing bell wave with safe defaults for the new ability");
+
+ saves::Snapshot dev;
+ dev.game.developerSession=true;dev.game.enemies.clear();dev.game.props.clear();
+ check(summonDeveloperEnemy(dev.game,BellKeeper),"the keeper is available from the built-in developer summon menu");
+ auto& summoned=dev.game.enemies.back();
+ summoned.keeperRootsCd=0;
+ check(dev.game.prepareEnemyAbility(summoned,.02f,true,distance(dev.game.player,summoned.pos))&&
+       summoned.keeperRootsCasting,"the same special works for a developer-summoned keeper outside the marsh");
+ roundtrip(dev);
+}
+
 void marshCampaignTests(){
  saves::Snapshot session;
  auto& g=session.game;
@@ -26,8 +123,61 @@ void marshCampaignTests(){
  for(size_t i=0;i<queue.size();i++){int x=queue[i]%MapSize,y=queue[i]/MapSize;push(x+1,y);push(x-1,y);push(x,y+1);push(x,y-1);}
  for(const auto& site:FieldSites)if(site.realm==WorldLocation::Swamp)
   check(seen[int(site.position.x)+MapSize*int(site.position.y)],"all eight marsh sites are reachable on foot");
+ for(int type:{MarshCausewayLantern,MarshSluice}){
+  const auto matching=[&](const Prop& p){return p.type==type;};
+  const auto prop=std::find_if(g.props.begin(),g.props.end(),matching);
+  check(prop!=g.props.end()&&std::count_if(g.props.begin(),g.props.end(),matching)==1,
+        "each marsh landmark is placed once");
+  if(prop==g.props.end())continue;
+  const V anchor=type==MarshCausewayLantern?marsh::CausewayLantern:marsh::MillSluice;
+  bool accessible=false;
+  for(int y=-3;y<=3;y++)for(int x=-3;x<=3;x++){
+   const int tx=int(prop->pos.x+x),ty=int(prop->pos.y+y);
+   if(tx>=0&&tx<MapSize&&ty>=0&&ty<MapSize)accessible|=seen[tx+MapSize*ty];
+  }
+  check(distance(prop->pos,anchor)<.01f&&marsh::road(prop->pos)>2.35f+propRadius(type)&&
+        accessible&&!g.walkable(prop->pos),"marsh landmarks have reachable approaches outside the causeway");
+  check(type==MarshCausewayLantern?marsh::shore(prop->pos)>=1.f:
+        !marsh::deep(prop->pos+V{-.55f,.95f})&&!marsh::deep(prop->pos+V{.55f,-.95f}),
+        "the lantern stands on dry ground and the sluice piers meet the shallow bank");
+ }
  for(auto& chest:g.chests)if(chest.location==WorldLocation::Swamp){
-  g.player=chest.pos+V{1.6f,0};check(g.walkable(g.player)&&g.openChest(chest.id),"marsh chest has an accessible approach");}
+  g.player=chest.pos+V{1.6f,0};
+  check(seen[int(g.player.x)+MapSize*int(g.player.y)]&&g.walkable(g.player)&&g.openChest(chest.id),
+        "every marsh chest has a dry approach connected to the arrival route");
+ }
+ {
+  auto visit=session;auto& field=visit.game;
+  check(field.hasFountains(),"the fourth realm exposes its two restoration fountains");
+  for(int id=0;id<FountainCount;id++){
+   const V center=field.fountains()[id],approach=center+V{1.6f,0};
+   check(seen[int(approach.x)+MapSize*int(approach.y)]&&field.walkable(approach),
+         "each marsh fountain is reachable on foot from the arrival causeway");
+   check(!field.walkable(center)&&!field.enemyPositionClear(center,.4f)&&
+         !field.clearEnemySegment(center-V{1.6f,0},approach,.2f),"fountain stone blocks movement and enemy pathing");
+   check(std::none_of(field.props.begin(),field.props.end(),[&](const Prop& p){
+    return distance(p.pos,center)<propRadius(p.type)+FountainRadius+1.f;
+   }),"marsh scenery leaves clear approaches to both fountains");
+   field.player=approach;field.hp=field.maxHp();field.mana=field.maxMana();
+   check(!field.useFountain(id)&&!field.fountainSpent(id),"a full resource leaves the marsh fountain available");
+   field.hp=17;field.mana=6;
+   check(field.useNearestFountain()&&field.fountainSpent(id)&&field.fountainDraining(id)==FountainDrainDuration,
+         "the nearest-source action consumes the available marsh fountain and starts the drain");
+   check(id==0?(field.mana==field.maxMana()&&field.hp==17):(field.hp==field.maxHp()&&field.mana==6),
+         "each marsh fountain fills exactly its own resource");
+   check(!field.useFountain(id),"a marsh fountain cannot be used twice");
+  }
+  field.update(.05f,{},false);
+  check(std::abs(field.fountainDraining(0)-.95f)<.00001f&&std::abs(field.fountainDraining(1)-.95f)<.00001f,
+        "time on the marsh advances both water drain clocks");
+  auto restored=saves::decode(saves::encode(visit));
+  check(restored.game.marshFountainUsed==field.marshFountainUsed&&restored.game.marshFountainDrain==field.marshFountainDrain,
+        "saving between use and empty preserves both exact drain phases");
+  field.activateField(WorldLocation::Desert);
+  check(!field.fountainSpent(0)&&!field.fountainSpent(1),"using marsh fountains does not consume any desert source");
+  field.activateField(WorldLocation::Swamp);
+  check(field.fountainSpent(0)&&field.fountainSpent(1),"returning to the marsh preserves each spent fountain");
+ }
  check(!g.walkable(marsh::Pools[0].center),"deep water blocks foot travel");
  auto oldHutSave=session;
  const auto hut=std::find_if(g.props.begin(),g.props.end(),[](const Prop& p){return p.type==MarshFishingHut;});
