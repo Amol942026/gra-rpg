@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\mokradla-kaczki-20261207-174656\\asset-manifest.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-kaczki",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-kaczki\\kaczki.png",
+      "sha256": "b6c8549fb6028c6855a3e4cbfdd307c0e66d3c13538cd01fbda3a263ee1fb601",
+      "bytes": 455520,
+      "role": "Three ambient swimming ducks; seventeen half-turn views per species, thirty-two headings by mirroring"
+    }
+  ],
+  "provenance": {
+    "art": "Original GPT Image atlas for Emberfall, built-in imagegen",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\mokradla-kaczki-20261207-174656\\prompt.txt",
+    "comfy_model": "realesr-general-x4v3.safetensors",
+    "comfy_model_sha256": "ee54500e7d2665c7efaffdc7d739749f25f1ca2425f57e1351595db8c11859b1",
+    "krita": "C:\\AI2D\\sprites\\mokradla-kaczki-20261207-174656\\Kaczki.kra",
+    "blender": "C:\\AI2D\\animations\\mokradla-kaczki-20261207-174656\\Kaczki-plywanie.blend",
+    "atlas_tool": "tools/media/marsh_ducks_atlas.py",
+    "motion_tool": "tools/media/marsh_ducks_blender.py",
+    "third_party_source_images": false,
+    "turns": "Registered waterline, feather contours, bill and eye landmarks; one silhouette per bearing"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

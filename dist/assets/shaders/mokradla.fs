@@ -1,11 +1,14 @@
 #version 330
 in vec2 fragTexCoord;
+in vec4 fragColor;
+in vec2 scenePixel;
 out vec4 finalColor;
 uniform sampler2D texture0,peat,waterDetail,roadDetail,mistBanks;
 uniform vec2 origin;
 uniform vec4 waterMotion;
 uniform vec4 mistMotion;
 uniform vec3 mistColor;
+uniform int waterfowlPass;
 const int BreakerKeys=31;
 uniform vec4 shoreBreaker[BreakerKeys];
 uniform float mapSize;
@@ -48,12 +51,12 @@ float mistBank(vec2 point,vec2 size,float offset){
  return mix(density.r,density.g,smoothstep(.23,.76,fract(variant*5.73)))*(.81+.19*variant)*margin;
 }
 
-vec4 floatingMist(vec2 s,vec2 tile,float packedDepth,float basin,float boundary){
+vec4 floatingMist(vec2 s,vec2 tile,float packedDepth,float basin,float boundary,sampler2D depths){
  if(mistMotion.w<=0.||basin>=2.95||boundary<=0.)return vec4(0.);
  vec2 rise=vec2(mistMotion.z/40.);
  float foot=fogWater(packedDepth);
- float middle=fogWater(textureLod(texture0,(tile+rise*.46)/mapSize,0.).r);
- float upper=fogWater(textureLod(texture0,(tile+rise)/mapSize,0.).r);
+ float middle=fogWater(textureLod(depths,(tile+rise*.46)/mapSize,0.).r);
+ float upper=fogWater(textureLod(depths,(tile+rise)/mapSize,0.).r);
  if(foot+middle+upper<=0.)return vec4(0.);
 
  // Evaluate a traveling bend at each world position. Adjacent wisps curl and
@@ -125,6 +128,24 @@ vec3 breakingWave(vec2 s,vec2 p,float depth,float aa,vec2 slope,vec3 fine){
 }
 
 void main(){
+ if(waterfowlPass!=0){
+  vec4 pigment=texture(texture0,fragTexCoord,waterfowlPass==2?-.30:0.)*fragColor;
+  if(pigment.a<.002)discard;
+  vec2 s=scenePixel-origin;
+  vec2 p=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
+  // The peat texture unit holds the terrain depth map during the wildlife pass.
+  float depth=textureLod(peat,p/mapSize,0.).r;
+  float boundary=min(min(p.x,p.y),mapSize-1.-max(p.x,p.y));
+  vec4 vapor=floatingMist(s,p,depth,8.*(depth-.5),boundary,peat);
+  if(waterfowlPass==2){
+   // The atlas waterline is at 65/88 of each species row. Head and back
+   // emerge from the lowest vapor while the hull and wake sit in it.
+   float elevation=1.-smoothstep(.15,65./88.,fract(fragTexCoord.y*3.));
+   vapor.a*=1.-.38*elevation;
+  }
+  finalColor=vec4(mix(pigment.rgb,vapor.rgb,vapor.a),pigment.a);
+  return;
+ }
  vec2 s=fragTexCoord*vec2(1050.,900.)-origin;
  vec2 p=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
  vec4 m=texture(texture0,p/mapSize);
@@ -182,7 +203,7 @@ void main(){
  vec2 macroDx=dFdx(macroUV),macroDy=dFdy(macroUV);
  vec2 detailDx=dFdx(detailUV),detailDy=dFdy(detailUV);
  vec3 haze=vec3(.65,.92,.80)*(.010+.007*sin((p.x+p.y)*.51+sin(p.y*.25)+waterMotion.w*.44));
- vec4 vapor=floatingMist(s,p,m.x,basin,boundary);
+ vec4 vapor=floatingMist(s,p,m.x,basin,boundary,texture0);
  if(bank>=1.){
   finalColor=vec4(mix(shoreSoil+haze,vapor.rgb,vapor.a),1.);
   return;
