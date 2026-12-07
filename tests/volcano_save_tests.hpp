@@ -83,6 +83,17 @@ void volcanoSaveTests(){
  cut(projected.game.volcanoState,raw.game.volcanoState);
  projected.game.selectedSpell=raw.game.selectedSpell; // Restore only the intentionally cleared pre-lesson selection for byte comparison.
  projected.game.chests[ForestCircleChestId].pos=raw.game.chests[ForestCircleChestId].pos;
+ auto projectOldHp=[](std::vector<Enemy>& restored,const std::vector<Enemy>& previous){
+  check(restored.size()==previous.size(),"original v8 enemies survive world expansion");
+  for(size_t i=0;i<previous.size();i++){
+   auto& e=restored[i];const auto& old=previous[i];
+   check(e.id==old.id&&e.alive==old.alive,"original v8 enemy identity and life state survive migration");
+   projectLegacyHealth(e,old);
+  }
+ };
+ projectOldHp(projected.game.enemies,raw.game.enemies);
+ projectOldHp(projected.game.forestState.enemies,raw.game.forestState.enemies);
+ projectOldHp(projected.game.desertState.enemies,raw.game.desertState.enemies);
  saves::Archive oldPayload(false,{},8);oldPayload(projected);
  check(version==8&&oldPayload.bytes==oldBytes.substr(oldFile.at),"legacy v8 migration preserves bytes outside intentional migrations");
  saves::Snapshot s;s.game.activateField(WorldLocation::Volcano);s.game.player=VolcanoArrival;s.game.collectedFragments=2;s.game.desertBossDead=true;s.game.dawnQuest=DawnQuest::AtTower;roundtrip(s);

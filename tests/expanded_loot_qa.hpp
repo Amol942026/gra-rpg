@@ -18,7 +18,7 @@ template<class Check>void expandedLootChecks(const fs::path& root,Check check){
   int index=k-int(Kind::SlimeBlade);if(index%12==0){BeginTextureMode(sheet);ClearBackground(Ink);txt("NOWY ŁUP BESTII",24,17,28,Gold,true);EndTextureMode();}
   Texture2D picture=LoadTextureFromImage(after);float x=20+(index%4)*355.f,y=70+((index%12)/4)*270.f;
   BeginTextureMode(sheet);panel({x,y,340,250},Panel);float size=17;std::string name=itemName(item(kind));while(size>15&&textWidth(name,size)>314)size--;txt(name,x+12,y+12,size,rarity(item(kind)));
-  txt(std::string(rarityName(itemRarity(kind)))+" · "+std::to_string(itemDropChance(kind))+"%",x+12,y+42,15,Gold);txt(std::string(slot==0||slot==5?"Atak +":"Pancerz +")+std::to_string(power(item(kind))),x+12,y+65,15,Muted);
+  txt(std::string(rarityName(itemRarity(kind)))+" · "+TextFormat("%.2f%%",lootChance(owner,item(kind))),x+12,y+42,15,Gold);txt(std::string(slot==0||slot==5?"Atak +":"Pancerz +")+std::to_string(power(item(kind))),x+12,y+65,15,Muted);
   DrawTexturePro(picture,{0,0,400,320},{x+17,y+70,250,200},{0,0},0,WHITE);icon(item(kind),x+294,y+126,.85f);EndTextureMode();UnloadTexture(picture);
   if(index%12==11||k==ItemKindCount-1)saveTexture(sheet,(root/("new-items-"+std::to_string(index/12+1)+".png")).string());
   UnloadImage(before);UnloadImage(after);UnloadImage(portraitBefore);UnloadImage(portraitAfter);
@@ -31,7 +31,7 @@ template<class Check>void expandedLootChecks(const fs::path& root,Check check){
   check(game.equipment[slot].kind==kind,"looted new gear equips through the same actual mouse handler");
   game.bag[10]=item(kind);mouse={bagRect(10).x+20,bagRect(10).y+20};renderScene();saveTexture(canvas,(root/"items"/(std::to_string(k)+".png")).string());
   auto text=itemTooltipText(item(kind),{Place::Bag,10});Rectangle box=tooltipBounds(text);check(textWidth(text.description,14)<=box.width-34&&text.instruction.empty(),"new tooltip fits without interaction hints or drop-rate text");
-  manifest<<k<<'\t'<<itemName(item(kind))<<'\t'<<int(archetype(kind))<<'\t'<<int(itemRarity(kind))<<'\t'<<itemDropChance(kind)<<'\t'<<power(item(kind))<<'\t'<<owner<<'\n';rendered++;
+  manifest<<k<<'\t'<<itemName(item(kind))<<'\t'<<int(archetype(kind))<<'\t'<<int(itemRarity(kind))<<'\t'<<lootChance(owner,item(kind))<<'\t'<<power(item(kind))<<'\t'<<owner<<'\n';rendered++;
  }
  UnloadRenderTexture(sample);UnloadRenderTexture(sheet);check(rendered==ItemKindCount-int(Kind::SlimeBlade),"all additional items rendered, equipped and looted");
  check(runRarityQA(),"entire expanded catalogue fits real rarity tooltips");check(runTradeQA(),"all catalogue item values and merchant interactions remain valid");

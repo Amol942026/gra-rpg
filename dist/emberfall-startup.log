@@ -1,56 +1,55 @@
-11 ms: Emberfall v0.47: startup
-12 ms: Build edition: developer
-12 ms: Creating graphics window
-12 ms: Initializing raylib 5.5
-12 ms: Platform backend: DESKTOP (GLFW)
-12 ms: Supported raylib modules:
-12 ms:     > rcore:..... loaded (mandatory)
-12 ms:     > rlgl:...... loaded (mandatory)
-12 ms:     > rshapes:... loaded (optional)
-12 ms:     > rtextures:. loaded (optional)
-12 ms:     > rtext:..... loaded (optional)
-12 ms:     > rmodels:... loaded (optional)
-12 ms:     > raudio:.... loaded (optional)
-215 ms: DISPLAY: Trying to enable VSYNC
-215 ms: DISPLAY: Device initialized successfully
-215 ms:     > Display size: 1920 x 1080
-215 ms:     > Screen size:  1440 x 900
-215 ms:     > Render size:  1440 x 900
-215 ms:     > Viewport offsets: 0, 0
-220 ms: GLAD: OpenGL extensions loaded successfully
-220 ms: GL: Supported extensions count: 241
-220 ms: GL: OpenGL device information:
-220 ms:     > Vendor:   Intel
-220 ms:     > Renderer: Intel(R) UHD Graphics
-220 ms:     > Version:  3.3.0 - Build 30.0.100.9864
-220 ms:     > GLSL:     3.30 - Build 30.0.100.9864
-220 ms: GL: VAO extension detected, VAO functions loaded successfully
-220 ms: GL: NPOT textures extension detected, full NPOT textures supported
-220 ms: GL: DXT compressed textures supported
-220 ms: GL: ETC2/EAC compressed textures supported
-220 ms: PLATFORM: DESKTOP (GLFW - Win32): Initialized successfully
-220 ms: TEXTURE: [ID 1] Texture loaded successfully (1x1 | R8G8B8A8 | 1 mipmaps)
-220 ms: TEXTURE: [ID 1] Default texture loaded successfully
-221 ms: SHADER: [ID 1] Vertex shader compiled successfully
-221 ms: SHADER: [ID 2] Fragment shader compiled successfully
-234 ms: SHADER: [ID 3] Program shader loaded successfully
-234 ms: SHADER: [ID 3] Default shader loaded successfully
-234 ms: RLGL: Render batch vertex buffers loaded successfully in RAM (CPU)
-235 ms: RLGL: Render batch vertex buffers loaded successfully in VRAM (GPU)
-235 ms: RLGL: Default OpenGL state initialized successfully
-239 ms: TEXTURE: [ID 2] Texture loaded successfully (128x128 | GRAY_ALPHA | 1 mipmaps)
-239 ms: FONT: Default font loaded successfully (224 glyphs)
-239 ms: SYSTEM: Working Directory: C:\Users\Amol\Documents\GitHub\gra-rpg\dist
+7 ms: Emberfall v0.47: startup
+7 ms: Build edition: developer
+7 ms: Creating graphics window
+7 ms: Initializing raylib 5.5
+7 ms: Platform backend: DESKTOP (GLFW)
+7 ms: Supported raylib modules:
+7 ms:     > rcore:..... loaded (mandatory)
+7 ms:     > rlgl:...... loaded (mandatory)
+7 ms:     > rshapes:... loaded (optional)
+7 ms:     > rtextures:. loaded (optional)
+7 ms:     > rtext:..... loaded (optional)
+7 ms:     > rmodels:... loaded (optional)
+7 ms:     > raudio:.... loaded (optional)
+199 ms: DISPLAY: Trying to enable VSYNC
+199 ms: DISPLAY: Device initialized successfully
+199 ms:     > Display size: 1920 x 1080
+199 ms:     > Screen size:  1440 x 900
+199 ms:     > Render size:  1800 x 1055
+199 ms:     > Viewport offsets: 0, 0
+207 ms: GLAD: OpenGL extensions loaded successfully
+207 ms: GL: Supported extensions count: 286
+207 ms: GL: OpenGL device information:
+207 ms:     > Vendor:   ATI Technologies Inc.
+207 ms:     > Renderer: AMD Radeon (TM) Graphics
+207 ms:     > Version:  3.3.0 Core Profile Context 23.19.10.04.240321
+207 ms:     > GLSL:     4.60
+207 ms: GL: VAO extension detected, VAO functions loaded successfully
+207 ms: GL: NPOT textures extension detected, full NPOT textures supported
+207 ms: GL: DXT compressed textures supported
+207 ms: GL: ETC2/EAC compressed textures supported
+207 ms: PLATFORM: DESKTOP (GLFW - Win32): Initialized successfully
+207 ms: TEXTURE: [ID 1] Texture loaded successfully (1x1 | R8G8B8A8 | 1 mipmaps)
+207 ms: TEXTURE: [ID 1] Default texture loaded successfully
+237 ms: SHADER: [ID 1] Vertex shader compiled successfully
+238 ms: SHADER: [ID 2] Fragment shader compiled successfully
+239 ms: SHADER: [ID 3] Program shader loaded successfully
+239 ms: SHADER: [ID 3] Default shader loaded successfully
+239 ms: RLGL: Render batch vertex buffers loaded successfully in RAM (CPU)
+239 ms: RLGL: Render batch vertex buffers loaded successfully in VRAM (GPU)
+239 ms: RLGL: Default OpenGL state initialized successfully
+240 ms: TEXTURE: [ID 2] Texture loaded successfully (128x128 | GRAY_ALPHA | 1 mipmaps)
+240 ms: FONT: Default font loaded successfully (224 glyphs)
+240 ms: SYSTEM: Working Directory: C:\Users\Amadeusz\Documents\GitHub\gra-rpg\dist
 240 ms: Graphics window ready; native Windows cursor enabled
 250 ms: Generating world graphics
-8396 ms: World graphics ready
-8399 ms: Opening audio device
-9400 ms: Audio device ready
-9714 ms: Sound effects ready; loading music
-9724 ms: Audio initialization complete
-9820 ms: First scene rendered
-9986 ms: First frame presented
-9986 ms: OpenGL V-sync
-9986 ms: GPU sharing pixel validation failed (0x80004005)
-18222 ms: Developer session: swamp-village / new character
-68725 ms: Shutting down
+8542 ms: World graphics ready
+8544 ms: Opening audio device
+9007 ms: Audio device ready
+9589 ms: Sound effects ready; loading music
+9601 ms: Audio initialization complete
+9689 ms: First scene rendered
+9793 ms: First frame presented
+9793 ms: DXGI flip / V-sync
+13847 ms: Developer session: swamp-village / new character
+69490 ms: Shutting down

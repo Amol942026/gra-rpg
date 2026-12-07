@@ -35,10 +35,12 @@ inline constexpr bool volcanoSceneryProp(int type){return type>=LegacyPropTypeCo
 constexpr int RegionalEnemyTypeCount=CinderhornType-SporekinType+1;
 inline constexpr bool regionalEnemy(int type){return type>=SporekinType&&type<=GlassReaperType;}
 constexpr float RegionalEnemyFallTime=.48f;
+enum class WorldLocation {Forest,MageTower,Desert,Volcano,Swamp};
 enum class DamageType { Physical, Magic };
 struct EnemyInfo {
     const char* name;
     const char* kind;
+    WorldLocation realm;
     float health,speed;
     int attack,defense;
     int magicDefense=0;
@@ -49,34 +51,34 @@ struct EnemyInfo {
 };
 inline const EnemyInfo& enemyInfo(int type) {
     static constexpr EnemyInfo entries[]={
-        {"Szlam","Śluzowiec",36,1.85f,9,0,0,DamageType::Physical,.48f,25,1.2f,45},
-        {"Wilk","Bestia",54,2.6f,12,1,0,DamageType::Physical,.8f,35,1.2f,76},
-        {"Szkielet","Nieumarły",72,1.85f,15,3,0,DamageType::Physical,.46f,45,1.2f,86},
-        {"Kamienny Strażnik","Konstrukt · boss",260,1.35f,25,8,6,DamageType::Magic,.84f,120,1.5f,126},
-        {"Dzik","Bestia",88,2.25f,15,4,1,DamageType::Physical,.8f,42,1.25f,69},
-        {"Leśny pająk","Jadowita bestia",48,2.8f,13,1,3,DamageType::Magic,.86f,38,1.1f,55},
-        {"Leśny rozbójnik","Człowiek",96,1.85f,18,4,2,DamageType::Physical,.48f,55,1.1f,92},
-        {"Ożywione drzewo","Duch kniei",170,1.45f,21,6,5,DamageType::Physical,.94f,65,1.6f,164},
-        {"Skorpion bursztynowy","Pustynny pajęczak",82,2.35f,18,3,3,DamageType::Magic,.85f,48,1.35f,93},
-        {"Skarabeusz miedziany","Pustynny owad",96,2.1f,17,6,2,DamageType::Physical,.72f,52,1.2f,67},
-        {"Kobra piaskowa","Pustynny gad",88,2.7f,21,2,4,DamageType::Magic,.64f,56,1.35f,112},
-        {"Żywa Wydma","Duch piasku · boss",560,1.45f,31,10,7,DamageType::Magic,1.45f,220,1.8f,190},
-        {"Żużlowy pełzacz","Pancernik kaldery",138,1.9f,26,10,5,DamageType::Physical,.68f,72,1.4f,66},
-        {"Salamandra lawowa","Ognisty gad",120,2.9f,28,5,8,DamageType::Magic,.68f,76,1.1f,70},
-        {"Ognisty chochlik","Demon żaru",104,2.35f,27,3,10,DamageType::Magic,.46f,82,2.1f,119},
-        {"Popielny upiór","Duch pogorzeliska",135,1.75f,30,4,13,DamageType::Magic,.5f,90,2.5f,129},
-        {"Obsydianowy wojownik","Strażnik kuźni",205,1.65f,33,14,6,DamageType::Physical,.62f,100,1.55f,109},
-        {"Żarowy drak","Skrzydlata bestia",155,2.65f,31,7,9,DamageType::Magic,.83f,96,1.2f,126},
-        {"Varkhor, Serce Kaldery","Władca wulkanu · boss",940,1.3f,42,17,12,DamageType::Magic,1.3f,390,1.85f,205},
-        {"Zarodnik kniei","Zarodnikowiec",65,2.2f,13,1,4,DamageType::Magic,.55f,39,1.45f,92,1.45f},
-        {"Oko Wydm","Konstrukt piaskowca",115,1.65f,20,5,6,DamageType::Magic,.64f,62,1.7f,112,2.05f},
-        {"Rogacz Żaru","Bestia wulkaniczna",174,1.95f,32,9,7,DamageType::Physical,.75f,95,1.65f,145,1.55f},
-        {"Szakal wydmowy","Bestia pustyni",108,2.65f,21,4,2,DamageType::Physical,.64f,57,1.35f,82,1.60f},
-        {"Szklany żniwiarz","Widmo mirażu",147,1.78f,28,8,6,DamageType::Physical,.54f,76,1.55f,115,1.95f},
-        {"Ropucha torfowa","Płaz mokradeł",208,2.15f,34,9,7,DamageType::Physical,.76f,111,1.45f,66,1.5f},
-        {"Pijawka denna","Pasożyt moczarów",176,2.05f,30,7,8,DamageType::Physical,.57f,104,1.02f,MarshLeechVisualHeight,1.35f},
-        {"Błędnik trzcinowy","Bagienny ognik",148,2.05f,36,5,17,DamageType::Magic,.49f,120,2.1f,97,3.6f},
-        {"Dzwonnik Topieli","Strażnik dzwonnicy · boss",1210,1.38f,48,18,15,DamageType::Magic,1.2f,500,2.25f,175,1.72f}
+        {"Szlam","Śluzowiec",WorldLocation::Forest,36,1.85f,9,0,0,DamageType::Physical,.48f,25,1.2f,45},
+        {"Wilk","Bestia",WorldLocation::Forest,55,2.6f,12,1,0,DamageType::Physical,.8f,35,1.2f,76},
+        {"Szkielet","Nieumarły",WorldLocation::Forest,80,1.85f,15,4,0,DamageType::Physical,.46f,45,1.2f,86},
+        {"Kamienny Strażnik","Konstrukt · boss",WorldLocation::Forest,260,1.35f,25,8,6,DamageType::Magic,.84f,120,1.5f,126},
+        {"Dzik","Bestia",WorldLocation::Forest,86,2.25f,16,4,1,DamageType::Physical,.8f,42,1.25f,69},
+        {"Leśny pająk","Jadowita bestia",WorldLocation::Forest,53,2.8f,13,1,3,DamageType::Magic,.86f,38,1.1f,55},
+        {"Leśny rozbójnik","Człowiek",WorldLocation::Forest,101,1.85f,18,4,3,DamageType::Physical,.48f,55,1.1f,92},
+        {"Ożywione drzewo","Duch kniei",WorldLocation::Forest,112,1.45f,19,6,4,DamageType::Physical,.94f,65,1.6f,164},
+        {"Skorpion bursztynowy","Pustynny pajęczak",WorldLocation::Desert,122,2.35f,20,5,5,DamageType::Magic,.85f,48,1.35f,93},
+        {"Skarabeusz miedziany","Pustynny owad",WorldLocation::Desert,138,2.1f,22,9,4,DamageType::Physical,.72f,52,1.2f,67},
+        {"Kobra piaskowa","Pustynny gad",WorldLocation::Desert,132,2.7f,22,4,7,DamageType::Magic,.64f,56,1.35f,112},
+        {"Żywa Wydma","Duch piasku · boss",WorldLocation::Desert,500,1.45f,34,12,9,DamageType::Magic,1.45f,220,1.8f,190},
+        {"Żużlowy pełzacz","Pancernik kaldery",WorldLocation::Volcano,189,1.9f,29,12,7,DamageType::Physical,.68f,72,1.4f,66},
+        {"Salamandra lawowa","Ognisty gad",WorldLocation::Volcano,171,2.9f,27,7,10,DamageType::Magic,.68f,76,1.1f,70},
+        {"Ognisty chochlik","Demon żaru",WorldLocation::Volcano,168,2.35f,27,6,12,DamageType::Magic,.46f,82,2.1f,119},
+        {"Popielny upiór","Duch pogorzeliska",WorldLocation::Volcano,202,1.75f,31,7,15,DamageType::Magic,.5f,90,2.5f,129},
+        {"Obsydianowy wojownik","Strażnik kuźni",WorldLocation::Volcano,221,1.65f,34,15,9,DamageType::Physical,.62f,100,1.55f,109},
+        {"Żarowy drak","Skrzydlata bestia",WorldLocation::Volcano,200,2.65f,32,9,12,DamageType::Magic,.83f,96,1.2f,126},
+        {"Varkhor, Serce Kaldery","Władca wulkanu · boss",WorldLocation::Volcano,800,1.3f,44,17,14,DamageType::Magic,1.3f,390,1.85f,205},
+        {"Zarodnik kniei","Zarodnikowiec",WorldLocation::Forest,61,2.2f,13,1,4,DamageType::Magic,.55f,39,1.45f,92,1.45f},
+        {"Oko Wydm","Konstrukt piaskowca",WorldLocation::Desert,148,1.65f,24,7,9,DamageType::Magic,.64f,62,1.7f,112,2.05f},
+        {"Rogacz Żaru","Bestia wulkaniczna",WorldLocation::Volcano,214,1.95f,33,13,10,DamageType::Physical,.75f,95,1.65f,145,1.55f},
+        {"Szakal wydmowy","Bestia pustyni",WorldLocation::Desert,124,2.65f,20,5,4,DamageType::Physical,.64f,57,1.35f,82,1.60f},
+        {"Szklany żniwiarz","Widmo mirażu",WorldLocation::Desert,159,1.78f,26,10,7,DamageType::Physical,.54f,76,1.55f,115,1.95f},
+        {"Ropucha torfowa","Płaz mokradeł",WorldLocation::Swamp,270,2.15f,39,16,12,DamageType::Physical,.76f,111,1.45f,66,1.5f},
+        {"Pijawka denna","Pasożyt moczarów",WorldLocation::Swamp,237,2.05f,35,12,10,DamageType::Physical,.57f,104,1.02f,MarshLeechVisualHeight,1.35f},
+        {"Błędnik trzcinowy","Bagienny ognik",WorldLocation::Swamp,291,2.05f,42,11,21,DamageType::Magic,.49f,120,2.1f,97,3.6f},
+        {"Dzwonnik Topieli","Strażnik dzwonnicy · boss",WorldLocation::Swamp,1040,1.38f,52,21,18,DamageType::Magic,1.2f,500,2.25f,175,1.72f}
     };
     static_assert(sizeof(entries)/sizeof(entries[0])==EnemyTypeCount);
     return entries[std::clamp(type,0,EnemyTypeCount-1)];
@@ -126,4 +128,4 @@ inline float propRadius(int type){
 }
 }
 
-namespace ember { inline bool enemyBoss(int type){return type==3||type==11||type==18||type==BellKeeper;} }
+namespace ember { inline bool enemyBoss(int type){return type==StoneGuardianType||type==11||type==VolcanoBossType||type==BellKeeper;} }

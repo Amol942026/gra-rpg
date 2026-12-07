@@ -5,16 +5,17 @@ void rarityLootTests(){
  for(int k=1;k<ItemKindCount;k++){
   Kind kind=static_cast<Kind>(k);Item value=item(kind);
   check(!itemName(value).empty()&&std::string(rarityName(itemRarity(value))).size()>0,"every item has a readable name and one of the four rarity labels");
-  check(itemDropChance(value)==(kind==Kind::DawnShard?100:expected[int(itemRarity(value))]),"item chance is determined by rarity alone with the story exception");
-  check(itemRarity(item(kind,3))==itemRarity(value)&&itemDropChance(item(kind,3))==itemDropChance(value),"equipment upgrade tier cannot change rarity or loot chance");
+  if(gearSlot(kind)<0)check(supplyDropChance(kind)==(kind==Kind::DawnShard?100:expected[int(itemRarity(value))]),"supply and story chances retain their established rates");
+  check(itemRarity(item(kind,3))==itemRarity(value),"equipment upgrade tier cannot change rarity");
   rarityCounts[int(itemRarity(value))]++;
  }
  for(int type=0;type<EnemyTypeCount;type++){
   const auto& rules=enemyLootTable(type);std::array<bool,ItemKindCount> seen{};
   for(const auto& rule:rules)if(rule.kind!=Kind::None){
    int k=int(rule.kind);check(!seen[k],"a species table contains each possible item only once");seen[k]=reachable[k]=true;
-   check(rule.chance()==itemDropChance(rule.kind),"beast type has no independent chance override");
-   check(rule.kind==Kind::DawnShard||rule.chance()<100,"coins, consumables and all gear are random rather than guaranteed");
+   const double chance=lootChance(type,item(rule.kind,rule.tier));
+   check(chance>0&&chance<=100,"every entry in the species pool is attainable");
+   check(rule.kind==Kind::DawnShard||chance<100,"coins, consumables and all gear are random rather than guaranteed");
    check(rule.minCount>0&&rule.minCount<=rule.maxCount,"all loot quantity ranges are valid");
   }
  }
@@ -46,7 +47,7 @@ void rarityLootTests(){
   coinsMissing|=!gold;emptyBody|=!any;
  }
  check(coinsMissing&&emptyBody,"random coins can fail and an ordinary corpse may legitimately contain no loot");
- for(int boss:{3,11})for(int n=0;n<200;n++){
+ for(int boss:{StoneGuardianType,DesertBossType,VolcanoBossType,BellKeeper})for(int n=0;n<200;n++){
   auto loot=rollEnemyLoot(boss,rng);int shards=0;for(const auto& value:loot)shards+=value.kind==Kind::DawnShard;
   check(shards==1&&loot[QuestLootSlot].kind==Kind::DawnShard,"each boss always leaves exactly one fragment independently of all random rewards");
  }

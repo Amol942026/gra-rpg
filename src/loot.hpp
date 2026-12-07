@@ -2,6 +2,9 @@
 #include "items.hpp"
 #include "entity_info.hpp"
 #include <array>
+#include <cmath>
+#include <limits>
+#include <optional>
 #include <random>
 namespace ember {
 constexpr int CorpseLootSize=15;
@@ -9,48 +12,108 @@ constexpr int QuestLootSlot=4;
 struct DropRule {
  Kind kind=Kind::None;int minCount=1,maxCount=1,tier=0;
  constexpr DropRule(Kind k=Kind::None,int lo=1,int hi=1,int t=0):kind(k),minCount(lo),maxCount(hi),tier(t){}
- constexpr int chance()const{return itemDropChance(kind);}
 };
 using LootTable=std::array<DropRule,CorpseLootSize>;
 inline const LootTable& enemyLootTable(int type){
  static constexpr LootTable tables[]={
-  {{{Kind::Gold,4,15,0},{Kind::SlimeGel,1,3,0},{Kind::Health},{Kind::Crystal,1,2,0},{Kind::Amulet},{Kind::GelAmulet},{Kind::SlimeBlade},{Kind::SlimeCowl},{Kind::SlimeRing}}},
+  {{{Kind::Gold,4,15,0},{Kind::SlimeGel,1,3,0},{Kind::Health},{Kind::Crystal,1,2,0},{Kind::Amulet},{Kind::GelAmulet},{Kind::SlimeBlade},{Kind::SlimeCowl},{Kind::SlimeRing},{Kind::EchoRing}}},
   {{{Kind::Gold,4,15,0},{Kind::WolfFang,1,2,0},{Kind::WolfFur,1,2,0},{Kind::Health},{Kind::WolfKnife},{Kind::WolfCloak},{Kind::MoonBow},{Kind::WolfHood},{Kind::WolfBoots},{Kind::WolfHeartAmulet},{Kind::BirchBow}}},
-  {{{Kind::Gold,4,15,0},{Kind::BoneShard,1,3,0},{Kind::Dagger},{Kind::Mana},{Kind::BoneHelmet},{Kind::CryptSword},{Kind::BoneShield},{Kind::BoneArmor},{Kind::GraveBow},{Kind::BriarSword},{Kind::RivetedGreathelm}}},
+  {{{Kind::Gold,4,15,0},{Kind::BoneShard,1,3,0},{Kind::Dagger},{Kind::Mana},{Kind::BoneHelmet},{Kind::CryptSword},{Kind::BoneShield},{Kind::BoneArmor},{Kind::GraveBow},{Kind::BriarSword},{Kind::RivetedGreathelm},{Kind::EchoRing}}},
   {{{Kind::Gold,25,45,0},{Kind::GuardianSword},{Kind::GuardianArmor},{Kind::GuardianHelmet},{Kind::DawnShard,1,1,2},{Kind::ForestEssence,1,2,0},{Kind::RuneStone},{Kind::EchoRing},{Kind::Health,1,2,0},{Kind::Mana,1,2,0},{Kind::Crystal},{Kind::GuardianBoots},{Kind::GuardianShield},{Kind::GuardianAxe},{Kind::OathAxe}}},
-  {{{Kind::Gold,4,15,0},{Kind::BoarTusk,1,2,0},{Kind::BoarHide},{Kind::Health},{Kind::BoarArmor},{Kind::TuskAxe},{Kind::BoarBoots},{Kind::BoarShield},{Kind::BoarHelm}}},
+  {{{Kind::Gold,4,15,0},{Kind::BoarTusk,1,2,0},{Kind::BoarHide},{Kind::Health},{Kind::BoarArmor},{Kind::TuskAxe},{Kind::BoarBoots},{Kind::BoarShield},{Kind::BoarHelm},{Kind::WolfHeartAmulet}}},
   {{{Kind::Gold,4,15,0},{Kind::SpiderSilk,1,3,0},{Kind::VenomSac},{Kind::Mana},{Kind::SilkBoots},{Kind::WebCowl},{Kind::VenomRing},{Kind::SpiderDagger},{Kind::WebRobe},{Kind::NightSilkCloak},{Kind::FlintDagger}}},
-  {{{Kind::Gold,4,15,0},{Kind::BanditBadge},{Kind::Dagger,1,1,1},{Kind::Health,1,2,0},{Kind::BanditBow},{Kind::BanditBoots},{Kind::Arrow,5,10,0},{Kind::BanditSword},{Kind::BanditHelm},{Kind::OutlawRing},{Kind::TrailFalchion},{Kind::BanditJack},{Kind::Spear}}},
+  {{{Kind::Gold,4,15,0},{Kind::BanditBadge},{Kind::Dagger,1,1,1},{Kind::Health,1,2,0},{Kind::BanditBow},{Kind::BanditBoots},{Kind::Arrow,5,10,0},{Kind::BanditSword},{Kind::BanditHelm},{Kind::OutlawRing},{Kind::TrailFalchion},{Kind::BanditJack},{Kind::Spear},{Kind::NightSilkCloak}}},
   {{{Kind::Gold,4,15,0},{Kind::AncientBark,1,3,0},{Kind::ForestEssence},{Kind::RuneStone},{Kind::RootShield},{Kind::GroveAmulet},{Kind::BarkHelm},{Kind::RootBoots},{Kind::GroveBow},{Kind::DewSword},{Kind::GroveBarkArmor},{Kind::BriarSpear},{Kind::IronwoodRoundshield}}},
-  {{{Kind::Gold,10,24,0},{Kind::ScorpionSting,1,2,0},{Kind::VenomSac},{Kind::Health},{Kind::Mana},{Kind::StingDagger},{Kind::ScorpionAxe},{Kind::StingShield},{Kind::AmberRing},{Kind::OasisBow},{Kind::ScorpionCarapace},{Kind::SunDagger},{Kind::OasisSpear}}},
+  {{{Kind::Gold,10,24,0},{Kind::ScorpionSting,1,2,0},{Kind::VenomSac},{Kind::Health},{Kind::Mana},{Kind::StingDagger},{Kind::ScorpionAxe},{Kind::StingShield},{Kind::AmberRing},{Kind::OasisBow},{Kind::ScorpionCarapace},{Kind::SunDagger},{Kind::OasisSpear},{Kind::SerpentAmulet}}},
   {{{Kind::Gold,8,22,0},{Kind::ScarabShell,1,3,0},{Kind::Crystal},{Kind::ScarabHelmet},{Kind::Arrow,5,10,0},{Kind::ScarabArmor},{Kind::DuneShield},{Kind::ScarabBoots},{Kind::ScarabAxe},{Kind::ScarabRing},{Kind::CopperHatchet},{Kind::DuneLamellar},{Kind::SunwheelShield}}},
   {{{Kind::Gold,8,20,0},{Kind::CobraScale,1,3,0},{Kind::VenomSac},{Kind::Health},{Kind::CobraBoots},{Kind::VenomRing},{Kind::MirageBow},{Kind::CobraCloak},{Kind::ScaleShield},{Kind::SerpentAmulet},{Kind::SunTrailSword},{Kind::ReedBow}}},
   {{{Kind::Gold,60,110,0},{Kind::DuneBlade},{Kind::SandEssence,2,4,0},{Kind::Mana,1,3,0},{Kind::DawnShard,1,1,3},{Kind::SandRobe},{Kind::DuneShield},{Kind::SunAmulet},{Kind::MirageBow},{Kind::Health,1,3,0},{Kind::Crystal},{Kind::DuneBoots},{Kind::DuneHelmet},{Kind::DawnBow},{Kind::SunwardCuirass}}},
-  {{{Kind::Gold,16,30},{Kind::Crystal},{Kind::RuneStone},{Kind::Armor,1,1,2},{Kind::Shield,1,1,2},{Kind::GuardianBoots},{Kind::AshBrigandine},{Kind::AshHookAxe}}},
-  {{{Kind::Gold,14,28},{Kind::Crystal},{Kind::Health},{Kind::Boots,1,1,2},{Kind::Dagger,1,1,2},{Kind::SunAmulet},{Kind::GlassDagger}}},
-  {{{Kind::Gold,18,32},{Kind::Mana,1,2},{Kind::Crystal},{Kind::Ring,1,1,2},{Kind::Cloak,1,1,2},{Kind::GuardianAxe}}},
-  {{{Kind::Gold,18,34},{Kind::Mana},{Kind::RuneStone},{Kind::Helmet,1,1,2},{Kind::Amulet,1,1,2},{Kind::EchoRing}}},
+  {{{Kind::Gold,16,30},{Kind::Crystal},{Kind::RuneStone},{Kind::Armor,1,1,2},{Kind::Shield,1,1,2},{Kind::GuardianBoots},{Kind::AshBrigandine},{Kind::AshHookAxe},{Kind::ObsidianPlate},{Kind::ObsidianRoundshield}}},
+  {{{Kind::Gold,14,28},{Kind::Crystal},{Kind::Health},{Kind::Boots,1,1,2},{Kind::Dagger,1,1,2},{Kind::SunAmulet},{Kind::GlassDagger},{Kind::SerpentAmulet}}},
+  {{{Kind::Gold,18,32},{Kind::Mana,1,2},{Kind::Crystal},{Kind::Ring,1,1,2},{Kind::Cloak,1,1,2},{Kind::GuardianAxe},{Kind::AshHookAxe}}},
+  {{{Kind::Gold,18,34},{Kind::Mana},{Kind::RuneStone},{Kind::Helmet,1,1,2},{Kind::Amulet,1,1,2},{Kind::EchoRing},{Kind::SpiderDagger},{Kind::Ring}}},
   {{{Kind::Gold,22,40},{Kind::Sword,1,1,2},{Kind::Armor,1,1,2},{Kind::Helmet,1,1,2},{Kind::RuneStone},{Kind::GuardianShield},{Kind::BasaltCleaver},{Kind::ObsidianPlate},{Kind::EmberSword},{Kind::BasaltSpear},{Kind::AshenVisor}}},
-  {{{Kind::Gold,20,36},{Kind::Crystal,1,2},{Kind::Health},{Kind::Bow,1,1,2},{Kind::Boots,1,1,2},{Kind::DawnBow},{Kind::AshBow}}},
+  {{{Kind::Gold,20,36},{Kind::Crystal,1,2},{Kind::Health},{Kind::Bow,1,1,2},{Kind::Boots,1,1,2},{Kind::DawnBow},{Kind::AshBow},{Kind::SunAmulet}}},
   {{{Kind::Gold,120,190},{Kind::GuardianAxe,1,1,2},{Kind::GuardianArmor,1,1,2},{Kind::Mana,2,3},{Kind::DawnShard,1,1,4},{Kind::RuneStone,2,4},{Kind::SunAmulet,1,1,2},{Kind::EchoRing,1,1,2},{Kind::Health,2,3},{Kind::Crystal,2,4},{Kind::DuneHelmet,1,1,2},{Kind::GuardianBoots,1,1,2},{Kind::RiftCarapace},{Kind::RiftBow},{Kind::DawnSpear}}},
-  {{{Kind::Gold,5,16},{Kind::Mushroom,1,2},{Kind::ForestEssence},{Kind::Health},{Kind::GroveAmulet},{Kind::DewSword},{Kind::SporeHarness},{Kind::SporeDagger}}},
-  {{{Kind::Gold,10,26},{Kind::SandEssence,1,2},{Kind::Crystal},{Kind::Mana},{Kind::AmberRing},{Kind::DuneShield},{Kind::MirageSword},{Kind::SunwardHelm}}},
-  {{{Kind::Gold,18,36},{Kind::RuneStone},{Kind::Crystal,1,2},{Kind::Health},{Kind::BasaltCleaver},{Kind::GuardianBoots},{Kind::CinderhornMail},{Kind::CinderBow},{Kind::ObsidianRoundshield}}},
-  {{{Kind::Gold,9,24},{Kind::SandEssence},{Kind::Health},{Kind::CobraBoots},{Kind::OasisSpear},{Kind::MirageBow}}},
-  {{{Kind::Gold,14,29},{Kind::Crystal},{Kind::Mana},{Kind::GlassDagger},{Kind::SunTrailSword},{Kind::DuneLamellar},{Kind::MirageSword}}},
-  {{{Kind::Gold,20,42},{Kind::VenomSac},{Kind::Health},{Kind::RootShield}}},
-  {{{Kind::Gold,18,38},{Kind::SlimeGel,1,3},{Kind::VenomRing},{Kind::Health}}},
-  {{{Kind::Gold,26,48},{Kind::Mana,1,2},{Kind::ForestEssence},{Kind::EchoRing}}},
-  {{{Kind::Gold,140,220},{Kind::RuneStone,2,4},{Kind::IronwoodRoundshield},{Kind::EchoRing},{Kind::DawnShard,1,1,5},{Kind::GroveAmulet},{Kind::DawnSpear}}},
+  {{{Kind::Gold,5,16},{Kind::Mushroom,1,2},{Kind::ForestEssence},{Kind::Health},{Kind::GroveAmulet},{Kind::DewSword},{Kind::SporeHarness},{Kind::SporeDagger},{Kind::BarkHelm},{Kind::GroveBow}}},
+  {{{Kind::Gold,10,26},{Kind::SandEssence,1,2},{Kind::Crystal},{Kind::Mana},{Kind::AmberRing},{Kind::DuneShield},{Kind::MirageSword},{Kind::SunwardHelm},{Kind::ReedBow},{Kind::OasisBow},{Kind::ScarabRing}}},
+  {{{Kind::Gold,18,36},{Kind::RuneStone},{Kind::Crystal,1,2},{Kind::Health},{Kind::BasaltCleaver},{Kind::GuardianBoots},{Kind::CinderhornMail},{Kind::CinderBow},{Kind::ObsidianRoundshield},{Kind::AshBrigandine},{Kind::ObsidianPlate}}},
+  {{{Kind::Gold,9,24},{Kind::SandEssence},{Kind::Health},{Kind::CobraBoots},{Kind::OasisSpear},{Kind::MirageBow},{Kind::CobraCloak},{Kind::WolfHeartAmulet}}},
+  {{{Kind::Gold,14,29},{Kind::Crystal},{Kind::Mana},{Kind::GlassDagger},{Kind::SunTrailSword},{Kind::DuneLamellar},{Kind::MirageSword},{Kind::SandRobe}}},
+  {{{Kind::Gold,20,42},{Kind::VenomSac},{Kind::Health},{Kind::RootShield},{Kind::CobraCloak},{Kind::BoarArmor},{Kind::GroveBarkArmor},{Kind::GroveBow}}},
+  {{{Kind::Gold,18,38},{Kind::SlimeGel,1,3},{Kind::VenomRing},{Kind::Health},{Kind::SlimeBlade},{Kind::StingDagger},{Kind::SerpentAmulet}}},
+  {{{Kind::Gold,26,48},{Kind::Mana,1,2},{Kind::ForestEssence},{Kind::EchoRing},{Kind::BirchBow},{Kind::WebCowl},{Kind::GroveAmulet},{Kind::GraveBow}}},
+  {{{Kind::Gold,140,220},{Kind::RuneStone,2,4},{Kind::IronwoodRoundshield},{Kind::EchoRing},{Kind::DawnShard,1,1,5},{Kind::GroveAmulet},{Kind::DawnSpear},{Kind::GuardianArmor},{Kind::GraveBow},{Kind::NightSilkCloak}}},
  };
  static_assert(sizeof(tables)/sizeof(tables[0])==EnemyTypeCount);
  return tables[std::clamp(type,0,EnemyTypeCount-1)];
 }
 inline bool rollDrop(int percent,std::mt19937& rng){return percent>=100||(percent>0&&std::uniform_int_distribution<int>(1,10000)(rng)<=percent*100);}
+
+// Absolute chances per kill (out of 10,000), from any equipment through the top rarity.
+// The shared roll keeps a long catalogue from giving an easy creature better rewards.
+struct EquipmentOdds {
+ std::array<int,4> atLeast;
+ int exact(Rarity rarity)const{
+  const int i=int(rarity);
+  return atLeast[i]-(rarity==Rarity::ExtremelyRare?0:atLeast[i+1]);
+ }
+ std::optional<Rarity> rarityFor(int roll)const{
+  for(int i=int(Rarity::ExtremelyRare);i>=0;--i)if(roll<atLeast[i])return Rarity(i);
+  return std::nullopt;
+ }
+};
+inline float encounterRating(int type){
+ const auto& e=enemyInfo(type);
+ // HP against equal physical and magical 40-power hits, plus burst and sustained attack.
+ constexpr float hit=40;
+ const float endurance=.5f*e.health*(hit/damageAfterArmor(hit,e.defense)+hit/damageAfterArmor(hit,e.magicDefense));
+ return endurance+2.f*e.attack+1.5f*e.attack/e.cooldown;
+}
+inline const EquipmentOdds& equipmentOdds(int type){
+ struct RealmOdds{EquipmentOdds easiest,hardest,boss;};
+ static constexpr RealmOdds realms[]={
+  {{3000,650,100,12},{3600,1250,280,50},{6800,6800,2400,400}}, // Forest
+  {}, // Mage Tower
+  {{3850,1500,365,75},{4450,2250,590,150},{7700,7700,3500,700}}, // Desert
+  {{4700,2450,670,175},{5300,3350,1000,295},{8600,8600,4800,1100}}, // Caldera
+  {{5550,3550,1130,330},{6150,4450,1550,480},{9400,9400,6200,1600}} // Marsh
+ };
+ static const auto byType=[](){
+  std::array<EquipmentOdds,EnemyTypeCount> result{};
+  std::array<float,std::size(realms)> low{},high{};
+  low.fill(std::numeric_limits<float>::max());
+  for(int t=0;t<EnemyTypeCount;t++)if(!enemyBoss(t)){
+   const int realm=int(enemyInfo(t).realm);const float rating=encounterRating(t);
+   low[realm]=std::min(low[realm],rating);high[realm]=std::max(high[realm],rating);
+  }
+  for(int t=0;t<EnemyTypeCount;t++){
+   const int realm=int(enemyInfo(t).realm);const auto& band=realms[realm];
+   if(enemyBoss(t)){result[t]=band.boss;continue;}
+   const float span=high[realm]-low[realm];
+   const float mix=span>0?(encounterRating(t)-low[realm])/span:0;
+   for(int r=0;r<4;r++)result[t].atLeast[r]=band.easiest.atLeast[r]+int(std::lround(mix*(band.hardest.atLeast[r]-band.easiest.atLeast[r])));
+  }
+  return result;
+ }();
+ return byType[std::clamp(type,0,EnemyTypeCount-1)];
+}
+inline const DropRule* rollEquipment(int type,std::mt19937& rng){
+ const auto rarity=equipmentOdds(type).rarityFor(std::uniform_int_distribution<int>(0,9999)(rng));
+ if(!rarity)return nullptr;
+ std::array<const DropRule*,CorpseLootSize> candidates;
+ int count=0;
+ for(const auto& rule:enemyLootTable(type))
+  if(gearSlot(rule.kind)>=0&&itemRarity(rule.kind)==*rarity)candidates[count++]=&rule;
+ return count?candidates[std::uniform_int_distribution<int>(0,count-1)(rng)]:nullptr;
+}
 inline std::array<Item,CorpseLootSize> rollEnemyLoot(int type,std::mt19937& rng){
  std::array<Item,CorpseLootSize> result{};int slot=0;const auto& table=enemyLootTable(type);
- bool quest=false;for(const auto& rule:table)quest|=rule.kind==Kind::DawnShard;
- for(const auto& rule:table)if(rollDrop(rule.chance(),rng)){
+ const auto* equipment=rollEquipment(type,rng);
+ const bool quest=std::any_of(table.begin(),table.end(),[](const DropRule& rule){return rule.kind==Kind::DawnShard;});
+ for(const auto& rule:table){
+  if(gearSlot(rule.kind)>=0){if(&rule!=equipment)continue;}
+  else if(!rollDrop(supplyDropChance(rule.kind),rng))continue;
   Item value=item(rule.kind,rule.tier,std::uniform_int_distribution<int>(rule.minCount,rule.maxCount)(rng));
   if(value.kind==Kind::DawnShard){result[QuestLootSlot]=value;continue;}
   if(quest&&slot==QuestLootSlot)slot++;
@@ -58,6 +121,15 @@ inline std::array<Item,CorpseLootSize> rollEnemyLoot(int type,std::mt19937& rng)
  }
  return result;
 }
-inline int lootChance(int type,Item value){for(const auto& r:enemyLootTable(type))if(r.kind==value.kind&&r.tier==value.tier)return r.chance();return 0;}
-inline std::string lootHint(int type){std::string text="Łup: ";int count=0;for(const auto& r:enemyLootTable(type))if(material(r.kind)&&r.chance()>0){if(count++)text+=" · ";text+=itemShortName(r.kind);text+=" "+std::to_string(r.chance())+"%";if(count==2)break;}return text;}
+inline double lootChance(int type,Item value){
+ if(value.kind==Kind::None)return 0;
+ const auto& table=enemyLootTable(type);
+ const auto match=std::find_if(table.begin(),table.end(),[&](const DropRule& r){return r.kind==value.kind&&r.tier==value.tier;});
+ if(match==table.end())return 0;
+ if(gearSlot(value.kind)<0)return supplyDropChance(value.kind);
+ const Rarity rarity=itemRarity(value.kind);
+ const auto count=std::count_if(table.begin(),table.end(),[&](const DropRule& r){return gearSlot(r.kind)>=0&&itemRarity(r.kind)==rarity;});
+ return equipmentOdds(type).exact(rarity)/(100.0*count);
+}
+inline std::string lootHint(int type){std::string text="Łup: ";int count=0;for(const auto& r:enemyLootTable(type))if(material(r.kind)){if(count++)text+=" · ";text+=itemShortName(r.kind);text+=" "+std::to_string(supplyDropChance(r.kind))+"%";if(count==2)break;}return text;}
 }

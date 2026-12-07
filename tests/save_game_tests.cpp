@@ -247,6 +247,28 @@ int main(int argc,char** argv){
   }
   auto envelope=[](saves::Snapshot snapshot,int version){saves::Archive payload(false,{},std::min(version,saves::CurrentVersion));payload(snapshot);saves::Archive file(false);std::string magic="EMBERFALL-SAVE";size_t size=payload.bytes.size();uint64_t hash=saves::checksum(payload.bytes);file(magic,version,size,hash);return file.bytes+payload.bytes;};
   {
+   saves::Snapshot older;
+   const WorldLocation realms[]={WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp};
+   const int types[]={7,8,16,PeatToad};
+   const float oldHP[]={170,82,205,208};
+   auto target=[](Game& g,int type)->Enemy&{
+    auto it=std::find_if(g.enemies.begin(),g.enemies.end(),[&](const Enemy& e){return e.type==type;});
+    check(it!=g.enemies.end(),"migration fixture uses an actual native spawn");return *it;
+   };
+   for(int i=0;i<4;i++){
+    older.game.activateField(realms[i]);auto& e=target(older.game,types[i]);e.maxHp=oldHP[i];e.hp=e.maxHp*.25f;
+   }
+   auto& body=target(older.game,MarshLeech);body.alive=false;body.hp=0;body.loot[2]=item(Kind::VenomRing,2);
+   auto migrated=saves::decode(envelope(older,42));
+   roundtrip(migrated);
+   auto& corpse=target(migrated.game,MarshLeech);
+   check(!corpse.alive&&corpse.hp==0&&corpse.loot[2].kind==Kind::VenomRing&&corpse.loot[2].tier==2,"pre-balance corpse keeps its rolled loot after migration");
+   for(int i=0;i<4;i++){
+    migrated.game.activateField(realms[i]);const auto& e=target(migrated.game,types[i]);
+    check(e.maxHp==enemyInfo(types[i]).health&&e.hp==e.maxHp*.25f,"active and cached v42 realms retain the injured percentage at the new max HP");
+   }
+  }
+  {
    saves::Snapshot swamp;swamp.game.activateField(WorldLocation::Swamp);
    auto& monsters=swamp.game.enemies;
    auto boss=std::find_if(monsters.begin(),monsters.end(),[](const Enemy& e){return e.type==BellKeeper;});

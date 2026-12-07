@@ -15,7 +15,7 @@ constexpr int FirstWorksite=MarshFishTrap-MarshPropStart;
 constexpr int FirstLandmark=MarshCausewayLantern-MarshPropStart;
 static_assert(std::size(SceneryCells)==PropTypeCount-MarshPropStart);
 constexpr Rectangle ChestRow={360,920,768,256};
-inline Texture2D mini{},land{},peat{},waterDetail{},roadDetail{},scenery{},worksites{},landmarks{};
+inline Texture2D mini{},land{},peat{},waterDetail{},roadDetail{},mistBanks{},scenery{},worksites{},landmarks{};
 inline Texture2D contacts{};
 constexpr int ContactWidth=200,ContactHeight=116,ContactLeft=-10,ContactTop=124;
 constexpr int ContactDensity=2,ContactColumns=4;
@@ -81,8 +81,9 @@ inline void seatScenery(Image& im,int first,int limit){
  }
 }
 inline Shader floorShader{};
-inline int originLoc=-1,motionLoc=-1,mistLoc=-1,detailLoc=-1,waterLoc=-1,roadLoc=-1,breakerLoc=-1;
-inline constexpr Vector3 MistColor{.75f,.81f,.82f};
+inline int originLoc=-1,motionLoc=-1,mistLoc=-1,mistBanksLoc=-1,detailLoc=-1,waterLoc=-1,roadLoc=-1,breakerLoc=-1;
+inline int waterfowlLoc=-1;
+inline constexpr Vector3 MistColor{.79f,.855f,.88f};
 inline bool floorReady=false;
 template<std::size_t N>
 inline Vector4 sampleMotion(const float (&keys)[N][4],float period,float seconds){
@@ -143,20 +144,27 @@ inline void prepareFloor(){
  peat=LoadTexture("assets/media/mokradla-torf/torf.png");
  waterDetail=LoadTexture("assets/media/mokradla-woda/fale.png");
  roadDetail=LoadTexture("assets/media/mokradla-groble/torf-drogi.png");
+ mistBanks=LoadTexture("assets/media/mokradla-opary/pasma.png");
+ if(mistBanks.id){
+  GenTextureMipmaps(&mistBanks);
+  SetTextureWrap(mistBanks,TEXTURE_WRAP_CLAMP);SetTextureFilter(mistBanks,TEXTURE_FILTER_TRILINEAR);
+ }
  for(auto* texture:{&peat,&waterDetail,&roadDetail})if(texture->id){
   GenTextureMipmaps(texture);
   SetTextureWrap(*texture,TEXTURE_WRAP_REPEAT);SetTextureFilter(*texture,TEXTURE_FILTER_TRILINEAR);
  }
- floorShader=LoadShader(nullptr,"assets/shaders/mokradla.fs");
+ floorShader=LoadShader("assets/shaders/mokradla.vs","assets/shaders/mokradla.fs");
  if(!IsShaderValid(floorShader)||floorShader.id==rlGetShaderIdDefault())return;
  originLoc=GetShaderLocation(floorShader,"origin");motionLoc=GetShaderLocation(floorShader,"waterMotion");
  mistLoc=GetShaderLocation(floorShader,"mistMotion");
+ mistBanksLoc=GetShaderLocation(floorShader,"mistBanks");
+ waterfowlLoc=GetShaderLocation(floorShader,"waterfowlPass");
  detailLoc=GetShaderLocation(floorShader,"peat");waterLoc=GetShaderLocation(floorShader,"waterDetail");
  roadLoc=GetShaderLocation(floorShader,"roadDetail");
  breakerLoc=GetShaderLocation(floorShader,"shoreBreaker[0]");
  int sizeLoc=GetShaderLocation(floorShader,"mapSize");
  const int mistColorLoc=GetShaderLocation(floorShader,"mistColor");
- floorReady=originLoc>=0&&motionLoc>=0&&mistLoc>=0&&mistColorLoc>=0&&detailLoc>=0&&waterLoc>=0&&roadLoc>=0&&breakerLoc>=0&&sizeLoc>=0&&land.id&&peat.id;
+ floorReady=originLoc>=0&&motionLoc>=0&&mistLoc>=0&&mistBanksLoc>=0&&mistColorLoc>=0&&detailLoc>=0&&waterLoc>=0&&roadLoc>=0&&breakerLoc>=0&&sizeLoc>=0&&land.id&&peat.id;
  if(!floorReady)return;
  float worldSize=MapSize;SetShaderValue(floorShader,sizeLoc,&worldSize,SHADER_UNIFORM_FLOAT);
  SetShaderValue(floorShader,mistColorLoc,&MistColor,SHADER_UNIFORM_VEC3);
@@ -194,13 +202,14 @@ inline void ground(bool withMist=true){
  }
  SetShaderValue(floorShader,originLoc,&origin,SHADER_UNIFORM_VEC2);
  const auto motion=sampleMotion(marsh_water_data::Motion,marsh_water_data::Period,game.time);
- const auto mist=withMist?sampleMotion(marsh_mist_data::Motion,marsh_mist_data::Period,game.time):Vector4{};
+ const auto mist=withMist&&mistBanks.id?sampleMotion(marsh_mist_data::Motion,marsh_mist_data::Period,game.time):Vector4{};
  SetShaderValue(floorShader,motionLoc,&motion,SHADER_UNIFORM_VEC4);
  SetShaderValue(floorShader,mistLoc,&mist,SHADER_UNIFORM_VEC4);
  BeginShaderMode(floorShader);SetShaderValueTexture(floorShader,detailLoc,peat);
  SetShaderValueTexture(floorShader,waterLoc,waterDetail.id?waterDetail:peat);
  SetShaderValueTexture(floorShader,roadLoc,roadDetail.id?roadDetail:peat);
+ if(mistBanks.id)SetShaderValueTexture(floorShader,mistBanksLoc,mistBanks);
  DrawTexturePro(land,{0,0,float(land.width),float(land.height)},{0,0,WorldW,H},{},0,WHITE);EndShaderMode();
 }
-inline void unload(){unloadActors();for(auto tex:{land,mini,peat,waterDetail,roadDetail,scenery,worksites,landmarks,contacts})if(tex.id)UnloadTexture(tex);if(floorShader.id&&floorShader.id!=rlGetShaderIdDefault())UnloadShader(floorShader);floorReady=false;}
+inline void unload(){unloadActors();for(auto tex:{land,mini,peat,waterDetail,roadDetail,mistBanks,scenery,worksites,landmarks,contacts})if(tex.id)UnloadTexture(tex);if(floorShader.id&&floorShader.id!=rlGetShaderIdDefault())UnloadShader(floorShader);floorReady=false;}
 }

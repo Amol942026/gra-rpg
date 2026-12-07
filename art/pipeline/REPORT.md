@@ -1,5 +1,23 @@
 # Raport konfiguracji — 19.10.2026
 
+**Kaczki na jeziorach Mokradeł — 7 grudnia 2026**
+
+Po 14 jeziorach pływają 24 małe ptaki. Na rozlewisku przy chacie rybackiej można zobaczyć razem krzyżówkę, cyraneczkę i czernicę. Każdy ptak płynie przodem, kołysze się w rytmie wiosłowania i zostawia na wodzie dwie zanikające smugi. Woda, ślady i ptaki korzystają z tych samych pasm mgły. [Podgląd z rozgrywki](C:/AI2D/pipeline/runs/mokradla-kaczki-20261207-174656/Kaczki-na-Mokradlach.webp)
+
+Malowane widoki GPT Image opracowano lokalnym modelem Real-ESRGAN w ComfyUI i wyretuszowano na trzech warstwach w Kricie. Atlas 1904 × 264 px mieści 17 ujęć na gatunek, z których gra odtwarza 32 kierunki. Położenie dzioba, oka i obrys upierzenia prowadzą przejścia między widokami. Blender dostarcza 41 próbek cyklu pływania. [Projekt Krity](C:/AI2D/sprites/mokradla-kaczki-20261207-174656/Kaczki.kra) · [Projekt Blendera](C:/AI2D/animations/mokradla-kaczki-20261207-174656/Kaczki-plywanie.blend) · [Prompt](C:/AI2D/pipeline/runs/mokradla-kaczki-20261207-174656/prompt.txt)
+
+W ukrytym oknie gry i bez dźwięku przeszło 25 kontroli tras, kierunku ruchu, grafiki, mgły, wody i grobli. Sprawdzono całe obiegi wszystkich ptaków oraz ślady przy brzegach. Render 112 klatek przy chacie zajął 3,72 s. [Wyniki](C:/AI2D/pipeline/runs/mokradla-kaczki-20261207-174656/report.json)
+
+**Opary nad jeziorami Mokradeł — 7 grudnia 2026**
+
+Nad taflą dryfuje niska warstwa chłodnej mgły. Pasma unoszą się na różnych wysokościach, ich krawędzie rozwiewa wiatr, a w prześwitach widać fale. Dwa malowane pasma mieszczą się w jednej teksturze 768 × 224 px. Grafikę przygotowano narzędziem GPT Image i w Kricie, a detale opracowano lokalnym modelem Real-ESRGAN w ComfyUI. Ruch korzysta z 61 próbek krzywych Blendera. [Projekt Krity](C:/AI2D/sprites/mokradla-opary-20261207-160057/Pasma-mgly.kra) · [Projekt Blendera](C:/AI2D/animations/mokradla-opary-20261207-160057/Opary-nad-tafla.blend) · [Prompt](C:/AI2D/pipeline/runs/mokradla-opary-20261207-160057/prompt.txt)
+
+Test w ukrytym oknie gry z wyłączonym dźwiękiem potwierdził obecność mgły nad 14 z 14 jezior, nieruchome położenie względem świata przy przesuwaniu kamery, suchy ląd poza brzegiem i ciągłość pętli. Render 192 klatek przy chacie rybackiej zajął 21,37 s. Podgląd trwa 9,6 s i zachowuje wszystkie klatki w oryginalnym rozmiarze 744 × 566 px. Pełny test grafiki wykazał te same dwa wcześniejsze błędy mchu na barkach Dzwonnika. [Podgląd z gry](C:/AI2D/pipeline/runs/mokradla-opary-20261207-160057/Opary-nad-jeziorem.webp) · [Wyniki](C:/AI2D/pipeline/runs/mokradla-opary-20261207-160057/report.json)
+
+Po zagęszczeniu niskiej i środkowej warstwy odsetek próbek głębokiej wody z gęstą mgłą w obu badanych fazach wzrósł z 35,4% do 62,3%. Prześwity nadal odsłaniają fale. Test objął wszystkie 14 jezior i 6808 próbek suchego lądu. Render 192 klatek przy chacie rybackiej zajął 18,82 s. [Pętla z gry](C:/AI2D/pipeline/runs/mokradla-gestsze-opary-20261207-162811/Opary-nad-jeziorem.webp) · [Porównanie](C:/AI2D/pipeline/runs/mokradla-gestsze-opary-20261207-162811/porownanie-zwiekszenia.png) · [Wyniki](C:/AI2D/pipeline/runs/mokradla-gestsze-opary-20261207-162811/report.json)
+
+Po zbliżeniu pasm niska i wyższa warstwa mgły przecinają się pod lekkim kątem. W ujęciu przy chacie rybackiej mediana odległości między widocznymi ławicami spadła ze 118 do 93 px. Pomiar obejmuje 11 przekrojów przez wodę w 16 fazach ruchu. Gra potwierdziła efekt nad 14 jeziorami. Render 192 klatek zajął 18,44 s. [Pętla z gry](C:/AI2D/pipeline/runs/mokradla-rozstaw-mgly-20261207-163509/Opary-nad-jeziorem.webp) · [Przed i po](C:/AI2D/pipeline/runs/mokradla-rozstaw-mgly-20261207-163509/porownanie.png) · [Wyniki](C:/AI2D/pipeline/runs/mokradla-rozstaw-mgly-20261207-163509/report.json)
+
 **Gęsta mgła nad jeziorkami**
 
 Jasnoszare kłęby gęstnieją nad głęboką wodą i dryfują wyżej nad taflą. Shader próbkuje maskę jeziora na trzech wysokościach rzutu, dzięki czemu mgła miękko wychodzi ponad linię brzegu i rozprasza się przy lądzie. [Krzywe ruchu w Blenderze](C:/AI2D/animations/mokradla-gesta-mgla-20261206-235716/Gesta-mgla-nad-jeziorkami.blend)

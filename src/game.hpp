@@ -113,7 +113,6 @@ inline constexpr float enemyHitRecovery(int type){
 #include "tower_layout.hpp"
 #include "desert_layout.hpp"
 #include "volcano_layout.hpp"
-enum class WorldLocation {Forest,MageTower,Desert,Volcano,Swamp};
 #include "marsh_layout.hpp"
 #include "field_sites.hpp"
 #include "treasure.hpp"

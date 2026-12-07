@@ -1,5 +1,7 @@
 # Emberfall — Echa zapomnianych ruin
 
+Walka i wyposażenie mają cztery stopnie progresji. W lesie, na pustyni, w Kalderze i na Mokradłach rosną wytrzymałość przeciwników, siła ich ciosów oraz szansa na rzadszy sprzęt. W obrębie krainy szanse zależą od statystyk danego gatunku. Bossowie mają osobne pule nagród. [Szanse dla każdego przeciwnika](LOOT.md).
+
 09.11.2026: po pokonaniu Kamiennego Strażnika Eldrin prowadzi płatne lekcje
 magii w wieży. Kula ognia kosztuje 600 złota, Sopel lodu 1500, a Kulisty
 piorun 3000. Każdy czar trzeba najpierw kupić; K pozwala wybrać poznany
@@ -85,8 +87,7 @@ Szczegóły: [art/gameplay/boar-charge/README.md](art/gameplay/boar-charge/READM
 
 Aktualizacja 27.10.2026: Strażnik prostuje nogę podporową w chodzie, zachowując
 zgranie stóp z ruchem. Dodano 36 nowych przedmiotów z bestii, łącznie 75
-elementów wyposażenia. Każdy gatunek ma trzy nowe pozycje łupu, nadal losowane
-niezależnie według 60% / 15% / 4% / 1%. Stare zapisy i już wylosowane łupy
+elementów wyposażenia. Każdy z pierwotnych gatunków otrzymał trzy nowe pozycje łupu. Stare zapisy i już wylosowane łupy
 pozostają zachowane. Katalog, źródła Krity i testy: `art/items/expansion/README.md`.
 
 Grywalny prototyp RPG 2.5D w C++17 i raylib 5.5, przygotowany dla Windows x64. Autorska izometryczna grafika, leśne ruiny, walka w czasie rzeczywistym i ekwipunek obsługiwany myszą. Nie wymaga instalowania silnika ani dodatkowych DLL.
@@ -206,7 +207,7 @@ Cicha weryfikacja: --shadow-qa --no-audio. Raport i widoki wszystkich lokacji: d
 
 ## Wersja 0.39 — naturalniejszy bieg i szczegółowe ciała bestii
 
-Opis przedmiotu pokazuje samo **Pospolity**, **Rzadki**, **Bardzo rzadki** lub **Niezwykle rzadki**, w odpowiadającym kolorze. Usunięto przedrostek z podpowiedzi i informacji o borowiku; szanse na łup pozostają 60/15/4/1%, a fragment fabularny nadal ma 100%.
+Opis przedmiotu pokazuje samo **Pospolity**, **Rzadki**, **Bardzo rzadki** lub **Niezwykle rzadki**, w odpowiadającym kolorze. Fragment fabularny wypada z każdego bossa kampanii ze stuprocentową pewnością.
 
 Bieg z Shiftem ma osobny ruch nóg: stopa podporowa zostaje na ziemi, druga wraca z uniesieniem, a kolano jest wyliczane z dwóch odcinków o stałej długości. Ramiona pracują przeciwnie do nóg; pochylenie tułowia i ruch peleryny są subtelniejsze. Miecz jest niesiony za biodrem. Chód, celowanie z łuku, atak i przeturlanie zachowują swoje pozy.
 
@@ -216,11 +217,11 @@ Grafiki i maski wskazywania są przygotowane przed walką. W trakcie gry ciało 
 
 ## Wersja 0.38 — rzadkość, losowy łup i nowe wyposażenie
 
-Każdy przedmiot ma jedną z czterech rzadkości: **pospolity — biały (60%)**, **rzadki — niebieski (15%)**, **bardzo rzadki — żółty (4%)**, **niezwykle rzadki — fioletowy (1%)**. Szansa zależy tylko od rzadkości: jest identyczna dla monet, materiałów, mikstur i sprzętu tego samego stopnia, niezależnie od gatunku bestii i ulepszenia. Poszczególne pozycje losują się niezależnie. Fragmenty Serca Świtu pozostają gwarantowanym wyjątkiem fabularnym.
+Rzadkość pospolitą oznacza biel, rzadką błękit, bardzo rzadką żółć, a niezwykle rzadką fiolet. Wyposażenie losuje się według krainy i trudności wroga. Pieniądze, materiały i mikstury mają osobne losowania, a bossowie kampanii zostawiają fragment Serca Świtu.
 
 Dodano **28 tematycznych elementów wyposażenia** do istniejących bestii i bossów: miecze, łuki, sztylety, topór, zbroje, płaszcze, hełmy, tarcze, buty, pierścienie i amulety. Nowe bronie współpracują z kołem wyboru, zwykłymi atakami i umiejętnościami. Mają osobne nazwy, opisy, bonusy i ozdobione ikony.
 
-Podpowiedź każdego przedmiotu pokazuje kolorową nazwę, rzadkość i szansę. Ciało może przechować 15 pozycji; strony zmienia się strzałkami < / > w panelu lub rolką myszy. Wszystkie przedmioty są przeciągane do plecaka, również z ostatniej strony. Pełny katalog i tabele: [LOOT.md](LOOT.md).
+Podpowiedź przedmiotu pokazuje kolorową nazwę i rzadkość. Ciało może przechować 15 pozycji; strony zmienia się strzałkami < / > w panelu lub rolką myszy. Wszystkie przedmioty są przeciągane do plecaka, również z ostatniej strony. Pełny katalog i tabele: [LOOT.md](LOOT.md).
 
 Ciche sprawdzenie interfejsu: --forest-qa --no-audio. Raport rzadkości i galerie: dist/qa-v38/; testy modelu: tests/rarity_loot_tests.hpp.
 
@@ -432,7 +433,7 @@ Na mapie jest **46 przeciwników, 8 gatunków**. Do szlamów, wilków, szkielet�
 
 Dodano **12 materiałów**: kieł i sierść wilka, kieł i skórę dzika, pajęczą nić, woreczek jadu, fragment kości, śluz szlama, prastarą korę, esencję kniei, odznakę rozbójnika oraz kamień runiczny. Nowy sprzęt to **sztylet, płaszcz i amulet** — razem 15 nowych rodzajów przedmiotów. Materiały mają własne ikony i opisy, łączą się w stosy do 99 sztuk i na razie służą jako trofea.
 
-Każdy gatunek ma własną tabelę dropów. Pozycje losują się niezależnie: np. **kieł wilka 60%, sierść wilka 60%**, więc oba mogą pojawić się z jednego zabójstwa. Łup pozostaje w ciele otwieranym PPM i jest przeciągany do plecaka. Podpowiedź przedmiotu w ciele pokazuje jego szansę. Pełna tabela: [LOOT.md](LOOT.md).
+Każdy gatunek ma własną tabelę dropów. Materiały losują się niezależnie. **Kieł i sierść wilka mają po 60% szansy**, więc oba mogą wypaść z jednego zabójstwa. Łup pozostaje w ciele otwieranym PPM i jest przeciągany do plecaka. Pełna tabela: [LOOT.md](LOOT.md).
 
 ## Wersja 0.19 — synchronizacja wyświetlania
 
@@ -731,7 +732,7 @@ Grafiki mapy, postaci, przeciwników, przedmiotów i dekoracji są zdefiniowane 
 
 `--refresh-qa --no-audio` porównuje wszystkie piksele świata i HUD z docelowym buforem GPU podczas ruchu, sprawdza zawartość sceny i cztery narożniki, przełączanie F11, zmianę rozmiaru, dodatni interwał synchronizacji i pojedynczą prezentację na klatkę. Raport: `dist/qa-v19/refresh-tests.txt`. Benchmarki odróżniają prezentacje przyjęte przez DXGI od odrzuconych dla zasłoniętego okna (`Occluded presentations`). Wyniki rytmu pracy zasłoniętego okna nie potwierdzają fizycznego odświeżenia ekranu.
 
-`--forest-qa --no-audio` sprawdza wszystkie nowe obszary, cztery nowe gatunki, ich faktyczną grafikę i wskazywanie, HUD ze statystykami i drop rate, ciała otwierane PPM oraz przeciąganie materiałów do prawego pola plecaka. Eksportuje osiem kierunków nowych potworów, las i podgląd kła/sierści wilka do `dist/qa-v20`. `tests/forest_loot_tests.hpp` sprawdza także wszystkie spawny, granice, stosy i nowy sprzęt; wykonuje 30 000 losowań na gatunek, kontrolując szanse, ilości i niezależność dropów.
+`--forest-qa --no-audio` sprawdza wszystkie nowe obszary, cztery nowe gatunki, ich faktyczną grafikę i wskazywanie, HUD ze statystykami i drop rate, ciała otwierane PPM oraz przeciąganie materiałów do prawego pola plecaka. Eksportuje osiem kierunków nowych potworów, las i podgląd kła/sierści wilka do `dist/qa-v20`. `tests/forest_loot_tests.hpp` sprawdza także wszystkie spawny, granice, stosy i nowy sprzęt; wykonuje 100 000 losowań na gatunek, kontrolując szanse, ilości i niezależność dropów.
 
 `--graphics-qa --no-audio` porównuje niezależnie rasteryzowany obraz GPU z geometrią wskazywania bohatera i wszystkich dwunastu gatunków w ośmiu kierunkach oraz bohatera podczas cięcia i przewrotu. Wykrywa znikające lub ucięte części, błędne wnętrza i puste przestrzenie. Sprawdza również pełne tekstury dekoracji oraz wszystkie ikony. Eksportuje arkusz sylwetek i faktycznie wyświetlany obraz lasu do `dist/qa-v21/`. Aktualne grafiki są eksportowane do `assets/generated/*-v21.png` oraz `prop-v21-*.png` obok EXE.
 

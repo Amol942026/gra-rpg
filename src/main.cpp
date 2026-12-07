@@ -290,6 +290,7 @@ void icon(Item i,float x,float y,float s=1,float alpha=1){
 #include "caldera_attack_art.hpp"
 #include "volcano_art.hpp"
 #include "marsh_art.hpp"
+#include "marsh_ducks.hpp"
 #include "marsh_roots_art.hpp"
 #include "actor_art.hpp"
 #include "weapon_icon_bake.hpp"
@@ -335,7 +336,7 @@ void makeArt(){
  inventory_icons::bakeWeapons();
  inventory_icons::bakeGear();
  forest_bush_art::load();forest_tree_art::load();desert_plant_art::load();guardian_art::load();
- marsh_art::load();marsh_art::prepareFloor();marsh_roots_art::load();
+ marsh_art::load();marsh_art::prepareFloor();marsh_ducks::load();marsh_roots_art::load();
  treasure_art::make();fountain_art::load();volcano_art::make();volcano_actors::load();regional_enemy_art::load();caldera_attack_art::load();scarab_wave_art::load();
  terrain=render_targets::colorOnly(TerrainCacheWidth,TerrainCacheHeight);BeginTextureMode(terrain);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,TerrainBakeScale});
  const bool paintedForest=terrain_paint::bake(true);
@@ -469,7 +470,7 @@ void drawWorld(){
  if(game.inTower()){drawTowerWorld();return;}
  clip(0,0,WorldW,H);
  ClearBackground(game.inVolcano()?rgb(43,33,48):game.inDesert()?rgb(163,121,74):rgb(22,44,47));
- if(game.inMarsh())marsh_art::ground();
+ if(game.inMarsh()){marsh_art::ground();marsh_ducks::draw();}
  else if(game.inVolcano())volcano_art::backdrop();
  else if(game.inDesert())desert_art::drawCachedBackdrop();
  else{forest_water::draw();forest_water::drawRaisedCrests();forest_cliff::draw();}
@@ -956,7 +957,7 @@ void integrationTests(){
 #include "world_motion_qa.hpp"
 int main(int argc,char**argv) {
     bool smoke=false,benchmark=false,integration=false,visualQA=false,hoverQA=false,rollQA=false,large=false;
-    bool audioQA=false,noAudio=false,audioPassed=true,startupSmoke=false,openGL=false,menuBenchmark=false,backgroundTest=false;
+    bool audioQA=false,noAudio=false,audioPassed=true,startupSmoke=false,openGL=false,menuBenchmark=false,backgroundTest=false,mistQA=false,duckQA=false;
     bool introQA=false,introPassed=true,towerQA=false,towerPassed=true,towerFloorsQA=false,towerFloorsPassed=true;
     bool inspectionQA=false,inspectionPassed=true;
     bool swingQA=false,swingPassed=true;
@@ -1023,6 +1024,8 @@ int main(int argc,char**argv) {
         if(arg=="--refresh-qa")refreshQA=true;
         if(arg=="--forest-qa")forestQA=true;
         if(arg=="--graphics-qa")graphicsQA=true;
+        if(arg=="--marsh-mist-qa"){mistQA=true;graphicsQA=true;}
+        if(arg=="--marsh-ducks-qa"){duckQA=true;graphicsQA=true;}
         if(arg=="--mushroom-qa")mushroomQA=true;
         if(arg=="--bow-qa")bowQA=true;
         if(arg=="--skills-qa")skillsQA=true;
@@ -1040,7 +1043,7 @@ int main(int argc,char**argv) {
         if(arg=="--native-world")nativeWorldRendering=true;
         if(arg=="--large")large=true;
     }
-    if(backgroundTest&&!noAudio)return 3;
+    if((backgroundTest&&!noAudio)||((mistQA||duckQA)&&!backgroundTest))return 3;
     if(backgroundTest)startFullScreen=false;
     fs::path exe=fs::absolute(argv[0]).parent_path();
     if(fs::exists(exe/"assets"))fs::current_path(exe);
@@ -1096,7 +1099,11 @@ int main(int argc,char**argv) {
     if(introQA)introPassed=runIntroQA();
     if(bowQA)bowPassed=runBowQA();
     if(mushroomQA)mushroomPassed=runMushroomQA();
-    if(graphicsQA)graphicsPassed=runGraphicsQA(backgroundTest&&noAudio?std::getenv("EMBERFALL_MARSH_REVIEW"):nullptr);
+    if(graphicsQA){
+        const char* review=backgroundTest&&noAudio?std::getenv("EMBERFALL_MARSH_REVIEW"):nullptr;
+        if(duckQA)graphicsPassed=runMarshDucksQA(review);
+        else graphicsPassed=mistQA?runMarshMistQA(review):runGraphicsQA(review);
+    }
     if(forestQA)forestPassed=runForestQA();
     if(refreshQA)refreshPassed=runRefreshQA();
     if(pointerQA)pointerPassed=runPointerQA();
@@ -1239,7 +1246,7 @@ int main(int argc,char**argv) {
     sync_present::shutdown();
     enemy_death_fx::unload();
     spell_art::unload();inventory_icons::unload();world_shadows::unload();actor_art::finishShadowFrame();fallen_art::unload();unloadHoverArt();unloadSkillArt();unloadTowerRoomArt();tower_stairs::unload();tower_furniture::unload();desert_art::unload();sand_prison::unload();treasure_art::unload();
-    marsh_art::unload();marsh_roots_art::unload();hero_portrait::unload();regional_enemy_art::unload();volcano_actors::unload();volcano_art::unload();caldera_attack_art::unload();scarab_wave_art::unload();fountain_art::unload();guardian_art::unload();menu_scene::unload();actor_art::unloadCreatureBatch();hero_paint::unload();creature_paint::unload();for(auto& t:propArt)UnloadRenderTexture(t);
+    marsh_ducks::unload();marsh_art::unload();marsh_roots_art::unload();hero_portrait::unload();regional_enemy_art::unload();volcano_actors::unload();volcano_art::unload();caldera_attack_art::unload();scarab_wave_art::unload();fountain_art::unload();guardian_art::unload();menu_scene::unload();actor_art::unloadCreatureBatch();hero_paint::unload();creature_paint::unload();for(auto& t:propArt)UnloadRenderTexture(t);
     actor_art::unloadEdgeCoverage();power_fx::unload();wind_post::unload();forest_water::unload();forest_cliff::unload();terrain_surface::unload();unloadPausedWorld();UnloadRenderTexture(terrain);UnloadTexture(minimapTerrain);if(canvas.id)UnloadRenderTexture(canvas);if(worldCanvas.id)UnloadRenderTexture(worldCanvas);
     if(wildMushrooms.id)UnloadTexture(wildMushrooms);
     typography.clear();CloseWindow();return deathPassed&&worldMotionPassed&&labelsPassed&&swingPassed&&tradePassed&&shadowPassed&&desertPassed&&towerArtPassed&&stairsPassed&&combatPassed&&developerPassed&&towerFloorsPassed&&towerPassed&&introPassed&&audioPassed&&inspectionPassed&&crowdPassed&&progressionPassed&&controlsPassed&&corpsePassed&&patrolPassed&&environmentPassed&&presentationPassed&&motionPassed&&pointerPassed&&performancePassed&&refreshPassed&&forestPassed&&graphicsPassed&&mushroomPassed&&bowPassed&&skillsPassed?0:2;

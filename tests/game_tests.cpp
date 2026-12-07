@@ -1,5 +1,6 @@
 #include "../src/game.hpp"
 #include <cstdlib>
+#include <fstream>
 #include <iostream>
 using namespace ember;
 int checks=0;
@@ -53,7 +54,16 @@ int total(const Game&g){int n=0;for(auto&i:g.bag)if(!i.empty())n+=i.count;for(au
 #include "dialogue_context_tests.hpp"
 #include "enemy_ability_tests.hpp"
 #include "enemy_death_tests.hpp"
-int main(){
+#include "realm_balance_tests.hpp"
+int main(int argc,char** argv){
+ std::ofstream balanceReport;
+ for(int i=1;i<argc;i++)if(std::string(argv[i])=="--balance-report"&&i+1<argc){
+  balanceReport.open(argv[++i]);check(balanceReport.good(),"open realm balance report");
+ }
+ auto* results=balanceReport.is_open()?&balanceReport:nullptr;
+ realmBalanceTests(results);
+ forestLootTests(results);
+ if(results)balanceReport.close();
  spellLearningTests();
  enemyAbilityTests();
  enemyDeathTests();
@@ -93,7 +103,6 @@ int main(){
  introTests();
  corpseTests();
  patrolTests();
- forestLootTests();
  forestExpansionTests();
  mushroomTests();
  bowTests();

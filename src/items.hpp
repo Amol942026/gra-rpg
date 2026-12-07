@@ -161,12 +161,12 @@ inline constexpr Rarity itemRarity(Kind k){
 }
 inline constexpr const char* rarityName(Rarity r){switch(r){case Rarity::Common:return "Pospolity";case Rarity::Rare:return "Rzadki";case Rarity::VeryRare:return "Bardzo rzadki";case Rarity::ExtremelyRare:return "Niezwykle rzadki";}return "";}
 inline constexpr int rarityDropChance(Rarity r){switch(r){case Rarity::Common:return 60;case Rarity::Rare:return 15;case Rarity::VeryRare:return 4;case Rarity::ExtremelyRare:return 1;}return 0;}
-inline constexpr int itemDropChance(Kind k){return k==Kind::None?0:k==Kind::DawnShard?100:rarityDropChance(itemRarity(k));}
 
 struct Item { Kind kind=Kind::None; int tier=0,count=0; bool empty()const{return kind==Kind::None||count<=0;} };
 inline Item item(Kind k,int tier=0,int count=1){return{k,tier,count};}
 inline bool material(Kind k){return (k>=Kind::WolfFang&&k<=Kind::RuneStone)||(k>=Kind::ScorpionSting&&k<=Kind::SandEssence);}
 inline int gearSlot(Kind k){switch(archetype(k)){case Kind::Sword:case Kind::Axe:case Kind::Dagger:case Kind::Bow:case Kind::Spear:return 0;case Kind::Helmet:return 1;case Kind::Shield:return 2;case Kind::Armor:case Kind::Cloak:return 3;case Kind::Boots:return 4;case Kind::Ring:case Kind::Amulet:return 5;default:return -1;}}
+inline int supplyDropChance(Kind k){return k==Kind::None||gearSlot(k)>=0?0:k==Kind::DawnShard?100:rarityDropChance(itemRarity(k));}
 inline bool stackable(Kind k){return k==Kind::Arrow||k==Kind::Mushroom||material(k)||k==Kind::Health||k==Kind::Mana||k==Kind::Crystal||k==Kind::Gold;}
 inline std::string itemName(Item i){
  static constexpr const char* names[]={"","Miecz wędrowca","Topór strażnika","Żelazny hełm","Zbroja zwiadowcy","Tarcza dębowa","Buty podróżnika","Pierścień żaru","Mikstura zdrowia","Mikstura many","Odłamek echa","Złote monety",
@@ -176,7 +176,6 @@ inline std::string itemName(Item i){
 }
 inline const char* itemShortName(Kind k){switch(archetype(k)){case Kind::ScorpionSting:return "żądło";case Kind::ScarabShell:return "pancerz";case Kind::CobraScale:return "łuska";case Kind::SandEssence:return "piasek";case Kind::Bow:return "łuk";case Kind::Arrow:return "strzały";case Kind::Sword:return "miecz";case Kind::Spear:return "włócznia";case Kind::Axe:return "topór";case Kind::Mushroom:return "borowik";case Kind::WolfFang:return "kieł";case Kind::WolfFur:return "sierść";case Kind::BoarTusk:return "kieł";case Kind::BoarHide:return "skóra";case Kind::SpiderSilk:return "nić";case Kind::VenomSac:return "jad";case Kind::BoneShard:return "kość";case Kind::SlimeGel:return "śluz";case Kind::AncientBark:return "kora";case Kind::ForestEssence:return "esencja";case Kind::BanditBadge:return "odznaka";case Kind::RuneStone:return "runa";case Kind::Crystal:return "odłamek";case Kind::Health:return "mikstura HP";case Kind::Mana:return "mikstura MP";case Kind::Dagger:return "sztylet";case Kind::Cloak:return "płaszcz";case Kind::Amulet:return "amulet";default:return "sprzęt";}}
 inline Rarity itemRarity(Item value){return itemRarity(value.kind);}
-inline int itemDropChance(Item value){return itemDropChance(value.kind);}
 inline int power(Item i){if(i.empty()||gearSlot(i.kind)<0)return 0;if(beastGear(i.kind))return BeastGear[int(i.kind)-int(Kind::WolfKnife)].basePower+i.tier*3;return (i.kind==Kind::Bow?14:i.kind==Kind::Axe?8:i.kind==Kind::Sword?6:i.kind==Kind::Dagger?9:i.kind==Kind::Ring?2:i.kind==Kind::Amulet?4:i.kind==Kind::Cloak?5:3)+i.tier*3;}
 inline std::string gearDescription(Kind k){return beastGear(k)?BeastGear[int(k)-int(Kind::WolfKnife)].description:"";}
 inline std::string materialDescription(Kind k){switch(k){

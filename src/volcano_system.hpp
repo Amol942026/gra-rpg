@@ -189,7 +189,7 @@ bool prepareEruption(Enemy& e,float dt,bool visible){
  if(dt>0&&visible&&e.eruptionCd<=.00001f&&e.windup<=0&&e.attack<=0&&fissures.size()<=9){
   e.eruptionCd=6.f;e.eruptionWindup=VarkhorFirstFissure;e.attack=1.5f;e.eruptions++;sound(enemyAttackCue(e.type),e.pos);
   V side=normalized(V{player.y-e.pos.y,e.pos.x-player.x});
-  for(int n=-1;n<=1;n++){V target=player+side*(n*2.6f);if(!walkable(target))target=player;fissures.push_back({target,0,VarkhorFirstFissure+std::abs(n)*.23f,48,e.id,false});}
+  for(int n=-1;n<=1;n++){V target=player+side*(n*2.6f);if(!walkable(target))target=player;fissures.push_back({target,0,VarkhorFirstFissure+std::abs(n)*.23f,e.damage()*1.15f,e.id,false});}
   return true;
  }return false;
 }

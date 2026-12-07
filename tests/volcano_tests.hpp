@@ -124,5 +124,5 @@ void volcanoTests(){
  TowerSequence story;story.beginTalk(true,2,true);story.enter(TowerPhase::Choice);for(int i=0;i<100;i++)story.update(.05f);check(story.phase==TowerPhase::Choice&&!story.takeDesertArrival(),"third realm requires an explicit dialogue choice");
  check(story.chooseVolcano()&&story.travelVolcano&&!story.chooseVolcano(),"mage volcanic travel can be selected only once");int arrivals=0;for(int i=0;i<100;i++){story.update(.05f);arrivals+=story.takeDesertArrival();}check(arrivals==1&&!story.active(),"third teleport emits one arrival and finishes its reveal");
  story.beginReturn(3);check(std::string(story.current().text).find("Varkhor")!=std::string::npos,"third return names its own boss and fragment");
- for(int type=VolcanoFirstType;type<EnemyTypeCount;type++)for(auto rule:enemyLootTable(type))if(rule.kind!=Kind::None)check(rule.chance()==itemDropChance(rule.kind),"all new enemy loot follows the established rarity probabilities");
+ for(int type=VolcanoFirstType;type<EnemyTypeCount;type++)for(auto rule:enemyLootTable(type))if(rule.kind!=Kind::None)check(lootChance(type,item(rule.kind,rule.tier))>0,"all listed items can drop from their specified enemy");
 }

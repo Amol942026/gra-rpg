@@ -3420,7 +3420,9 @@ void verifyMarshWater(Check check,std::ostream& report){
 
 template<class Check>
 void verifyMarshMist(Check check,std::ostream& report){
- if(!marsh_art::floorReady)return;
+ const auto& banks=marsh_art::mistBanks;
+ check(banks.id&&banks.width==768&&banks.height==224&&banks.mipmaps>1,"both painted mist banks are loaded in a single mipmapped texture");
+ if(!marsh_art::floorReady||!banks.id)return;
  const auto savedGame=game;
  const float oldScale=renderScale;
  prepareCanvas(1.f);
@@ -3441,7 +3443,7 @@ void verifyMarshMist(Check check,std::ostream& report){
  const Image shifted=sampleMarshGround(target,start,true),shiftedClear=sampleMarshGround(target,start,false);
  const auto green=[](Image pixels,int x,int y){return int(static_cast<const Color*>(pixels.data)[y*WorldW+x].g);};
  int deep=0,dense=0,animated=0,dry=0,landTint=0,peak=0,seam=0,registrations=0,shiftErrors=0;
- int aboveBank=0;
+ int aboveBank=0,clearPockets=0;
  int smoothSamples=0,hardEdges=0;
  float peakOpacityStep=0.f;
  if(still.data&&clear.data&&drifting.data&&clearLater.data&&loop.data&&shifted.data&&shiftedClear.data){
@@ -3463,6 +3465,7 @@ void verifyMarshMist(Check check,std::ostream& report){
    if(shore>-2.4f)continue;
    ++deep;
    dense+=std::min(vapor,next)>=45;
+   clearPockets+=std::max(vapor,next)<=25;
    animated+=std::abs(vapor-next)>=4;
    if(shore<-3.75f){
     constexpr float tint=255.f*marsh_art::MistColor.y;
@@ -3494,8 +3497,9 @@ void verifyMarshMist(Check check,std::ostream& report){
  report<<"Marsh mist dense / deep, changing, peak, raised fringe, dry differences / tested, seam, camera mismatches / tested: "
        <<dense<<'/'<<deep<<", "<<animated<<", "<<peak<<", "<<aboveBank<<", "<<landTint<<'/'<<dry<<", "
        <<seam<<", "<<shiftErrors<<'/'<<registrations<<'\n';
- check(deep>1000&&dense>.58f*deep&&peak>=85&&peak<=153,
-       "dense marsh mist remains clearly visible over the lake across the drift cycle");
+ report<<"Deep water visible through openings in both wind phases: "<<clearPockets<<'/'<<deep<<'\n';
+ check(deep>1000&&dense>.12f*deep&&dense<.75f*deep&&clearPockets>.075f*deep&&peak>=85&&peak<=170,
+       "bright mist banks and open water coexist over the deep lake across both wind phases");
  check(aboveBank>=30&&dry>1000&&landTint==0,
        "raised mist projects past the waterline and fades before reaching the dry interior");
  check(animated>.11f*deep&&seam<=1,"the mist drifts independently of ripples and wraps without a seam");
@@ -3504,6 +3508,20 @@ void verifyMarshMist(Check check,std::ostream& report){
        <<hardEdges<<'/'<<smoothSamples<<", "<<peakOpacityStep<<'\n';
  check(smoothSamples>1000&&hardEdges==0,"drifting wisps have no hard seams between noise cells");
  for(Image image:{still,clear,drifting,clearLater,loop,shifted,shiftedClear})UnloadImage(image);
+ int visibleLakes=0;
+ for(const auto& pool:marsh::Pools){
+  game.player=pool.center;
+  const auto center=screenFlat(pool.center);
+  const Image fog=sampleMarshGround(target,start,true),base=sampleMarshGround(target,start,false);
+  int visible=0;
+  if(fog.data&&base.data)for(int y=int(center.y)-70;y<int(center.y)+70;y+=8)
+   for(int x=int(center.x)-130;x<int(center.x)+130;x+=8)
+    if(x>=0&&y>=0&&x<WorldW&&y<H)visible+=green(fog,x,y)-green(base,x,y)>=12;
+  visibleLakes+=visible>=18;
+  UnloadImage(fog);UnloadImage(base);
+ }
+ report<<"Lake centers with a visible bank: "<<visibleLakes<<'/'<<std::size(marsh::Pools)<<'\n';
+ check(visibleLakes==int(std::size(marsh::Pools)),"mist reaches every marsh pool, including the small meres");
  UnloadRenderTexture(target);game=savedGame;prepareCanvas(oldScale);
 }
 
@@ -3669,6 +3687,20 @@ inline bool captureMarshMist(const fs::path& output){
  }
  std::ofstream(output/"review-seconds.txt")<<GetTime()-start;
  UnloadRenderTexture(target);
+ return passed;
+}
+
+#include "marsh_ducks_qa.hpp"
+
+inline bool runMarshMistQA(const char* review){
+ const fs::path output=review&&*review?fs::path(review):fs::path("qa-v21");
+ fs::create_directories(output);
+ std::ofstream report(output/"mist-tests.txt");bool passed=true;
+ auto check=[&](bool ok,const char* label){report<<(ok?"PASS: ":"FAIL: ")<<label<<'\n';passed&=ok;};
+ check(!audioSystem.available&&IsWindowHidden(),"lake review runs in a hidden window with audio disabled");
+ check(marsh_art::floorReady,"marsh terrain shader is active");
+ verifyMarshMist(check,report);
+ if(review&&*review)check(captureMarshMist(output),"exported the complete mist loop from the game scene");
  return passed;
 }
 

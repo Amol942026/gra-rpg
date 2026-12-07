@@ -25,7 +25,7 @@
 namespace ember::saves {
 namespace fs=std::filesystem;
 constexpr size_t MaxBytes=4*1024*1024,MaxEntries=8192;
-constexpr int CurrentVersion=42;
+constexpr int CurrentVersion=43;
 struct Error:std::runtime_error {using std::runtime_error::runtime_error;};
 inline void require(bool ok){if(!ok)throw Error("Nieprawidłowy lub niezgodny zapis gry.");}
 struct Snapshot {Game game;IntroSequence intro;TowerSequence tower;std::string date;};
@@ -304,7 +304,16 @@ inline Snapshot decode(const std::string& bytes){
    movedCircleChest=true;
   }
  }
- validate(result);result.game.expandWorld();result.game.refreshVolcanoScenery();
+ validate(result);
+ if(version<43){
+  Game& g=result.game;
+  for(auto* field:{&g.enemies,&g.forestState.enemies,&g.desertState.enemies,&g.volcanoState.enemies,&g.marshState.enemies})
+   for(auto& e:*field){
+    const float maxHp=enemyInfo(e.type).health;
+    if(e.alive&&e.maxHp!=maxHp){e.hp=(e.hp/e.maxHp)*maxHp;e.maxHp=maxHp;}
+   }
+ }
+ result.game.expandWorld();result.game.refreshVolcanoScenery();
  if(version<18){
   for(auto realm:{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano})
    result.game.restoreRegionalEnemies(realm);

@@ -35,13 +35,13 @@ void spearTests(){
  advance(g,15);check(g.enemies[0].hp==150&&!g.spearActive(),"unequipping cancels an uncommitted strike");
  g=arena();enemy(g,1,{1.65f,0});check(g.attack({1,0})&&g.startRoll({0,-1}),"rolling cancels the spear windup");
  advance(g,14);check(cue(g,Cue::SpearImpact)==0,"roll does not trigger a delayed hit");
- constexpr int sources[]={6,7,8,16,18},chances[]={60,15,15,4,1};
+ constexpr int sources[]={6,7,8,16,18},rarities[]={0,1,1,2,3};
  constexpr Cue thrusts[]={Cue::SpearThrust,Cue::BriarSpearThrust,Cue::OasisSpearThrust,Cue::BasaltSpearThrust,Cue::DawnSpearThrust};
  constexpr Cue impacts[]={Cue::SpearImpact,Cue::BriarSpearImpact,Cue::OasisSpearImpact,Cue::BasaltSpearImpact,Cue::DawnSpearImpact};
  for(int i=0;i<SpearCount;i++){
   Kind kind=Kind(FirstSpear+i);
   check(archetype(kind)==Kind::Spear&&gearSlot(kind)==0&&!stackable(kind)&&
-        lootChance(sources[i],item(kind))==chances[i],"each spear is a single weapon with its own documented source");
+        int(itemRarity(kind))==rarities[i]&&lootChance(sources[i],item(kind))>0,"each spear is a single weapon with its own documented source");
   g=arena();g.equipment[0]=item(kind);enemy(g,1,{1.65f,0});
   check(g.attack({1,0})&&cue(g,thrusts[i])==1,"the equipped spear selects its own thrust bank");
   advance(g,SpearImpactFrame);

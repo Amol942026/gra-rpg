@@ -1,5 +1,5 @@
 #pragma once
-void forestLootTests(){
+void forestLootTests(std::ostream* report=nullptr){
  Game forest;
  check(forest.enemies.size()==181+RegionalEncountersPerRealm,"expanded forest includes the original population and new regional enemies");
  std::array<int,EnemyTypeCount> species{};std::array<bool,PropTypeCount> props{};
@@ -15,25 +15,33 @@ void forestLootTests(){
  for(int i=0;i<12;i++)edge.update(1.f/60,{},false);
  check(edge.player.x<=MapWalkMax&&edge.player.y<=MapWalkMax,"expanded border still stops rolling");
  std::mt19937 endpoints(24);for(int i=0;i<100;i++)check(!rollDrop(0,endpoints)&&rollDrop(100,endpoints),"0 percent never drops and 100 percent always drops");
- constexpr int trials=30000;
+ constexpr int trials=100000;
  for(int type=0;type<EnemyTypeCount;type++){
   std::mt19937 rng(4567+type);std::array<int,CorpseLootSize> occurrences{};int wolfBoth=0;bool valid=true;
   const auto& table=enemyLootTable(type);
+  std::array<int,4> atLeast{};
   for(int n=0;n<trials;n++){
-   auto loot=rollEnemyLoot(type,rng);bool fang=false,fur=false;
+   auto loot=rollEnemyLoot(type,rng);bool fang=false,fur=false;int gear=0;
    for(const auto& value:loot)if(!value.empty()){
     int match=-1;for(int j=0;j<CorpseLootSize;j++)if(value.kind==table[j].kind&&value.tier==table[j].tier)match=j;
     if(match<0){valid=false;continue;}occurrences[match]++;const auto& rule=table[match];valid&=value.count>=rule.minCount&&value.count<=rule.maxCount;
     fang|=value.kind==Kind::WolfFang;fur|=value.kind==Kind::WolfFur;
+    if(gearSlot(value.kind)>=0){++gear;for(int r=0;r<=int(itemRarity(value));++r)++atLeast[r];}
    }
-   wolfBoth+=fang&&fur;
+   wolfBoth+=fang&&fur;valid&=gear<=1;
   }
   check(valid,"all rolled loot belongs to its own species table with valid tier and quantity");
   for(int j=0;j<CorpseLootSize;j++){
-   double chance=table[j].chance()/100.0,observed=occurrences[j]/double(trials);
-   double tolerance=std::max(.004,5*std::sqrt(chance*(1-chance)/trials));
-   check(std::abs(observed-chance)<tolerance,"30000 deterministic rolls reproduce each configured drop probability");
+   double chance=lootChance(type,item(table[j].kind,table[j].tier))/100.0,observed=occurrences[j]/double(trials);
+   double tolerance=5*std::sqrt(chance*(1-chance)/trials)+1.0/trials;
+   check(std::abs(observed-chance)<tolerance,"100000 seeded kills reproduce each species item probability");
+   if(report&&table[j].kind!=Kind::None)*report<<"item\t"<<type<<'\t'<<itemName(item(table[j].kind))<<'\t'<<table[j].tier<<'\t'<<rarityName(itemRarity(table[j].kind))<<'\t'<<100*chance<<'\t'<<table[j].minCount<<'\t'<<table[j].maxCount<<'\t'<<occurrences[j]<<'\n';
   }
+  for(int r=0;r<4;r++){
+   const double target=equipmentOdds(type).atLeast[r]/10000.;
+   check(std::abs(atLeast[r]-trials*target)<5*std::sqrt(trials*target*(1-target))+1,"per-kill quality distribution meets its target including no-gear corpses");
+  }
+  if(report)*report<<"loot\t"<<type<<'\t'<<trials<<'\t'<<atLeast[0]<<'\t'<<atLeast[1]<<'\t'<<atLeast[2]<<'\t'<<atLeast[3]<<'\n';
   if(type==1)check(std::abs(wolfBoth/double(trials)-.60*.60)<.02,"wolf fangs and fur roll independently and can drop together");
  }
  for(int k=int(Kind::WolfFang);k<=int(Kind::RuneStone);k++){

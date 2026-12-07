@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\mokradla-opary-20261207-160057\\asset-manifest.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-opary",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-opary\\pasma.png",
+      "sha256": "fcb4bb7a3fcf2f0c6fd892a3faea2a89e1e50c5806299b109e862c50a58a5fb3",
+      "bytes": 89528,
+      "role": "Airborne lake mist densities: red for curling crests and green for low broken ribbons"
+    }
+  ],
+  "provenance": {
+    "generation": "GPT Image, built-in imagegen",
+    "prompt": "Use case: photorealistic-natural. Make a production VFX texture atlas for a 2D isometric dark-fantasy game. A landscape canvas divided into TWO equal horizontal strips, each containing exactly ONE isolated very wide, low natural bank of evaporation mist above an imaginary cold lake. Transparent RGBA background. No depicted water, shore, ground, horizon line, scenery, text or markings. The only visible substance is neutral pearl-gray semi-transparent vapor with soft fine optical density, photographed with diffuse backlight. In each strip the bank is about four times as wide as it is high, centered with generous fully transparent margins on all sides. Its underside is broad, soft and feathered; thin gauze hugs the invisible surface. From that low layer a few irregular, broken scalloped curls rise, bend sideways, branch into delicate filaments and dissolve, with transparent gaps through the fog. The first strip has one taller asymmetric hooked curl and a long tapered veil. The second features several lower interlocking wisps and open passages. Give the densest cores some body but preserve translucency and shadow within each roll. Cohesive low ground fog, not a row of detached dots, fire, an explosion, a column of smoke, a flat horizontal stripe, or cotton balls. Edges should disappear gradually to transparent, never crop a wisp. Clean separable atlas for animation. Original shapes inspired by the quiet motion of mist on cold water.",
+    "krita_master": "C:\\AI2D\\sprites\\mokradla-opary-20261207-160057\\Pasma-mgly.kra",
+    "comfy_model": "realesr-general-x4v3.safetensors",
+    "comfy_process": "C:\\AI2D\\pipeline\\runs\\mokradla-opary-20261207-160057\\prepare-mist.py",
+    "blender_motion": "C:\\AI2D\\animations\\mokradla-opary-20261207-160057\\Opary-nad-tafla.blend",
+    "sources": "Original artwork for Emberfall. Reference photographs used for visual direction only."
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

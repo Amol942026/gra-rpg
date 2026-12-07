@@ -135,7 +135,7 @@ int main(int argc,char** argv){
   BeginTextureMode(newWeapons);
   check(inventory_icons::draw(item(weapon),x+31,y+99,1.35f,1),"realm weapon renders its inventory icon");
   txt(itemName(item(weapon)),x+12,y+195,14,Text);
-  txt(std::to_string(itemDropChance(weapon))+"%  ·  Atak +"+std::to_string(power(item(weapon))),
+  txt(std::string(rarityName(itemRarity(weapon)))+"  ·  Atak +"+std::to_string(power(item(weapon))),
       x+12,y+213,12,rarity(item(weapon)));
   EndTextureMode();
   for(int frame=0;frame<2;frame++){

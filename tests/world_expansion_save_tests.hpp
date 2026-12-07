@@ -1,11 +1,21 @@
 #pragma once
+void projectLegacyHealth(Enemy& migrated,const Enemy& original){
+ if(!original.alive)return;
+ check(migrated.maxHp==enemyInfo(original.type).health&&
+       std::abs(migrated.hp/migrated.maxHp-original.hp/original.maxHp)<.00001f,
+       "old enemies keep their remaining health fraction at the new maximum");
+ migrated.maxHp=original.maxHp;migrated.hp=original.hp;
+}
 // Verify the old prefix before aligning the deliberate appended world data for
 // a complete byte comparison of all remaining progression/combat fields.
 void verifyAndAlignWorldExpansion(saves::Snapshot& original,const saves::Snapshot& expanded){
  auto field=[](const auto& value){saves::Archive out(false);auto copy=value;out(copy);return out.bytes;};
  auto align=[&](auto& a,auto& b,auto& plants,const auto& x,const auto& y,const auto& grown,WorldLocation realm){
   check(x.size()>=a.size(),"migration never removes an original enemy or corpse");
-  for(size_t i=0;i<a.size();i++)check(field(a[i])==field(x[i]),"each original enemy keeps its exact position, health, combat clocks and corpse loot");
+  for(size_t i=0;i<a.size();i++){
+   auto projected=x[i];projectLegacyHealth(projected,a[i]);
+   check(field(a[i])==field(projected),"each original enemy keeps its position, combat clocks and corpse loot exactly");
+  }
   check(field(plants)==field(grown),"migration preserves all original gathered and ungathered plants exactly");
   if(realm!=WorldLocation::Volcano){
    const auto retained=[&](const auto& props,bool legacy){

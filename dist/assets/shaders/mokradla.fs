@@ -1,7 +1,7 @@
 #version 330
 in vec2 fragTexCoord;
 out vec4 finalColor;
-uniform sampler2D texture0,peat,waterDetail,roadDetail;
+uniform sampler2D texture0,peat,waterDetail,roadDetail,mistBanks;
 uniform vec2 origin;
 uniform vec4 waterMotion;
 uniform vec4 mistMotion;
@@ -29,31 +29,62 @@ float fogWater(float packedDepth){
  return smoothstep(.28,2.35,8.*(.5-packedDepth));
 }
 
-float floatingMist(vec2 s,vec2 tile,float packedDepth,float basin,float boundary){
- if(mistMotion.w<=0.||basin>=2.95||boundary<=0.)return 0.;
- // Trace downward from the visible fog into the lake at three heights.
+// Each channel holds a different painted fog bank. The margins are transparent.
+// Offset neighboring rows and change the scale, exposure and facing of each bank.
+float mistBank(vec2 point,vec2 size,float offset){
+ vec2 band=point/size+vec2(offset,offset*.61);
+ band.x+=floor(band.y)*.413;
+ vec2 cell=floor(band);
+ float variant=fract(52.9829189*fract(dot(cell,vec2(.06711056,.00583715))+.13*offset));
+ vec2 local=fract(band);
+ vec2 edge=min(local,1.-local);
+ vec2 uv=local-.5;
+ uv.x*=variant>.5?-1.:1.;
+ uv=uv*vec2(.98+.18*variant,.90+.25*variant)+vec2(.5,.53);
+ uv=clamp(uv,0.,1.);
+ vec2 body=textureLod(mistBanks,uv,4.85).rg;
+ vec2 density=mix(body,textureLod(mistBanks,uv,3.8).rg,.30);
+ float margin=smoothstep(0.,.11,edge.x)*smoothstep(0.,.18,edge.y);
+ return mix(density.r,density.g,smoothstep(.23,.76,fract(variant*5.73)))*(.81+.19*variant)*margin;
+}
+
+vec4 floatingMist(vec2 s,vec2 tile,float packedDepth,float basin,float boundary){
+ if(mistMotion.w<=0.||basin>=2.95||boundary<=0.)return vec4(0.);
  vec2 rise=vec2(mistMotion.z/40.);
  float foot=fogWater(packedDepth);
- float middle=fogWater(textureLod(texture0,(tile+rise*.48)/mapSize,0.).r);
+ float middle=fogWater(textureLod(texture0,(tile+rise*.46)/mapSize,0.).r);
  float upper=fogWater(textureLod(texture0,(tile+rise)/mapSize,0.).r);
- if(foot+middle+upper<=0.)return 0.;
+ if(foot+middle+upper<=0.)return vec4(0.);
 
- vec2 at=s+vec2(.24,.54)*mistMotion.z-mistMotion.xy;
- vec2 wind=vec2(at.x+.24*at.y,at.y-.085*at.x);
- vec2 billow=wind/vec2(206.,65.);
- float eddy=wispNoise((wind+1.55*mistMotion.xy)/vec2(126.,74.)+vec2(13.2,23.1));
- billow.y+=(eddy-.5)*.52;
- float body=wispNoise(billow);
- float tendrils=wispNoise(billow*vec2(1.69,1.66)+vec2(1.4,-5.7));
- float cloud=smoothstep(.22,.80,.62*body+.24*eddy+.14*tendrils);
- float crest=smoothstep(.31,.77,.45*body+.19*eddy+.36*tendrils);
-
- float low=foot*(.18+.16*cloud);
- float core=middle*(.22+.38*cloud);
- float high=upper*(.08+.31*crest);
- float density=1.-(1.-low)*(1.-core)*(1.-high);
- float shoreFade=(1.-smoothstep(.72,2.95,basin))*smoothstep(0.,2.1,boundary);
- return mistMotion.w*shoreFade*density;
+ // Evaluate a traveling bend at each world position. Adjacent wisps curl and
+ // unwind at different times while the base stays attached to its own water.
+ vec2 wind=vec2(s.x+.17*s.y,s.y-.06*s.x);
+ float phase=dot(wind,vec2(.013,.009));
+ vec2 bend=vec2(cos(phase),sin(phase));
+ vec2 current=vec2(dot(mistMotion.xy,bend),dot(mistMotion.xy,vec2(-bend.y,bend.x)));
+ vec2 eddies=vec2(wispNoise(wind/vec2(138.,87.)+current*.23),
+                  wispNoise(wind/vec2(95.,69.)-current.yx*.27+vec2(7.4,13.2)))-.5;
+ vec2 lowAt=wind+vec2(16.,9.)*current+eddies*vec2(34.,20.);
+ vec2 highAt=wind+vec2(-10.*current.y,12.*current.x+.45*mistMotion.z)+eddies.yx*vec2(48.,30.);
+ float curl=wispNoise((wind+16.*current.yx)/vec2(49.,37.))-.5;
+ lowAt.y+=5.*curl;
+ highAt.y+=9.*curl;
+ // Let the higher banks cross the lower ribbons so their gaps fall in different places.
+ float ribbon=mistBank(lowAt,vec2(405.,90.),.37);
+ float plume=mistBank(highAt+vec2(0.,.065*wind.x),vec2(310.,101.),3.71);
+ float veil=wispNoise(lowAt/vec2(234.,69.));
+ float billow=wispNoise(highAt/vec2(96.,48.)+vec2(.6,3.3));
+ float haze=smoothstep(.22,.80,.72*veil+.28*billow);
+ // Let the low veil connect neighboring banks while leaving wind-cut gaps between them.
+ float low=foot*(.075+.45*haze+.18*ribbon);
+ float body=middle*(.50*ribbon+.14*plume+.20*haze);
+ float crown=upper*plume*(.45+.28*billow+.08*curl);
+ float alpha=1.-(1.-low)*(1.-body)*(1.-crown);
+ alpha*=mix(.78,1.,smoothstep(.0,.34,haze));
+ float bankFade=(1.-smoothstep(.72,2.95,basin))*smoothstep(0.,2.1,boundary);
+ // Cold, translucent vapor at the water, pearl highlights in raised curls.
+ vec3 tint=mix(vec3(.46,.60,.66),mistColor,smoothstep(.18,.92,body+crown+.19*veil));
+ return vec4(tint,alpha*bankFade*mistMotion.w);
 }
 
 vec3 breakingWave(vec2 s,vec2 p,float depth,float aa,vec2 slope,vec3 fine){
@@ -151,9 +182,9 @@ void main(){
  vec2 macroDx=dFdx(macroUV),macroDy=dFdy(macroUV);
  vec2 detailDx=dFdx(detailUV),detailDy=dFdy(detailUV);
  vec3 haze=vec3(.65,.92,.80)*(.010+.007*sin((p.x+p.y)*.51+sin(p.y*.25)+waterMotion.w*.44));
- float vapor=floatingMist(s,p,m.x,basin,boundary);
+ vec4 vapor=floatingMist(s,p,m.x,basin,boundary);
  if(bank>=1.){
-  finalColor=vec4(mix(shoreSoil+haze,mistColor,vapor),1.);
+  finalColor=vec4(mix(shoreSoil+haze,vapor.rgb,vapor.a),1.);
   return;
  }
  vec2 swell=vec2(sin(s.y*.018-waterMotion.x),cos(s.x*.012+s.y*.021-waterMotion.x));
@@ -197,5 +228,5 @@ void main(){
    shore=mix(shore,mix(vec3(.21,.27,.14),vec3(.36,.39,.19),cluster),pad*.88*(1.-bank));
   }
  }
- finalColor=vec4(mix(shore+haze,mistColor,vapor),1.);
+ finalColor=vec4(mix(shore+haze,vapor.rgb,vapor.a),1.);
 }
