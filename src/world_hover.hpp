@@ -14,7 +14,7 @@ void initHoverArt(){
 }
 void unloadHoverArt(){for(auto texture:propOutlines)if(texture.id)UnloadTexture(texture);}
 
-std::vector<DrawObject> worldDrawOrder() {
+std::vector<DrawObject> worldDrawOrder(bool showWildlife=false) {
     std::vector<DrawObject> objects;
     if(game.inTower()){
         for(int i=0;i<int(towerFurnishings(game.towerFloor).size());i++){V p=towerFurnishings(game.towerFloor)[i].pos;objects.push_back({p.x+p.y,7,i});}
@@ -59,6 +59,7 @@ std::vector<DrawObject> worldDrawOrder() {
         case 10:p=game.boulders[object.index].pos;break;case 11:p=game.boulderImpacts[object.index/guardian_break::Pieces].pos;break;default:grounded=false;}
         if(grounded)object.depth+=game.elevation(p)*.8f;
     }
+    if(showWildlife)forest_squirrels::appendVisible(objects);
     std::stable_sort(objects.begin(),objects.end(),[](const auto& a,const auto& b){return a.depth<b.depth;});
     return objects;
 }

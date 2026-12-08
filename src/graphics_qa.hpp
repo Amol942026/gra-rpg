@@ -3341,6 +3341,162 @@ inline Image sampleMarshGround(RenderTexture2D target,float time,bool mist){
 }
 
 template<class Check>
+void verifyMarshLanternLight(Check check,std::ostream& report){
+ const bool ready=marsh_art::floorReady&&marsh_art::lampCountLoc>=0&&marsh_art::lampsLoc>=0;
+ check(ready,"marsh terrain receives the visible lantern positions");
+ if(!ready)return;
+ const auto target=LoadRenderTexture(WorldW,H);
+ check(target.id!=0,"lantern lighting can be sampled at native resolution");
+ if(!target.id)return;
+ const Game saved=game;
+ const float oldScale=renderScale;
+ prepareCanvas(1.f);
+ game=Game(12593);game.activateField(WorldLocation::Swamp);
+ const auto fixture=std::find_if(game.props.begin(),game.props.end(),
+                                [](const Prop& p){return p.type==MarshCausewayLantern;});
+ check(fixture!=game.props.end(),"the marsh has a placed causeway lantern");
+ if(fixture==game.props.end()){
+  UnloadRenderTexture(target);game=saved;prepareCanvas(oldScale);return;
+ }
+ const Prop lantern=*fixture;
+ game.player=lantern.pos+V{2.1f,-.25f};
+ const Vector3 center=marsh_art::lanternGroundLight(lantern);
+ const Vector2 origin=screenFlat({0,0});
+ constexpr float time=1.28f;
+ const Image lit=sampleMarshGround(target,time,false);
+ game.props.erase(fixture);
+ const Image unlit=sampleMarshGround(target,time,false);
+ game.player=game.player+V{1.f,-.5f};
+ const Vector2 moved=screenFlat({0,0});
+ const int dx=int(moved.x-origin.x),dy=int(moved.y-origin.y);
+ const Image pannedUnlit=sampleMarshGround(target,time,false);
+ game.props.push_back(lantern);
+ const Image pannedLit=sampleMarshGround(target,time,false);
+ const auto pixel=[](Image pixels,int x,int y){return static_cast<const Color*>(pixels.data)[y*WorldW+x];};
+ int inner=0,warm=0,innerRed=0,outer=0,outerRed=0,spill=0,pan=0,panErrors=0;
+ const auto pole=marsh_art::LanternPoleOffset;
+ const float poleDistance=std::hypot(pole.x,pole.y);
+ int umbraSamples=0,penumbraSamples=0,openSamples=0;
+ float umbraGain=0,penumbraGain=0,openGain=0;
+ if(lit.data&&unlit.data&&pannedLit.data&&pannedUnlit.data){
+  for(int y=0;y<H;y+=2)for(int x=0;x<WorldW;x+=2){
+   const auto before=pixel(unlit,x,y),after=pixel(lit,x,y);
+   const int red=int(after.r)-before.r,green=int(after.g)-before.g,blue=int(after.b)-before.b;
+   const float u=(x+.5f-center.x)/center.z,v=2.f*(y+.5f-center.y)/center.z;
+   const float radius2=u*u+v*v;
+   if(radius2<.15f){++inner;innerRed+=red;warm+=red>=18&&red>green&&green>blue;}
+   if(radius2>.52f&&radius2<.76f){++outer;outerRed+=red;}
+   if(radius2>1.01f)spill+=red!=0||green!=0||blue!=0;
+   const float along=(u*pole.x+v*pole.y)/poleDistance;
+   const float across=std::abs(u*pole.y-v*pole.x)/poleDistance;
+   if(std::abs(along)>.37f&&std::abs(along)<.65f){
+    const float relativeGain=float(red)/std::max(32,int(before.r));
+    if(along>0.f&&across<.018f){++umbraSamples;umbraGain+=relativeGain;}
+    if(along>0.f&&across>.056f&&across<.079f){++penumbraSamples;penumbraGain+=relativeGain;}
+    if(along<0.f&&across<.018f){++openSamples;openGain+=relativeGain;}
+   }
+   if(red>3&&x+dx>=0&&x+dx<WorldW&&y+dy>=0&&y+dy<H){
+    const int shifted=int(pixel(pannedLit,x+dx,y+dy).r)-pixel(pannedUnlit,x+dx,y+dy).r;
+    ++pan;panErrors+=std::abs(shifted-red)>1;
+   }
+  }
+ }
+ report<<"Lantern warm / inner samples, mean inner / outer red gain, outside changes, pan mismatches / samples: "
+       <<warm<<'/'<<inner<<", "<<float(innerRed)/std::max(1,inner)<<'/'<<float(outerRed)/std::max(1,outer)
+       <<", "<<spill<<", "<<panErrors<<'/'<<pan<<'\n';
+ check(inner>250&&warm>.87f*inner,"the hanging lantern warms the material directly beneath its glass");
+ check(outer>250&&outerRed>0&&outerRed*inner<.5f*innerRed*outer&&spill==0,
+       "lantern light fades into the unlit ground outside its footprint");
+ const float umbra=umbraGain/std::max(1,umbraSamples),penumbra=penumbraGain/std::max(1,penumbraSamples);
+ const float open=openGain/std::max(1,openSamples);
+ report<<"Lantern post normalized light in shade, penumbra and open ground: "<<umbra<<", "<<penumbra<<", "<<open<<'\n';
+ check(umbraSamples>15&&penumbraSamples>15&&openSamples>15&&umbra<.8f*penumbra&&penumbra<.9f*open,
+       "the post blocks direct light and its penumbra retains a soft amber bounce");
+ check(pan>800&&panErrors<.004f*pan,"lantern light stays attached to the prop as the camera moves");
+ for(Image image:{lit,unlit,pannedLit,pannedUnlit})if(image.data)UnloadImage(image);
+ UnloadRenderTexture(target);game=saved;prepareCanvas(oldScale);
+}
+
+template<class Check>
+void verifyMarshLanternReceivers(Check check,std::ostream& report,const fs::path& preview={}){
+ const bool ready=marsh_art::floorReady&&marsh_lantern::receiver.id&&
+                  marsh_art::receiverPassLoc>=0&&marsh_art::receiverBaseLoc>=0;
+ check(ready,"the lantern shader has a native-resolution sprite pass");
+ if(!ready)return;
+ const auto target=LoadRenderTexture(WorldW,H);
+ check(target.id!=0,"lantern receivers can be sampled from the live world renderer");
+ if(!target.id)return;
+ const Game saved=game;
+ const float oldScale=renderScale;
+ prepareMarshBestiary(false);
+ const auto found=std::find_if(game.props.begin(),game.props.end(),
+                               [](const Prop& p){return p.type==MarshCausewayLantern;});
+ if(found==game.props.end()){
+  check(false,"the sprite test has a causeway lantern");
+  UnloadRenderTexture(target);game=saved;prepareCanvas(oldScale);return;
+ }
+ const V lamp=found->pos;
+ game.player=lamp+V{1.8f,-.45f};
+ if(!game.walkable(game.player))game.player=lamp+V{2.1f,-.25f};
+ game.facing=normalized(lamp-game.player);
+ game.animation.face(game.facing.x,game.facing.y);
+ const V frog=lamp+V{1.1f,.2f},trap=lamp+V{-.63f,.44f};
+ game.enemies.push_back({FirstSummonedEnemyId,PeatToad,frog,frog,100,100});
+ game.enemies.back().animation.face(1,.7f);
+ game.props.push_back({trap,MarshFishTrap,.8f});
+
+ const auto render=[&](bool withReceivers){
+  const int uniform=marsh_art::receiverPassLoc;
+  if(!withReceivers)marsh_art::receiverPassLoc=-1;
+  prepareLiveWorld();
+  Image pixels=marshReviewImage(target);
+  marsh_art::receiverPassLoc=uniform;
+  return pixels;
+ };
+ // The ground, all subjects, and the camera are identical between each pair.
+ const auto warmPixels=[](Image off,Image on,Rectangle area){
+  if(!off.data||!on.data)return 0;
+  const auto* before=static_cast<const Color*>(off.data);
+  const auto* after=static_cast<const Color*>(on.data);
+  int count=0;
+  for(int y=int(area.y);y<area.y+area.height;++y)for(int x=int(area.x);x<area.x+area.width;++x){
+   const auto a=after[y*WorldW+x],b=before[y*WorldW+x];
+   const int red=int(a.r)-b.r,blue=int(a.b)-b.b;
+   count+=red>=5&&red>blue+2;
+  }
+  return count;
+ };
+ const auto unlit=render(false);
+ const auto start=GetTime();
+ auto lit=render(true);
+ const auto hero=screen(game.player),animal=screen(frog),basket=screen(trap),fixture=screen(lamp);
+ const int heroGain=warmPixels(unlit,lit,{hero.x-17,hero.y-72,34,52});
+ const int frogGain=warmPixels(unlit,lit,{animal.x-20,animal.y-28,40,26});
+ const int propGain=warmPixels(unlit,lit,{basket.x-22,basket.y-31,44,32});
+ check(heroGain>55,"light falls on the hero and equipped model below the lantern");
+ check(frogGain>28,"light falls on the enemy below the lantern");
+ check(propGain>28,"light falls on the scenery below the lantern");
+ if(!preview.empty()){
+  ImageCrop(&lit,{fixture.x-125,fixture.y-152,360,262});
+  check(lit.data&&ExportImage(lit,(preview/"Latarnia-oswietla-postacie.png").string().c_str()),
+        "exported illuminated hero, enemy and scenery from the live renderer");
+  std::ofstream(preview/"review-seconds.txt")<<GetTime()-start;
+ }
+ UnloadImage(unlit);UnloadImage(lit);
+
+ game.player=lamp+V{4.f,-1.7f};
+ const auto outside=screen(game.player);
+ const auto outsideUnlit=render(false),outsideLit=render(true);
+ const int distantGain=warmPixels(outsideUnlit,outsideLit,{outside.x-17,outside.y-72,34,52});
+ check(outsideLit.data&&outsideUnlit.data&&distantGain==0,
+       "the hero retains the scene's natural colors after leaving the lantern radius");
+ report<<"Lantern receiver warm pixels (hero, enemy, scenery, outside): "
+       <<heroGain<<", "<<frogGain<<", "<<propGain<<", "<<distantGain<<'\n';
+ UnloadImage(outsideUnlit);UnloadImage(outsideLit);
+ UnloadRenderTexture(target);game=saved;prepareCanvas(oldScale);
+}
+
+template<class Check>
 void verifyMarshWater(Check check,std::ostream& report){
  const auto& texture=marsh_art::waterDetail;
  check(texture.id&&texture.width==512&&texture.height==512&&texture.mipmaps>1,
@@ -3691,6 +3847,7 @@ inline bool captureMarshMist(const fs::path& output){
 }
 
 #include "marsh_ducks_qa.hpp"
+#include "marsh_wind_qa.hpp"
 
 inline bool runMarshMistQA(const char* review){
  const fs::path output=review&&*review?fs::path(review):fs::path("qa-v21");
@@ -3700,7 +3857,15 @@ inline bool runMarshMistQA(const char* review){
  check(!audioSystem.available&&IsWindowHidden(),"lake review runs in a hidden window with audio disabled");
  check(marsh_art::floorReady,"marsh terrain shader is active");
  verifyMarshMist(check,report);
- if(review&&*review)check(captureMarshMist(output),"exported the complete mist loop from the game scene");
+ verifyMarshWind(check,report);
+ verifyMarshLanternLight(check,report);
+ const bool receiverReview=review&&*review&&std::getenv("EMBERFALL_MARSH_RECEIVER_REVIEW");
+ verifyMarshLanternReceivers(check,report,receiverReview?output:fs::path{});
+ if(review&&*review&&!receiverReview){
+  if(std::getenv("EMBERFALL_MARSH_WIND_REVIEW"))check(captureMarshWind(output),"exported marsh wind from the playable world");
+  else if(std::getenv("EMBERFALL_MARSH_LANDMARK_REVIEW"))check(captureMarshLandmarkReview(output),"exported the lit causeway from the playable world");
+  else check(captureMarshMist(output),"exported the complete mist loop from the game scene");
+ }
  return passed;
 }
 
@@ -3711,6 +3876,9 @@ bool runGraphicsQA(const char* marshReview=nullptr){
  verifyMarshRoad(check,report);
  verifyMarshWater(check,report);
  verifyMarshMist(check,report);
+ verifyMarshWind(check,report);
+ verifyMarshLanternLight(check,report);
+ verifyMarshLanternReceivers(check,report);
  check(marsh_art::scenery.id&&marsh_art::scenery.width==1800&&marsh_art::scenery.height==1380&&
        propArt[MarshFishingHut].texture.width==720&&propArt[MarshFishingHut].texture.height==920&&
        std::any_of(propMasks[MarshFishingHut].begin(),propMasks[MarshFishingHut].end(),[](auto pixel){return pixel!=0;}),

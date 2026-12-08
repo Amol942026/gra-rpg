@@ -9,10 +9,69 @@ uniform vec4 waterMotion;
 uniform vec4 mistMotion;
 uniform vec3 mistColor;
 uniform int waterfowlPass;
+const int MaxGroundLamps=8;
+uniform int groundLampCount;
+uniform vec3 groundLamps[MaxGroundLamps];
+uniform vec3 lanternPole;
+uniform float lanternHeight;
+uniform int lanternReceiverPass;
+uniform vec2 receiverBase;
 const int BreakerKeys=31;
 uniform vec4 shoreBreaker[BreakerKeys];
 uniform float mapSize;
 float seed(vec2 tile){return fract(sin(dot(tile,vec2(37.13,91.7)))*4375.73);}
+
+float lanternPostShade(vec2 ground){
+ float along=dot(ground,lanternPole.xy);
+ float across=abs(dot(ground,vec2(-lanternPole.y,lanternPole.x)));
+ float behind=max(0.,along-lanternPole.z);
+ // The lit pane is broad enough to soften and widen the post's penumbra.
+ return smoothstep(lanternPole.z-.015,lanternPole.z+.036,along)
+       *(1.-smoothstep(.030+.049*behind,.053+.155*behind,across));
+}
+
+vec2 lanternLight(vec2 point){
+ vec2 light=vec2(0.);
+ for(int i=0;i<groundLampCount;++i){
+  vec3 source=groundLamps[i];
+  vec2 ground=(point-source.xy)*source.z*vec2(1.,2.);
+  float radius2=dot(ground,ground);
+  if(radius2>=1.)continue;
+  float taper=1.-smoothstep(.30,1.,radius2);
+  // The source is raised above the peat. Include distance and the angle of incidence.
+  float distanceFactor=1.+3.6*radius2;
+  float direct=taper/(distanceFactor*sqrt(distanceFactor));
+  light+=vec2(direct*(1.-.91*lanternPostShade(ground)),.28*taper/(1.+2.2*radius2));
+ }
+ return min(light,vec2(1.30,.64));
+}
+
+vec3 litGround(vec3 color,vec2 light){
+ if(light.x+light.y<=0.)return color;
+ // Apply the straw-colored flame and warmer bounce to linearized ground reflectance.
+ vec3 exposure=light.x*vec3(1.95,1.12,.46)+light.y*vec3(.85,.40,.12);
+ vec3 reflectance=color*color;
+ return sqrt(reflectance+(reflectance+vec3(.006,.004,.002))*exposure);
+}
+
+vec2 lanternOnSprite(vec2 pixel,vec2 base){
+ vec2 light=vec2(0.);
+ for(int i=0;i<groundLampCount;++i){
+  vec3 source=groundLamps[i];
+  // Use the receiver's foot for depth and the drawn pixel for lateral position and height.
+  vec2 foot=(base-source.xy)*source.z*vec2(1.,2.);
+  float radius2=dot(foot,foot);
+  if(radius2>=1.)continue;
+  float reach=1.-smoothstep(.38,1.,radius2);
+  vec2 surface=vec2((pixel.x-source.x)*source.z,foot.y);
+  float height=(base.y-pixel.y)*source.z;
+  float separation=height-lanternHeight;
+  float dist=1.+2.85*dot(surface,surface)+3.6*separation*separation;
+  float direct=reach/(dist*sqrt(dist));
+  light+=vec2(direct*(1.-.84*lanternPostShade(surface)),.23*reach/dist);
+ }
+ return min(light,vec2(1.15,.55));
+}
 
 float wispNoise(vec2 p){
  uvec2 cell=uvec2(ivec2(floor(p)));
@@ -128,6 +187,16 @@ vec3 breakingWave(vec2 s,vec2 p,float depth,float aa,vec2 slope,vec3 fine){
 }
 
 void main(){
+ if(lanternReceiverPass!=0){
+  vec4 pigment=texture(texture0,fragTexCoord);
+  if(pigment.a<=.001)discard;
+  vec3 base=clamp(pigment.rgb/pigment.a,0.,1.);
+  vec3 gain=litGround(base,lanternOnSprite(scenePixel-origin,receiverBase))-base;
+  vec3 headroom=max(1.-base,vec3(.006));
+  // Keep the detail in bright metal and preserve the original edge coverage.
+  finalColor=vec4((base+gain*headroom/(headroom+gain))*pigment.a,pigment.a);
+  return;
+ }
  if(waterfowlPass!=0){
   vec4 pigment=texture(texture0,fragTexCoord,waterfowlPass==2?-.30:0.)*fragColor;
   if(pigment.a<.002)discard;
@@ -204,8 +273,9 @@ void main(){
  vec2 detailDx=dFdx(detailUV),detailDy=dFdy(detailUV);
  vec3 haze=vec3(.65,.92,.80)*(.010+.007*sin((p.x+p.y)*.51+sin(p.y*.25)+waterMotion.w*.44));
  vec4 vapor=floatingMist(s,p,m.x,basin,boundary,texture0);
+ vec2 lamp=lanternLight(s)*smoothstep(.34,.54,m.x);
  if(bank>=1.){
-  finalColor=vec4(mix(shoreSoil+haze,vapor.rgb,vapor.a),1.);
+  finalColor=vec4(mix(litGround(shoreSoil+haze,lamp),vapor.rgb,vapor.a),1.);
   return;
  }
  vec2 swell=vec2(sin(s.y*.018-waterMotion.x),cos(s.x*.012+s.y*.021-waterMotion.x));
@@ -249,5 +319,5 @@ void main(){
    shore=mix(shore,mix(vec3(.21,.27,.14),vec3(.36,.39,.19),cluster),pad*.88*(1.-bank));
   }
  }
- finalColor=vec4(mix(shore+haze,vapor.rgb,vapor.a),1.);
+ finalColor=vec4(mix(litGround(shore+haze,lamp),vapor.rgb,vapor.a),1.);
 }

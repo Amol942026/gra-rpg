@@ -82,9 +82,43 @@ inline void seatScenery(Image& im,int first,int limit){
 }
 inline Shader floorShader{};
 inline int originLoc=-1,motionLoc=-1,mistLoc=-1,mistBanksLoc=-1,detailLoc=-1,waterLoc=-1,roadLoc=-1,breakerLoc=-1;
-inline int waterfowlLoc=-1;
+inline int waterfowlLoc=-1,lampCountLoc=-1,lampsLoc=-1;
+inline int receiverPassLoc=-1,receiverBaseLoc=-1;
+constexpr int MaxGroundLamps=8; // Matches the shader's visible light budget.
+constexpr Vector2 LanternGroundOffset{24.f,5.f};
+constexpr float LanternLightRadius=140.f;
+constexpr float LanternGlassHeight=88.f;
+constexpr Vector2 LanternPoleOffset{-LanternGroundOffset.x/LanternLightRadius,
+                                    -2.f*LanternGroundOffset.y/LanternLightRadius};
+inline std::array<Vector3,MaxGroundLamps> visibleLamps{};
+inline int visibleLampCount=0;
+inline Vector2 lampOrigin{};
 inline constexpr Vector3 MistColor{.79f,.855f,.88f};
 inline bool floorReady=false;
+
+inline Vector3 lanternGroundLight(const Prop& prop){
+ const auto anchor=screen(prop.pos);
+ const float scale=propArtSize(prop);
+ // The glass hangs to the right of the pole. Project it down to the peat.
+ return {anchor.x+LanternGroundOffset.x*scale,anchor.y+LanternGroundOffset.y*scale,LanternLightRadius*scale};
+}
+
+inline void bindGroundLamps(Vector2 origin){
+ lampOrigin=origin;
+ visibleLampCount=0;
+ for(const auto& prop:game.props){
+  if(prop.type!=MarshCausewayLantern)continue;
+  const auto light=lanternGroundLight(prop);
+  const float radius=light.z;
+  if(radius<=0||light.x+radius<0||light.x-radius>WorldW||
+     light.y+radius*.5f<0||light.y-radius*.5f-210.f>H)continue;
+  visibleLamps[visibleLampCount++]={light.x-origin.x,light.y-origin.y,1.f/radius};
+  if(visibleLampCount==MaxGroundLamps)break;
+ }
+ SetShaderValue(floorShader,lampCountLoc,&visibleLampCount,SHADER_UNIFORM_INT);
+ if(visibleLampCount)SetShaderValueV(floorShader,lampsLoc,visibleLamps.data(),SHADER_UNIFORM_VEC3,visibleLampCount);
+}
+
 template<std::size_t N>
 inline Vector4 sampleMotion(const float (&keys)[N][4],float period,float seconds){
  constexpr int last=int(N)-1;
@@ -159,15 +193,27 @@ inline void prepareFloor(){
  mistLoc=GetShaderLocation(floorShader,"mistMotion");
  mistBanksLoc=GetShaderLocation(floorShader,"mistBanks");
  waterfowlLoc=GetShaderLocation(floorShader,"waterfowlPass");
+ lampCountLoc=GetShaderLocation(floorShader,"groundLampCount");
+ lampsLoc=GetShaderLocation(floorShader,"groundLamps[0]");
+ receiverPassLoc=GetShaderLocation(floorShader,"lanternReceiverPass");
+ receiverBaseLoc=GetShaderLocation(floorShader,"receiverBase");
+ const int poleLoc=GetShaderLocation(floorShader,"lanternPole");
+ const int heightLoc=GetShaderLocation(floorShader,"lanternHeight");
  detailLoc=GetShaderLocation(floorShader,"peat");waterLoc=GetShaderLocation(floorShader,"waterDetail");
  roadLoc=GetShaderLocation(floorShader,"roadDetail");
  breakerLoc=GetShaderLocation(floorShader,"shoreBreaker[0]");
  int sizeLoc=GetShaderLocation(floorShader,"mapSize");
  const int mistColorLoc=GetShaderLocation(floorShader,"mistColor");
- floorReady=originLoc>=0&&motionLoc>=0&&mistLoc>=0&&mistBanksLoc>=0&&mistColorLoc>=0&&detailLoc>=0&&waterLoc>=0&&roadLoc>=0&&breakerLoc>=0&&sizeLoc>=0&&land.id&&peat.id;
+ floorReady=originLoc>=0&&motionLoc>=0&&mistLoc>=0&&mistBanksLoc>=0&&mistColorLoc>=0&&detailLoc>=0&&
+            waterLoc>=0&&roadLoc>=0&&breakerLoc>=0&&sizeLoc>=0&&lampCountLoc>=0&&lampsLoc>=0&&poleLoc>=0&&land.id&&peat.id;
  if(!floorReady)return;
  float worldSize=MapSize;SetShaderValue(floorShader,sizeLoc,&worldSize,SHADER_UNIFORM_FLOAT);
  SetShaderValue(floorShader,mistColorLoc,&MistColor,SHADER_UNIFORM_VEC3);
+ const float poleDistance=std::hypot(LanternPoleOffset.x,LanternPoleOffset.y);
+ const Vector3 pole{LanternPoleOffset.x/poleDistance,LanternPoleOffset.y/poleDistance,poleDistance};
+ SetShaderValue(floorShader,poleLoc,&pole,SHADER_UNIFORM_VEC3);
+ constexpr float height=LanternGlassHeight/LanternLightRadius;
+ if(heightLoc>=0)SetShaderValue(floorShader,heightLoc,&height,SHADER_UNIFORM_FLOAT);
  static_assert(std::size(marsh_water_data::Breaker)==31);
  SetShaderValueV(floorShader,breakerLoc,marsh_water_data::Breaker,SHADER_UNIFORM_VEC4,int(std::size(marsh_water_data::Breaker)));
 }
@@ -205,6 +251,7 @@ inline void ground(bool withMist=true){
  const auto mist=withMist&&mistBanks.id?sampleMotion(marsh_mist_data::Motion,marsh_mist_data::Period,game.time):Vector4{};
  SetShaderValue(floorShader,motionLoc,&motion,SHADER_UNIFORM_VEC4);
  SetShaderValue(floorShader,mistLoc,&mist,SHADER_UNIFORM_VEC4);
+ bindGroundLamps(origin);
  BeginShaderMode(floorShader);SetShaderValueTexture(floorShader,detailLoc,peat);
  SetShaderValueTexture(floorShader,waterLoc,waterDetail.id?waterDetail:peat);
  SetShaderValueTexture(floorShader,roadLoc,roadDetail.id?roadDetail:peat);

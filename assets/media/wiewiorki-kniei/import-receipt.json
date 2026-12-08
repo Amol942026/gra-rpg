@@ -1,0 +1,49 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\wiewiorki-bez-obwodki-20261208-004008\\asset-manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\wiewiorki-kniei",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\wiewiorki-kniei\\wiewiorki.png",
+      "sha256": "7b708ab2d9141fe1396c1482e4d92e35370f7152e35c68b3e06f893fec419131",
+      "bytes": 3156519,
+      "role": "64 kierunki, 24 fazy biegu, oczyszczony półprzezroczysty i kryjący brzeg"
+    }
+  ],
+  "provenance": {
+    "art": "Oryginalny arkusz Emberfall, wbudowany GPT Image Sunburst",
+    "prompt": "C:/AI2D/pipeline/runs/wiewiorki-kniei-20261207-231245/prompt.txt",
+    "master_krita": "C:/AI2D/sprites/wiewiorki-kniei-20261207-231245/Wiewiorki-kniei.kra",
+    "master_blender": "C:\\AI2D\\animations\\wiewiorki-plynny-bieg-20261207-234318\\Wiewiorki-kniei.blend",
+    "comfy_workflow": "C:/AI2D/pipeline/runs/wiewiorki-kniei-20261207-231245/squirrel-comfy.json",
+    "comfy_model": "RealESRGAN_x2plus.pth",
+    "comfy_model_sha256": "49fafd45f8fd7aa8d31ab2a22d14d91b536c34494a5cfe31eb5d89c2fa266abb",
+    "animation_tool": "tools/media/forest_squirrel_blender.py",
+    "layout": {
+      "painted_views": 5,
+      "half_turn_poses": 33,
+      "headings": 64,
+      "stride_frames": 24,
+      "columns": 32,
+      "cell_size": [
+        64,
+        64
+      ],
+      "ground_pivot": [
+        32,
+        54
+      ]
+    },
+    "third_party_source_images": false,
+    "rendered_scale": 0.35,
+    "previous_atlas_sha256": "91e0614a1f3baa46d14f156ba41989b507dd089a1dadeb20e2dcfee4c5385605",
+    "master_blender_turn": "C:\\AI2D\\animations\\wiewiorki-obrot-20261207-235246\\rev3\\Wiewiorki-obrot.blend",
+    "turn_tool": "tools/media/forest_squirrel_turn.py",
+    "turn_method": "Anatomically registered 2D views, one trunk-connected alpha contour per angle",
+    "master_krita_palette": "C:\\AI2D\\sprites\\wiewiorki-paleta-20261208-002916\\Wiewiorki-polcien.kra",
+    "palette_tool": "tools/media/forest_squirrel_palette.py",
+    "matte": "Krita canopy shade, opaque-rim despill and a half-texel inset, premultiplied by the renderer before mipmap generation"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

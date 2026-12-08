@@ -293,6 +293,8 @@ void icon(Item i,float x,float y,float s=1,float alpha=1){
 #include "marsh_ducks.hpp"
 #include "marsh_roots_art.hpp"
 #include "actor_art.hpp"
+#include "marsh_lantern_receiver.hpp"
+#include "forest_squirrels.hpp"
 #include "weapon_icon_bake.hpp"
 #include "gear_icon_bake.hpp"
 #include "guardian_art.hpp"
@@ -336,7 +338,7 @@ void makeArt(){
  inventory_icons::bakeWeapons();
  inventory_icons::bakeGear();
  forest_bush_art::load();forest_tree_art::load();desert_plant_art::load();guardian_art::load();
- marsh_art::load();marsh_art::prepareFloor();marsh_ducks::load();marsh_roots_art::load();
+ marsh_art::load();marsh_art::prepareFloor();marsh_lantern::load();marsh_ducks::load();marsh_roots_art::load();forest_squirrels::load();
  treasure_art::make();fountain_art::load();volcano_art::make();volcano_actors::load();regional_enemy_art::load();caldera_attack_art::load();scarab_wave_art::load();
  terrain=render_targets::colorOnly(TerrainCacheWidth,TerrainCacheHeight);BeginTextureMode(terrain);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,TerrainBakeScale});
  const bool paintedForest=terrain_paint::bake(true);
@@ -497,16 +499,33 @@ void drawWorld(){
   const float elapsed=MarshRootsHold+MarshRootsFade-game.marshRootsRemaining;
   marsh_roots_art::soil(game.marshRootsAnchor,elapsed,std::min(1.f,game.marshRootsRemaining/MarshRootsFade));
  }
+ marsh_lantern::beginScene();
  for(const auto& plant:game.forage){
   if(plant.value.empty())continue;Vector2 p=screen(plant.pos);if(p.x<-40||p.x>WorldW+40||p.y<0||p.y>H)continue;
   if(hovered.kind==HoverKind::Forage&&hovered.index==plant.id){ellipseOutline(p.x,p.y,18,9,Gold);diamond(p.x,p.y,18,9,Fade(Gold,.17f));}
   if(dragging.place!=Place::Forage||dragging.index!=plant.id){
-   if(wildMushrooms.id)DrawTexturePro(wildMushrooms,{0,0,112,90},wildMushroomBounds(p),{},0,WHITE);
+   if(wildMushrooms.id){
+    const auto bounds=wildMushroomBounds(p);
+    marsh_lantern::draw(p,bounds,[&]{DrawTexturePro(wildMushrooms,{0,0,112,90},bounds,{},0,WHITE);});
+   }
    else icon(plant.value,p.x,p.y-12,.68f);
   }
  }
- for(auto&g:game.ground){if(!game.groundVisible(g)||g.value.empty())continue;Vector2 p=screen(g.pos);if(p.x<-50||p.x>WorldW+50||p.y<0||p.y>H)continue;float pulse=.55f+std::sin(game.time*3+g.id)*.2f;if(hovered.kind==HoverKind::Ground&&hovered.index==g.id){DrawEllipseLines(int(p.x),int(p.y),21,10,Gold);diamond(p.x,p.y,20,10,Fade(Gold,.25f));}ellipse(p.x,p.y,18,8,Fade(rarity(g.value),.17f));line(p.x,p.y-9,p.x,p.y-40,Fade(rarity(g.value),pulse*.3f),2);if(dragging.place!=Place::Ground||dragging.index!=g.id)icon(g.value,p.x,p.y-14,.58f);}
- auto objects=worldDrawOrder();
+ for(const auto& g:game.ground){
+  if(!game.groundVisible(g)||g.value.empty())continue;
+  const auto p=screen(g.pos);
+  if(p.x<-50||p.x>WorldW+50||p.y<0||p.y>H)continue;
+  const float pulse=.55f+std::sin(game.time*3+g.id)*.2f;
+  if(hovered.kind==HoverKind::Ground&&hovered.index==g.id){
+   DrawEllipseLines(int(p.x),int(p.y),21,10,Gold);
+   diamond(p.x,p.y,20,10,Fade(Gold,.25f));
+  }
+  ellipse(p.x,p.y,18,8,Fade(rarity(g.value),.17f));
+  line(p.x,p.y-9,p.x,p.y-40,Fade(rarity(g.value),pulse*.3f),2);
+  if(dragging.place!=Place::Ground||dragging.index!=g.id)
+   marsh_lantern::draw(p,{p.x-22,p.y-35,44,40},[&]{icon(g.value,p.x,p.y-14,.58f);});
+ }
+ auto objects=worldDrawOrder(true);
  actor_art::Silhouette heroSilhouette;
  bool heroDrawn=false;
  for(auto obj:objects){if(obj.type==0){
@@ -516,7 +535,12 @@ void drawWorld(){
   const float opacity=propOpacity(prop,base,pp,heroDrawn,heroSilhouette);
   if(hovered.kind==HoverKind::Prop&&hovered.index==obj.index)
    drawPropTexture(prop,propOutlines[prop.type],true,Fade(Gold,opacity));
-  drawPropTexture(prop,propArt[prop.type].texture,false,Fade(WHITE,opacity));
+  const auto paint=[&]{drawPropTexture(prop,propArt[prop.type].texture,false,Fade(WHITE,opacity));};
+  if(prop.type==MarshCausewayLantern)paint();
+  else{
+   const float size=propArtSize(prop);
+   marsh_lantern::draw(base,{base.x-103*size,base.y-209*size,206*size,233*size},paint);
+  }
  }
   else if(obj.type==1){auto&e=game.enemies[obj.index];Vector2 q=screen(e.pos);if(q.x<-140||q.x>WorldW+140||q.y<-20||q.y>H+160)continue;monster(e,q.x,q.y);}
   else if(obj.type==4){
@@ -536,16 +560,28 @@ void drawWorld(){
     const float height=!e.corpseGrounded()?enemyInfo(e.type).visualHeight+30:enemyBoss(e.type)?115.f:92.f;
     if(q.x<-width||q.x>WorldW+width||q.y<-height*.5f||q.y>H+height)continue;
    }
-   corpseArt(e,q.x,q.y,hovered.kind==HoverKind::Corpse&&hovered.index==e.id?Gold:game.openedCorpse==e.id?Green:BLANK);
+   const Rectangle bounds=e.corpseGrounded()&&fallen_art::cachedBody(e.type)?cachedCorpseBounds(e,q):
+                           Rectangle{q.x-192,q.y-222,384,294};
+   marsh_lantern::draw(q,bounds,[&]{
+    corpseArt(e,q.x,q.y,hovered.kind==HoverKind::Corpse&&hovered.index==e.id?Gold:game.openedCorpse==e.id?Green:BLANK);
+   });
    if(e.dying())enemy_death_fx::draw(e,corpseDrawPoint(e,q));
   }
   else if(obj.type==3)drawFireball(game.fireballs[obj.index]);
   else if(obj.type==5)drawArrow(game.arrows[obj.index]);
-  else if(obj.type==9)drawTreasureChest(game.chests[obj.index]);
-  else if(obj.type==12)fountain_art::draw(obj.index);
+  else if(obj.type==9){
+   const auto& chest=game.chests[obj.index];
+   const auto p=screen(chest.pos);
+   marsh_lantern::draw(p,treasure_art::bounds(p),[&]{drawTreasureChest(chest);});
+  }
+  else if(obj.type==12){
+   const auto p=screen(game.fountains()[obj.index]);
+   marsh_lantern::draw(p,{p.x-65,p.y-150,130,176},[&]{fountain_art::draw(obj.index);});
+  }
   else if(obj.type==14)volcano_art::bolt(game.cinders[obj.index]);
   else if(obj.type==15)enemy_ability_art::glob(game.venomGlobs[obj.index]);
   else if(obj.type==16)desert_art::duneFootDust(game.duneDust[obj.index]);
+  else if(obj.type==forest_squirrels::DrawType)forest_squirrels::draw(obj.index);
   else if(obj.type==10)guardian_art::projectile(game.boulders[obj.index]);
   else if(obj.type==11)guardian_art::fragment(game.boulderImpacts[obj.index/guardian_break::Pieces],obj.index%guardian_break::Pieces);
   else if(obj.type==MarshRootPatchDrawType){
@@ -563,6 +599,7 @@ void drawWorld(){
    sand_prison::drawMound(pp,true);
   }
  }
+ marsh_lantern::endScene();
  if(game.inVolcano()||game.developerSession)enemy_ability_art::air();
  if(!game.fissures.empty())volcano_art::eruptionPlumes();
  // Composite the regional wind over the world. Combat flashes and HUD follow.
@@ -938,6 +975,7 @@ void integrationTests(){
 #include "refresh_qa.hpp"
 #include "forest_qa.hpp"
 #include "graphics_qa.hpp"
+#include "forest_squirrels_qa.hpp"
 #include "shadow_qa.hpp"
 #include "mushroom_qa.hpp"
 #include "bow_qa.hpp"
@@ -972,7 +1010,7 @@ int main(int argc,char**argv) {
     bool pointerQA=false,pointerPassed=true;
     bool performanceQA=false,performancePassed=true;
     bool refreshQA=false,refreshPassed=true;
-    bool forestQA=false,forestPassed=true,graphicsQA=false,graphicsPassed=true,mushroomQA=false,mushroomPassed=true,bowQA=false,bowPassed=true,skillsQA=false,skillsPassed=true;
+    bool forestQA=false,squirrelQA=false,forestPassed=true,graphicsQA=false,graphicsPassed=true,mushroomQA=false,mushroomPassed=true,bowQA=false,bowPassed=true,skillsQA=false,skillsPassed=true;
     bool desertQA=false,desertPassed=true;
     bool shadowQA=false,shadowPassed=true,tradeQA=false,tradePassed=true,labelsQA=false,labelsPassed=true,worldMotionQA=false,worldMotionPassed=true;
     bool stairsQA=false,stairsPassed=true,towerArtQA=false,towerArtPassed=true;
@@ -1023,6 +1061,7 @@ int main(int argc,char**argv) {
         if(arg=="--performance-qa")performanceQA=true;
         if(arg=="--refresh-qa")refreshQA=true;
         if(arg=="--forest-qa")forestQA=true;
+        if(arg=="--forest-squirrels-qa"){forestQA=true;squirrelQA=true;}
         if(arg=="--graphics-qa")graphicsQA=true;
         if(arg=="--marsh-mist-qa"){mistQA=true;graphicsQA=true;}
         if(arg=="--marsh-ducks-qa"){duckQA=true;graphicsQA=true;}
@@ -1104,7 +1143,7 @@ int main(int argc,char**argv) {
         if(duckQA)graphicsPassed=runMarshDucksQA(review);
         else graphicsPassed=mistQA?runMarshMistQA(review):runGraphicsQA(review);
     }
-    if(forestQA)forestPassed=runForestQA();
+    if(forestQA)forestPassed=squirrelQA?runForestSquirrelsQA(backgroundTest&&noAudio?std::getenv("EMBERFALL_SQUIRREL_REVIEW"):nullptr):runForestQA();
     if(refreshQA)refreshPassed=runRefreshQA();
     if(pointerQA)pointerPassed=runPointerQA();
     if(performanceQA)performancePassed=runPerformanceQA();
@@ -1246,7 +1285,7 @@ int main(int argc,char**argv) {
     sync_present::shutdown();
     enemy_death_fx::unload();
     spell_art::unload();inventory_icons::unload();world_shadows::unload();actor_art::finishShadowFrame();fallen_art::unload();unloadHoverArt();unloadSkillArt();unloadTowerRoomArt();tower_stairs::unload();tower_furniture::unload();desert_art::unload();sand_prison::unload();treasure_art::unload();
-    marsh_ducks::unload();marsh_art::unload();marsh_roots_art::unload();hero_portrait::unload();regional_enemy_art::unload();volcano_actors::unload();volcano_art::unload();caldera_attack_art::unload();scarab_wave_art::unload();fountain_art::unload();guardian_art::unload();menu_scene::unload();actor_art::unloadCreatureBatch();hero_paint::unload();creature_paint::unload();for(auto& t:propArt)UnloadRenderTexture(t);
+    forest_squirrels::unload();marsh_ducks::unload();marsh_lantern::unload();marsh_art::unload();marsh_roots_art::unload();hero_portrait::unload();regional_enemy_art::unload();volcano_actors::unload();volcano_art::unload();caldera_attack_art::unload();scarab_wave_art::unload();fountain_art::unload();guardian_art::unload();menu_scene::unload();actor_art::unloadCreatureBatch();hero_paint::unload();creature_paint::unload();for(auto& t:propArt)UnloadRenderTexture(t);
     actor_art::unloadEdgeCoverage();power_fx::unload();wind_post::unload();forest_water::unload();forest_cliff::unload();terrain_surface::unload();unloadPausedWorld();UnloadRenderTexture(terrain);UnloadTexture(minimapTerrain);if(canvas.id)UnloadRenderTexture(canvas);if(worldCanvas.id)UnloadRenderTexture(worldCanvas);
     if(wildMushrooms.id)UnloadTexture(wildMushrooms);
     typography.clear();CloseWindow();return deathPassed&&worldMotionPassed&&labelsPassed&&swingPassed&&tradePassed&&shadowPassed&&desertPassed&&towerArtPassed&&stairsPassed&&combatPassed&&developerPassed&&towerFloorsPassed&&towerPassed&&introPassed&&audioPassed&&inspectionPassed&&crowdPassed&&progressionPassed&&controlsPassed&&corpsePassed&&patrolPassed&&environmentPassed&&presentationPassed&&motionPassed&&pointerPassed&&performancePassed&&refreshPassed&&forestPassed&&graphicsPassed&&mushroomPassed&&bowPassed&&skillsPassed?0:2;

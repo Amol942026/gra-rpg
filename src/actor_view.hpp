@@ -34,7 +34,9 @@ void hero(float x,float y,float s,bool portrait,actor_art::Silhouette* fallbackS
         if(roll*RollDuration<RollProtection)ellipseOutline(x,y+2*s,28*s,13*s,Fade(Gold,.8f));
     }
     actor_art::shadowCacheKey=portrait?-1:0;
-    actor_art::drawPlayer(game,x,y,s,portrait?&portraitState:nullptr,nullptr,fallbackSilhouette);
+    const auto paint=[&]{actor_art::drawPlayer(game,x,y,s,portrait?&portraitState:nullptr,nullptr,fallbackSilhouette);};
+    if(portrait)paint();
+    else marsh_lantern::draw({x,y},{x-175*s,y-216*s,350*s,276*s},paint);
     actor_art::shadowCacheKey=-1;
 }
 void monster(Enemy& e,float x,float y) {
@@ -71,7 +73,8 @@ void monster(Enemy& e,float x,float y) {
     }
     bool underMouse=hovered.kind==HoverKind::Enemy&&hovered.index==e.id;
     actor_art::shadowCacheKey=100+e.id;
-    actor_art::drawEnemy(e,x,y,underMouse?Gold:BLANK);
+    const float top=enemyInfo(e.type).visualHeight+83.f;
+    marsh_lantern::draw({x,y},{x-180,y-top,360,top+69.f},[&]{actor_art::drawEnemy(e,x,y,underMouse?Gold:BLANK);});
     actor_art::shadowCacheKey=-1;
     if(regionalEnemy(e.type)&&e.type!=GlassReaperType&&e.strike>0){
         float age=std::clamp(1-e.strike/meleeRecovery(e.type),0.f,1.f);
