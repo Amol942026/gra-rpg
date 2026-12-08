@@ -11,45 +11,46 @@
 7 ms:     > rtext:..... loaded (optional)
 7 ms:     > rmodels:... loaded (optional)
 7 ms:     > raudio:.... loaded (optional)
-199 ms: DISPLAY: Trying to enable VSYNC
-199 ms: DISPLAY: Device initialized successfully
-199 ms:     > Display size: 1920 x 1080
-199 ms:     > Screen size:  1440 x 900
-199 ms:     > Render size:  1800 x 1055
-199 ms:     > Viewport offsets: 0, 0
-207 ms: GLAD: OpenGL extensions loaded successfully
-207 ms: GL: Supported extensions count: 286
-207 ms: GL: OpenGL device information:
-207 ms:     > Vendor:   ATI Technologies Inc.
-207 ms:     > Renderer: AMD Radeon (TM) Graphics
-207 ms:     > Version:  3.3.0 Core Profile Context 23.19.10.04.240321
-207 ms:     > GLSL:     4.60
-207 ms: GL: VAO extension detected, VAO functions loaded successfully
-207 ms: GL: NPOT textures extension detected, full NPOT textures supported
-207 ms: GL: DXT compressed textures supported
-207 ms: GL: ETC2/EAC compressed textures supported
-207 ms: PLATFORM: DESKTOP (GLFW - Win32): Initialized successfully
-207 ms: TEXTURE: [ID 1] Texture loaded successfully (1x1 | R8G8B8A8 | 1 mipmaps)
-207 ms: TEXTURE: [ID 1] Default texture loaded successfully
-237 ms: SHADER: [ID 1] Vertex shader compiled successfully
-238 ms: SHADER: [ID 2] Fragment shader compiled successfully
-239 ms: SHADER: [ID 3] Program shader loaded successfully
-239 ms: SHADER: [ID 3] Default shader loaded successfully
-239 ms: RLGL: Render batch vertex buffers loaded successfully in RAM (CPU)
-239 ms: RLGL: Render batch vertex buffers loaded successfully in VRAM (GPU)
-239 ms: RLGL: Default OpenGL state initialized successfully
-240 ms: TEXTURE: [ID 2] Texture loaded successfully (128x128 | GRAY_ALPHA | 1 mipmaps)
-240 ms: FONT: Default font loaded successfully (224 glyphs)
-240 ms: SYSTEM: Working Directory: C:\Users\Amadeusz\Documents\GitHub\gra-rpg\dist
-240 ms: Graphics window ready; native Windows cursor enabled
-250 ms: Generating world graphics
-8542 ms: World graphics ready
-8544 ms: Opening audio device
-9007 ms: Audio device ready
-9589 ms: Sound effects ready; loading music
-9601 ms: Audio initialization complete
-9689 ms: First scene rendered
-9793 ms: First frame presented
-9793 ms: DXGI flip / V-sync
-13847 ms: Developer session: swamp-village / new character
-69490 ms: Shutting down
+225 ms: DISPLAY: Trying to enable VSYNC
+225 ms: DISPLAY: Device initialized successfully
+225 ms:     > Display size: 1920 x 1080
+225 ms:     > Screen size:  1440 x 900
+225 ms:     > Render size:  1800 x 1055
+225 ms:     > Viewport offsets: 0, 0
+232 ms: GLAD: OpenGL extensions loaded successfully
+232 ms: GL: Supported extensions count: 286
+232 ms: GL: OpenGL device information:
+232 ms:     > Vendor:   ATI Technologies Inc.
+232 ms:     > Renderer: AMD Radeon (TM) Graphics
+232 ms:     > Version:  3.3.0 Core Profile Context 23.19.10.04.240321
+232 ms:     > GLSL:     4.60
+232 ms: GL: VAO extension detected, VAO functions loaded successfully
+232 ms: GL: NPOT textures extension detected, full NPOT textures supported
+232 ms: GL: DXT compressed textures supported
+232 ms: GL: ETC2/EAC compressed textures supported
+232 ms: PLATFORM: DESKTOP (GLFW - Win32): Initialized successfully
+232 ms: TEXTURE: [ID 1] Texture loaded successfully (1x1 | R8G8B8A8 | 1 mipmaps)
+232 ms: TEXTURE: [ID 1] Default texture loaded successfully
+267 ms: SHADER: [ID 1] Vertex shader compiled successfully
+268 ms: SHADER: [ID 2] Fragment shader compiled successfully
+268 ms: SHADER: [ID 3] Program shader loaded successfully
+268 ms: SHADER: [ID 3] Default shader loaded successfully
+269 ms: RLGL: Render batch vertex buffers loaded successfully in RAM (CPU)
+269 ms: RLGL: Render batch vertex buffers loaded successfully in VRAM (GPU)
+269 ms: RLGL: Default OpenGL state initialized successfully
+269 ms: TEXTURE: [ID 2] Texture loaded successfully (128x128 | GRAY_ALPHA | 1 mipmaps)
+269 ms: FONT: Default font loaded successfully (224 glyphs)
+269 ms: SYSTEM: Working Directory: C:\Users\Amadeusz\Documents\GitHub\gra-rpg\dist
+270 ms: Graphics window ready; native Windows cursor enabled
+279 ms: Generating world graphics
+8501 ms: World graphics ready
+8503 ms: Opening audio device
+8584 ms: Audio device ready
+9116 ms: Sound effects ready; loading music
+9127 ms: Audio initialization complete
+9219 ms: First scene rendered
+9330 ms: First frame presented
+9330 ms: DXGI flip / V-sync
+17337 ms: Developer session: swamp-boss / new character
+85874 ms: Developer session: tower-2 / new character
+243225 ms: Shutting down

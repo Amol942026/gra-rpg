@@ -17,7 +17,7 @@ inline constexpr Weather MarshMist{"marsh",{128,177,106,255},.051f,.0076f,.32f,.
 inline std::array<Texture2D,weather.size()> masks{};
 inline Shader shader{};
 inline int driftUniform=-1,shapeUniform=-1,actorUniform=-1,fieldUniform=-1,spacingUniform=-1;
-inline int marshUniform=-1,marshLandUniform=-1;
+inline int marshUniform=-1,marshLandUniform=-1,desertUniform=-1;
 
 inline void load(){
  if(shader.id)return;
@@ -33,6 +33,7 @@ uniform vec2 frequencies;
 uniform sampler2D marshLand;
 uniform vec3 marshProjection;
 uniform int marshMist;
+uniform int desertWind;
 out vec4 finalColor;
 
 float paintedMist(vec2 uv,bool nearLayer){
@@ -62,6 +63,12 @@ void main(){
   float ground=textureLod(marshLand,tile/marshProjection.z,0.).r;
   veil*=mix(.18,1.,smoothstep(.31,.60,ground));
  }
+ if(desertWind!=0){
+  vec2 s=world*marshProjection.xy;
+  vec2 tile=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
+  float inset=min(min(tile.x,tile.y),marshProjection.z-1.-max(tile.x,tile.y));
+  veil*=smoothstep(1.38,4.7,inset);
+ }
  float shelter=mix(.24,1.0,smoothstep(.42,1.37,length((uv-actor.xy)*actor.zw)));
  float edges=smoothstep(.01,.13,uv.y)*(1.0-smoothstep(.90,.995,uv.y));
  float height=mix(1.0-shape.w,1.0,smoothstep(.15,.77,uv.y));
@@ -74,6 +81,7 @@ void main(){
  fieldUniform=GetShaderLocation(shader,"field");
  spacingUniform=GetShaderLocation(shader,"frequencies");
  marshUniform=GetShaderLocation(shader,"marshMist");
+ desertUniform=GetShaderLocation(shader,"desertWind");
  marshLandUniform=GetShaderLocation(shader,"marshLand");
  const int projection=GetShaderLocation(shader,"marshProjection");
  if(driftUniform<0||shapeUniform<0||actorUniform<0||fieldUniform<0||spacingUniform<0||
@@ -129,6 +137,8 @@ inline void draw(){
  SetShaderValue(shader,fieldUniform,field,SHADER_UNIFORM_VEC4);
  SetShaderValue(shader,spacingUniform,frequencies,SHADER_UNIFORM_VEC2);
  SetShaderValue(shader,marshUniform,&marsh,SHADER_UNIFORM_INT);
+ const int desert=game.inDesert()?1:0;
+ SetShaderValue(shader,desertUniform,&desert,SHADER_UNIFORM_INT);
  if(marsh)SetShaderValueTexture(shader,marshLandUniform,marsh_art::land);
  DrawTexturePro(mask,{0,0,float(mask.width),float(mask.height)},{0,0,WorldW,H},{},0,wind.tint);
  EndShaderMode();

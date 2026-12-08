@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\granice-magma-runo-20261208-151059\\kaldera-rozpryski.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\kaldera-rozpryski",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\kaldera-rozpryski\\kule-magmy.png",
+      "sha256": "7ea17c1a625ca72755c99721e726f899cad32c266cbffdd61d44b591883fc45a",
+      "bytes": 51938,
+      "role": "Trzy malowane odpryski magmy w atlasie z przezroczystością"
+    }
+  ],
+  "provenance": {
+    "art": "Oryginalny arkusz GPT Image Sunburst dla Emberfall",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\granice-magma-runo-20261208-151059\\prompt-magma.txt",
+    "comfy_model_sha256": "ee54500e7d2665c7efaffdc7d739749f25f1ca2425f57e1351595db8c11859b1",
+    "external_source_images": false,
+    "krita": "C:\\AI2D\\sprites\\granice-magma-runo-20261208-151059\\Magma-Kaldery.kra",
+    "blender": "C:\\AI2D\\animations\\granice-magma-runo-20261208-151059/Rozpryski-magmy.blend",
+    "comfy_model": "realesr-general-x4v3.safetensors"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

@@ -1,4 +1,5 @@
 #pragma once
+#include "tower_hearth.hpp"
 // Detailed furniture shares the staircase's 40:20 perspective and fixed light.
 // Physical meshes are baked once at 2x; only flame, water and magic move in play.
 namespace tower_furniture {
@@ -101,7 +102,10 @@ void fireplace(Model& m){
  m.box(-1.24f,1.24f,-.52f,.6f,135,145,Stone,true);m.box(-1.31f,1.31f,-.57f,.67f,145,150,rgb(195,200,184));
  m.box(-.96f,.96f,-.44f,.4f,150,173,shade(Stone,.84f),true);
  m.box(-.15f,.15f,.48f,.59f,127,140,rgb(185,190,178));
- m.tube({-.52f,.03f,14},{.55f,.32f,17},5,rgb(90,54,30),rgb(158,107,62));m.tube({-.48f,.37f,17},{.56f,-.02f,22},4.5f,rgb(95,60,34),rgb(179,129,73));
+ if(!tower_hearth::ready()){
+  m.tube({-.52f,.03f,14},{.55f,.32f,17},5,rgb(90,54,30),rgb(158,107,62));
+  m.tube({-.48f,.37f,17},{.56f,-.02f,22},4.5f,rgb(95,60,34),rgb(179,129,73));
+ }
  for(int i=-1;i<=1;i++)m.bottle(i*.56f,-.02f,174,i==0?rgb(66,140,155):rgb(126,77,151),.64f);
 }
 void shelf(Model& m){
@@ -189,6 +193,7 @@ struct Sprite {RenderTexture2D art{};Texture2D outline{};std::vector<unsigned ch
 std::array<Sprite,SpriteCount> sprites{};
 std::array<shadow_geometry::Sprite,SpriteCount> groundShadows;
 void make(){
+ tower_hearth::load();
  for(int id=0;id<SpriteCount;id++){
   auto& s=sprites[id];bool small=id>=Orb&&id!=MerchantSprite;s.w=small?192:512;s.h=small?256:640;s.ox=small?48:128;s.oy=small?80:270;s.art=LoadRenderTexture(s.w,s.h);
   shadow_geometry::Polygons shadow;
@@ -207,7 +212,7 @@ void make(){
   s.outline=LoadTextureFromImage(border);SetTextureFilter(s.outline,TEXTURE_FILTER_BILINEAR);UnloadImage(border);
  }
 }
-void unload(){for(auto& s:groundShadows)shadow_geometry::unload(s);for(auto& s:sprites){if(s.art.id)UnloadRenderTexture(s.art);if(s.outline.id)UnloadTexture(s.outline);s={};}}
+void unload(){for(auto& s:groundShadows)shadow_geometry::unload(s);for(auto& s:sprites){if(s.art.id)UnloadRenderTexture(s.art);if(s.outline.id)UnloadTexture(s.outline);s={};}tower_hearth::unload();}
 struct Part {int id;Vector2 shift{};float scale=1;Color tint=WHITE;};
 struct Parts {std::array<Part,8> values{};int count=0;void add(int id,Vector2 shift={},float scale=1,Color tint=WHITE){if(count<int(values.size()))values[count++]={id,shift,scale,tint};}};
 Parts parts(int type,float time,int floor){
@@ -215,7 +220,7 @@ Parts parts(int type,float time,int floor){
  if(type==0)p.add(Crystal,{0,-193+std::sin(time*1.4f)*2},.85f);
  if(type==1&&floor!=2){Vector2 o=offset({.72f,-.32f,68});p.add(Flame,o,.64f+.04f*std::sin(time*6));}
  if(type==2)p.add(Orb,{0,-104+std::sin(time*1.4f)*2});
- if(type==3)for(int i=-2;i<=2;i++){Vector2 o=offset({i*.19f,.08f,21});p.add(Flame,o,1.17f+.14f*std::sin(time*4.3f+i*1.7f));}
+ if(type==3&&!tower_hearth::ready())for(int i=-2;i<=2;i++){Vector2 o=offset({i*.19f,.08f,21});p.add(Flame,o,1.17f+.14f*std::sin(time*4.3f+i*1.7f));}
  if(type==8)for(int i=0;i<3;i++){Vector2 o=offset({-.56f+i*.56f,.07f,19});o.x+=std::sin(time*1.3f+i)*1.2f;p.add(Herb+i,o,.8f);}
  if(type==11){p.add(Orb,{0,-100},.36f);for(int i=0;i<3;i++){float a=time*.4f+i*2*PI/3;p.add(Orb,{std::cos(a)*41,-100+std::sin(a)*18},.14f,i%2?rgb(244,205,120):rgb(162,214,222));}}
  if(type==12)p.add(Heart,{0,-104+std::sin(time*1.4f)*3});return p;
@@ -235,7 +240,10 @@ void draw(int type,Vector2 base,float time,int floor,int index,bool hover){
 
  Parts p=parts(type,time,floor);drawSprite(p.values[0].id,base,1,WHITE,hover);
  if(type==0||type==2||type==12){float z=type==0?193:type==2?104:104;intro_art::glow(x,y-z,50,52,Fade(type==12?Gold:Blue,.12f));}
- if(type==3)intro_art::glow(x-3,y-42,85,78,rgb(255,147,48,30));
+ if(type==3){
+  if(tower_hearth::ready())tower_hearth::draw(base,time);
+  else intro_art::glow(x-3,y-42,85,78,rgb(255,147,48,30));
+ }
  for(int i=1;i<p.count;i++)drawSprite(p.values[i].id,{x+p.values[i].shift.x,y+p.values[i].shift.y},p.values[i].scale,p.values[i].tint,hover);
  if(type==2){intro_art::arc(x,y-102,34,12,time*.3f,time*.3f+PI*1.2f,Fade(Brass,.8f),1);for(int i=0;i<3;i++){float a=time*.6f+i*2*PI/3;intro_art::star(x+std::cos(a)*33,y-102+std::sin(a)*12,2,Gold);}}
  if(type==4){for(int i=0;i<3;i++){float age=std::fmod(time*.28f+i*.33f,1.f);ellipseOutline(x,y-49,4+age*27,2+age*13,Fade(rgb(167,226,229),(1-age)*.55f));}intro_art::glow(x,y-49,58,34,rgb(107,205,226,27));}

@@ -114,6 +114,10 @@ inline void drawPropContact(const Prop& prop){
  const Vector2 base=screen(prop.pos);
  const float radius=(9+propRadius(prop.type)*39)*prop.size;
  if(base.x+radius<0||base.x-radius>WorldW||base.y+radius<0||base.y-radius>H)return;
+ if(prop.type==caldera_tree_fit::Type){
+  caldera_tree_fit::contact(caldera_tree_fit::mount(prop,base));
+  return;
+ }
  // Keep the near-black contact under the foot even when the sun casts a long
  // shadow or the rock sits on a slope.
  const V slope=terrain_height::gradient(WorldLocation::Volcano,prop.pos);
@@ -280,6 +284,8 @@ inline void flow(bool ambience=true){
   rlEnd();rlSetTexture(0);
   if(animated)EndShaderMode();
  }
+ // The near bank and bridge decks still occlude low parts of the spray.
+ if(ambience)caldera_magma::drawSpray();
  // Foreground canyon faces occlude the lower molten surface. One texture batch,
  // precomputed geometry, no per-frame allocations, extra render target or I/O.
  rlSetTexture(channelWall.id);rlBegin(RL_QUADS);rlColor4ub(255,255,255,255);

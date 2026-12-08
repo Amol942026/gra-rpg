@@ -14,7 +14,7 @@ void initHoverArt(){
 }
 void unloadHoverArt(){for(auto texture:propOutlines)if(texture.id)UnloadTexture(texture);}
 
-std::vector<DrawObject> worldDrawOrder(bool showWildlife=false) {
+std::vector<DrawObject> worldDrawOrder(bool includeAmbient=false) {
     std::vector<DrawObject> objects;
     if(game.inTower()){
         for(int i=0;i<int(towerFurnishings(game.towerFloor).size());i++){V p=towerFurnishings(game.towerFloor)[i].pos;objects.push_back({p.x+p.y,7,i});}
@@ -59,7 +59,11 @@ std::vector<DrawObject> worldDrawOrder(bool showWildlife=false) {
         case 10:p=game.boulders[object.index].pos;break;case 11:p=game.boulderImpacts[object.index/guardian_break::Pieces].pos;break;default:grounded=false;}
         if(grounded)object.depth+=game.elevation(p)*.8f;
     }
-    if(showWildlife)forest_squirrels::appendVisible(objects);
+    if(includeAmbient){
+        forest_squirrels::appendVisible(objects);
+        desert_tumbleweeds::appendVisible(objects);
+        marsh_pond_life::appendVisible(objects);
+    }
     std::stable_sort(objects.begin(),objects.end(),[](const auto& a,const auto& b){return a.depth<b.depth;});
     return objects;
 }
@@ -97,15 +101,25 @@ PropMaskRow propMaskRow(const Prop& prop,Vector2 base,float worldY){
     const float shift=tree_wind::moves(prop.type)?treeShift(prop,sourceY,game.time):0;
     return {pixels.data()+row*texture.width,base.x+(shift-90)*size,texture.width/(180*size),texture.width};
 }
+bool calderaTreeContains(const caldera_tree_fit::Mount& mount,Vector2 point){
+    const auto pixel=mount.local(point);
+    const auto texture=propArt[caldera_tree_fit::Type].texture;
+    const auto& mask=propMasks[caldera_tree_fit::Type];
+    if(pixel.x<0||pixel.x>=180||pixel.y<0||pixel.y>=230||mask.empty())return false;
+    const int x=int(pixel.x*texture.width/180),y=int(pixel.y*texture.height/230);
+    return mask[y*texture.width+x];
+}
 bool propContains(const Prop& prop,Vector2 point) {
     if(prop.type==13&&volcano_art::gateFrame().id)return volcano_art::portalContains(prop,point);
     if(volcanoSceneryProp(prop.type))return volcano_art::propContains(prop,point);
+    if(prop.type==caldera_tree_fit::Type)return calderaTreeContains(caldera_tree_fit::mount(prop,screen(prop.pos)),point);
     return propMaskRow(prop,screen(prop.pos),point.y).contains(point.x);
 }
 float propOpacity(const Prop& prop,Vector2 base,Vector2 player,bool inFront,actor_art::Silhouette& silhouette){
     if(!inFront)return 1.f;
     const float size=propArtSize(prop);
-    const Rectangle art={base.x-110*size,base.y-208*size,220*size,230*size};
+    const bool settled=prop.type==caldera_tree_fit::Type;
+    const Rectangle art={base.x-110*size,base.y-208*size,220*size,(settled?260:230)*size};
     const Rectangle heroBounds={player.x-actor_art::Silhouette::Width,player.y-156,
                                 actor_art::Silhouette::Width*2,actor_art::Silhouette::Height*2};
     if(!CheckCollisionRecs(art,heroBounds))return 1.f;
@@ -116,18 +130,19 @@ float propOpacity(const Prop& prop,Vector2 base,Vector2 player,bool inFront,acto
         heroRig->second.rasterize(silhouette);
     }
     const bool atlas=(prop.type==13&&volcano_art::gateFrame().id)||volcanoSceneryProp(prop.type);
+    const auto fit=settled?caldera_tree_fit::mount(prop,base):caldera_tree_fit::Mount{};
     // Incidental contact with a leaf or a weapon tip does not hide the hero.
     const int hidden=std::max(12,(silhouette.count+9)/10);
     int covered=0;
     for(int row=silhouette.top;row<=silhouette.bottom;row++){
         const float y=silhouette.point(0,row).y;
         if(y<art.y||y>=art.y+art.height)continue;
-        const PropMaskRow mask=atlas?PropMaskRow{}:propMaskRow(prop,base,y);
-        if(!atlas&&!mask.pixels)continue;
+        const PropMaskRow mask=atlas||settled?PropMaskRow{}:propMaskRow(prop,base,y);
+        if(!atlas&&!settled&&!mask.pixels)continue;
         for(int col=silhouette.left;col<=silhouette.right;col++){
             if(!silhouette.has(col,row))continue;
             const Vector2 point=silhouette.point(col,row);
-            const bool blocks=atlas?propContains(prop,point):mask.contains(point.x);
+            const bool blocks=settled?calderaTreeContains(fit,point):atlas?propContains(prop,point):mask.contains(point.x);
             if(blocks&&++covered>=hidden)return .38f;
         }
     }
@@ -154,8 +169,7 @@ WorldHover pickWorld(Vector2 point) {
             touched=treasureContains(chest,point);
         }else if(it->type==6){
             position=MagePosition;Vector2 p=screen(position);kind=HoverKind::Mage;
-            float dx=(point.x-p.x+4)/30,dy=(point.y-p.y+62)/62;
-            touched=dx*dx+dy*dy<=1||CheckCollisionPointRec(point,{p.x-47,p.y-112,12,112});
+            touched=eldrin_art::contains(p,point);
         }else if(it->type==7){
             position=towerFurnishings(game.towerFloor)[it->index].pos;Vector2 p=screen(position);int type=towerFurnishings(game.towerFloor)[it->index].type;
             kind=HoverKind::TowerObject;

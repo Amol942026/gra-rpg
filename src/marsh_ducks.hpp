@@ -85,16 +85,9 @@ inline void draw(){
  }
  if(!count)return;
  std::sort(visible.begin(),visible.begin()+count,[](const Visible& a,const Visible& b){return a.surface.y<b.surface.y;});
- const bool fog=marsh_art::floorReady&&marsh_art::waterfowlLoc>=0;
- auto beginLayer=[&](int layer){
-  BeginShaderMode(marsh_art::floorShader);
-  SetShaderValue(marsh_art::floorShader,marsh_art::waterfowlLoc,&layer,SHADER_UNIFORM_INT);
-  SetShaderValueTexture(marsh_art::floorShader,marsh_art::detailLoc,marsh_art::land);
-  if(marsh_art::mistBanks.id)SetShaderValueTexture(marsh_art::floorShader,marsh_art::mistBanksLoc,marsh_art::mistBanks);
- };
- if(fog)beginLayer(1);
+ const bool fog=marsh_art::beginWaterDetail(1);
  for(int i=0;i<count;++i)wake(visible[i]);
- if(fog){EndShaderMode();beginLayer(2);}
+ if(fog){marsh_art::endWaterDetail();marsh_art::beginWaterDetail(2);}
  for(int i=0;i<count;++i){
   const auto& b=visible[i].bird;const auto at=visible[i].surface;
   const float scale=b.size/94.f;
@@ -103,9 +96,6 @@ inline void draw(){
   DrawTexturePro(atlas,cell,{at.x,at.y-b.stroke.x,CellWidth*scale,CellHeight*scale},
                  {Anchor.x*scale,Anchor.y*scale},-b.stroke.y*b.facing.x,WHITE);
  }
- if(fog){
-  EndShaderMode();
-  const int off=0;SetShaderValue(marsh_art::floorShader,marsh_art::waterfowlLoc,&off,SHADER_UNIFORM_INT);
- }
+ if(fog)marsh_art::endWaterDetail();
 }
 }

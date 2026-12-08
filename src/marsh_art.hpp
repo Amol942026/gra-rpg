@@ -80,8 +80,40 @@ inline void seatScenery(Image& im,int first,int limit){
   }
  }
 }
+inline void cleanWillowEdge(Image& image){
+ // Keep the leaf mask intact. A neutral backing from the nearest solid
+ // foliage prevents transparent texels from tinting the antialiased edge.
+ const auto cell=SceneryCells[0];
+ const int left=int(cell.x),top=int(cell.y),w=int(cell.width),h=int(cell.height);
+ auto* pixels=static_cast<Color*>(image.data);
+ std::vector<Color> source(size_t(w)*h);
+ for(int y=0;y<h;++y)std::copy_n(pixels+(top+y)*image.width+left,w,source.begin()+y*w);
+ const auto read=[&](int x,int y){return source[std::clamp(y,0,h-1)*w+std::clamp(x,0,w-1)];};
+ for(int y=0;y<h;++y)for(int x=0;x<w;++x){
+  const Color center=read(x,y);
+  if(center.a>=246&&read(x-2,y).a>=220&&read(x+2,y).a>=220&&
+     read(x,y-2).a>=220&&read(x,y+2).a>=220)continue;
+  int weight=0,r=0,g=0,b=0;
+  for(int dy=-4;dy<=4;++dy)for(int dx=-4;dx<=4;++dx){
+   const int radius=dx*dx+dy*dy;
+   if(radius>16||!radius)continue;
+   const Color near=read(x+dx,y+dy);
+   if(near.a<238)continue;
+   const int part=18-radius;
+   r+=near.r*part;g+=near.g*part;b+=near.b*part;weight+=part;
+  }
+  if(!weight&&!center.a)continue;
+  const float mix=center.a>=246?.46f:center.a<160?.88f:.70f;
+  const auto channel=[&](int source,int sum){return weight?int(std::lround(source*(1-mix)+sum*mix/weight)):source;};
+  const int red=channel(center.r,r),green=channel(center.g,g);
+  const int blue=std::min(channel(center.b,b),int(.77f*std::max(red,green)+3));
+  pixels[(top+y)*image.width+left+x]=rgb(red,green,blue,center.a);
+ }
+}
 inline Shader floorShader{};
 inline int originLoc=-1,motionLoc=-1,mistLoc=-1,mistBanksLoc=-1,detailLoc=-1,waterLoc=-1,roadLoc=-1,breakerLoc=-1;
+inline int peatReliefLoc=-1;
+inline bool peatReliefReady=false;
 inline int waterfowlLoc=-1,lampCountLoc=-1,lampsLoc=-1;
 inline int receiverPassLoc=-1,receiverBaseLoc=-1;
 constexpr int MaxGroundLamps=8; // Matches the shader's visible light budget.
@@ -132,7 +164,9 @@ inline Texture2D loadScenery(const char* path,int width,int height,int first,int
  Texture2D texture{};
  Image objects=LoadImage(path);
  if(objects.data&&objects.width==width&&objects.height==height){
-  seatScenery(objects,first,limit);texture=LoadTextureFromImage(objects);SetTextureFilter(texture,TEXTURE_FILTER_BILINEAR);
+  seatScenery(objects,first,limit);
+  if(first==0)cleanWillowEdge(objects);
+  texture=LoadTextureFromImage(objects);SetTextureFilter(texture,TEXTURE_FILTER_BILINEAR);
  }
  if(objects.data)UnloadImage(objects);
  return texture;
@@ -175,7 +209,10 @@ inline void prepareFloor(){
  }
  land=LoadTextureFromImage(field);mini=LoadTextureFromImage(map);UnloadImage(field);UnloadImage(map);
  SetTextureFilter(land,TEXTURE_FILTER_BILINEAR);SetTextureWrap(land,TEXTURE_WRAP_CLAMP);
- peat=LoadTexture("assets/media/mokradla-torf/torf.png");
+ if(FileExists("assets/media/mokradla-runo/torf-runo.png"))
+  peat=LoadTexture("assets/media/mokradla-runo/torf-runo.png");
+ peatReliefReady=peat.id!=0;
+ if(!peat.id)peat=LoadTexture("assets/media/mokradla-torf/torf.png");
  waterDetail=LoadTexture("assets/media/mokradla-woda/fale.png");
  roadDetail=LoadTexture("assets/media/mokradla-groble/torf-drogi.png");
  mistBanks=LoadTexture("assets/media/mokradla-opary/pasma.png");
@@ -200,6 +237,7 @@ inline void prepareFloor(){
  const int poleLoc=GetShaderLocation(floorShader,"lanternPole");
  const int heightLoc=GetShaderLocation(floorShader,"lanternHeight");
  detailLoc=GetShaderLocation(floorShader,"peat");waterLoc=GetShaderLocation(floorShader,"waterDetail");
+ peatReliefLoc=GetShaderLocation(floorShader,"peatRelief");
  roadLoc=GetShaderLocation(floorShader,"roadDetail");
  breakerLoc=GetShaderLocation(floorShader,"shoreBreaker[0]");
  int sizeLoc=GetShaderLocation(floorShader,"mapSize");
@@ -237,7 +275,20 @@ inline void drawContact(int id,V position,float scale){
   DrawLineEx({x-.68f*rx,y+ry*.35f},{x-.14f*rx,y+ry},.9f*scale,water);
  }
 }
-inline void ground(bool withMist=true){
+inline bool beginWaterDetail(int pass){
+ if(!floorReady||waterfowlLoc<0)return false;
+ BeginShaderMode(floorShader);
+ SetShaderValue(floorShader,waterfowlLoc,&pass,SHADER_UNIFORM_INT);
+ SetShaderValueTexture(floorShader,detailLoc,land);
+ if(mistBanks.id)SetShaderValueTexture(floorShader,mistBanksLoc,mistBanks);
+ return true;
+}
+inline void endWaterDetail(){
+ EndShaderMode();
+ const int off=0;
+ SetShaderValue(floorShader,waterfowlLoc,&off,SHADER_UNIFORM_INT);
+}
+inline void ground(bool withMist=true,bool withRelief=true){
  if(!land.id)return;
  Vector2 origin=screenFlat({0,0});
  if(!floorReady){
@@ -251,6 +302,8 @@ inline void ground(bool withMist=true){
  const auto mist=withMist&&mistBanks.id?sampleMotion(marsh_mist_data::Motion,marsh_mist_data::Period,game.time):Vector4{};
  SetShaderValue(floorShader,motionLoc,&motion,SHADER_UNIFORM_VEC4);
  SetShaderValue(floorShader,mistLoc,&mist,SHADER_UNIFORM_VEC4);
+ const int relief=peatReliefReady&&withRelief;
+ SetShaderValue(floorShader,peatReliefLoc,&relief,SHADER_UNIFORM_INT);
  bindGroundLamps(origin);
  BeginShaderMode(floorShader);SetShaderValueTexture(floorShader,detailLoc,peat);
  SetShaderValueTexture(floorShader,waterLoc,waterDetail.id?waterDetail:peat);

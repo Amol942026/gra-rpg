@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\ostre-runo-mokradel-20261208-162142\\mokradla-runo.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-runo",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-runo\\torf-runo.png",
+      "sha256": "c914b9bfd02b62659790ada4ee97e3fa3bb302976d058f054e808b51854c259c",
+      "bytes": 2759719,
+      "role": "Kolor torfu w RGB, wysokość trawy i malowane kontury źdźbeł w alfa"
+    }
+  ],
+  "provenance": {
+    "art": "Oryginalny arkusz GPT Image Sunburst dla Emberfall",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\granice-magma-runo-20261208-151059\\prompt-swamp.txt",
+    "comfy_model_sha256": "ee54500e7d2665c7efaffdc7d739749f25f1ca2425f57e1351595db8c11859b1",
+    "external_source_images": false,
+    "krita": "C:\\AI2D\\sprites\\ostre-runo-mokradel-20261208-162142\\Runo-Mokradel-ostre.kra",
+    "comfy_model": "realesr-general-x4v3.safetensors",
+    "kontury": "C:\\AI2D\\sprites\\ostre-runo-mokradel-20261208-162142\\Kontury-zdzbel.png",
+    "poprzedni_manifest": "C:\\AI2D\\pipeline\\runs\\granice-magma-runo-20261208-151059\\mokradla-runo.json",
+    "źdźbła": 391
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

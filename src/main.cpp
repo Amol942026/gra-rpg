@@ -3,6 +3,7 @@
 #include <cstdint>
 #include "render_targets.hpp"
 #include "native_world.hpp"
+#include "minimap_marker.hpp"
 #include "game.hpp"
 #include "story_context.hpp"
 #include "inventory_click.hpp"
@@ -282,24 +283,29 @@ void icon(Item i,float x,float y,float s=1,float alpha=1){
  if(itemRarity(i)!=Rarity::Common){DrawCircleV({x+18*s,y-17*s},2.5f*s,tint);}
 }
 #include "scenery_art.hpp"
+#include "caldera_tree_fit.hpp"
 #include "forest_shore.hpp"
 #include "terrain_surface.hpp"
 #include "terrain_paint.hpp"
 #include "forest_cliff.hpp"
 #include "desert_art.hpp"
 #include "caldera_attack_art.hpp"
+#include "caldera_magma.hpp"
 #include "volcano_art.hpp"
 #include "marsh_art.hpp"
 #include "marsh_ducks.hpp"
+#include "marsh_pond_life.hpp"
 #include "marsh_roots_art.hpp"
 #include "actor_art.hpp"
 #include "marsh_lantern_receiver.hpp"
 #include "forest_squirrels.hpp"
+#include "desert_tumbleweeds.hpp"
 #include "weapon_icon_bake.hpp"
 #include "gear_icon_bake.hpp"
 #include "guardian_art.hpp"
 #include "sand_prison_art.hpp"
 #include "intro_art.hpp"
+#include "eldrin_art.hpp"
 #include "menu_scene.hpp"
 #include "treasure_art.hpp"
 #include "fountain_art.hpp"
@@ -332,14 +338,17 @@ void makeArt(){
   UnloadImageColors(pixels);
  }
  if(plants.data)UnloadImage(plants);
- tree_wind::init();forest_water::init();wind_post::load();
+ tree_wind::init();forest_water::init();wind_post::load();minimap_marker::load();
  world_shadows::init();
- hero_paint::load();creature_paint::load();actor_art::prepareCreatureBatch();actor_art::initEdgeCoverage();menu_scene::load();
+ hero_paint::load();eldrin_art::load();creature_paint::load();actor_art::prepareCreatureBatch();actor_art::initEdgeCoverage();menu_scene::load();
  inventory_icons::bakeWeapons();
  inventory_icons::bakeGear();
  forest_bush_art::load();forest_tree_art::load();desert_plant_art::load();guardian_art::load();
  marsh_art::load();marsh_art::prepareFloor();marsh_lantern::load();marsh_ducks::load();marsh_roots_art::load();forest_squirrels::load();
+ marsh_pond_life::load();
+ desert_tumbleweeds::load();
  treasure_art::make();fountain_art::load();volcano_art::make();volcano_actors::load();regional_enemy_art::load();caldera_attack_art::load();scarab_wave_art::load();
+ caldera_magma::load(volcano_art::BoundaryLow,volcano_art::BoundaryHigh);
  terrain=render_targets::colorOnly(TerrainCacheWidth,TerrainCacheHeight);BeginTextureMode(terrain);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,TerrainBakeScale});
  const bool paintedForest=terrain_paint::bake(true);
  if(paintedForest){
@@ -472,17 +481,22 @@ void drawWorld(){
  if(game.inTower()){drawTowerWorld();return;}
  clip(0,0,WorldW,H);
  ClearBackground(game.inVolcano()?rgb(43,33,48):game.inDesert()?rgb(163,121,74):rgb(22,44,47));
- if(game.inMarsh()){marsh_art::ground();marsh_ducks::draw();}
+ if(game.inMarsh()){marsh_art::ground();marsh_pond_life::drawSurface();marsh_ducks::draw();}
  else if(game.inVolcano())volcano_art::backdrop();
  else if(game.inDesert())desert_art::drawCachedBackdrop();
  else{forest_water::draw();forest_water::drawRaisedCrests();forest_cliff::draw();}
  performance.end(RenderStage::Water,true);
  if(game.inDesert())BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
  if(!game.inMarsh())terrain_surface::draw(game.inVolcano()?volcano_art::terrain.texture:game.inDesert()?desert_art::terrain.texture:terrain.texture);
- if(game.inDesert()){native_world::endBlendMode();desert_art::oasis_water::draw();desert_art::atmosphere();}
+ if(game.inDesert()){
+  native_world::endBlendMode();desert_art::oasis_water::draw();desert_art::atmosphere();
+  if(desert_art::backdropDrawn)desert_art::drawFoothillBoundary();
+ }
  if(game.inVolcano())volcano_art::flow();
  if(game.location==WorldLocation::Forest)for(int i=0;i<32;i++){float x=std::fmod(i*167.3f+game.time*(3+i%3),float(WorldW)),y=std::fmod(i*92.7f+std::sin(game.time*.6f+i)*13,740.f)+90;DrawCircle(int(x),int(y),i%3==0?2:1,Fade(Gold,.15f+.2f*std::sin(game.time+i)));}
+ desert_tumbleweeds::prepareVisible();
  world_shadows::draw();
+ desert_tumbleweeds::drawShadows();
  if(game.inMarsh()){
   for(const auto& prop:game.props)if(prop.type>=MarshPropStart)
    marsh_art::drawContact(prop.type-MarshPropStart,prop.pos,propArtSize(prop));
@@ -582,6 +596,8 @@ void drawWorld(){
   else if(obj.type==15)enemy_ability_art::glob(game.venomGlobs[obj.index]);
   else if(obj.type==16)desert_art::duneFootDust(game.duneDust[obj.index]);
   else if(obj.type==forest_squirrels::DrawType)forest_squirrels::draw(obj.index);
+  else if(obj.type==desert_tumbleweeds::DrawType)desert_tumbleweeds::draw(obj.index);
+  else if(obj.type==marsh_pond_life::DrawType)marsh_pond_life::drawFrog(obj.index);
   else if(obj.type==10)guardian_art::projectile(game.boulders[obj.index]);
   else if(obj.type==11)guardian_art::fragment(game.boulderImpacts[obj.index/guardian_break::Pieces],obj.index%guardian_break::Pieces);
   else if(obj.type==MarshRootPatchDrawType){
@@ -667,6 +683,17 @@ void drawFieldSiteTooltip(){
  panel(label,rgb(12,22,25,250));
  txt(site->name,label.x+12,label.y+6,15,Text);
 }
+Vector2 minimapHeroHeading(const AnimationState& animation,float mapSquash){
+ const float angle=animation.facingInitialized?animation.facingAngle:int(animation.direction)*AnimationPi/4;
+ // Animation yaw is expressed in the 2:1 world projection. The field map
+ // is a slightly taller diamond, while the tower uses the world projection.
+ const Vector2 direction{std::cos(angle),std::sin(angle)*mapSquash/.5f};
+ const float length=std::hypot(direction.x,direction.y);
+ return {direction.x/length,direction.y/length};
+}
+void drawMinimapHero(Vector2 position,float mapSquash){
+ minimap_marker::draw(position,minimapHeroHeading(game.animation,mapSquash));
+}
 void minimap(){const Rectangle r=minimapRect();panel(r,Fade(Panel,.92f));
  if(game.inTower()){
   rect(r.x+1,r.y+1,r.width-2,r.height-2,rgb(24,23,40));txt("WIEŻA ELDRINA",r.x+14,r.y+11,11,Gold);
@@ -681,7 +708,9 @@ void minimap(){const Rectangle r=minimapRect();panel(r,Fade(Panel,.92f));
   }
   for(const auto& object:towerFurnishings(game.towerFloor)){Vector2 p=point(object.pos);DrawCircleV(p,2,Muted);}
   if(game.towerFloor==0)DrawCircleV(point(MagePosition),3,rgb(198,150,250));
-  if(game.stairPresent(1))DrawCircleV(point(TowerStairUp),3,Gold);if(game.stairPresent(-1))DrawCircleV(point(TowerStairDown),3,Blue);DrawCircleV(point(game.player),3,Text);txt(TextFormat("PIĘTRO %d / 5",game.towerFloor+1),r.x+45,r.y+135,14,Gold);return;
+  if(game.stairPresent(1))DrawCircleV(point(TowerStairUp),3,Gold);if(game.stairPresent(-1))DrawCircleV(point(TowerStairDown),3,Blue);
+  drawMinimapHero(point(game.player),.5f);
+  txt(TextFormat("PIĘTRO %d / 5",game.towerFloor+1),r.x+45,r.y+135,14,Gold);return;
  }
  if(game.inMarsh()){txt("MOKRADŁA",r.x+14,r.y+4,11,Gold);txt("CICHYCH DZWONÓW",r.x+14,r.y+19,11,Gold);}
  else txt(game.inVolcano()?"KALDERA POPIOŁU":game.inDesert()?"MORZE PIASKÓW":"WIELKA KNIEJA",r.x+14,r.y+11,11,Gold);
@@ -701,7 +730,7 @@ void minimap(){const Rectangle r=minimapRect();panel(r,Fade(Panel,.92f));
   for(int id=0;id<FountainCount;id++)DrawCircleV(point(marsh::Fountains[id]),2.f,game.fountainSpent(id)?Muted:id==0?Blue:rgb(238,123,123));
  }
  if(game.inDesert()){DrawCircleV(point(DesertPortal),2.45f,rgb(192,153,240));DrawCircleV(point(DesertOasis),2,Blue);}
- DrawCircleV(point(game.player),3,Text);
+ drawMinimapHero(point(game.player),48.f/78.f);
 }
 void drawUI(){
  sand_prison::drawStatus();
@@ -989,7 +1018,11 @@ void integrationTests(){
 #include "critical_healing_qa.hpp"
 #include "tower_stairs_qa.hpp"
 #include "tower_furniture_qa.hpp"
+#include "tower_scenery_qa.hpp"
 #include "desert_qa.hpp"
+#include "desert_tumbleweeds_qa.hpp"
+#include "four_regions_scenery_qa.hpp"
+#include "borders_and_magma_qa.hpp"
 #include "trade_qa.hpp"
 #include "map_labels_qa.hpp"
 #include "world_motion_qa.hpp"
@@ -1011,9 +1044,9 @@ int main(int argc,char**argv) {
     bool performanceQA=false,performancePassed=true;
     bool refreshQA=false,refreshPassed=true;
     bool forestQA=false,squirrelQA=false,forestPassed=true,graphicsQA=false,graphicsPassed=true,mushroomQA=false,mushroomPassed=true,bowQA=false,bowPassed=true,skillsQA=false,skillsPassed=true;
-    bool desertQA=false,desertPassed=true;
+    bool desertQA=false,tumbleweedQA=false,sceneryQA=false,bordersQA=false,desertPassed=true;
     bool shadowQA=false,shadowPassed=true,tradeQA=false,tradePassed=true,labelsQA=false,labelsPassed=true,worldMotionQA=false,worldMotionPassed=true;
-    bool stairsQA=false,stairsPassed=true,towerArtQA=false,towerArtPassed=true;
+    bool stairsQA=false,stairsPassed=true,towerArtQA=false,towerArtPassed=true,towerSceneryQA=false;
     bool combatQA=false,combatPassed=true;
     bool desertBenchmark=false,towerBenchmark=false,developerQA=false,developerPassed=true,developerSmoke=false;
 #ifndef EMBERFALL_PLAYER_BUILD
@@ -1030,8 +1063,12 @@ int main(int argc,char**argv) {
         if(arg=="--world-motion-qa")worldMotionQA=true;
         if(arg=="--shadow-qa")shadowQA=true;
         if(arg=="--desert-qa")desertQA=true;
+        if(arg=="--desert-tumbleweeds-qa"){desertQA=true;tumbleweedQA=true;}
+        if(arg=="--scenery-four-regions-qa"){desertQA=true;sceneryQA=true;}
+        if(arg=="--borders-and-magma-qa"){desertQA=true;bordersQA=true;}
         if(arg=="--stairs-qa")stairsQA=true;
         if(arg=="--tower-art-qa")towerArtQA=true;
+        if(arg=="--tower-scenery-qa"){towerArtQA=true;towerSceneryQA=true;}
         if(arg=="--combat-qa")combatQA=true;
         if(arg=="--dev-qa")developerQA=true;
         if(arg=="--dev-smoke"){developerSmoke=true;frameLimit=180;developerLaunch.enabled=true;}
@@ -1082,7 +1119,7 @@ int main(int argc,char**argv) {
         if(arg=="--native-world")nativeWorldRendering=true;
         if(arg=="--large")large=true;
     }
-    if((backgroundTest&&!noAudio)||((mistQA||duckQA)&&!backgroundTest))return 3;
+    if((backgroundTest&&!noAudio)||((mistQA||duckQA||tumbleweedQA||sceneryQA||bordersQA||towerSceneryQA)&&!backgroundTest))return 3;
     if(backgroundTest)startFullScreen=false;
     fs::path exe=fs::absolute(argv[0]).parent_path();
     if(fs::exists(exe/"assets"))fs::current_path(exe);
@@ -1125,8 +1162,11 @@ int main(int argc,char**argv) {
     if(labelsQA)labelsPassed=runMapLabelsQA();
     if(tradeQA)tradePassed=runTradeQA();
     if(shadowQA)shadowPassed=runShadowQA();
-    if(desertQA)desertPassed=runDesertQA();
+    if(bordersQA)desertPassed=runBordersAndMagmaQA(std::getenv("EMBERFALL_BORDER_REVIEW"));
+    else if(sceneryQA)desertPassed=runFourRegionsSceneryQA(std::getenv("EMBERFALL_SCENERY_REVIEW"));
+    else if(desertQA)desertPassed=tumbleweedQA?runDesertTumbleweedsQA(std::getenv("EMBERFALL_TUMBLEWEED_REVIEW")):runDesertQA();
     if(towerArtQA)towerArtPassed=runTowerFurnitureQA();
+    if(towerSceneryQA)towerArtPassed=runTowerSceneryQA(std::getenv("EMBERFALL_TOWER_REVIEW"))&&towerArtPassed;
     if(stairsQA)stairsPassed=runTowerStairsQA();
     if(combatQA)combatPassed=runCriticalHealingQA();
 #ifndef EMBERFALL_PLAYER_BUILD
@@ -1285,8 +1325,8 @@ int main(int argc,char**argv) {
     sync_present::shutdown();
     enemy_death_fx::unload();
     spell_art::unload();inventory_icons::unload();world_shadows::unload();actor_art::finishShadowFrame();fallen_art::unload();unloadHoverArt();unloadSkillArt();unloadTowerRoomArt();tower_stairs::unload();tower_furniture::unload();desert_art::unload();sand_prison::unload();treasure_art::unload();
-    forest_squirrels::unload();marsh_ducks::unload();marsh_lantern::unload();marsh_art::unload();marsh_roots_art::unload();hero_portrait::unload();regional_enemy_art::unload();volcano_actors::unload();volcano_art::unload();caldera_attack_art::unload();scarab_wave_art::unload();fountain_art::unload();guardian_art::unload();menu_scene::unload();actor_art::unloadCreatureBatch();hero_paint::unload();creature_paint::unload();for(auto& t:propArt)UnloadRenderTexture(t);
-    actor_art::unloadEdgeCoverage();power_fx::unload();wind_post::unload();forest_water::unload();forest_cliff::unload();terrain_surface::unload();unloadPausedWorld();UnloadRenderTexture(terrain);UnloadTexture(minimapTerrain);if(canvas.id)UnloadRenderTexture(canvas);if(worldCanvas.id)UnloadRenderTexture(worldCanvas);
+    marsh_pond_life::unload();desert_tumbleweeds::unload();forest_squirrels::unload();marsh_ducks::unload();marsh_lantern::unload();marsh_art::unload();marsh_roots_art::unload();hero_portrait::unload();regional_enemy_art::unload();volcano_actors::unload();volcano_art::unload();caldera_attack_art::unload();scarab_wave_art::unload();fountain_art::unload();guardian_art::unload();menu_scene::unload();actor_art::unloadCreatureBatch();hero_paint::unload();creature_paint::unload();for(auto& t:propArt)UnloadRenderTexture(t);
+    eldrin_art::unload();caldera_magma::unload();minimap_marker::unload();actor_art::unloadEdgeCoverage();power_fx::unload();wind_post::unload();forest_water::unload();forest_cliff::unload();terrain_surface::unload();unloadPausedWorld();UnloadRenderTexture(terrain);UnloadTexture(minimapTerrain);if(canvas.id)UnloadRenderTexture(canvas);if(worldCanvas.id)UnloadRenderTexture(worldCanvas);
     if(wildMushrooms.id)UnloadTexture(wildMushrooms);
     typography.clear();CloseWindow();return deathPassed&&worldMotionPassed&&labelsPassed&&swingPassed&&tradePassed&&shadowPassed&&desertPassed&&towerArtPassed&&stairsPassed&&combatPassed&&developerPassed&&towerFloorsPassed&&towerPassed&&introPassed&&audioPassed&&inspectionPassed&&crowdPassed&&progressionPassed&&controlsPassed&&corpsePassed&&patrolPassed&&environmentPassed&&presentationPassed&&motionPassed&&pointerPassed&&performancePassed&&refreshPassed&&forestPassed&&graphicsPassed&&mushroomPassed&&bowPassed&&skillsPassed?0:2;
 }

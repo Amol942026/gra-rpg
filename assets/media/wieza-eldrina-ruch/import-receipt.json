@@ -1,0 +1,57 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\wieza-eldrina-i-mokradla-20261208-190519\\wieza-eldrina-ruch.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\wieza-eldrina-ruch",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\wieza-eldrina-ruch\\dolina.png",
+      "sha256": "af018652e93630c57a1177f7cb8556dcecf8ed4d2e46075f482811c95c0c6f1d",
+      "bytes": 1221085,
+      "role": "Panorama Doliny Świtu z osobnym niebem"
+    },
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\wieza-eldrina-ruch\\dolina-efekty.png",
+      "sha256": "ece8802c31d484618a01e4b8650116d00ca8629ffac05607c75102b4fd6bb724",
+      "bytes": 294922,
+      "role": "Dwie warstwy chmur i maska przepływu rzeki z zachowaną sylwetką mostu"
+    },
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\wieza-eldrina-ruch\\eldrin.png",
+      "sha256": "1cb7e7866fd07b3b0c49bdf312ef89a57c45c3cca0f90851c7970dd9a3524cf3",
+      "bytes": 130474,
+      "role": "Malowany sprite 2D maga z przezroczystym obrysem"
+    },
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\wieza-eldrina-ruch\\kominek.png",
+      "sha256": "1f53da9fc243bcf42c8cb745bb0cb4655ad99f9eaee8bd091ec73d4c3a963da1",
+      "bytes": 94360,
+      "role": "Atlas polan, płomienia i bocznego języka ognia"
+    }
+  ],
+  "provenance": {
+    "art": "GPT Image Sunburst; malowane grafiki przygotowane dla Emberfall",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\wieza-eldrina-i-mokradla-20261208-190519\\prompts.json",
+    "eldrin_krita": "C:\\AI2D\\sprites\\wieza-eldrina-i-mokradla-20261208-190519\\Eldrin.kra",
+    "hearth_krita": "C:\\AI2D\\sprites\\wieza-eldrina-i-mokradla-20261208-190519\\Kominek.kra",
+    "original_valley": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\sprites\\tower-valley.png",
+    "original_valley_krita": "C:/AI2D/sprites/emberfall-balcony-20261106/dolina-switu.kra",
+    "comfy_eldrin": {
+      "model": "realesr-general-x4v3.safetensors",
+      "engine": "local ComfyUI native UpscaleModelLoader and ImageUpscaleWithModel on CPU",
+      "model_sha256": "ee54500e7d2665c7efaffdc7d739749f25f1ca2425f57e1351595db8c11859b1",
+      "seconds": 2.28,
+      "output": "C:\\AI2D\\sprites\\wieza-eldrina-i-mokradla-20261208-190519\\Eldrin-Comfy.png"
+    },
+    "comfy_hearth": {
+      "model": "realesr-general-x4v3.safetensors",
+      "engine": "local ComfyUI native UpscaleModelLoader and ImageUpscaleWithModel on CPU",
+      "model_sha256": "ee54500e7d2665c7efaffdc7d739749f25f1ca2425f57e1351595db8c11859b1",
+      "seconds": 2.13,
+      "output": "C:\\AI2D\\sprites\\wieza-eldrina-i-mokradla-20261208-190519\\Kominek-Comfy.png"
+    },
+    "blender": "C:/AI2D/animations/wieza-eldrina-i-mokradla-20261208-190519/Wieza-Eldrina.blend",
+    "external_assets": false
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

@@ -4,6 +4,7 @@ in vec4 fragColor;
 in vec2 scenePixel;
 out vec4 finalColor;
 uniform sampler2D texture0,peat,waterDetail,roadDetail,mistBanks;
+uniform int peatRelief;
 uniform vec2 origin;
 uniform vec4 waterMotion;
 uniform vec4 mistMotion;
@@ -212,6 +213,7 @@ void main(){
    float elevation=1.-smoothstep(.15,65./88.,fract(fragTexCoord.y*3.));
    vapor.a*=1.-.38*elevation;
   }
+  if(waterfowlPass==3)vapor.a*=.74;
   finalColor=vec4(mix(pigment.rgb,vapor.rgb,vapor.a),pigment.a);
   return;
  }
@@ -219,9 +221,13 @@ void main(){
  vec2 p=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
  vec4 m=texture(texture0,p/mapSize);
  vec2 paint=s/vec2(538.,308.);
+ vec2 bladeDx=dFdx(paint)*.63,bladeDy=dFdy(paint)*.63;
  vec2 crossPaint=mat2(.80,-.60,.60,.80)*paint+vec2(.37,.61);
  float peatPatch=sin(dot(p,vec2(.34,.15)))+.67*sin(dot(p,vec2(-.14,.42))+.9);
- vec3 peatColor=mix(texture(peat,paint).rgb,texture(peat,crossPaint).rgb,smoothstep(-.36,.41,peatPatch));
+ vec4 peatFine=texture(peat,paint);
+ vec4 peatBroad=texture(peat,crossPaint);
+ float patchBlend=smoothstep(-.36,.41,peatPatch);
+ vec3 peatColor=mix(peatFine.rgb,peatBroad.rgb,patchBlend);
  float grit=dot(peatColor,vec3(.25,.58,.17));
  float grain=dot(texture(peat,mat2(.90,-.43,.43,.90)*paint*.58+.27,2.).rgb,vec3(.27,.55,.18));
  float mottling=clamp((grit-.23)*2.9+(grain-.26)*.7+.5,0.,1.);
@@ -264,6 +270,31 @@ void main(){
  float feather=shoreDistance/mix(.93,1.14,mottling)+(grain-.28)*.48;
  float bank=smoothstep(-1.68,.92,feather);
  float wetness=1.-smoothstep(.08,1.62,feather);
+ // Alpha carries painted blade relief separately from the peat pixels that
+ // determine the wet shoreline, ripples and the verge of the causeway.
+ if(peatRelief!=0&&feather>.93&&m.y<.53){
+  float density=smoothstep(.93,1.79,feather)*(1.-smoothstep(.13,.53,m.y));
+  // The atlas reserves the top of the height channel for painted leaf
+  // edges. Both bands share the same camera-stable mip footprint.
+  const float matHeight=229./255.;
+  vec2 bevel=vec2(.0028,.0042);
+  float painted=textureGrad(peat,paint,bladeDx,bladeDy).a;
+  float height=min(painted/matHeight,1.);
+  float nearEdge=min(textureGrad(peat,paint-bevel,bladeDx,bladeDy).a/matHeight,1.);
+  float farEdge=min(textureGrad(peat,paint+bevel,bladeDx,bladeDy).a/matHeight,1.);
+  float broad=min(peatBroad.a/matHeight,1.);
+  float crease=clamp(height-.5*(nearEdge+farEdge),-.17,.17);
+  float tips=clamp(mix(height,broad,.06*patchBlend)+.93*crease,0.,1.);
+  float face=clamp((farEdge-nearEdge)*.93+.47*crease,-.36,.36);
+  float canopy=smoothstep(.18,.79,tips);
+  float intactEdge=smoothstep(matHeight,.963,painted);
+  vec3 moss=mix(vec3(.108,.124,.074),vec3(.282,.331,.185),canopy);
+  moss+=face*vec3(.286,.315,.199);
+  moss+=vec3(.063,.075,.034)*smoothstep(.72,.95,tips);
+  moss+=intactEdge*vec3(.058,.063,.029);
+  float litter=mix(.49,.87,smoothstep(.12,.83,broad));
+  land=mix(land,moss,density*max(litter,.91*intactEdge));
+ }
  vec3 wetSoil=land*vec3(.79,.85,.82)+vec3(.010,.012,.010);
  vec3 shoreSoil=mix(land,wetSoil,wetness);
  // Keep both scales attached to the ground plane as the camera moves.

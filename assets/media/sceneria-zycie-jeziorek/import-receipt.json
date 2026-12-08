@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\sceneria-czterech-krain-20261208-143445\\sceneria-zycie-jeziorek.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\sceneria-zycie-jeziorek",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\sceneria-zycie-jeziorek\\lilie-i-zaba.png",
+      "sha256": "a3398fc570cb66b8cc580581ec1e76825543a889fbd51bb9d8168582780117ac",
+      "bytes": 93133,
+      "role": "Trzy kępy lilii i trzy pozy małej żaby"
+    }
+  ],
+  "provenance": {
+    "external_source_images": false,
+    "prompt": "C:\\AI2D\\pipeline\\runs\\sceneria-czterech-krain-20261208-143445\\prompt-marsh.txt",
+    "art": "Oryginalny arkusz GPT Image Sunburst dla Emberfall",
+    "krita": "C:\\AI2D\\sprites\\sceneria-czterech-krain-20261208-143445\\Lilie-i-zaba.kra",
+    "comfy_model_sha256": "ee54500e7d2665c7efaffdc7d739749f25f1ca2425f57e1351595db8c11859b1",
+    "blender": "C:\\AI2D\\animations\\sceneria-czterech-krain-20261208-143445/Życie-jeziorek.blend",
+    "comfy_model": "realesr-general-x4v3.safetensors"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

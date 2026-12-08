@@ -1,0 +1,23 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\sceneria-czterech-krain-20261208-143445\\sceneria-kepy-kniei.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\sceneria-kepy-kniei",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\sceneria-kepy-kniei\\kepy.png",
+      "sha256": "c197a4e1363711d3feb16068249bd49bfd95d53bf08bc95ceca2b7dffc469282",
+      "bytes": 33703,
+      "role": "Trzy kępki trawy wypiekane w istniejącej teksturze terenu"
+    }
+  ],
+  "provenance": {
+    "art": "Oryginalny arkusz GPT Image Sunburst dla Emberfall",
+    "comfy_model_sha256": "ee54500e7d2665c7efaffdc7d739749f25f1ca2425f57e1351595db8c11859b1",
+    "external_source_images": false,
+    "krita": "C:\\AI2D\\sprites\\sceneria-czterech-krain-20261208-143445/Kepki-kniei.kra",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\sceneria-czterech-krain-20261208-143445\\prompt-kepki.txt",
+    "comfy_model": "realesr-general-x4v3.safetensors"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

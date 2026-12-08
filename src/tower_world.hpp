@@ -10,7 +10,7 @@ void drawTowerWorld(){
     Color accent=towerAccent(game.towerFloor);
     DrawRectangleGradientV(0,0,WorldW,H,rgb(18,19,38),rgb(34,29,47));
     bool balcony=game.towerFloor==TowerBalconyFloor;
-    if(balcony)tower_balcony::panorama();
+    if(balcony)tower_balcony::panorama(game.time);
     intro_art::glow(c.x,c.y-220,600,380,Fade(accent,.13f));
     bool masonry=drawTowerWall(c,balcony);
     for(int i=-2;i<=2;i++){
@@ -43,7 +43,7 @@ void drawTowerWorld(){
         else if(object.type==8)drawTowerStairs(object.index);
         else if(object.type==6){
             Vector2 p=screen(MagePosition);if(hovered.kind==HoverKind::Mage)ellipseOutline(p.x,p.y,31,14,Gold);
-            intro_art::mage(p.x,p.y,1,game.time,towerStory.phase==TowerPhase::TravelOut?storyEase(towerStory.age/.9f):0);
+            eldrin_art::draw(p,1,game.time,towerStory.phase==TowerPhase::TravelOut?storyEase(towerStory.age/.9f):0);
         }else if(object.type==2){Vector2 p=screen(game.player);ellipseOutline(p.x,p.y+2,25,12,Fade(Gold,.6f));hero(p.x,p.y,1);}
     }
     if(balcony)tower_balcony::terrace(true);

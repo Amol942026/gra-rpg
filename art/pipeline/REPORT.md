@@ -1,5 +1,65 @@
 # Raport konfiguracji — 19.10.2026
 
+**Wierzby Mokradeł, panorama i Eldrin — 8 grudnia 2026**
+
+Wierzby odzyskały naturalny kolor na całym obwodzie korony i korzeni. Kontrola wykazała 11484 poprawionych pikseli i pełną zgodność obrysu alfa. [Wierzba z gry](C:/AI2D/pipeline/runs/wieza-eldrina-i-mokradla-20261208-190519/review-final/Wierzba-na-Mokradlach.png)
+
+W panoramie Doliny Świtu przesuwają się dwie warstwy chmur i przelatują stada ptaków. Refleksy biegną w dół meandru i omijają stary most. Render 78 klatek z balkonu zajął 13,61 s. [Panorama z gry](C:/AI2D/pipeline/runs/wieza-eldrina-i-mokradla-20261208-190519/Dolina-Switu-ruch.webp)
+
+Kominek wykorzystuje malowane polana i kilka warstw płomienia, które wyginają się niezależnie. Pod płomieniem widać żar i unoszące się iskry. Render 78 klatek zajął 1,78 s. [Kominek z gry](C:/AI2D/pipeline/runs/wieza-eldrina-i-mokradla-20261208-190519/Kominek-w-wiezy.webp) · [Blender](C:/AI2D/animations/wieza-eldrina-i-mokradla-20261208-190519/Wieza-Eldrina.blend)
+
+Eldrin ma teksturę RGBA 256 × 416 px, nową maskę wskazywania postaci i dopasowany cień. W pobliżu postaci działa zwykły dialog. [Eldrin z gry](C:/AI2D/pipeline/runs/wieza-eldrina-i-mokradla-20261208-190519/review-final/Eldrin-w-wiezy.png) · [Krita](C:/AI2D/sprites/wieza-eldrina-i-mokradla-20261208-190519/Eldrin.kra)
+
+W ukrytym oknie gry bez dźwięku przeszło 178 kontroli. Źródła graficzne utworzono w imagegen, a detale przygotowano lokalnym Real-ESRGAN i w Kricie. [Raport testów i zasoby](C:/AI2D/pipeline/runs/wieza-eldrina-i-mokradla-20261208-190519/report.json) · [Prompty](C:/AI2D/pipeline/runs/wieza-eldrina-i-mokradla-20261208-190519/prompts.json)
+
+**Ostrzejsze źdźbła na Mokradłach — 8 grudnia 2026**
+
+W Kricie powstała osobna warstwa z 391 konturami źdźbeł. W teksturze gry osobny zakres wysokości opisuje końcówki liści, które shader oświetla przy zwykłym oddaleniu kamery. [Krita](C:/AI2D/sprites/ostre-runo-mokradel-20261208-162142/Runo-Mokradel-ostre.kra) · [Porównanie z gry](C:/AI2D/pipeline/runs/ostre-runo-mokradel-20261208-162142/Porownanie-runa.png)
+
+W tej samej scenie zbadano 29328 próbek suchego runa. Liczba wyraźnych krawędzi wzrosła z 2963 do 3439. W ukrytym oknie gry bez dźwięku przeszło 69 kontroli, w tym testy mgły, wody, grobli i oświetlenia latarni. Render ujęcia zajął 0,10 s. [Raport testów](C:/AI2D/pipeline/runs/ostre-runo-mokradel-20261208-162142/report.json)
+
+**Ostrość minimapy, styk skał z piaskiem i rozbryzgi lawy — 8 grudnia 2026**
+
+Strzałka minimapy ma mniejszą sylwetkę i cienką obwódkę. Shader oblicza pokrycie pikseli po obrocie. Przeszły 48 próby krawędzi w trzech skalach oraz 24 próby kierunku w terenie i w wieży. [Minimapa](C:/AI2D/pipeline/runs/ostrosc-piasek-lawa-20261208-154838/review-verified/Strzalka-na-minimapie.png)
+
+Gładko zakrzywiony styk skał z piaskiem podkreśla wąski cień kontaktowy. Renderer sprawdził cztery strony pustyni i scalenie pasm w narożniku. [Krawędź](C:/AI2D/pipeline/runs/ostrosc-piasek-lawa-20261208-154838/review-verified/Granica-Morza-Piaskow.png) · [Narożnik](C:/AI2D/pipeline/runs/ostrosc-piasek-lawa-20261208-154838/review-verified/Przejscie-w-narozniku.png)
+
+Rozbryzg otwiera się w chwili wyrzutu każdej z 93 kul w Kalderze. Korona rośnie, rozpada się w krople i opada na taflę. Render 78 klatek podglądu zajął 3,42 s. [Animacja z gry](C:/AI2D/pipeline/runs/ostrosc-piasek-lawa-20261208-154838/Rozbryzg-lawy-w-Kalderze.webp) · [Blender](C:/AI2D/animations/ostrosc-piasek-lawa-20261208-154838/Magma-i-rozbryzg.blend)
+
+Na Mokradłach wzrósł kontrast cienkich źdźbeł i ich krawędzi. Pomiar drobnych detali na 24718 próbkach suchego runa wykazał wzrost o 61%. [Runo z gry](C:/AI2D/pipeline/runs/ostrosc-piasek-lawa-20261208-154838/review-verified/Runo-na-Mokradlach.png)
+
+W ukrytym oknie gry bez dźwięku zaliczono 17 kontroli renderera i 24 testy jeziorek. [Raport testów](C:/AI2D/pipeline/runs/ostrosc-piasek-lawa-20261208-154838/report.json)
+
+**Granica pustyni, strzałka minimapy, magma i runo — 8 grudnia 2026**
+
+Pas skał stoi przy granicy ruchu. Gra nakłada teksturę skał po piasku i ogranicza nawiew przy podstawie gór. Przeszła kontrola wszystkich czterech krawędzi i 34627 z 34879 próbek pełnej klatki pokazało nieprzesłoniętą podstawę skał. [Ujęcie z gry](C:/AI2D/pipeline/runs/granice-magma-runo-20261208-151059/review-final/Granica-Morza-Piaskow.png)
+
+Strzałka minimapy korzysta z aktualnego kąta animacji bohatera. Renderer potwierdził 24 kierunki w terenie i w wieży. [Minimapa](C:/AI2D/pipeline/runs/granice-magma-runo-20261208-151059/review-final/Strzalka-na-minimapie.png)
+
+W Kalderze są 93 miejsca wyrzutu magmy położone na całej długości obu koryt, po 2–9 w badanych odcinkach. Kule rozpraszają się w iskry i gasną nad nurtem. Render 84 klatek zajął 7,00 s w ukrytym oknie gry bez dźwięku. [Animacja z gry](C:/AI2D/pipeline/runs/granice-magma-runo-20261208-151059/Rozpryski-magmy-w-Kalderze.webp) · [Blender](C:/AI2D/animations/granice-magma-runo-20261208-151059/Rozpryski-magmy.blend)
+
+Na Mokradłach światło pada na malowane kępki trawy, mech i grudki torfu. Maska wysokości jest w kanale alfa istniejącej tekstury terenu. [Ujęcie z gry](C:/AI2D/pipeline/runs/granice-magma-runo-20261208-151059/review-final/Runo-na-Mokradlach.png) · [Krita](C:/AI2D/sprites/granice-magma-runo-20261208-151059/Runo-Mokradel.kra)
+
+W ukrytym oknie gry bez dźwięku zaliczono 12 kontroli nowych efektów oraz 24 testy wody i życia jeziorek. [Raport testów](C:/AI2D/pipeline/runs/granice-magma-runo-20261208-151059/report.json)
+
+**Sceneria czterech krain — 8 grudnia 2026**
+
+W Wielkiej Kniei nowa faktura pokazuje ciemne zagłębienia pod źdźbłami i rozjaśnione końcówki. Trzy malowane kępki różnej wysokości wypiekają się w istniejącej teksturze terenu. Kontrast lokalny wzrósł z 4,67 do 7,88, a wszystkie 11 475 sprawdzonych próbek środka ścieżek zachowały kolor w granicach testu. [Trawa z gry](C:/AI2D/pipeline/runs/sceneria-czterech-krain-20261208-143445/final-review/Trawa-w-Wielkiej-Kniei.png) · [Krita](C:/AI2D/sprites/sceneria-czterech-krain-20261208-143445/Trawa-kniei.kra) · [Kępki](C:/AI2D/sprites/sceneria-czterech-krain-20261208-143445/Kepki-kniei.kra)
+
+Na pustyni działa 32 odcinków toczenia we wszystkich 16 sektorach, także po wczytaniu starego zapisu. Średnice wzrosły z 27–34 do 42–53 px. W 7392 sprawdzonych próbkach biegacze poruszali się zgodnie z wiatrem. [Biegacze z gry](C:/AI2D/pipeline/runs/sceneria-czterech-krain-20261208-143445/Biegacze-na-pustyni.webp)
+
+W Kalderze nasady korzeni wszystkich siedmiu zwęglonych drzewek opierają się na powierzchni. Dolne partie korzeni dopasowują się do spadku terenu, a cień i wykrywanie pod kursorem korzystają z tego samego ułożenia. [Drzewko z gry](C:/AI2D/pipeline/runs/sceneria-czterech-krain-20261208-143445/final-review/Korzenie-w-Kalderze.png)
+
+Na 14 jeziorkach Mokradeł kołysze się 68 grup liści i kwiatów lilii wodnych. Na sześciu przesmykach mała żaba wyskakuje z jednego jeziora, ląduje na suchym brzegu i wskakuje do sąsiedniego z pluskiem. Animacja korzysta z 105 próbek kołysania i 61 próbek skoku z Blendera, a mgła przechodzi przed liśćmi i żabą. [Podgląd z gry](C:/AI2D/pipeline/runs/sceneria-czterech-krain-20261208-143445/Lilie-i-zaba-na-Mokradlach.webp) · [Krita](C:/AI2D/sprites/sceneria-czterech-krain-20261208-143445/Lilie-i-zaba.kra) · [Blender](C:/AI2D/animations/sceneria-czterech-krain-20261208-143445/Życie-jeziorek.blend)
+
+Testy scenerii, migracji, kaczek i cieni przeszły w ukrytym oknie gry bez dźwięku. Czasy renderowania poszczególnych ujęć oraz sumy SHA-256 wydania są w raporcie. [Raport testów](C:/AI2D/pipeline/runs/sceneria-czterech-krain-20261208-143445/report.json)
+
+**Biegacze pustynne w Morzu Piasków — 8 grudnia 2026**
+
+Dwa malowane warianty suchych kłębów przecinają 12 odsłoniętych odcinków pustyni. Podmuch przyspiesza toczenie i od czasu do czasu unosi kłąb na kilka pikseli. Punkt styku zależy od konturu gałązek, kąta obrotu i wysokości piasku. Obie sylwetki i miękki cień mieszczą się w atlasie 448 × 192 px. [Atlas](../../assets/media/pustynne-biegacze/biegacze.png) · [Krita](C:/AI2D/sprites/pustynne-biegacze-20261208-135338/Biegacze-pustynne.kra) · [Blender](C:/AI2D/animations/pustynne-biegacze-20261208-135338/Biegacze-pustynne.blend) · [Prompt](C:/AI2D/pipeline/runs/pustynne-biegacze-20261208-135338/prompt.txt)
+
+W ukrytym oknie gry bez dźwięku przeszło 11 kontroli, w tym 32 pozycje styku gałązek z piaskiem i 2772 próbki toczenia. Wszystkie 12 tras działało także po wczytaniu wcześniejszego zapisu. Render 108 klatek przy Bramie Piasków zajął 6,77 s. [Podgląd z gry](C:/AI2D/pipeline/runs/pustynne-biegacze-20261208-135338/Biegacz-na-pustyni.webp) · [Wyniki](C:/AI2D/pipeline/runs/pustynne-biegacze-20261208-135338/report.json)
+
 **Wiewiórki w Wielkiej Kniei — 7 grudnia 2026**
 
 Wiewiórki przebiegają między istniejącymi drzewami i zatrzymują się przy pniach. Trasy omijają przeszkody i korzystają z wysokości terenu. Gra sortuje wiewiórki, bohatera i drzewa według głębokości. Arkusz Sunburst dopracowano lokalnym RealESRGAN w ComfyUI i przygaszono futro w Kricie. Blender zaanimował pięć malowanych ujęć w 12 fazach biegu z osobną pracą łap i ogona. Silnik odbija ujęcia dla pozostałych kierunków. [Atlas](../../assets/media/wiewiorki-kniei/wiewiorki.png) · [Krita](C:/AI2D/sprites/wiewiorki-kniei-20261207-231245/Wiewiorki-kniei.kra) · [Blender](C:/AI2D/animations/wiewiorki-kniei-20261207-231245/rev2/Wiewiorki-kniei.blend) · [Prompt](C:/AI2D/pipeline/runs/wiewiorki-kniei-20261207-231245/prompt.txt)

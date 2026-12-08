@@ -117,6 +117,10 @@ inline void prop(const Prop& value){
  if(value.type==13&&volcano_art::gateFrame().id){sprite(volcano_art::gateFrame(),{base.x-90*value.size,base.y-208*value.size,180*value.size,230*value.size},base,false);return;}
  if(volcanoSceneryProp(value.type)){Rectangle s=volcano_art::source(value);auto t=volcano_art::propTexture(value);float x=base.x-90*value.size,y=base.y-208*value.size,w=180*value.size,h=230*value.size;
   quad(t,{{projected({x,y},base.y),projected({x,y+h},base.y),projected({x+w,y+h},base.y),projected({x+w,y},base.y)}},{{{s.x/t.width,s.y/t.height},{s.x/t.width,(s.y+s.height)/t.height},{(s.x+s.width)/t.width,(s.y+s.height)/t.height},{(s.x+s.width)/t.width,s.y/t.height}}});return;}
+ if(value.type==caldera_tree_fit::Type){
+  caldera_tree_fit::strips(caldera_tree_fit::mount(value,base),false,true,[&](const auto& p,const auto& uv){quad(texture,p,uv);});
+  return;
+ }
  const float size=propArtSize(value);
  if(!tree_wind::moves(value.type)){sprite(texture,{base.x-90*size,base.y-208*size,180*size,230*size},base);return;}
  // Use the exact same connected wind strips as the crown artwork.
@@ -142,7 +146,7 @@ inline void player(Vector2 p,float size=1,const AnimationState* special=nullptr)
  actor_art::shadowCacheKey=-1;visibleCasters++;
 }
 inline void mage(Vector2 p,float size,float time,float casting){
- billboard(p.y,[&]{intro_art::mage(p.x,p.y,size,time,casting);});visibleCasters++;
+ billboard(p.y,[&]{eldrin_art::draw(p,size,time,casting,false);});visibleCasters++;
 }
 inline void furniture(int type,Vector2 base,float time,int floor){
  auto parts=tower_furniture::parts(type,time,floor);

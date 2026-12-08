@@ -3,8 +3,9 @@
 std::array<RenderTexture2D,4> mountainArt{};
 Texture2D sandPlume{},desertPanorama{},paintedRidge{},outsideSand{};
 RenderTexture2D mountainBackdrop{};
-Shader outsideGroundShader{};
-int groundOriginLocation=-1,groundTransitionLocation=-1;
+Shader outsideGroundShader{},foothillBoundaryShader{};
+int groundOriginLocation=-1,groundTransitionLocation=-1,foothillOriginLocation=-1;
+int foothillContactLocation=-1;
 bool optimizeBackdrop=true,backdropDrawn=true,backdropReady=false;
 Vector2 backdropCamera{};
 float backdropScale=-1;
@@ -26,19 +27,19 @@ struct MountainInstance {V pos;float size,height;int variant;};
 const std::vector<MountainInstance>& foothillRanges(){
  static const auto ranges=[](){
   std::vector<MountainInstance> result;
-  constexpr float low=-3.7f;
-  constexpr float front=MapSize+2.6f;
+  // Place the foreground ledges at the walkable perimeter so they cover
+  // the faded feet of the distant mountains and meet the playable sand.
+  constexpr float low=MapWalkMin-1.13f;
+  constexpr float front=MapWalkMax+1.13f;
   const V corners[]={{low,low},{front,low},{front,front},{low,front}};
   for(int side=0;side<4;side++){
    V a=corners[side],b=corners[(side+1)%4];
-   if(side==0)a.y=b.y=low-1.5f;
-   if(side==3)a.x=b.x=low-1.5f;
    const int segments=int(std::ceil(distance(a,b)/3.5f));
    for(int i=0;i<segments;i++){
     const unsigned seed=Game::hash(side+421,i+738);
     const float t=(i+.18f+(seed%71)*.007f)/segments;
     V p=a+(b-a)*t;
-    const float drift=.74f*std::sin(i*.79f+side*1.21f)+.98f*std::sin(i*.37f+side*2.07f);
+    const float drift=.36f*std::sin(i*.79f+side*1.21f)+.42f*std::sin(i*.37f+side*2.07f);
     if(side%2)p.x+=drift;else p.y+=drift;
     result.push_back({p,.66f+(seed%40)*.009f,.47f+((seed>>7)%31)*.009f,int((seed>>12)%4)});
    }
@@ -122,8 +123,81 @@ void drawFoothills(){
   DrawTexturePro(texture,{0,0,float(texture.width),-float(texture.height)},dest,{},0,rgb(247,238,224));
  }
 }
+void makeFoothillBoundary(){
+ foothillBoundaryShader=LoadShaderFromMemory(R"GLSL(#version 330
+in vec3 vertexPosition;
+in vec2 vertexTexCoord;
+in vec4 vertexColor;
+uniform mat4 mvp;
+out vec2 fragTexCoord;
+out vec4 fragColor;
+out vec2 scenePixel;
+void main(){
+ fragTexCoord=vertexTexCoord;
+ fragColor=vertexColor;
+ scenePixel=vertexPosition.xy;
+ gl_Position=mvp*vec4(vertexPosition,1.);
+}
+)GLSL",R"GLSL(#version 330
+in vec2 fragTexCoord,scenePixel;
+in vec4 fragColor;
+uniform sampler2D texture0;
+uniform vec2 origin,limits;
+uniform int contact;
+out vec4 finalColor;
+float toe(float line,float side){
+ return .36*sin(line*.48+side*2.7)+.115*sin(line*1.48+side*1.6)+.055*sin(line*2.81+side);
+}
+float roundedJoin(float a,float b){
+ const float radius=.90;
+ float overlap=max(0.,radius-abs(a-b))/radius;
+ return min(a,b)-.25*radius*overlap*overlap;
+}
+void main(){
+ vec2 s=scenePixel-origin;
+ vec2 p=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
+ vec4 edge=vec4(p-vec2(limits.x),vec2(limits.y)-p);
+ edge+=vec4(toe(p.y,0.),toe(p.x,1.),toe(p.y,2.),toe(p.x,3.));
+ float inside=roundedJoin(roundedJoin(edge.x,edge.z),roundedJoin(edge.y,edge.w));
+ float aa=.56*length(vec2(dFdx(inside),dFdy(inside)));
+ // Resolve the silhouette at the pixel scale and round the corners in
+ // world space. Near the join, the shaded strip belongs to the sand.
+ float coverage=1.-smoothstep(-aa,aa,inside);
+ if(inside>=(contact!=0?.72:aa))discard;
+ vec4 painted=texture(texture0,fragTexCoord)*fragColor;
+ if(painted.a<.02)discard;
+ float rock=smoothstep(.15,.80,painted.a)*coverage;
+ vec3 pigment=painted.rgb/painted.a;
+ float grit=dot(pigment,vec3(.29,.57,.14));
+ float shade=.36*smoothstep(.08,.64,painted.a)*smoothstep(-.10,.04,inside)*
+             (1.-smoothstep(.07,.68,inside));
+ float sandShadow=(contact!=0?shade:0.)*(1.-rock);
+ vec3 foot=pigment*(.88+.12*(1.-smoothstep(-.56,-.03,inside)));
+ vec3 umber=mix(vec3(.32,.20,.12),vec3(.47,.30,.17),smoothstep(.22,.72,grit));
+ finalColor=vec4(foot*rock+umber*sandShadow,rock+sandShadow);
+}
+)GLSL");
+ if(!IsShaderValid(foothillBoundaryShader)||foothillBoundaryShader.id==rlGetShaderIdDefault())return;
+ foothillOriginLocation=GetShaderLocation(foothillBoundaryShader,"origin");
+ foothillContactLocation=GetShaderLocation(foothillBoundaryShader,"contact");
+ const Vector2 limits{MapWalkMin-.66f,MapWalkMax+.66f};
+ SetShaderValue(foothillBoundaryShader,GetShaderLocation(foothillBoundaryShader,"limits"),&limits,SHADER_UNIFORM_VEC2);
+}
+void drawFoothillBoundary(bool groundShade=true){
+ if(foothillOriginLocation<0)return;
+ const Vector2 origin=screenFlat({0,0});
+ const int contact=groundShade?1:0;
+ BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
+ BeginShaderMode(foothillBoundaryShader);
+ SetShaderValue(foothillBoundaryShader,foothillOriginLocation,&origin,SHADER_UNIFORM_VEC2);
+ SetShaderValue(foothillBoundaryShader,foothillContactLocation,&contact,SHADER_UNIFORM_INT);
+ drawFoothills();
+ EndShaderMode();
+ native_world::endBlendMode();
+}
 void makeScenery(){
  makeOutsideGround();
+ makeFoothillBoundary();
  desertPanorama=terrain_paint::load("desert-distance.png");
  paintedRidge=terrain_paint::load("desert-ridge.png");
  constexpr int nx=64,ny=48;constexpr float density=MountainDensity;
@@ -205,6 +279,8 @@ void unloadScenery(){
  backdropReady=false;backdropScale=-1;backdropDrawn=true;
  if(IsShaderValid(outsideGroundShader)&&outsideGroundShader.id!=rlGetShaderIdDefault())UnloadShader(outsideGroundShader);
  outsideGroundShader={};groundOriginLocation=groundTransitionLocation=-1;
+ if(foothillOriginLocation>=0)UnloadShader(foothillBoundaryShader);
+ foothillBoundaryShader={};foothillOriginLocation=-1;
  if(mountainBackdrop.id)UnloadRenderTexture(mountainBackdrop);
  mountainBackdrop={};
  for(auto& texture:mountainArt){if(texture.id)UnloadRenderTexture(texture);texture={};}
@@ -216,7 +292,7 @@ WorldBounds visibleBounds(float margin){
  auto a=toWorld({0,0}),b=toWorld({WorldW,0}),c=toWorld({0,H}),d=toWorld({WorldW,H});
  return {std::min({a.x,b.x,c.x,d.x})-margin,std::max({a.x,b.x,c.x,d.x})+margin,std::min({a.y,b.y,c.y,d.y})-margin,std::max({a.y,b.y,c.y,d.y})+margin};
 }
-void drawBackdrop(bool mountains=true,bool paintDistance=true){
+void drawBackdrop(bool mountains=true,bool paintDistance=true,bool foreground=true){
  if(paintDistance){
   if(mountains&&desertPanorama.id)terrain_paint::drawPanorama(desertPanorama);
   else drawOutsideGround();
@@ -242,12 +318,14 @@ void drawBackdrop(bool mountains=true,bool paintDistance=true){
   Color tint=distanceToMap>15?rgb(217,213,203):distanceToMap>7?rgb(238,229,211):WHITE;
   DrawTexturePro(tex,{0,0,float(tex.width),-float(tex.height)},dest,{},0,tint);
  }
- drawFoothills();
+ // The sand apron joins the distant ranges to the terrain. The nearest
+ // rock faces sit in front of it, so their bases keep their painted opacity.
  if(paintDistance)drawOutsideGround(true);
+ if(foreground)drawFoothills();
  native_world::endBlendMode();
 }
-// Keep the detail at the pixel density of the world. A stationary camera
-// reuses the single precomposited layer, including the low sand apron.
+// Keep the distant scenery at world pixel density. A stationary camera
+// can reuse it while the near rocks are drawn above the moving sand.
 void renderBackdrop(float pixelsPerUnit){
  const float resolution=pixelsPerUnit;
  const int width=std::max(1,int(std::ceil(WorldW*resolution))),height=std::max(1,int(std::ceil(H*resolution)));
@@ -266,12 +344,12 @@ void renderBackdrop(float pixelsPerUnit){
    SetTextureFilter(mountainBackdrop.texture,TEXTURE_FILTER_BILINEAR);
   }
   BeginTextureMode(mountainBackdrop);ClearBackground(rgb(211,170,112));
-  BeginMode2D({{0,0},{0,0},0,resolution});drawBackdrop();EndMode2D();EndTextureMode();
+  BeginMode2D({{0,0},{0,0},0,resolution});drawBackdrop(true,true,foothillOriginLocation<0);EndMode2D();EndTextureMode();
  }
 }
 void drawCachedBackdrop(){
  if(!backdropDrawn)return;
- if(!mountainBackdrop.id){drawBackdrop();return;}
+ if(!mountainBackdrop.id){drawBackdrop(true,true,foothillOriginLocation<0);return;}
  const auto tex=mountainBackdrop.texture;
  DrawTexturePro(tex,{0,tex.height-H*backdropScale,WorldW*backdropScale,-H*backdropScale},{0,0,WorldW,H},{},0,WHITE);
 }

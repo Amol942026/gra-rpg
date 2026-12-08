@@ -160,6 +160,7 @@ bool runShadowQA(){
     auto point=marsh_footprints::castPoint(marsh_footprints::profiles[type-MarshPropStart],sx,sy);
     q={base.x+(point.x-90)*size,base.y+(point.y-208)*size};
    }
+   if(type==caldera_tree_fit::Type)q=caldera_tree_fit::mount(prop,base).castPoint(sx,sy);
    bool found=false;
    if(q.x<2||q.x>=Width-2||q.y<2||q.y>=Height-2)continue;
    for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)found|=shadow[(int(q.y)+dy)*Width+int(q.x)+dx].a>150;
