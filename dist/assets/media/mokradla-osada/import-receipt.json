@@ -1,13 +1,13 @@
 {
   "status": "PASS",
-  "source_manifest": "C:\\AI2D\\pipeline\\runs\\mokradla-paleta-20261202-002405\\asset-manifest.json",
-  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-osada",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\portrety-wierzby-kominek-20261209-132404\\mokradla-osada.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-osada",
   "files": [
     {
-      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-osada\\osada.png",
-      "sha256": "1d675874bac280a5dce40970d7dc58b323b3af0e313647c3e552dfe551ce9c97",
-      "bytes": 1683173,
-      "role": "scenery-and-chest-states"
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\mokradla-osada\\osada.png",
+      "sha256": "70e3423e9000fa1e466f0e70acd28d119e97032fba573afc9bd18a2f1e5bc0bd",
+      "bytes": 1673720,
+      "role": "Istniejąca osada, stany skrzyń i retusz całej wierzby"
     }
   ],
   "provenance": {
@@ -25,7 +25,9 @@
       "opacity": 0.27,
       "blend": "multiply",
       "alpha_coverage": "identical"
-    }
+    },
+    "willow_krita": "C:\\AI2D\\sprites\\portrety-wierzby-kominek-20261209-132404\\Wierzba.kra",
+    "willow_report": "C:\\AI2D\\pipeline\\runs\\portrety-wierzby-kominek-20261209-132404\\wierzba.json"
   },
   "game_rebuilt": false,
   "runtime_audio_bindings_changed": false

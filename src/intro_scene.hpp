@@ -55,16 +55,30 @@ std::vector<std::string> storyRows(const std::string& text,float width,float siz
 void storyWrappedText(const std::string& text,float x,float y,float width,float size,Color color){
     for(const std::string& row:storyRows(text,width,size)){txt(row,x,y,size,color);y+=size*1.5f;}
 }
-void drawStoryDialogue(const StoryLine& current,size_t turn,size_t total,const std::string& text,bool complete,bool controls){
-    Rectangle box=introDialogueBox();panel(box,rgb(15,20,34,248));DrawRectangleLinesEx(box,1.5f,rgb(116,91,135));
+Rectangle storyPortraitFrame(){const auto box=introDialogueBox();return {box.x+21,box.y+21,180,180};}
+constexpr float StoryTextLeft=345.f,StoryTextWidth=947.f;
+
+void drawStoryDialogue(const StoryLine& current,size_t turn,size_t total,const std::string& text,bool complete,bool controls,float age){
+    Rectangle box=introDialogueBox();panel(box,rgb(15,20,31,248));DrawRectangleLinesEx(box,1.5f,rgb(104,88,121));
     Color speaker=current.mage?rgb(191,148,243):Gold;
     rect(box.x,box.y,4,box.height,speaker);
-    txt(current.mage?"ELDRIN":"WĘDROWIEC",146,647,23,speaker,true);
-    txt(current.mage?"Strażnik Pieczęci Popiołu":"Strażnik żaru",146,681,14,Muted);
+    dialogue_portraits::draw(current.mage?dialogue_portraits::Speaker::Eldrin:dialogue_portraits::Speaker::Wanderer,
+                             storyPortraitFrame(),speaker,dialogue_portraits::pose(current.text,age,complete||!controls));
+    line(329,649,329,824,Fade(speaker,.29f));
+    txt(current.mage?"ELDRIN":"WĘDROWIEC",StoryTextLeft,647,23,speaker,true);
+    txt(current.mage?"Strażnik Pieczęci Popiołu":"Strażnik żaru",StoryTextLeft,678,15,Muted);
     txt(TextFormat("%02d / %02d",int(turn)+1,int(total)),1222,653,14,Muted);
-    storyWrappedText(text,146,716,1140,21,Text);
+    line(StoryTextLeft,706,1294,706,Fade(speaker,.23f));
+    // Break the complete line first so a word never jumps rows as it appears.
+    size_t consumed=0;float y=718;
+    for(const auto& row:storyRows(current.text,StoryTextWidth,21)){
+        if(consumed>=text.size())break;
+        const auto count=std::min(text.size()-consumed,row.size());
+        txt(row.substr(0,count),StoryTextLeft,y,21,Text);
+        consumed+=row.size()+1;y+=27.f;
+    }
     if(controls){
-        txt("ENTER / SPACJA / LPM — dalej     ·     Dialog przewija się również automatycznie",146,811,14,Muted);
+        txt("ENTER / SPACJA / LPM — dalej",StoryTextLeft,811,14,Muted);
         Rectangle next=introNextButton();DrawRectangleRounded(next,.22f,12,inside(next)?rgb(72,53,91):rgb(37,32,51));
         DrawRectangleRoundedLinesEx(next,.22f,12,1,Fade(speaker,.3f));
         center(complete?"DALEJ":"POKAŻ TEKST",next.x+next.width/2,next.y+10,14,speaker);
@@ -72,7 +86,9 @@ void drawStoryDialogue(const StoryLine& current,size_t turn,size_t total,const s
 }
 void drawIntroDialogue(){
     if(intro.phase!=IntroPhase::Dialogue&&intro.phase!=IntroPhase::Charging)return;
-    drawStoryDialogue(intro.current(),intro.line,IntroDialogue.size(),intro.phase==IntroPhase::Charging?intro.current().text:intro.visibleText(),intro.textComplete(),intro.phase==IntroPhase::Dialogue);
+    const bool charging=intro.phase==IntroPhase::Charging;
+    drawStoryDialogue(intro.current(),intro.line,IntroDialogue.size(),charging?intro.current().text:intro.visibleText(),
+                      charging||intro.textComplete(),!charging,intro.age);
 }
 void drawIntroChamber(){
     float t=intro.time,charge=intro.phase==IntroPhase::Charging?storyEase(intro.age/IntroSequence::ChargeTime):intro.phase==IntroPhase::Departing?1:0;

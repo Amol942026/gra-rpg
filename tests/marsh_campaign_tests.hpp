@@ -96,6 +96,43 @@ void marshRootsTests(){
  roundtrip(dev);
 }
 
+void marshLakeBoatTests(const Game& g,const std::vector<char>& reachable){
+ constexpr int n=512;constexpr float cell=float(MapSize)/n;
+ std::vector<int> basin(n*n,-1),area,queue;
+ for(int y=0;y<n;++y)for(int x=0;x<n;++x)
+  if(marsh::deep({(x+.5f)*cell,(y+.5f)*cell}))basin[y*n+x]=-2;
+ for(int i=0;i<n*n;++i)if(basin[i]==-2){
+  const int id=int(area.size());queue.clear();
+  const auto visit=[&](int k){if(basin[k]==-2){basin[k]=id;queue.push_back(k);}};
+  visit(i);
+  for(size_t cursor=0;cursor<queue.size();++cursor){
+   const int k=queue[cursor],x=k%n;
+   if(x)visit(k-1);if(x+1<n)visit(k+1);if(k>=n)visit(k-n);if(k+n<n*n)visit(k+n);
+  }
+  area.push_back(int(queue.size()));
+ }
+ auto sorted=area;std::sort(sorted.rbegin(),sorted.rend());
+ check(std::count_if(g.props.begin(),g.props.end(),[](const Prop& p){return p.type==MarshFerryBoat;})==std::size(marsh::BoatLandings),
+       "all three lake boats and all three existing settlement boats have a berth");
+ for(size_t rank=0;rank<std::size(marsh::BoatLandings);++rank){
+  const auto& site=marsh::BoatLandings[rank];
+  const auto boat=std::find_if(g.props.begin(),g.props.end(),[&](const Prop& p){return p.type==MarshFerryBoat&&marsh::belongsToLanding(p.pos,p.size,site);});
+  check(boat!=g.props.end(),"each of the three lake landings contains a boat");
+  const V bow=boat->pos+marsh::BoatBow*boat->size,keel=boat->pos+marsh::BoatKeel*boat->size;
+  const V side{float(site.bankSide),0},gunwale=keel+side*(marsh::BoatHalfBeam*boat->size);
+  const int id=basin[int(bow.y/cell)*n+int(bow.x/cell)];
+  check(id>=0,"each boat floats inside a connected lake");
+  if(rank<marsh::LargestLakeBoatCount)
+   check(area[id]==sorted[rank],"the boat bow enters the correct one of the three largest connected lakes");
+  check(std::abs(marsh::shore(gunwale)+1.1f)<.015f&&marsh::shore(keel)<-1.18f,
+        "the painted side lies on the wet bank contour with the keel in water");
+  bool accessible=false;
+  for(int y=int(gunwale.y)-3;y<=int(gunwale.y)+3;++y)for(int x=int(gunwale.x)-3;x<=int(gunwale.x)+3;++x)
+   if(distance(gunwale,{float(x),float(y)})<2.8f&&reachable[y*MapSize+x])accessible=true;
+  check(accessible,"the shore-facing side can be approached on foot from the marsh arrival");
+ }
+}
+
 void marshCampaignTests(){
  saves::Snapshot session;
  auto& g=session.game;
@@ -121,6 +158,7 @@ void marshCampaignTests(){
   int k=x+y*MapSize;if(!seen[k]&&g.walkable({float(x),float(y)})){seen[k]=1;queue.push_back(k);}};
  push(int(g.player.x),int(g.player.y));
  for(size_t i=0;i<queue.size();i++){int x=queue[i]%MapSize,y=queue[i]/MapSize;push(x+1,y);push(x-1,y);push(x,y+1);push(x,y-1);}
+ marshLakeBoatTests(g,seen);
  for(const auto& site:FieldSites)if(site.realm==WorldLocation::Swamp)
   check(seen[int(site.position.x)+MapSize*int(site.position.y)],"all eight marsh sites are reachable on foot");
  for(int type:{MarshCausewayLantern,MarshSluice}){

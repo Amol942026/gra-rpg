@@ -14,6 +14,9 @@ NEAR_CLOUD = (8, 8, 655, 144)
 FAR_CLOUD = (680, 16, 300, 53)
 STREAM = (8, 164, 508, 400)
 STREAM_ORIGIN = (350, 500)
+FIRE_ATLAS_SIZE = (768, 288)
+APERTURE = (584, 8)
+FIREPLACE_OPENING = (154, 300, 314, 562)
 
 
 def ease(low, high, value):
@@ -51,16 +54,29 @@ def channel():
     left, top = STREAM_ORIGIN
     height, width = STREAM[3], STREAM[2]
     row, col = np.mgrid[top:top+height,left:left+width]
-    begin = np.interp(row,edges[:,0],edges[:,1])
-    end = np.interp(row,edges[:,0],edges[:,2])
+    line = row[:,0]
+    begin = np.interp(line,edges[:,0],edges[:,1])[:,None]
+    end = np.interp(line,edges[:,0],edges[:,2])[:,None]
     cover = ease(1,7,np.minimum(col-begin,end-col))*ease(500,518,row)
     bridge = (abs(row-(663.+.23*(col-509)))<6.2) & (col>=497) & (col<564)
     stones = ((col-443)/19)**2+((row-787)/10)**2<1.
     cover[bridge|stones] = 0
-    cross = np.clip((col-begin)/(end-begin),0,1)
-    along = (row-top)/(height-1)
-    riffle = .51+.23*np.sin(row*.079+col*.034)+.20*np.cos(row*.047-col*.13)
-    return Image.fromarray(np.uint8(255*np.stack((cross,along,riffle,cover),axis=-1)))
+    # Smooth the flow coordinates independently of the original bank mask.
+    kernel = np.array([1, 2, 3, 4, 5, 6, 5, 4, 3, 2, 1])/36
+    smooth_left = np.convolve(np.pad(begin[:,0],5,mode="edge"),kernel,mode="valid")[:,None]
+    smooth_right = np.convolve(np.pad(end[:,0],5,mode="edge"),kernel,mode="valid")[:,None]
+    cross = np.clip((col-smooth_left)/(smooth_right-smooth_left),0,1)
+    left_slope = np.gradient(smooth_left,axis=0)
+    right_slope = np.gradient(smooth_right,axis=0)
+    tangent = (1-cross)*left_slope+cross*right_slope
+    # Arc length in travel-time coordinates. The foreground covers more screen
+    # distance during the same portion of the current's cycle.
+    middle_slope = (left_slope[:,0]+right_slope[:,0])*.5
+    speed = .68+1.26*ease(top,top+height-1,line)
+    travel = np.r_[0,np.cumsum((np.hypot(1,middle_slope)/speed)[1:])]
+    along = np.broadcast_to((travel/travel[-1])[:,None],cross.shape)
+    flow_direction = np.clip(.5+.13*tangent,0,1)
+    return Image.fromarray(np.uint8(np.rint(255*np.stack((cross,along,flow_direction,cover),axis=-1))))
 
 
 def valley(plate, output, pictures):
@@ -119,7 +135,7 @@ def mage(source, output):
     defringe(sprite).save(output/"eldrin.png",optimize=True)
 
 
-def hearth(source, output, pictures):
+def hearth(source, output, pictures, mask):
     painting = Image.open(source).convert("RGBA")
     cell_width = 192
     atlas = Image.new("RGBA",(3*cell_width,208))
@@ -134,7 +150,23 @@ def hearth(source, output, pictures):
         card = defringe(card)
         card.save(pictures/(name+".png"))
         atlas.paste(card,(i*cell_width,0))
-    atlas.save(output/"kominek.png",optimize=True)
+    masked_hearth(atlas,mask).save(output/"kominek.png",optimize=True)
+
+
+def masked_hearth(source, mask):
+    if source.size not in ((576,208),FIRE_ATLAS_SIZE):
+        raise ValueError(f"Unexpected hearth atlas size: {source.size}")
+    cards = source.convert("RGBA").crop((0,0,576,208))
+    with Image.open(mask) as image:
+        if image.size != (512,640):
+            raise ValueError(f"Unexpected fireplace painting size: {image.size}")
+        aperture = image.convert("RGBA").crop(FIREPLACE_OPENING)
+        if aperture.getchannel("A").getextrema() != (0,255):
+            raise ValueError("The opening must be an alpha mask")
+    atlas = Image.new("RGBA",FIRE_ATLAS_SIZE)
+    atlas.paste(cards,(0,0))
+    atlas.paste(aperture,APERTURE)
+    return atlas
 
 
 if __name__ == "__main__":
@@ -143,10 +175,13 @@ if __name__ == "__main__":
     parser.add_argument("source",type=Path)
     parser.add_argument("output",type=Path)
     parser.add_argument("pictures",type=Path)
+    parser.add_argument("--aperture",type=Path,help="RGBA mask painted on the 512 x 640 fireplace")
     args = parser.parse_args()
     if args.part=="mage":
         mage(args.source,args.output)
     elif args.part=="valley":
         valley(args.source,args.output,args.pictures)
     else:
-        hearth(args.source,args.output,args.pictures)
+        if args.aperture is None:
+            parser.error("hearth requires --aperture")
+        hearth(args.source,args.output,args.pictures,args.aperture)

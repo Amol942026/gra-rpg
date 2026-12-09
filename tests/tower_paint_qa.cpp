@@ -43,7 +43,8 @@ int main(int argc,char** argv){
         check(ExportImage(current,(output/name).string().c_str()),"export "+name);
         if(!reference.empty()){
             Image before=LoadImage((reference/name).string().c_str());
-            Image paint=LoadImage(("assets/sprites/tower-paint/"+name).c_str());
+            const bool merchant=i==tower_furniture::MerchantSprite;
+            Image paint=LoadImage(merchant?merchant_art::Paint:("assets/sprites/tower-paint/"+name).c_str());
             bool dimensions=current.width==before.width&&current.height==before.height&&
                 current.width==paint.width&&current.height==paint.height;
             check(dimensions,"original coordinates and dimensions "+name);
@@ -55,7 +56,8 @@ int main(int argc,char** argv){
                     paintErrors+=a[p].r!=c[p].r||a[p].g!=c[p].g||a[p].b!=c[p].b||a[p].a!=c[p].a;
                     changed+=a[p].a>210&&(a[p].r!=b[p].r||a[p].g!=b[p].g||a[p].b!=b[p].b);
                 }
-                check(alphaErrors==0&&paintErrors==0&&changed>40,"painted texture with original alpha "+name);
+                check((merchant||alphaErrors==0)&&paintErrors==0&&changed>40,
+                      (merchant?"new merchant silhouette and paint ":"painted texture with original alpha ")+name);
                 UnloadImageColors(a);UnloadImageColors(b);UnloadImageColors(c);
             }
             UnloadImage(before);UnloadImage(paint);

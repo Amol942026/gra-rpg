@@ -13,6 +13,10 @@ bool runTradeQA(){
  check(picked,"actual opaque merchant silhouette can be selected by mouse");
  WorldHover hit=pickWorld(mouse);Inspection info=inspectWorld(hit);
  check(info.name.find("Miron")!=std::string::npos&&info.kind.find("Handlarz")!=std::string::npos,"hover HUD identifies the friendly trader");
+ for(Vector2 sample:{Vector2{2,-114},Vector2{-2,-39}}){
+  const auto pickedPart=pickWorld({base.x+sample.x,base.y+sample.y});
+  check(pickedPart.kind==HoverKind::TowerObject&&pickedPart.index==index,"the painted face and open ledger select Miron in the room");
+ }
  mouse={0,0};shot("merchant-in-tower");
  check(nearestTowerInteraction()&&towerPanelOpen&&towerPanelObject==index,"E interaction opens the actual merchant HUD");
  check(!gameplayInputAllowed()&&!worldPointerAllowed(base),"merchant HUD pauses gameplay and blocks world clicks");
@@ -22,7 +26,17 @@ bool runTradeQA(){
  Image im=LoadImageFromTexture(sprite.art.texture);Color* pixels=LoadImageColors(im);int solid=0,clipped=0;
  for(int y=0;y<im.height;y++)for(int x=0;x<im.width;x++)if(pixels[y*im.width+x].a>210){solid++;clipped+=x<3||y<3||x>=im.width-3||y>=im.height-3;}
  check(solid>3000&&clipped==0,"merchant, counter and wares have a complete detailed sprite without cut edges");
- UnloadImageColors(pixels);ImageFlipVertical(&im);ExportImage(im,"qa-v42/merchant-sprite.png");UnloadImage(im);
+ UnloadImageColors(pixels);ImageFlipVertical(&im);
+ Image authored=LoadImage(merchant_art::Paint);
+ bool matching=authored.data&&authored.width==im.width&&authored.height==im.height;
+ if(matching){
+  ImageFormat(&authored,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  ImageFormat(&im,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  matching=std::memcmp(authored.data,im.data,size_t(im.width)*im.height*4)==0;
+ }
+ check(matching,"Miron's in-world texture and alpha match the hand-finished sprite pixel for pixel");
+ if(authored.data)UnloadImage(authored);
+ ExportImage(im,"qa-v42/merchant-sprite.png");UnloadImage(im);
  check(tower_furniture::groundShadows[tower_furniture::MerchantSprite].art.id!=0,"merchant's physical silhouette produces a ground shadow");
 
  for(int kind=1;kind<ItemKindCount;kind++){
@@ -53,7 +67,7 @@ bool runTradeQA(){
 
  point(merchantCloseRect());clickTowerPanel();check(!towerPanelOpen&&gameplayInputAllowed(),"close button resumes normal gameplay");
  game.player=MerchantPosition+V{-1,0};check(nearestTowerInteraction()&&towerPanelOpen,"trader can be reopened normally");
- game.player=MerchantPosition+V{-TowerUseRange-.5f,0};check(towerPanelInput()&&!towerPanelOpen,"merchant dialog closes if its context becomes unreachable");
+ game.player=MerchantPosition+V{-TowerUseRange-.5f,0};check(towerPanelInput(0.f)&&!towerPanelOpen,"merchant dialog closes if its context becomes unreachable");
  reset();game.gold=0;nearestTowerInteraction();point(merchantTradeRect());clickTowerPanel();
  check(game.goldBalance()==0&&game.bagCount(Kind::Health)==5&&selectedMerchantStatus()==TradeResult::NotEnoughGold,"insufficient funds show an error without removing any item");
  mouse={0,0};shot("merchant-no-gold");

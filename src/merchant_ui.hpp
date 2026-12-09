@@ -3,6 +3,9 @@ bool merchantBuying=true;int merchantOffer=0,merchantPage=0,merchantQuantity=1;
 Slot merchantSale{};Item merchantSaleSnapshot{};std::string merchantNotice;
 constexpr int MerchantRows=6;
 InventoryClicks merchantClicks;
+inline constexpr char MerchantGreeting[]="Witaj. Potrzebujesz zapasów na dalszą drogę?";
+float merchantGreetingAge=0;
+Rectangle merchantPortraitFrame(){return {124,119,70,70};}
 Rectangle merchantCloseRect(){return {1273,128,42,36};}
 Rectangle merchantOfferRect(int row){return {137,248.f+row*50,544,46};}
 Rectangle merchantBagRect(int index){return {737.f+(index%5)*112,328.f+(index/5)*47,103,40};}
@@ -26,7 +29,7 @@ void syncMerchantSelection(){
  if(!merchantBuying){Item value=merchantSelectedItem();if(value.kind!=merchantSaleSnapshot.kind||value.tier!=merchantSaleSnapshot.tier){merchantSale={};merchantSaleSnapshot={};merchantQuantity=1;}}
  merchantQuantity=std::clamp(merchantQuantity,1,merchantQuantityLimit());
 }
-void openMerchantSelection(){merchantClicks.clear();merchantBuying=true;merchantOffer=merchantPage=0;merchantQuantity=1;merchantSale={};merchantSaleSnapshot={};merchantNotice.clear();}
+void openMerchantSelection(){merchantClicks.clear();merchantBuying=true;merchantOffer=merchantPage=0;merchantQuantity=1;merchantSale={};merchantSaleSnapshot={};merchantNotice.clear();merchantGreetingAge=0;}
 void selectMerchantSale(Slot source){
  Item* value=game.get(source);if(!value||value->empty())return;
  merchantBuying=false;merchantSale=source;merchantSaleSnapshot=*value;merchantQuantity=1;merchantNotice.clear();
@@ -89,7 +92,11 @@ void drawMerchantPanel(){
  syncMerchantSelection();
  rect(0,0,W,H,rgb(5,12,16,220));panel({98,110,1244,666},rgb(19,29,31));
  rect(99,111,5,664,Gold);line(130,198,1310,198,Line);
- txt("Miron",134,133,31,Text,true);txt("HANDLARZ WIEŻY · PRACOWNIA ALCHEMICZNA",135,173,14,Gold);
+ const float greetingEnd=story_speech::duration(MerchantGreeting);
+ dialogue_portraits::draw(dialogue_portraits::Speaker::Miron,merchantPortraitFrame(),Gold,
+                          dialogue_portraits::pose(MerchantGreeting,merchantGreetingAge,merchantGreetingAge>=greetingEnd));
+ txt("Miron",207,129,30,Text,true);txt("HANDLARZ WIEŻY",208,169,14,Gold);
+ txt(story_speech::visible(MerchantGreeting,merchantGreetingAge),399,150,18,Text);
  icon(item(Kind::Gold),1032,156,.65f);merchantTextFit(TextFormat("ZŁOTO  %lld",static_cast<long long>(game.goldBalance())),1061,149,198,20,Gold);
  panel(merchantCloseRect(),inside(merchantCloseRect())?Card:Panel);center("X",1294,135,19,Gold);
  txt("KUP OD MIRONA",138,219,17,Gold);txt("SPRZEDAJ Z PLECAKA LUB EKWIPUNKU",737,219,17,Gold);

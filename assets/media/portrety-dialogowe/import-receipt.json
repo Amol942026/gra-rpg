@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\portrety-wierzby-kominek-20261209-132404\\portrety-dialogowe.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\portrety-dialogowe",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\portrety-dialogowe\\portrety.png",
+      "sha256": "81d8c91b6781d8d564608c90ed79a3cf49121b81bdb42a7fffa3e85c5ea5e118",
+      "bytes": 690894,
+      "role": "Trzy portrety dialogowe 384 × 384 z dwupikselowym marginesem"
+    }
+  ],
+  "provenance": {
+    "art": "Wbudowany ImageGen Sunburst, lokalny Real-ESRGAN w ComfyUI i Krita",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\portrety-wierzby-kominek-20261209-132404\\prompty.json",
+    "comfy": "C:\\AI2D\\pipeline\\runs\\portrety-wierzby-kominek-20261209-132404\\comfy-portrety.json",
+    "masters": [
+      "C:\\AI2D\\sprites\\portrety-wierzby-kominek-20261209-132404\\eldrin.kra",
+      "C:\\AI2D\\sprites\\portrety-wierzby-kominek-20261209-132404\\wedrowiec.kra",
+      "C:\\AI2D\\sprites\\portrety-wierzby-kominek-20261209-132404\\miron.kra"
+    ],
+    "blender": "C:\\AI2D\\animations\\portrety-wierzby-kominek-20261209-132404\\Portrety.blend"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

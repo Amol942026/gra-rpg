@@ -103,6 +103,41 @@ void addMarshLandmarks(std::vector<Prop>& scenery,const std::vector<Enemy>& resi
   }
  }
 }
+void addMarshLakeBoats(std::vector<Prop>& scenery,const std::vector<Enemy>& residents,V visitor)const{
+ const float hullRadius=propRadius(MarshFerryBoat);
+ for(const auto& landing:marsh::BoatLandings){
+  if(std::any_of(scenery.begin(),scenery.end(),[&](const Prop& p){
+   return p.type==MarshFerryBoat&&marsh::belongsToLanding(p.pos,p.size,landing);
+  }))continue;
+  const auto fits=[&](V at){
+   const V bow=at+marsh::BoatBow*landing.size,stern=at+marsh::BoatStern*landing.size;
+   if(marsh::road(at)<3.2f||nearFieldSite(WorldLocation::Swamp,at,2.6f)||
+      nearTreasure(at,WorldLocation::Swamp,2.4f)||marsh::nearFountain(at,2.4f))return false;
+   const auto hullDistance=[&](V pos){return std::min(distance(pos,at),desertSegmentDistance(pos,stern,bow));};
+   if(hullDistance(visitor)<hullRadius+.65f)return false;
+   for(const auto& prop:scenery){
+    if(hullDistance(prop.pos)<propRadius(prop.type)+hullRadius+.42f)return false;
+    if(prop.type!=MarshFishingHut&&prop.type!=MarshPropStart)continue;
+    // A roof or a willow on the near bank can mask a hull several tiles away.
+    const V d=prop.pos-at;const float depth=(d.x+d.y)*20.f;
+    const bool hut=prop.type==MarshFishingHut;
+    const float size=hut?marsh::hutArtSize(prop.size):prop.size;
+    if(depth>0&&depth<(hut?153.f:179.f)*size-25*landing.size&&
+       std::abs((d.x-d.y)*40.f)<72*size+36*landing.size)return false;
+   }
+   for(const auto& e:residents)if(e.alive&&std::min(hullDistance(e.pos),hullDistance(e.home))<e.radius()+hullRadius+.3f)return false;
+   return true;
+  };
+  // Slide along the same bank if a saved character or another prop occupies the berth.
+  for(int i=0;i<=26;++i){
+   const float along=((i+1)/2)*.5f*(i%2?1.f:-1.f);
+   V at;
+   if(marsh::mooringAt(landing,along,at)&&fits(at)){
+    scenery.push_back({at,MarshFerryBoat,landing.size});break;
+   }
+  }
+ }
+}
 void buildMarsh(){
  props.clear();enemies.clear();forage.clear();
  const auto encounter=[&](V p,int type){
@@ -129,7 +164,7 @@ void buildMarsh(){
  props.push_back({marsh::Portal,13,1});
  const auto place=[&](V p,int design,float size){
   const float bank=marsh::shore(p);
-  const bool waterside=design==4||design==6;
+  const bool waterside=design==6;
   if(bank<(waterside?-3.f:-.55f)||nearTreasure(p,WorldLocation::Swamp)||distance(p,marsh::Arrival)<4||distance(p,marsh::Guardian)<3)return;
   if(marsh::nearFountain(p,propRadius(MarshPropStart+design)+1))return;
   for(const auto& prop:props)if(distance(p,prop.pos)<2.7f)return;
@@ -137,9 +172,9 @@ void buildMarsh(){
  };
  place(marsh::Guardian+V{.5f,-4},3,1.30f);
  place(marsh::Isle+V{3,1},7,1.17f);
- place(marsh::Ferry+V{-1,3},4,1.10f);place(marsh::Ferry+V{3,1},5,1);
- place(marsh::Mill+V{2,-2},6,1.34f);place(marsh::Mill+V{-5,3},4,.95f);
- place(marsh::Village+V{2,5},5,1.08f);place(marsh::Village+V{-5,3},4,1.02f);
+ place(marsh::Ferry+V{3,1},5,1);
+ place(marsh::Mill+V{2,-2},6,1.34f);
+ place(marsh::Village+V{2,5},5,1.08f);
  place(marsh::Peat+V{2,-3},7,.96f);place(marsh::Reedbed+V{3,-3},5,.94f);
  place(marsh::Arrival+V{5,1},7,.85f);
  place(marsh::Arrival+V{1,-5},0,1.28f);place(marsh::Arrival+V{-2,-4},1,1.02f);
@@ -161,6 +196,7 @@ void buildMarsh(){
  encounter(marsh::Isle+V{-2,1},MarshLight);encounter(marsh::Guardian,BellKeeper);
  addMarshWorksites(props,enemies,marsh::Arrival);
  addMarshLandmarks(props,enemies,marsh::Arrival);
+ addMarshLakeBoats(props,enemies,marsh::Arrival);
  marshCreated=true;
 }
 bool canTravelMarsh()const{return mageReachable()&&recoveredDawnPart(2);}

@@ -93,8 +93,16 @@ void drawPropTexture(const Prop& prop,Texture2D texture,bool upright,Color tint)
     }
     const float size=propArtSize(prop);
     if(!tree_wind::moves(prop.type)){
+        const bool willow=prop.type==MarshPropStart&&!upright;
+        if(willow){
+            // This cache already contains premultiplied antialiased edges.
+            const auto modulate=[&](unsigned char value){return (value*tint.a+127)/255;};
+            tint=rgb(modulate(tint.r),modulate(tint.g),modulate(tint.b),tint.a);
+            BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
+        }
         DrawTexturePro(texture,{0,0,float(texture.width),upright?float(texture.height):-float(texture.height)},
             {base.x-90*size,base.y-208*size,180*size,230*size},{0,0},0,tint);
+        if(willow)native_world::endBlendMode();
         return;
     }
     // Filtered, connected quads preserve fractional-pixel movement of the crown.

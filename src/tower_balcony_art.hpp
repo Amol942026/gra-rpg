@@ -4,7 +4,7 @@
 namespace tower_balcony {
 Texture2D valley{},effects{},back{},front{};
 Shader flowShader{};
-int effectsLoc=-1,motionLoc=-1,clockLoc=-1;
+int effectsLoc=-1,motionLoc=-1,clockLoc=-1,riverLoc=-1;
 void load(){
  valley=tower_atmosphere::texture("dolina.png");
  effects=tower_atmosphere::texture("dolina-efekty.png");
@@ -14,9 +14,10 @@ void load(){
    effectsLoc=GetShaderLocation(flowShader,"effects");
    motionLoc=GetShaderLocation(flowShader,"motion");
    clockLoc=GetShaderLocation(flowShader,"clock");
+   riverLoc=GetShaderLocation(flowShader,"riverMotion");
   }
  }
- if(effectsLoc<0||motionLoc<0||clockLoc<0){
+ if(effectsLoc<0||motionLoc<0||clockLoc<0||riverLoc<0){
   if(valley.id)UnloadTexture(valley);
   valley=LoadTexture("assets/sprites/tower-valley.png");
  }
@@ -27,7 +28,7 @@ void load(){
 void unload(){
  for(auto texture:{valley,effects,back,front})if(texture.id)UnloadTexture(texture);
  if(flowShader.id&&flowShader.id!=rlGetShaderIdDefault())UnloadShader(flowShader);
- valley=effects=back=front={};flowShader={};effectsLoc=motionLoc=clockLoc=-1;
+ valley=effects=back=front={};flowShader={};effectsLoc=motionLoc=clockLoc=riverLoc=-1;
 }
 void birds(float time){
  using namespace tower_atmosphere_motion;
@@ -55,16 +56,18 @@ void birds(float time){
 }
 void panorama(float time,bool withBirds=true){
  if(!valley.id)return;
- const bool live=effectsLoc>=0&&motionLoc>=0&&clockLoc>=0;
+ const bool live=effectsLoc>=0&&motionLoc>=0&&clockLoc>=0&&riverLoc>=0;
  if(live){
   using namespace tower_atmosphere_motion;
   const auto gust=tower_atmosphere::sample(Valley,time,ValleyPeriod);
-  const Vector4 clock{std::fmod(412.f+time*15.3f,1370.f),std::fmod(62.f+time*8.6f,1184.f),
-                      std::fmod(time,40.f),std::fmod(time*.63f,2*PI)};
+  const auto current=tower_atmosphere::sample(River,time,RiverPeriod);
+  const Vector3 clock{std::fmod(412.f+time*15.3f,1370.f),std::fmod(62.f+time*8.6f,1184.f),
+                      std::fmod(time,24.f)/24.f};
   BeginShaderMode(flowShader);
   SetShaderValueTexture(flowShader,effectsLoc,effects);
   SetShaderValue(flowShader,motionLoc,&gust,SHADER_UNIFORM_VEC4);
-  SetShaderValue(flowShader,clockLoc,&clock,SHADER_UNIFORM_VEC4);
+  SetShaderValue(flowShader,clockLoc,&clock,SHADER_UNIFORM_VEC3);
+  SetShaderValue(flowShader,riverLoc,&current,SHADER_UNIFORM_VEC4);
  }
  DrawTexturePro(valley,{0,0,float(valley.width),float(valley.height)},{0,0,WorldW,H},{0,0},0,WHITE);
  if(live)EndShaderMode();

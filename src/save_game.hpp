@@ -25,7 +25,7 @@
 namespace ember::saves {
 namespace fs=std::filesystem;
 constexpr size_t MaxBytes=4*1024*1024,MaxEntries=8192;
-constexpr int CurrentVersion=43;
+constexpr int CurrentVersion=45;
 struct Error:std::runtime_error {using std::runtime_error::runtime_error;};
 inline void require(bool ok){if(!ok)throw Error("Nieprawidłowy lub niezgodny zapis gry.");}
 struct Snapshot {Game game;IntroSequence intro;TowerSequence tower;std::string date;};
@@ -323,7 +323,7 @@ inline Snapshot decode(const std::string& bytes){
  if(version<26)result.game.refreshForestScenery();
  if(version<27)result.game.refreshDesertGroves();
  if(version<33)result.game.restoreDesertReinforcements();
- if(version<42&&result.game.marshCreated){
+ if(version<45&&result.game.marshCreated){
   auto& g=result.game;
   const bool current=g.fieldLocation==WorldLocation::Swamp;
   auto& scenery=current?g.props:g.marshState.props;
@@ -333,7 +333,9 @@ inline Snapshot decode(const std::string& bytes){
    g.refreshMarshHuts(scenery,occupants,visitor);
    if(version<35)g.addMarshWorksites(scenery,occupants,visitor);
   }
-  g.addMarshLandmarks(scenery,occupants,visitor);
+  if(version<42)g.addMarshLandmarks(scenery,occupants,visitor);
+  scenery.erase(std::remove_if(scenery.begin(),scenery.end(),[](const Prop& p){return p.type==MarshFerryBoat;}),scenery.end());
+  g.addMarshLakeBoats(scenery,occupants,visitor);
  }
  // Older marsh saves can place the hero between the former wall and the new porch.
  if(result.game.inMarsh()){

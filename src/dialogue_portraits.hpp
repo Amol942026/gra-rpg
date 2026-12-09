@@ -1,0 +1,108 @@
+#pragma once
+#include "generated/dialogue_articulation.hpp"
+
+namespace dialogue_portraits {
+enum class Speaker {Eldrin,Wanderer,Miron};
+enum class Mouth {Open,Spread,Rounded,Teeth,Consonant,Closed,Silent};
+inline Texture2D portraits{};
+inline Shader speech{};
+inline int tileLoc=-1,mouthLoc=-1,poseLoc=-1;
+inline constexpr int Size=384,Stride=388;
+// Centre, half width and slant of the neutral lip seam in each painting.
+inline constexpr std::array<Vector4,3> LipSeams{{
+ {204.5f/Size,192.f/Size,24.5f/Size,.052f},
+ {214.f/Size,171.f/Size,22.f/Size,-.054f},
+ {208.5f/Size,169.5f/Size,22.f/Size,.095f}
+}};
+
+inline Mouth articulation(char32_t c){
+ switch(c){
+  case U'a':case U'ą':case U'A':case U'Ą':return Mouth::Open;
+  case U'e':case U'ę':case U'i':case U'y':case U'E':case U'Ę':case U'I':case U'Y':return Mouth::Spread;
+  case U'o':case U'ó':case U'u':case U'O':case U'Ó':case U'U':return Mouth::Rounded;
+  case U'f':case U'w':case U'F':case U'W':return Mouth::Teeth;
+  case U'b':case U'm':case U'p':case U'B':case U'M':case U'P':return Mouth::Closed;
+  default:return story_speech::pause(c)>0?Mouth::Silent:Mouth::Consonant;
+ }
+}
+
+inline Vector4 shape(Mouth mouth,float progress){
+ const float frame=progress*24.f;
+ const int a=std::min(int(frame),23);
+ const auto& keys=dialogue_articulation::Shapes[int(mouth)];
+ const auto at=[&](int dim){return keys[a][dim]+(keys[a+1][dim]-keys[a][dim])*(frame-a);};
+ return {at(0),at(1),at(2),at(3)};
+}
+
+inline Vector4 pose(std::string_view text,float age,bool complete){
+ if(complete||age<=0)return {};
+ float clock=0,jaw=0,seal=0,weight=0,width=0,rounding=0,teeth=0,silence=0;
+ // Neighbouring sounds overlap. Vowels open the jaw while M, B and P
+ // briefly close it, and punctuation gives the lips time to settle.
+ for(size_t byte=0;byte<text.size();){
+  const char32_t glyph=story_speech::glyph(text,byte);
+  clock+=story_speech::GlyphTime;
+  const float after=story_speech::pause(glyph);
+  if(clock>=age+.076f)break;
+  const auto mouth=articulation(glyph);
+  if(mouth==Mouth::Silent&&after>.04f)
+   silence=std::max(silence,storyEase((age-clock)/.045f)*storyEase((clock+after-age)/.040f));
+  const float elapsed=age-clock;
+  if(mouth!=Mouth::Silent&&elapsed>-.066f&&elapsed<.102f){
+   const auto curve=shape(mouth,(elapsed+.066f)/.168f);
+   if(mouth==Mouth::Closed)seal=std::max(seal,curve.x);
+   else{
+    jaw=std::max(jaw,curve.x);weight+=curve.x;
+    width+=curve.x*curve.y;rounding+=curve.x*curve.z;teeth+=curve.x*curve.w;
+   }
+  }
+  clock+=after;
+ }
+ const float end=story_speech::duration(text);
+ const float fade=storyEase(age/.072f)*storyEase((end-age)/.09f)*(1.f-.92f*silence);
+ if(weight<=.001f||fade<=0)return {};
+ const float mixed=fade*(1.f-.91f*seal);
+ return {jaw*mixed,width*mixed/weight,rounding/weight,teeth/weight};
+}
+
+inline void load(){
+ portraits=LoadTexture("assets/media/portrety-dialogowe/portrety.png");
+ if(!portraits.id)return;
+ SetTextureFilter(portraits,TEXTURE_FILTER_BILINEAR);SetTextureWrap(portraits,TEXTURE_WRAP_CLAMP);
+ speech=LoadShader(nullptr,"assets/shaders/usta-dialogow.fs");
+ if(!IsShaderValid(speech)||speech.id==rlGetShaderIdDefault())return;
+ tileLoc=GetShaderLocation(speech,"tile");mouthLoc=GetShaderLocation(speech,"mouth");
+ poseLoc=GetShaderLocation(speech,"pose");
+}
+inline bool ready(){return portraits.id&&portraits.width==3*Stride&&portraits.height==Stride&&tileLoc>=0&&mouthLoc>=0&&poseLoc>=0;}
+inline void unload(){
+ if(portraits.id)UnloadTexture(portraits);
+ if(speech.id&&speech.id!=rlGetShaderIdDefault())UnloadShader(speech);
+ portraits={};speech={};tileLoc=mouthLoc=poseLoc=-1;
+}
+
+inline Rectangle imageRect(Rectangle frame){
+ const float gap=frame.width*.04f;
+ return {frame.x+gap,frame.y+gap,frame.width-gap*2,frame.height-gap*2};
+}
+inline void draw(Speaker speaker,Rectangle frame,Color accent,Vector4 mouthPose={}){
+ panel(frame,rgb(26,24,28));
+ DrawRectangleLinesEx(frame,1.f,Fade(accent,.68f));
+ if(!portraits.id)return;
+ const int index=int(speaker);
+ const Rectangle src{float(2+index*Stride),2,Size,Size};
+ const bool talking=ready()&&mouthPose.x>.004f;
+ if(talking){
+  const Vector4 tile{src.x/portraits.width,src.y/portraits.height,
+                     src.width/portraits.width,src.height/portraits.height};
+  BeginShaderMode(speech);
+  SetShaderValue(speech,tileLoc,&tile,SHADER_UNIFORM_VEC4);
+  SetShaderValue(speech,mouthLoc,&LipSeams[index],SHADER_UNIFORM_VEC4);
+  SetShaderValue(speech,poseLoc,&mouthPose,SHADER_UNIFORM_VEC4);
+ }
+ DrawTexturePro(portraits,src,imageRect(frame),{},0,WHITE);
+ if(talking)EndShaderMode();
+ for(float dx:{0.f,frame.width-5.f})for(float dy:{0.f,frame.height-5.f})
+  rect(frame.x+dx,frame.y+dy,5,5,Fade(accent,.59f));
+}
+}

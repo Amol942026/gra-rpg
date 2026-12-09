@@ -169,7 +169,7 @@ WorldHover pickWorld(Vector2 point) {
             touched=treasureContains(chest,point);
         }else if(it->type==6){
             position=MagePosition;Vector2 p=screen(position);kind=HoverKind::Mage;
-            touched=eldrin_art::contains(p,point);
+            touched=eldrin_art::contains(p,point,game.time);
         }else if(it->type==7){
             position=towerFurnishings(game.towerFloor)[it->index].pos;Vector2 p=screen(position);int type=towerFurnishings(game.towerFloor)[it->index].type;
             kind=HoverKind::TowerObject;

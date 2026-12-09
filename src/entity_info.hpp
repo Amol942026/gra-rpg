@@ -28,6 +28,7 @@ constexpr int DecorationsPerRealm=5,VolcanoLandmarkCount=4;
 constexpr int VolcanoLandmarkStart=VolcanoDecorationStart+DecorationsPerRealm;
 constexpr int MarshPropStart=VolcanoLandmarkStart+VolcanoLandmarkCount;
 constexpr int MarshFishingHut=MarshPropStart+2;
+constexpr int MarshFerryBoat=MarshPropStart+4;
 constexpr int MarshFishTrap=MarshPropStart+8,MarshPeatCart=MarshPropStart+9;
 constexpr int MarshCausewayLantern=MarshPropStart+10,MarshSluice=MarshPropStart+11,PropTypeCount=MarshSluice+1;
 inline constexpr bool volcanoLandmark(int type){return type>=VolcanoLandmarkStart&&type<MarshPropStart;}

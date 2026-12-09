@@ -1,4 +1,5 @@
 #pragma once
+#include "marsh_boats_qa.hpp"
 inline bool runMarshDucksQA(const char* review){
  using namespace marsh_ducks;
  const fs::path out=review&&*review?fs::path(review):fs::path("qa-v21");
@@ -8,6 +9,7 @@ inline bool runMarshDucksQA(const char* review){
  check(!audioSystem.available&&IsWindowHidden(),"wildlife QA runs hidden and silent");
  check(marsh_art::floorReady&&marsh_art::waterfowlLoc>=0,"terrain and waterfowl share the lake mist shader");
  verifyMarshRoad(check,log);verifyMarshWater(check,log);verifyMarshMist(check,log);
+ verifyMarshLakeBoats(check,log,std::getenv("EMBERFALL_MARSH_BOAT_REVIEW"));
  const bool atlasReady=atlas.id&&atlas.width==CellWidth*Views&&atlas.height==CellHeight*Species&&atlas.mipmaps>1;
  check(atlasReady,"all three species use a single preloaded mipmapped atlas");
  if(!atlasReady||!marsh_art::floorReady)return false;

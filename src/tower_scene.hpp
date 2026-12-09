@@ -42,6 +42,7 @@ void towerInput(float dt){
 }
 void drawMageTravelChoice(){
  panel({320,172,800,515},rgb(22,27,39));line(350,199,1090,199,Gold);
+ dialogue_portraits::draw(dialogue_portraits::Speaker::Eldrin,{347,212,83,83},rgb(191,148,243));
  center("ELDRIN — NASTĘPNA WYPRAWA",720,223,27,Text,true);
  center(towerStory.offerMarsh?"MOKRADŁA CICHYCH DZWONÓW":towerStory.offerVolcano?"KALDERA POPIOŁU":"MORZE PIASKÓW",720,272,24,Gold,true);
  storyWrappedText(mageTravelDescription(game,towerStory.offerVolcano),380,towerStory.offerMarsh?306:321,680,20,Text);
@@ -55,7 +56,7 @@ void drawMageTravelChoice(){
 }
 void drawTowerDialogue(){
     if(towerStory.phase!=TowerPhase::Dialogue)return;
-    drawStoryDialogue(towerStory.current(),towerStory.line,towerStory.lineCount(),towerStory.visibleText(),towerStory.textComplete(),true);
+    drawStoryDialogue(towerStory.current(),towerStory.line,towerStory.lineCount(),towerStory.visibleText(),towerStory.textComplete(),true,towerStory.age);
 }
 void drawTowerChamber(){
     float t=towerStory.time;intro_art::observatory(t,false);world_shadows::draw();intro_art::observatoryObjects(t);
@@ -69,7 +70,7 @@ void drawTowerChamber(){
     actor_art::shadowCacheKey=0;
     actor_art::draw(0,510,532,2.5f,pose,0,!game.equipment[1].empty(),!game.equipment[2].empty(),archetype(game.equipment[0].kind),false,BLANK,nullptr,-1,-1,-1,game.ammoCount(),false,&game.equipment);
     actor_art::shadowCacheKey=-1;
-    drawStoryMage(930,505,2.7f,t,0);
+    eldrin_art::draw({930,505},2.7f,t,0);
     if(towerStory.phase==TowerPhase::Opening)intro_art::column({510,539},t,1-storyEase(towerStory.age/TowerSequence::OpeningTime));
     rect(0,0,W,55,rgb(5,8,16));rect(0,860,W,40,rgb(5,8,16));
     txt("EMBERFALL",79,79,29,Gold,true);txt(game.dawnFragments()>=4?"SERCE ŚWITU / CZWARTY BLASK":game.dawnFragments()>=3?"SERCE ŚWITU / TRZECI BLASK":game.dawnFragments()>=2?"SERCE ŚWITU / DRUGI BLASK":"SERCE ŚWITU / PIERWSZY BLASK",80,121,14,Muted);

@@ -1,6 +1,6 @@
 {
   "status": "PASS",
-  "source_manifest": "C:\\AI2D\\pipeline\\runs\\wieza-eldrina-i-mokradla-20261208-190519\\wieza-eldrina-ruch.json",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\stopy-wierzby-i-rzeka-20261209-110915\\wieza-eldrina-ruch.json",
   "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\wieza-eldrina-ruch",
   "files": [
     {
@@ -11,9 +11,9 @@
     },
     {
       "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\wieza-eldrina-ruch\\dolina-efekty.png",
-      "sha256": "ece8802c31d484618a01e4b8650116d00ca8629ffac05607c75102b4fd6bb724",
-      "bytes": 294922,
-      "role": "Dwie warstwy chmur i maska przepływu rzeki z zachowaną sylwetką mostu"
+      "sha256": "7e1a06c52c77b141d74f785cf0251343f8b0b6d85af36871d1a00965e9813f1b",
+      "bytes": 214344,
+      "role": "Warstwy chmur i współrzędne przepływu wzdłuż zakrętów rzeki z maską mostu"
     },
     {
       "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\wieza-eldrina-ruch\\eldrin.png",
@@ -23,9 +23,9 @@
     },
     {
       "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\wieza-eldrina-ruch\\kominek.png",
-      "sha256": "1f53da9fc243bcf42c8cb745bb0cb4655ad99f9eaee8bd091ec73d4c3a963da1",
-      "bytes": 94360,
-      "role": "Atlas polan, płomienia i bocznego języka ognia"
+      "sha256": "2c286ffeb5e4c0ff421a4041d6fc84f4e5a347b53beeb0c08da459eadb23b34d",
+      "bytes": 97694,
+      "role": "Polana, płomienie i maska malowanego otworu paleniska"
     }
   ],
   "provenance": {
@@ -49,8 +49,9 @@
       "seconds": 2.13,
       "output": "C:\\AI2D\\sprites\\wieza-eldrina-i-mokradla-20261208-190519\\Kominek-Comfy.png"
     },
-    "blender": "C:/AI2D/animations/wieza-eldrina-i-mokradla-20261208-190519/Wieza-Eldrina.blend",
-    "external_assets": false
+    "blender": "C:\\AI2D\\animations\\stopy-wierzby-i-rzeka-20261209-110915\\Wieza-Eldrina.blend",
+    "external_assets": false,
+    "hearth_aperture_krita": "C:\\AI2D\\sprites\\stopy-wierzby-i-rzeka-20261209-110915\\Otwor-kominka.kra"
   },
   "game_rebuilt": false,
   "runtime_audio_bindings_changed": false

@@ -9,12 +9,16 @@ template<class Emit> void forEachMapNameplate(Emit emit){
  if(game.towerFloor==0){
   Vector2 p=screen(MagePosition);
   emit(MapNameplate{"ELDRIN",game.mageReachable()?"E / PPM · ROZMAWIAJ":"MAG · MENTOR",
-   {p.x,p.y-144},15,rgb(205,172,248),game.mageReachable()?Gold:Muted,true,false});
+   {p.x,p.y-154},15,rgb(205,172,248),game.mageReachable()?Gold:Muted,true,false});
  }
  if(game.towerFloor==MerchantFloor){
   Vector2 p=screen(MerchantPosition);
+  const auto& trader=tower_furniture::sprites[tower_furniture::MerchantSprite];
+  const float crown=.5f*trader.opaqueTop-trader.oy;
+  constexpr float clearance=13.f;
+  constexpr float twoLines=20+6+14;
   emit(MapNameplate{"MIRON",game.merchantReachable()?"E / PPM · HANDEL":"HANDLARZ",
-   {p.x,p.y-138},20,Gold,game.merchantReachable()?Text:Muted});
+   {p.x,p.y+crown-clearance-twoLines},20,Gold,game.merchantReachable()?Text:Muted});
  }
 }
 Rectangle mapNameplateBounds(const MapNameplate& label){
@@ -29,14 +33,18 @@ void drawMapNameplate(const MapNameplate& label){
  Rectangle box=mapNameplateBounds(label);
  // Snap both text lines together. A glyph shadow keeps them legible over
  // bright scenery while leaving the space around the letters transparent.
- float x=box.x+box.width/2,y=box.y+4;
- auto drawLine=[&](const std::string& text,float top,float size,Color color,bool title,bool bold){
-  float left=x-typography.width(text,size,title,bold)/2;
-  typography.draw(text,left+1/renderScale,top+1/renderScale,size,rgb(12,16,25,225),title,bold);
-  typography.draw(text,left,top,size,color,title,bold);
+ const int boxX=std::lround(box.x*renderScale),boxY=std::lround(box.y*renderScale);
+ const int pixelWidth=std::lround(box.width*renderScale);
+ auto drawLine=[&](const std::string& text,float offset,float size,Color color,bool title,bool bold){
+  // Round alignment within the block before adding the integer camera translation.
+  const int textWidth=std::lround(typography.width(text,size,title,bold)*renderScale);
+  const int left=boxX+(pixelWidth-textWidth+1)/2,top=boxY+std::lround(offset*renderScale);
+  typography.draw(text,(left+1)/renderScale,(top+1)/renderScale,size,rgb(12,16,25,225),title,bold);
+  typography.draw(text,left/renderScale,top/renderScale,size,color,title,bold);
  };
- drawLine(label.name,y,label.size,label.color,label.title,label.bold);
- if(!label.hint.empty())drawLine(label.hint,y+label.size+6,14,label.hintColor,false,true);
+ const float nameTop=label.hint.empty()?4.f:9.f;
+ drawLine(label.name,nameTop,label.size,label.color,label.title,label.bold);
+ if(!label.hint.empty())drawLine(label.hint,4+label.size+6,14,label.hintColor,false,true);
 }
 void drawWorldLabels(){
  clip(0,0,WorldW,H);

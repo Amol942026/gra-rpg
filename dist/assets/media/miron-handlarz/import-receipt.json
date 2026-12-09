@@ -1,0 +1,46 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\miron-i-zar-20261209-124841\\miron-handlarz.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\miron-handlarz",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\miron-handlarz\\miron.png",
+      "sha256": "306af2ee4324ab9271e64825a0b6bdbfc7b6507475fdb9a2478557ced0a4fa81",
+      "bytes": 86692,
+      "role": "Malowana postać Mirona z ladą w pracowni alchemicznej"
+    }
+  ],
+  "provenance": {
+    "art": "Oryginalna grafika Emberfall, wbudowany ImageGen; istniejący portret Mirona i malowany Eldrin jako wzorce",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\miron-i-zar-20261209-124841\\prompt-Miron.txt",
+    "comfy": {
+      "model": "realesr-general-x4v3.safetensors",
+      "model_sha256": "ee54500e7d2665c7efaffdc7d739749f25f1ca2425f57e1351595db8c11859b1",
+      "seconds": 2.19,
+      "engine": "local CPU ComfyUI UpscaleModelLoader and ImageUpscaleWithModel",
+      "size_in": [
+        216,
+        420
+      ],
+      "detail_mix": 0.32
+    },
+    "editable_krita": "C:\\AI2D\\sprites\\miron-i-zar-20261209-124841\\Miron.kra",
+    "external_assets": false,
+    "sheet": [
+      512,
+      640
+    ],
+    "anchor": [
+      256,
+      540
+    ],
+    "solid_bounds": [
+      175,
+      274,
+      331,
+      569
+    ]
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

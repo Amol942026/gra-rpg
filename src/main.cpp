@@ -164,7 +164,7 @@ WorldHover hovered{};
 WorldHover pickWorld(Vector2 point);
 bool worldPointerAllowed(Vector2 point);
 bool talkToMage();
-bool useTowerTarget(WorldHover hit);bool nearestTowerInteraction();bool towerPanelInput();void drawTowerPanel();
+bool useTowerTarget(WorldHover hit);bool nearestTowerInteraction();bool towerPanelInput(float dt);void drawTowerPanel();void closeTowerPanel();
 bool towerPanelOpen=false;int towerPanelObject=-1,towerPage=0;
 void openMerchantSelection();bool clickMerchantPanel(double now=GetTime());void drawMerchantPanel();
 Slot hoverSlot(){
@@ -306,6 +306,7 @@ void icon(Item i,float x,float y,float s=1,float alpha=1){
 #include "sand_prison_art.hpp"
 #include "intro_art.hpp"
 #include "eldrin_art.hpp"
+#include "dialogue_portraits.hpp"
 #include "menu_scene.hpp"
 #include "treasure_art.hpp"
 #include "fountain_art.hpp"
@@ -419,7 +420,12 @@ void main(){
   const bool landmark=volcanoLandmark(i)&&paintedLandmarks;
   const bool forestColour=paletteReady&&(i<ForestPropTypeCount||(i>=ForestDecorationStart&&i<DesertDecorationStart));
   if(forestColour)BeginShaderMode(forestPalette);
-  if(i>=MarshPropStart){marsh_art::prop(i-MarshPropStart,width,height);}
+  if(i>=MarshPropStart){
+   // Keep the willow's real alpha when caching its premultiplied leaf edges.
+   if(i==MarshPropStart)native_world::beginSourceOver();
+   marsh_art::prop(i-MarshPropStart,width,height);
+   if(i==MarshPropStart)EndBlendMode();
+  }
   else if(desertPlant){
    desert_plant_art::draw(i,width,height);
   }else if(landmark||(paintedScenery&&slot>=0)||(paintedDecorations&&decoration>=0)){
@@ -904,8 +910,8 @@ void overlay(){
 namespace world_shadows {void draw();}
 #include "intro_scene.hpp"
 #include "tower_scene.hpp"
-#include "tower_rooms_ui.hpp"
 #include "merchant_ui.hpp"
+#include "tower_rooms_ui.hpp"
 #include "developer_ui.hpp"
 #include "game_menu.hpp"
 void input(float dt){
@@ -920,7 +926,7 @@ void input(float dt){
  if(intro.active()){introInput(dt);return;}
  startTowerReturn();if(towerStory.active()){towerInput(dt);return;}
  if(audioInput()){game.cancelBow();if(audioOpen)weaponWheelOpen=false;return;}
- if(towerPanelInput())return;
+ if(towerPanelInput(dt))return;
  if(progressionInput()){
   if(game.allocationRequired&&!game.inTower())game.advanceEnemyDeaths(dt);
   game.cancelBow();weaponWheelOpen=false;return;
@@ -1019,6 +1025,7 @@ void integrationTests(){
 #include "tower_stairs_qa.hpp"
 #include "tower_furniture_qa.hpp"
 #include "tower_scenery_qa.hpp"
+#include "dialogue_portraits_qa.hpp"
 #include "desert_qa.hpp"
 #include "desert_tumbleweeds_qa.hpp"
 #include "four_regions_scenery_qa.hpp"
@@ -1143,7 +1150,7 @@ int main(int argc,char**argv) {
     bool diagnostic=deathQA||worldMotionQA||labelsQA||tradeQA||shadowQA||desertQA||towerArtQA||stairsQA||combatQA||developerQA||towerFloorsQA||towerQA||introQA||smoke||benchmark||integration||visualQA||hoverQA||rollQA||audioQA||inspectionQA||swingQA||crowdQA||progressionQA||controlsQA||corpseQA||patrolQA||environmentQA||presentationQA||motionQA||pointerQA||performanceQA||refreshQA||forestQA||graphicsQA||mushroomQA||bowQA||skillsQA;
     if(!diagnostic){game=Game(std::random_device{}());intro={};towerStory={};welcome=true;paused=false;menuPageTo(MenuPage::Home);}
     startupLog.write("Generating world graphics");
-    makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();startupLog.write("World graphics ready");
+    makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();dialogue_portraits::load();startupLog.write("World graphics ready");
     enemy_death_fx::init();
     audioSystem.init(!deathQA&&!worldMotionQA&&!labelsQA&&!tradeQA&&!shadowQA&&!desertQA&&!towerArtQA&&!stairsQA&&!combatQA&&!noAudio&&!developerQA&&!towerFloorsQA&&!towerQA&&!introQA&&!visualQA&&!hoverQA&&!rollQA&&!inspectionQA&&!swingQA&&!crowdQA&&!controlsQA&&!corpseQA&&!patrolQA&&!environmentQA&&!presentationQA&&!motionQA&&!pointerQA&&!performanceQA&&!refreshQA&&!forestQA&&!graphicsQA&&!mushroomQA&&!bowQA&&!skillsQA,!deathQA&&!worldMotionQA&&!labelsQA&&!tradeQA&&!shadowQA&&!desertQA&&!towerArtQA&&!stairsQA&&!combatQA&&!noAudio&&!startupSmoke&&!developerQA&&!( towerFloorsQA||towerQA||introQA||smoke||benchmark||visualQA||hoverQA||rollQA||audioQA||inspectionQA||swingQA||crowdQA||progressionQA||controlsQA||corpseQA||patrolQA||environmentQA||presentationQA||motionQA||pointerQA||performanceQA||refreshQA||forestQA||graphicsQA||mushroomQA||bowQA||skillsQA));
     startupLog.write(noAudio?"Audio skipped (--no-audio)":"Audio initialization complete");
@@ -1166,7 +1173,11 @@ int main(int argc,char**argv) {
     else if(sceneryQA)desertPassed=runFourRegionsSceneryQA(std::getenv("EMBERFALL_SCENERY_REVIEW"));
     else if(desertQA)desertPassed=tumbleweedQA?runDesertTumbleweedsQA(std::getenv("EMBERFALL_TUMBLEWEED_REVIEW")):runDesertQA();
     if(towerArtQA)towerArtPassed=runTowerFurnitureQA();
-    if(towerSceneryQA)towerArtPassed=runTowerSceneryQA(std::getenv("EMBERFALL_TOWER_REVIEW"))&&towerArtPassed;
+    if(towerSceneryQA){
+        const char* review=std::getenv("EMBERFALL_TOWER_REVIEW");
+        towerArtPassed=runTowerSceneryQA(review)&&towerArtPassed;
+        towerArtPassed=runDialoguePortraitQA(review)&&towerArtPassed;
+    }
     if(stairsQA)stairsPassed=runTowerStairsQA();
     if(combatQA)combatPassed=runCriticalHealingQA();
 #ifndef EMBERFALL_PLAYER_BUILD
@@ -1321,6 +1332,7 @@ int main(int argc,char**argv) {
         }
     }
     performance.save();
+    dialogue_portraits::unload();
     startupLog.write("Shutting down");game_cursor::shutdown();audioSystem.shutdown();
     sync_present::shutdown();
     enemy_death_fx::unload();

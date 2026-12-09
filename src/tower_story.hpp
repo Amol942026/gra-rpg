@@ -115,9 +115,9 @@ struct TowerSequence {
     }
     size_t lineCount()const{return dialogue().size;}
     const StoryLine& current()const{return dialogue().lines[line];}
-    float readingTime()const{return std::max(5.f,storyGlyphCount(current().text)/IntroSequence::GlyphsPerSecond+2.8f);}
-    bool textComplete()const{return revealed||age*IntroSequence::GlyphsPerSecond>=storyGlyphCount(current().text);}
-    std::string visibleText()const{return revealed?current().text:storyPrefix(current().text,size_t(age*IntroSequence::GlyphsPerSecond));}
+    float readingTime()const{return std::max(5.f,story_speech::duration(current().text)+2.8f);}
+    bool textComplete()const{return revealed||age>=story_speech::duration(current().text);}
+    std::string visibleText()const{return revealed?current().text:story_speech::visible(current().text,age);}
     void nextLine(){if(line+1<lineCount()){line++;enter(TowerPhase::Dialogue);}else enter(returning?TowerPhase::Closing:(offerDesert||offerVolcano||offerMarsh)?TowerPhase::Choice:TowerPhase::Finished);}
     void advance(){
         if(phase==TowerPhase::Opening){enter(TowerPhase::Dialogue);return;}

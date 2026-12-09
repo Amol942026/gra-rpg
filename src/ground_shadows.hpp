@@ -149,6 +149,10 @@ inline void mage(Vector2 p,float size,float time,float casting){
  billboard(p.y,[&]{eldrin_art::draw(p,size,time,casting,false);});visibleCasters++;
 }
 inline void furniture(int type,Vector2 base,float time,int floor){
+ if(type==MerchantObjectType&&tower_furniture::sprites[tower_furniture::MerchantSprite].animated){
+  billboard(base.y+14.f,[&]{tower_furniture::drawSprite(tower_furniture::MerchantSprite,base,1,WHITE,false,time);});
+  ++visibleCasters;return;
+ }
  auto parts=tower_furniture::parts(type,time,floor);
  for(int i=0;i<parts.count;i++){
   const auto& part=parts.values[i];if(part.id==tower_furniture::Flame)continue; // A flame emits light.
@@ -408,7 +412,9 @@ inline void prepare(bool chamber=false){
  if(chamber){
   float time=intro.chamber()?intro.time:towerStory.time;
   float charge=intro.chamber()?(intro.phase==IntroPhase::Charging?storyEase(intro.age/IntroSequence::ChargeTime):intro.phase==IntroPhase::Departing?1:0):0;
-  AnimationState pose;pose.direction=Direction::E;pose.idleTime=time;actor_art::shadowElevation=charge*24;player({510,532-charge*24},2.5f,&pose);actor_art::shadowElevation=0;mage({930,505},2.7f,time,charge);
+  AnimationState pose;pose.direction=Direction::E;pose.idleTime=time;actor_art::shadowElevation=charge*24;player({510,532-charge*24},2.5f,&pose);actor_art::shadowElevation=0;
+  if(intro.chamber()){billboard(505,[&]{intro_art::mage(930,505,2.7f,time,charge);});++visibleCasters;}
+  else mage({930,505},2.7f,time,charge);
   for(float x:{242.f,1200.f})billboard(511,[&]{intro_art::pillar(x,181,330);});
   billboard(490,[&]{intro_art::candle(329,490,time);});billboard(494,[&]{intro_art::candle(1118,494,time+2);});
  }else if(game.inTower()){

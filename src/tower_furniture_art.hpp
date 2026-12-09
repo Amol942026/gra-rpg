@@ -189,7 +189,7 @@ void overlay(int id,float x,float y){
   if(variant==1){for(int i=0;i<5;i++)ellipse(x-2+(i%2?3:-3),y-51-i*2,3,4,rgb(171,123,181));}else ellipse(x-2,y-53,3,4,rgb(202,194,111));
  }else if(id==Flame){poly({{x-7,y},{x-9,y-7},{x-5,y-15},{x+2,y-27},{x+3,y-12},{x+8,y-6},{x+6,y}},rgb(234,113,40));poly({{x-4,y-1},{x-5,y-8},{x,y-18},{x+4,y-6},{x+3,y-1}},rgb(255,185,66));poly({{x-2,y-2},{x,y-11},{x+2,y-2}},rgb(255,240,158));}
 }
-struct Sprite {RenderTexture2D art{};Texture2D outline{};std::vector<unsigned char> mask;int w=0,h=0;float ox=0,oy=0;};
+struct Sprite {RenderTexture2D art{};Texture2D outline{};std::vector<unsigned char> mask;int w=0,h=0,opaqueTop=0;float ox=0,oy=0;bool animated=false;};
 std::array<Sprite,SpriteCount> sprites{};
 std::array<shadow_geometry::Sprite,SpriteCount> groundShadows;
 void make(){
@@ -204,9 +204,11 @@ void make(){
    shadow=std::move(m.shadowFaces);m.draw();
   }EndMode2D();EndTextureMode();groundShadows[id]=shadow_geometry::bake(shadow);SetTextureFilter(s.art.texture,TEXTURE_FILTER_BILINEAR);
   Image source=LoadImageFromTexture(s.art.texture);ImageFlipVertical(&source);
-  tower_paint::apply(s.art.texture,source,id);
+  const bool painted=tower_paint::apply(s.art.texture,source,id,id==MerchantSprite?merchant_art::Paint:nullptr);
+  s.animated=id==MerchantSprite&&painted&&FileExists(merchant_art::Paint);
   Color* pixels=LoadImageColors(source);s.mask.resize(s.w*s.h);int left=s.w,right=0,top=s.h,bottom=0;
   for(int y=0;y<s.h;y++)for(int x=0;x<s.w;x++){bool solid=pixels[y*s.w+x].a>=210;s.mask[y*s.w+x]=solid?255:0;if(solid){left=std::min(left,x);right=std::max(right,x);top=std::min(top,y);bottom=std::max(bottom,y);}}
+  s.opaqueTop=top;
   UnloadImageColors(pixels);UnloadImage(source);Image border=GenImageColor(s.w,s.h,BLANK);auto* out=static_cast<Color*>(border.data);
   for(int y=std::max(4,top-4);y<=std::min(s.h-5,bottom+4);y++)for(int x=std::max(4,left-4);x<=std::min(s.w-5,right+4);x++)if(!s.mask[y*s.w+x]){bool edge=false;for(int dy=-4;dy<=4&&!edge;dy++)for(int dx=-4;dx<=4;dx++)if(dx*dx+dy*dy<=16&&s.mask[(y+dy)*s.w+x+dx]){edge=true;break;}if(edge)out[y*s.w+x]=WHITE;}
   s.outline=LoadTextureFromImage(border);SetTextureFilter(s.outline,TEXTURE_FILTER_BILINEAR);UnloadImage(border);
@@ -225,20 +227,27 @@ Parts parts(int type,float time,int floor){
  if(type==11){p.add(Orb,{0,-100},.36f);for(int i=0;i<3;i++){float a=time*.4f+i*2*PI/3;p.add(Orb,{std::cos(a)*41,-100+std::sin(a)*18},.14f,i%2?rgb(244,205,120):rgb(162,214,222));}}
  if(type==12)p.add(Heart,{0,-104+std::sin(time*1.4f)*3});return p;
 }
-void drawSprite(int id,Vector2 base,float scale=1,Color tint=WHITE,bool hover=false){
+void drawSprite(int id,Vector2 base,float scale=1,Color tint=WHITE,bool hover=false,float time=0){
  const auto& s=sprites[id];if(!s.art.id)return;Rectangle target{base.x-s.ox*scale,base.y-s.oy*scale,s.w*.5f*scale,s.h*.5f*scale};
+ if(s.animated){
+  if(hover)tower_idle::draw(tower_idle_data::Miron,s.outline,target,false,time,Gold);
+  tower_idle::draw(tower_idle_data::Miron,s.art.texture,target,true,time,tint);
+  return;
+ }
  if(hover)DrawTexturePro(s.outline,{0,0,float(s.w),float(s.h)},target,{0,0},0,Gold);
  DrawTexturePro(s.art.texture,{0,0,float(s.w),-float(s.h)},target,{0,0},0,tint);
 }
-bool spriteContains(const Part& p,Vector2 base,Vector2 point){
- const auto& s=sprites[p.id];int x=int(std::floor(((point.x-base.x-p.shift.x)/p.scale+s.ox)*2)),y=int(std::floor(((point.y-base.y-p.shift.y)/p.scale+s.oy)*2));
+bool spriteContains(const Part& p,Vector2 base,Vector2 point,float time=0){
+ const auto& s=sprites[p.id];Vector2 src{((point.x-base.x-p.shift.x)/p.scale+s.ox)*2,((point.y-base.y-p.shift.y)/p.scale+s.oy)*2};
+ if(s.animated&&!tower_idle::sourceAt(tower_idle_data::Miron,time,src,src))return false;
+ int x=int(std::floor(src.x)),y=int(std::floor(src.y));
  return x>=0&&x<s.w&&y>=0&&y<s.h&&!s.mask.empty()&&s.mask[y*s.w+x];
 }
-bool contains(int type,Vector2 base,Vector2 point,float time,int floor){Parts p=parts(type,time,floor);for(int i=p.count-1;i>=0;i--)if(spriteContains(p.values[i],base,point))return true;return false;}
+bool contains(int type,Vector2 base,Vector2 point,float time,int floor){Parts p=parts(type,time,floor);for(int i=p.count-1;i>=0;i--)if(spriteContains(p.values[i],base,point,time))return true;return false;}
 void draw(int type,Vector2 base,float time,int floor,int index,bool hover){
  float x=base.x,y=base.y;Color accent=floor==0?Gold:floor==2?Green:floor==3?rgb(184,139,248):Blue;
 
- Parts p=parts(type,time,floor);drawSprite(p.values[0].id,base,1,WHITE,hover);
+ Parts p=parts(type,time,floor);drawSprite(p.values[0].id,base,1,WHITE,hover,time);
  if(type==0||type==2||type==12){float z=type==0?193:type==2?104:104;intro_art::glow(x,y-z,50,52,Fade(type==12?Gold:Blue,.12f));}
  if(type==3){
   if(tower_hearth::ready())tower_hearth::draw(base,time);

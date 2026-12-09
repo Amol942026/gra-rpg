@@ -34,11 +34,14 @@ bool clickTowerPanel(){
  else for(bool next:{false,true})if(inside(towerPageButton(next)))towerPage=(towerPage+(next?1:2))%3;
  return true;
 }
-bool towerPanelInput(){
+bool towerPanelInput(float dt){
  if(!towerPanelOpen)return false;
  if(!game.inTower()||towerPanelObject<0||towerPanelObject>=int(towerFurnishings(game.towerFloor).size())||game.allocationRequired||game.dead()){closeTowerPanel();return false;}
- if(towerFurnishings(game.towerFloor)[towerPanelObject].type==MerchantObjectType&&!game.merchantReachable()){closeTowerPanel();return true;}
+ const bool merchant=towerFurnishings(game.towerFloor)[towerPanelObject].type==MerchantObjectType;
+ if(merchant&&!game.merchantReachable()){closeTowerPanel();return true;}
  if(!IsWindowFocused())return true;
+ if(merchant)
+  merchantGreetingAge=std::min(merchantGreetingAge+dt,story_speech::duration(MerchantGreeting));
  if(IsKeyPressed(KEY_ESCAPE)||IsKeyPressed(KEY_ENTER)){closeTowerPanel();return true;}
  if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT))clickTowerPanel();return true;
 }

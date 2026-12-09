@@ -3,9 +3,11 @@ in vec2 fragTexCoord;
 in vec4 fragColor;
 out vec4 finalColor;
 uniform sampler2D texture0, effects;
-uniform vec4 motion, clock;
+uniform vec4 motion, riverMotion;
+uniform vec3 clock;
 const vec2 scenery = vec2(1050.,900.);
 const vec2 atlas = vec2(1024.,576.);
+const float tau=6.28318530718;
 
 vec4 cloud(vec2 pos, vec4 cell, float travel, float repeatWidth, float ceiling){
  vec2 p = vec2(mod(pos.x-travel,repeatWidth),pos.y-ceiling);
@@ -27,15 +29,26 @@ void main(){
  if(p.x>=350.&&p.x<858.&&p.y>=500.){
   vec4 water=texture(effects,(p-vec2(350.,500.)+vec2(8.,164.))/atlas);
   if(water.a>.003){
-   float crossRiver=water.r, farToNear=water.g;
-   float ripple=sin(farToNear*62.831853-clock.z*3.14159265+1.9*sin(crossRiver*7.2));
-   float broken=sin(crossRiver*19.+farToNear*11.-clock.w)*.5+.5;
-   float run = sin(farToNear*125.663706-clock.z*6.2831853+crossRiver*4.5+ripple*.42);
-   float midstream = smoothstep(.02,.30,crossRiver)*(1.-smoothstep(.72,.99,crossRiver));
-   vec2 shift=vec2(ripple*1.65, run*1.3)*water.a*midstream*motion.z/scenery;
+   float crossRiver=water.r;
+   // Follow the painted channel in travel-time coordinates. All terms repeat
+   // when the phase wraps; bright crests move from the distance to the foreground.
+   float along=tau*(water.g-clock.z);
+   float braid=sin(3.*along+crossRiver*9.3)+.49*sin(7.*along-crossRiver*22.2);
+   float swell=sin(8.*along+crossRiver*11.6+braid*riverMotion.y);
+   float ripple=sin(17.*along-crossRiver*18.7+swell*.68);
+   float flecks=sin(11.*along+crossRiver*34.7)+.62*sin(6.*along-crossRiver*52.7);
+   float seams=smoothstep(-.86,1.28,flecks);
+   float middle=smoothstep(.018,.28,crossRiver)*(1.-smoothstep(.70,.985,crossRiver));
+   float mask=water.a*middle;
+   vec2 downstream=normalize(vec2((water.b-.5)/.13,1.));
+   vec2 crosswise=vec2(downstream.y,-downstream.x);
+   vec2 shift=(downstream*(1.9*swell)+crosswise*(.81*ripple))*mask*riverMotion.z/scenery;
    vec3 surface=texture(texture0,fragTexCoord+shift).rgb;
-   float light=(.011*ripple+.063*smoothstep(.70,1.,run)) * (.25+.75*broken) * (.5+.5*water.b);
-   scene=mix(scene,surface+vec3(.62,.85,1.)*light*motion.w,water.a*(.37+.63*midstream));
+   float crest=.102*smoothstep(.38,.96,swell)*seams;
+   float fine=.051*smoothstep(.55,1.,ripple)*smoothstep(-.18,1.,flecks)*riverMotion.w;
+   float shade=.019*min(swell,0.)*(.42+.58*seams);
+   float reflection=(.45+.55*smoothstep(.07,.32,dot(scene,vec3(.22,.6,.18))))*riverMotion.x;
+   scene=mix(scene,surface+vec3(.57,.81,.95)*(crest+fine+shade)*reflection,mask);
   }
  }
  finalColor=vec4(scene,1.)*fragColor;

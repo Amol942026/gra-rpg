@@ -41,7 +41,7 @@ bool runTowerQA(){
     std::ofstream transcript("qa-v26/dialogue.txt");
     for(const auto& line:TowerReturnDialogue){
         transcript<<(line.mage?"Eldrin: ":"Wędrowiec: ")<<line.text<<"\n\n";
-        auto rows=storyRows(line.text,1140,21);bool fits=rows.size()<=3;for(const auto& row:rows)fits&=textWidth(row,21)<=1140;
+        auto rows=storyRows(line.text,StoryTextWidth,21);bool fits=rows.size()<=3;for(const auto& row:rows)fits&=textWidth(row,21)<=StoryTextWidth;
         check(fits,"return dialogue fits the shared panel above its padded navigation button");
     }
     towerStory.line=1;towerStory.revealed=true;Image praise=shot("eldrin-praise");UnloadImage(praise);
@@ -73,7 +73,7 @@ bool runTowerQA(){
     towerAction(false,true,.01f);check(talkToMage(),"keyboard interaction shares a repeatable NPC conversation handler");
     for(const auto& line:TowerTalkDialogue){
         transcript<<(line.mage?"Eldrin: ":"Wędrowiec: ")<<line.text<<"\n\n";
-        auto rows=storyRows(line.text,1140,21);check(rows.size()<=3,"repeat NPC dialogue fits the same readable panel");
+        auto rows=storyRows(line.text,StoryTextWidth,21);check(rows.size()<=3,"repeat NPC dialogue fits the same readable panel");
     }
     for(int i=0;i<250&&towerStory.active();i++)towerAction(true,false,1.f/60);
     if(towerStory.phase==TowerPhase::Choice){mouse={desertStayButton().x+20,desertStayButton().y+20};clickMageTravelChoice();}

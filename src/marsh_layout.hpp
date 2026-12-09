@@ -22,6 +22,21 @@ inline constexpr FishingPlot FishingHuts[]={
  {{91.5f,46},1.03f},{{135,57.5f},.98f},{{114.5f,130.5f},1.16f}
 };
 inline constexpr V HutPorch{1.6f,2.25f};
+constexpr float HutArtScale=2.04f;
+inline float hutArtSize(float size){return std::clamp(size,.98f,1.04f)*HutArtScale;}
+struct BoatLanding{V pos;float size;int bankSide;};
+// First the three largest connected lakes, then the ferry, mill and village boats.
+inline constexpr BoatLanding BoatLandings[]={
+ {{59.75f,60.5f},1.04f,1},{{105.75f,67.25f},1.10f,-1},{{35.75f,86},.98f,1},
+ {{46,108},1.10f,1},{{113.75f,101.75f},.95f,-1},{{62.5f,72.5f},1.02f,1}
+};
+inline constexpr int LargestLakeBoatCount=3;
+// Waterline of the painted hull relative to its scenery pivot, in isometric tiles.
+inline constexpr V BoatStern{-1.16f,.21f},BoatBow{-.91f,-2.24f},BoatKeel{-1.04f,-1.f};
+constexpr float BoatHalfBeam=.53f,BoatSearchRadius=7.5f;
+inline bool belongsToLanding(V pos,float size,const BoatLanding& site){
+ return std::abs(size-site.size)<.001f&&distance(pos,site.pos)<=BoatSearchRadius;
+}
 // Signed shore distance in tiles. The raised causeways cut dry passages across the meres.
 inline float shore(V p){
  float best=20;
@@ -33,4 +48,21 @@ inline float shore(V p){
  return std::max(best,2.25f-road(p));
 }
 inline bool deep(V p,float radius=0){return shore(p)<-.55f+radius;}
+inline bool mooringAt(const BoatLanding& site,float along,V& pivot){
+ const V towardBank{float(site.bankSide),0};
+ const V start=site.pos+V{0,along};
+ const V gunwale=start+(BoatKeel+towardBank*BoatHalfBeam)*site.size;
+ // At this contour the terrain shader first shows exposed wet peat beside the hull.
+ constexpr float waterline=-1.1f;
+ float lo=-3.5f,hi=3.5f;
+ if(shore(gunwale+towardBank*lo)>waterline||shore(gunwale+towardBank*hi)<waterline)return false;
+ for(int i=0;i<11;++i){
+  const float mid=(lo+hi)*.5f;
+  if(shore(gunwale+towardBank*mid)<waterline)lo=mid;else hi=mid;
+ }
+ pivot=start+towardBank*((lo+hi)*.5f);
+ const V keel=pivot+BoatKeel*site.size;
+ return shore(pivot+BoatStern*site.size)<-.77f&&shore(pivot+BoatBow*site.size)<-.77f&&
+        shore(keel)<-1.18f&&shore(keel-towardBank*site.size)<-1.7f&&shore(keel+towardBank*(1.9f*site.size))>-.38f;
+}
 }

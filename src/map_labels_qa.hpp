@@ -47,13 +47,55 @@ bool runMapLabelsQA(){
      UnloadImageColors(current);UnloadImage(sample);
     }
     if(frame==0){
-     renderScene();Image scene=read(canvas);Color* expected=LoadImageColors(image);Color* actual=LoadImageColors(scene);int probes=0,mismatch=0,outside=0;
+     for(const auto& label:names){
+      const bool merchant=label.name=="MIRON";
+      const auto box=mapNameplateBounds(label);
+      const auto foot=screen(merchant?MerchantPosition:MagePosition);
+      int inkBottom=-1,nameBottom=-1,hintTop=image.height;
+      const int top=std::lround(box.y*renderScale),bottom=std::lround((box.y+box.height)*renderScale);
+      for(int y=top;y<bottom;++y)for(int x=std::lround(box.x*renderScale);x<std::lround((box.x+box.width)*renderScale);++x){
+       const Color ink=static_cast<const Color*>(image.data)[y*image.width+x];
+       if(ink.a>=80)inkBottom=std::max(inkBottom,y);
+       if(ColorIsEqual(ink,label.color))nameBottom=std::max(nameBottom,y);
+       if(ColorIsEqual(ink,label.hintColor))hintTop=std::min(hintTop,y);
+      }
+      const float lineGap=(hintTop-nameBottom-1)/renderScale;
+      report<<label.name<<" space between name and role at scale "<<renderScale<<": "<<lineGap<<" design pixels\n";
+      check(nameBottom>=top&&hintTop<bottom&&lineGap>=2&&lineGap<=12,
+            "the name sits immediately above its separate role or interaction prompt: "+label.name);
+      int crown=overlay.texture.height;
+      for(float phase:{0.f,.115f,.263f,.457f,.482f,.628f,.852f}){
+       const float t=phase*(merchant?tower_idle_data::Miron.period:tower_idle_data::Eldrin.period);
+       BeginTextureMode(overlay);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,renderScale});
+       if(merchant)tower_furniture::drawSprite(tower_furniture::MerchantSprite,foot,1,WHITE,false,t);
+       else eldrin_art::draw(foot,1,t,0,false);
+       EndMode2D();EndTextureMode();
+       Image posed=read(overlay);
+       // Restrict Eldrin's head measurement to the hood; his staff stands beside him.
+       for(int y=std::max(0,int((foot.y-160)*renderScale));y<std::min(crown,int((foot.y-65)*renderScale));++y)
+        for(int x=int((foot.x-(merchant?22:10))*renderScale);x<int((foot.x+23)*renderScale);++x)
+         if(static_cast<const Color*>(posed.data)[y*posed.width+x].a>=100){crown=y;break;}
+       UnloadImage(posed);
+      }
+      const float gap=(crown-inkBottom-1)/renderScale;
+      report<<label.name<<" ink-to-head clearance at scale "<<renderScale<<": "<<gap<<" design pixels\n";
+      check(inkBottom>=top&&crown<overlay.texture.height&&gap>=3.f&&gap<=27.f,
+            "both lines sit close above the moving head: "+label.name);
+     }
+     renderScene();Image scene=read(canvas);Color* expected=LoadImageColors(image);Color* actual=LoadImageColors(scene);
+     int nameInk=0,hintInk=0,mismatch=0,outside=0;
      for(int y=0;y<image.height;y++)for(int x=0;x<image.width;x++){
       const Color a=expected[y*image.width+x],b=actual[y*image.width+x];
       if(x>=int(std::round(WorldW*renderScale)))outside+=a.a!=0;
-      if(a.a==255){probes++;mismatch+=a.r!=b.r||a.g!=b.g||a.b!=b.b||a.a!=b.a;}
+      if(a.a==255){
+       for(const auto& label:names){
+        nameInk+=ColorIsEqual(a,label.color);hintInk+=ColorIsEqual(a,label.hintColor);
+       }
+       mismatch+=!ColorIsEqual(a,b);
+      }
      }
-     check(probes>60&&mismatch==0,"actual scene draws labels after the world resolve at native scale");
+     report<<"Opaque name and hint pixels at scale "<<renderScale<<": "<<nameInk<<", "<<hintInk<<"; mismatches: "<<mismatch<<'\n';
+     check(nameInk>=5&&hintInk>=5&&mismatch==0,"actual scene draws both label lines after the world resolve at native scale");
      check(outside==0,"map labels cannot overlap the right-hand HUD");
      std::string path=(output/("floor-"+std::to_string(floor+1)+"-"+std::to_string(int(std::round(renderScale*100)))+".png")).string();
      check(ExportImage(scene,path.c_str()),"export native-resolution label reference");
@@ -78,7 +120,8 @@ bool runMapLabelsQA(){
  Image source=read(canvas);Color* expected=LoadImageColors(source);Color* actual=LoadImageColors(displayed);int different=0,nonblack=0;
  for(int y=0;y<source.height;y++)for(int x=0;x<source.width;x++){
   Color a=expected[y*source.width+x],b=actual[(y+int(presentationViewport.y))*displayed.width+x+int(presentationViewport.x)];
-  different+=std::abs((int(a.r)*a.a+127)/255-b.r)>1||std::abs((int(a.g)*a.a+127)/255-b.g)>1||std::abs((int(a.b)*a.a+127)/255-b.b)>1;
+  // The presentation pass copies the already-composited canvas RGB one-to-one.
+  different+=std::abs(int(a.r)-b.r)>1||std::abs(int(a.g)-b.g)>1||std::abs(int(a.b)-b.b)>1;
   nonblack+=int(b.r)+b.g+b.b>10;
  }
  check(different==0&&nonblack>source.width*source.height*.9,"final presented scene matches native label pixels without extra scaling or cropping");

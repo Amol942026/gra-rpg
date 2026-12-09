@@ -32,8 +32,8 @@ bool runIntroQA(){
     std::ofstream transcript("qa-v24/intro/dialogue.txt");
     for(size_t i=0;i<IntroDialogue.size();i++){
         intro.line=i;intro.revealed=true;transcript<<(intro.current().mage?"Eldrin: ":"Wędrowiec: ")<<intro.current().text<<"\n\n";
-        auto rows=storyRows(intro.current().text,1140,21);
-        bool fits=rows.size()<=3;for(const std::string& row:rows)fits&=textWidth(row,21)<=1140;
+        auto rows=storyRows(intro.current().text,StoryTextWidth,21);
+        bool fits=rows.size()<=3;for(const std::string& row:rows)fits&=textWidth(row,21)<=StoryTextWidth;
         check(fits,"complete dialogue turn fits above its controls without clipping");
     }
     intro.line=1;Image heroLine=shot("qa-v24/intro/hero-dialogue.png");UnloadImage(heroLine);
@@ -41,7 +41,7 @@ bool runIntroQA(){
     intro.line=11;Image farewell=shot("qa-v24/intro/ruszaj-wiec.png");UnloadImage(farewell);
     bool startedFull=fullScreen();if(startedFull)toggleFullScreen();SetWindowSize(1152,720);PollInputEvents();refreshDisplayLayout();
     Image small=shot("qa-v24/intro/dialogue-1152.png");UnloadImage(small);
-    auto longest=storyRows(IntroDialogue[6].text,1140,21);
+    auto longest=storyRows(IntroDialogue[6].text,StoryTextWidth,21);
     check(longest.size()<=3&&presentationViewport.x>=0&&presentationViewport.y>=0,"dialogue and cinematic controls fit the smallest supported window");
     intro.line=6;intro.revealed=false;intro.age=.25f;
     Image reveal=shot("qa-v24/intro/reveal-button-1152.png");UnloadImage(reveal);

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <string>
 #include <string_view>
+#include "story_speech.hpp"
 
 namespace ember {
 enum class IntroPhase { Finished, Opening, Dialogue, Charging, Departing, Arriving };
@@ -38,14 +39,14 @@ struct IntroSequence {
     size_t line=0;
     float age=0,time=0;
     bool revealed=false,arrivalPending=false;
-    static constexpr float OpeningTime=1.8f,ChargeTime=1.6f,DepartTime=.9f,ArrivalTime=2.f,GlyphsPerSecond=48.f;
+    static constexpr float OpeningTime=1.8f,ChargeTime=1.6f,DepartTime=.9f,ArrivalTime=2.f;
     void begin(){phase=IntroPhase::Opening;line=0;age=time=0;revealed=arrivalPending=false;}
     bool active()const{return phase!=IntroPhase::Finished;}
     bool chamber()const{return active()&&phase!=IntroPhase::Arriving;}
     const StoryLine& current()const{return IntroDialogue[line];}
-    float readingTime()const{return std::max(5.f,storyGlyphCount(current().text)/GlyphsPerSecond+2.8f);}
-    bool textComplete()const{return revealed||age*GlyphsPerSecond>=storyGlyphCount(current().text);}
-    std::string visibleText()const{return revealed?current().text:storyPrefix(current().text,size_t(age*GlyphsPerSecond));}
+    float readingTime()const{return std::max(5.f,story_speech::duration(current().text)+2.8f);}
+    bool textComplete()const{return revealed||age>=story_speech::duration(current().text);}
+    std::string visibleText()const{return revealed?current().text:story_speech::visible(current().text,age);}
     void enter(IntroPhase next){phase=next;age=0;revealed=false;}
     void nextLine(){if(line+1<IntroDialogue.size()){line++;enter(IntroPhase::Dialogue);}else enter(IntroPhase::Charging);}
     void advance(){

@@ -88,10 +88,6 @@ float wispNoise(vec2 p){
  return mix(low,high,f.y);
 }
 
-float fogWater(float packedDepth){
- return smoothstep(.28,2.35,8.*(.5-packedDepth));
-}
-
 // Each channel holds a different painted fog bank. The margins are transparent.
 // Offset neighboring rows and change the scale, exposure and facing of each bank.
 float mistBank(vec2 point,vec2 size,float offset){
@@ -111,12 +107,13 @@ float mistBank(vec2 point,vec2 size,float offset){
  return mix(density.r,density.g,smoothstep(.23,.76,fract(variant*5.73)))*(.81+.19*variant)*margin;
 }
 
-vec4 floatingMist(vec2 s,vec2 tile,float packedDepth,float basin,float boundary,sampler2D depths){
+vec4 floatingMist(vec2 s,vec2 tile,float basin,float boundary){
  if(mistMotion.w<=0.||basin>=2.95||boundary<=0.)return vec4(0.);
  vec2 rise=vec2(mistMotion.z/40.);
- float foot=fogWater(packedDepth);
- float middle=fogWater(textureLod(depths,(tile+rise*.46)/mapSize,0.).r);
- float upper=fogWater(textureLod(depths,(tile+rise)/mapSize,0.).r);
+ float foot=textureLod(mistBanks,tile/mapSize,0.).b;
+ if(foot==0.&&basin<-.60)return vec4(0.);
+ float middle=textureLod(mistBanks,(tile+rise*.46)/mapSize,0.).b;
+ float upper=textureLod(mistBanks,(tile+rise)/mapSize,0.).b;
  if(foot+middle+upper<=0.)return vec4(0.);
 
  // Evaluate a traveling bend at each world position. Adjacent wisps curl and
@@ -206,7 +203,7 @@ void main(){
   // The peat texture unit holds the terrain depth map during the wildlife pass.
   float depth=textureLod(peat,p/mapSize,0.).r;
   float boundary=min(min(p.x,p.y),mapSize-1.-max(p.x,p.y));
-  vec4 vapor=floatingMist(s,p,depth,8.*(depth-.5),boundary,peat);
+  vec4 vapor=floatingMist(s,p,8.*(depth-.5),boundary);
   if(waterfowlPass==2){
    // The atlas waterline is at 65/88 of each species row. Head and back
    // emerge from the lowest vapor while the hull and wake sit in it.
@@ -303,7 +300,7 @@ void main(){
  vec2 macroDx=dFdx(macroUV),macroDy=dFdy(macroUV);
  vec2 detailDx=dFdx(detailUV),detailDy=dFdy(detailUV);
  vec3 haze=vec3(.65,.92,.80)*(.010+.007*sin((p.x+p.y)*.51+sin(p.y*.25)+waterMotion.w*.44));
- vec4 vapor=floatingMist(s,p,m.x,basin,boundary,texture0);
+ vec4 vapor=floatingMist(s,p,basin,boundary);
  vec2 lamp=lanternLight(s)*smoothstep(.34,.54,m.x);
  if(bank>=1.){
   finalColor=vec4(mix(litGround(shoreSoil+haze,lamp),vapor.rgb,vapor.a),1.);

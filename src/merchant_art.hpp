@@ -1,5 +1,6 @@
 #pragma once
 namespace merchant_art {
+inline constexpr char Paint[]="assets/media/miron-handlarz/miron.png";
 // Counter and trader share physical geometry, lighting and a silhouette shadow.
 inline actor_art::Rig make(float x,float y){
  actor_art::Rig m(x,y,1,Direction::S,true);m.setSmoothSurfaces();

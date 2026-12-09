@@ -3664,20 +3664,29 @@ void verifyMarshMist(Check check,std::ostream& report){
        <<hardEdges<<'/'<<smoothSamples<<", "<<peakOpacityStep<<'\n';
  check(smoothSamples>1000&&hardEdges==0,"drifting wisps have no hard seams between noise cells");
  for(Image image:{still,clear,drifting,clearLater,loop,shifted,shiftedClear})UnloadImage(image);
- int visibleLakes=0;
- for(const auto& pool:marsh::Pools){
-  game.player=pool.center;
-  const auto center=screenFlat(pool.center);
-  const Image fog=sampleMarshGround(target,start,true),base=sampleMarshGround(target,start,false);
-  int visible=0;
-  if(fog.data&&base.data)for(int y=int(center.y)-70;y<int(center.y)+70;y+=8)
-   for(int x=int(center.x)-130;x<int(center.x)+130;x+=8)
-    if(x>=0&&y>=0&&x<WorldW&&y<H)visible+=green(fog,x,y)-green(base,x,y)>=12;
-  visibleLakes+=visible>=18;
-  UnloadImage(fog);UnloadImage(base);
- }
- report<<"Lake centers with a visible bank: "<<visibleLakes<<'/'<<std::size(marsh::Pools)<<'\n';
- check(visibleLakes==int(std::size(marsh::Pools)),"mist reaches every marsh pool, including the small meres");
+ // Reference locations lie in distinct bodies of water separated by the raised roads.
+ constexpr V lakes[]={{51,73},{118,61},{26,85},{16,22},{85,97},{91,36},{113,122}};
+ constexpr V ponds[]={{116,98},{41,129},{122,25},{41,110},{48,119},{22,125},{94,84},{83,76}};
+ int foggy=0,clearSites=0;
+ const auto measure=[&](V site,bool lake){
+  game.player=site;const auto center=screenFlat(site);
+  int sampled=0,changed=0;
+  for(float t:{start,later}){
+   Image fog=sampleMarshGround(target,t,true),base=sampleMarshGround(target,t,false);
+   if(fog.data&&base.data)for(int yy=-16;yy<=16;yy+=2)for(int xx=-32;xx<=32;xx+=2){
+    const int x=int(center.x)+xx,y=int(center.y)+yy;
+    ++sampled;changed+=std::abs(green(fog,x,y)-green(base,x,y))>(lake?10:0);
+   }
+   UnloadImage(fog);UnloadImage(base);
+  }
+  return sampled>100&&(lake?changed>sampled/7:changed==0);
+ };
+ for(V site:lakes)foggy+=measure(site,true);
+ for(V site:ponds)clearSites+=measure(site,false);
+ report<<"Large lakes with moving banks: "<<foggy<<'/'<<std::size(lakes)
+       <<"; small pools clear in both phases: "<<clearSites<<'/'<<std::size(ponds)<<'\n';
+ check(foggy==int(std::size(lakes)),"all seven connected large lakes retain their mist");
+ check(clearSites==int(std::size(ponds)),"small ponds and the small basins across causeways render exactly like water without mist");
  UnloadRenderTexture(target);game=savedGame;prepareCanvas(oldScale);
 }
 
