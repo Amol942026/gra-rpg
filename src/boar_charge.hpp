@@ -1,7 +1,7 @@
 // Included inside Game. The charge shares ordinary creature collision steps.
 static void faceCharge(Enemy& e,V direction){
  if(length(direction)<.001f)return;
- e.animation.faceAim(direction.x,direction.y,e.type==CinderhornType);
+ e.animation.faceAim(direction.x,direction.y,e.type!=BoarType);
 }
 static void finishCharge(Enemy& e){
  const float recovery=chargeProfile(e.type).recovery;
@@ -16,7 +16,7 @@ void cancelCharges(){
 }
 bool prepareCharge(Enemy& e,float dt,bool visible,float range){
  if(!e.alive||!chargingSpecies(e.type)||
-    !(testSummon(e.id)||(e.type==BoarType&&location==WorldLocation::Forest)||(e.type==CinderhornType&&inVolcano())))return false;
+    !(testSummon(e.id)||enemyInfo(e.type).realm==location))return false;
  const auto& charge=chargeProfile(e.type);
  if(visible||e.chargeBusy())e.boarChargeCd=std::max(0.f,e.boarChargeCd-dt);
  if(e.boarWindup>0){e.boarAim=player;faceCharge(e,e.boarAim-e.pos);return true;}
@@ -49,18 +49,19 @@ float chargeObstacleTime(const Enemy& e,V delta)const{
  if(delta.y>0)first=std::min(first,std::max(0.f,(high-e.pos.y)/delta.y));
  if(delta.y<0)first=std::min(first,std::max(0.f,(low-e.pos.y)/delta.y));
  if(inVolcano()||inMarsh())for(V fountain:fountains())first=std::min(first,contact(fountain,radius+FountainRadius+.002f));
- if(inVolcano()){
+ if(inVolcano()||inRidge()){
   // A motion substep is short, but refine the bank contact before applying
   // the sweep against the hero. A target across lava stays out of reach.
   const float limit=std::min(1.f,first);
   const int samples=std::max(4,int(std::ceil(length(delta)*limit/.15f)));
   for(int i=1;i<=samples;i++){
    float high=limit*float(i)/samples;
-   if(!volcanoLava(e.pos+delta*high,radius+.002f))continue;
+   const auto blocked=[&](float t){V at=e.pos+delta*t;return inRidge()?ridgeLight.blocked(at,radius+.002f):volcanoLava(at,radius+.002f);};
+   if(!blocked(high))continue;
    float low=limit*float(i-1)/samples;
    for(int n=0;n<8;n++){
     const float mid=(low+high)*.5f;
-    if(volcanoLava(e.pos+delta*mid,radius+.002f))high=mid;
+    if(blocked(mid))high=mid;
     else low=mid;
    }
    first=std::min(first,low);break;
@@ -97,7 +98,7 @@ void advanceCharge(Enemy& e,float dt,V heroFrom,V heroTo,bool wasRolling,float r
    if(wasRolling&&!heroImmobilized()&&rollAge+elapsed+used*contact<RollProtection){sound(Cue::Dodge,heroAt);effects.push_back({heroAt,"UNIK",.65f,3});}
    else{
     takeMonsterDamage(incomingDamage(float(e.damage()),DamageType::Physical)*charge.multiplier,heroAt,.25f,e.boarDirection);
-    if(e.type==CinderhornType){sound(Cue::CinderhornAttack,e.pos+delta*contact);travel=contact;stoppedOnHero=true;}
+    if(e.type!=BoarType){if(e.type==CinderhornType)sound(Cue::CinderhornAttack,e.pos+delta*contact);travel=contact;stoppedOnHero=true;}
    }
   }
   e.pos=e.pos+delta*travel;e.boarRush=std::max(0.f,e.boarRush-used);remaining-=used;elapsed+=used;

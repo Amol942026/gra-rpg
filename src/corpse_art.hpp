@@ -106,7 +106,7 @@ inline void unload(){
 }
 inline bool restingCorpseArt(const Enemy& e,float x,float y,Color outline=BLANK,const Vector2* probe=nullptr,float opacity=1,bool shadow=false){
  if(e.type==CopperOwl)return ridge_art::owlActor(e,x,y,outline,probe,shadow);
- if(e.type==FrostWolf||e.type==PassWarden){auto pose=e;pose.type=ridgeAnatomy(e.type);return ridge_art::paintNative(e.type,shadow||probe,[&]{return restingCorpseArt(pose,x,y,outline,probe,opacity,shadow);});}
+ if(ridgeResident(e.type)){const auto p=fractionalActorAnchor(e.pos,{x,y});return ridge_residents::draw(e,p.x,p.y,outline,probe,shadow,1,opacity);}
  if(marshEnemy(e.type))return marsh_art::actor(e,x,y,outline,probe,shadow,1,1);
  if(!fallen_art::cachedBody(e.type)){
   if(regionalEnemy(e.type))return regional_enemy_art::rest(e,x,y,outline,probe,shadow,opacity);
@@ -223,7 +223,7 @@ inline bool regionalCorpse(const Enemy& e,float x,float y,Color outline,const Ve
 
 inline bool corpseArt(const Enemy& e,float x,float y,Color outline=BLANK,const Vector2* probe=nullptr){
  if(e.type==CopperOwl)return ridge_art::owlActor(e,x,y,outline,probe,false);
- if(e.type==FrostWolf||e.type==PassWarden){auto pose=e;pose.type=ridgeAnatomy(e.type);return ridge_art::paintNative(e.type,probe,[&]{return corpseArt(pose,x,y,outline,probe);});}
+ if(ridgeResident(e.type)){const auto p=corpseDrawPoint(e,fractionalActorAnchor(e.pos,{x,y}));return ridge_residents::draw(e,p.x,p.y,outline,probe,false);}
  const auto p=corpseDrawPoint(e,{x,y});x=p.x;y=p.y;
  if(e.corpseGrounded())return restingCorpseArt(e,x,y,outline,probe);
  const float progress=e.deathProgress();

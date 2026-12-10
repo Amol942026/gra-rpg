@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\gran-staly-rysunek-20261210-174450\\wydanie-import.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-stale-czesci",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-stale-czesci\\ridge-paint.png",
+      "sha256": "5fdc1373b1e3ba707d5ac22d4b84c98fccbe8053b46c10ccbcbe986c1b571f94",
+      "bytes": 554173,
+      "role": "painted-anatomy"
+    }
+  ],
+  "provenance": {
+    "goat": "Original Emberfall ibex and new Sunburst painted parts; local Krita master.",
+    "moth": "Original Emberfall Eclipse Moth master, stable masked painted wings.",
+    "matte": "BiRefNet Lite via local ONNX CPU",
+    "master": "C:\\AI2D\\sprites\\gran-staly-rysunek-20261210-174450\\Koziorog-i-cma.kra"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

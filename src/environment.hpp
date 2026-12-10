@@ -96,15 +96,9 @@ void drawPropTexture(const Prop& prop,Texture2D texture,bool upright,Color tint)
         const int mirror=game.ridgeMirrorAt(prop.pos,.01f);
         if(mirror>=0){
             rlSetTexture(texture.id);rlBegin(RL_QUADS);rlColor4ub(tint.r,tint.g,tint.b,tint.a);
-            constexpr float cuts[]={0,138,142,146,149,230};
-            for(int i=0;i<5;i++){
-                for(int corner:{0,1,2,3}){
-                    const float row=cuts[i+(corner==1||corner==2)];
-                    const float side=corner>=2?1.f:-1.f;
-                    rlTexCoord2f((side+1)*.5f,upright?row/230.f:1-row/230.f);
-                    rlVertex2f(base.x+side*90*size*ridge_art::mirrorWidth(mirror,row),base.y+(row-208)*size);
-                }
-            }
+            ridge_art::mirrorStrips(mirror,base,size,upright,[&](const auto& points,const auto& uv){
+                for(int i=0;i<4;i++){rlTexCoord2f(uv[i].x,uv[i].y);rlVertex2f(points[i].x,points[i].y);}
+            });
             rlEnd();rlSetTexture(0);return;
         }
     }

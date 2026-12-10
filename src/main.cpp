@@ -89,14 +89,30 @@ Vector2 screen(V p){
  return {float((std::round(WorldW*.5*renderScale)+std::round((double(p.x)-p.y)*40*renderScale)-camera.x)/renderScale),
          float((std::round(428.*renderScale)+std::round(((double(p.x)+p.y)*20-(flatGroundProjection?0:terrain_height::pixels(game.location,p)))*renderScale)-camera.y)/renderScale)};
 }
+Vector2 fractionalActorAnchor(V pos,Vector2 snapped){
+ // Keep static scenery pixel-aligned, while a moving animal and its shadow
+ // share the continuous remainder of their world anchor at the native scale.
+ const double x=(double(pos.x)-pos.y)*40*renderScale;
+ const double y=((double(pos.x)+pos.y)*20-(flatGroundProjection?0:terrain_height::pixels(game.location,pos)))*renderScale;
+ return {snapped.x+float((x-std::round(x))/renderScale),snapped.y+float((y-std::round(y))/renderScale)};
+}
 V toWorld(Vector2 p){
  Vector2 camera=cameraPixels();
  double x=(double(p.x)*renderScale-std::round(WorldW*.5*renderScale)+camera.x)/(40*renderScale),
         y=(double(p.y)*renderScale-std::round(428.*renderScale)+camera.y)/(20*renderScale);
  if(game.inRidge()&&!flatGroundProjection){
   const double k=terrain_height::PixelsPerUnit/20.;
-  // The fifth realm is one continuous inclined plane, including the low shelter.
   y=(y+k*(.023*x+3.623))/(1+.012*k);
+  const V base{float((x+y)*.5),float((y-x)*.5)};
+  if(base.x>=27&&base.x<=65&&base.y>=62&&base.y<=106){
+   double lo=y,hi=y+ridge::stairRise(1)/20.+.2;
+   for(int i=0;i<15;i++){
+    const double m=(lo+hi)*.5;
+    const V at{float((x+m)*.5),float((m-x)*.5)};
+    if((m-y)*(20+.012*terrain_height::PixelsPerUnit)<ridge::stairLift(at))lo=m;else hi=m;
+   }
+   y=(lo+hi)*.5;
+  }
   return {float((x+y)*.5),float((y-x)*.5)};
  }
  // A monotone ray/height-field intersection replaces the flat inverse. This
@@ -696,11 +712,14 @@ void drawFieldSiteTooltip(){
  const auto* site=hoveredFieldSite(game.location,mouse);
  if(!site)return;
  const Vector2 p=fieldMinimapPoint(minimapRect(),site->position);
- const float width=textWidth(site->name,15)+24;
- const Rectangle label{p.x-width-11,std::max(8.f,p.y-14),width,28};
+ const char* jumpHint="2× LPM · teleportuj";
+ const float height=game.developerSession?45.f:28.f;
+ const float width=std::max(textWidth(site->name,15),game.developerSession?textWidth(jumpHint,12):0.f)+24;
+ const Rectangle label{p.x-width-11,std::max(8.f,p.y-height*.5f),width,height};
  DrawCircleLinesV(p,4.4f,Gold);
  panel(label,rgb(12,22,25,250));
  txt(site->name,label.x+12,label.y+6,15,Text);
+ if(game.developerSession)txt(jumpHint,label.x+12,label.y+25,12,Gold);
 }
 Vector2 minimapHeroHeading(const AnimationState& animation,float mapSquash){
  const float angle=animation.facingInitialized?animation.facingAngle:int(animation.direction)*AnimationPi/4;
@@ -929,8 +948,8 @@ namespace world_shadows {void draw();}
 #include "developer_ui.hpp"
 #include "game_menu.hpp"
 void input(float dt){
- if(!gameplayInputAllowed()||!IsWindowFocused()){inventoryClicks.clear();game.cancelMeleeHold();}
- else inventoryClicks.moved(mouse.x,mouse.y);
+ if(!gameplayInputAllowed()||!IsWindowFocused()){inventoryClicks.clear();waypointClicks.site=nullptr;game.cancelMeleeHold();}
+ else {inventoryClicks.moved(mouse.x,mouse.y);waypointClicks.moved(mouse);}
  if(!welcome&&IsWindowFocused()&&IsKeyPressed(KEY_F5)){
   developerMenuOpen=false;openSaveMenu();return;
  }

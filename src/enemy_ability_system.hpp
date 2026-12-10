@@ -59,6 +59,18 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
    }
   }
  }
+ if(kind==EnemyAbility::LunarPollen&&!e.abilityMask&&after+.000001f>=spec.windup){
+  e.abilityMask=1;
+  const auto [origin,hero]=point(spec.windup);
+  for(auto patch:PollenPatches){
+   V center=origin+e.abilityDirection*patch.ahead;
+   if(distance(hero,center)<=patch.radius&&clearEnemySegment(origin,hero,.04f)){
+    enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,hero,wasRolling,rollAge,
+                       std::clamp(spec.windup-before,0.f,dt),e.abilityDirection);
+    break;
+   }
+  }
+ }
  if(kind==EnemyAbility::VenomFan&&!(e.abilityMask&1)&&after+.000001f>=spec.windup){
   e.abilityMask|=1;V origin=point(spec.windup).first+e.abilityDirection*.5f;
   if(venomGlobs.size()<=21)for(float angle:{-.28f,0.f,.28f})venomGlobs.push_back({origin,rotateAbilityDirection(e.abilityDirection,angle)*6.f,7.f,e.damage()*spec.damageScale,e.id});

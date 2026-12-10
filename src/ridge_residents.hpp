@@ -1,0 +1,111 @@
+#pragma once
+#include "ridge_puppet_geometry.hpp"
+
+namespace actor_art {
+inline Vector2 reserveSpriteDepth();
+template<class Paint>inline bool drawWithEdgeCoverage(Color,Vector2,Vector2,Paint&&);
+}
+namespace ridge_residents {
+struct Material {Texture2D paint{},mask{};Shader shader{};std::vector<unsigned char> alpha;};
+inline Material material;
+struct Cached {bool valid=false;Pose pose;Mesh mesh;};
+inline std::array<Cached,16> cached;
+inline unsigned nextCache=0;
+inline const Mesh& geometry(const Pose& p){
+ for(const auto& item:cached)if(item.valid&&item.pose==p)return item.mesh;
+ auto& slot=cached[nextCache++%cached.size()];build(slot.mesh,p);slot.pose=p;slot.valid=true;return slot.mesh;
+}
+inline void load(){
+ Image img=LoadImage("assets/media/gran-stale-czesci/ridge-paint.png");
+ if(!img.data)return;
+ if(img.width!=1024||img.height!=1024){UnloadImage(img);return;}
+ ImageFormat(&img,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+ material.paint=LoadTextureFromImage(img);
+ const auto* pixels=static_cast<Color*>(img.data);
+ std::vector<unsigned char> mask(img.width*img.height*2,255);
+ material.alpha.resize(img.width*img.height);
+ for(size_t i=0;i<material.alpha.size();i++)mask[i*2+1]=material.alpha[i]=pixels[i].a;
+ Image silhouette{mask.data(),img.width,img.height,1,PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA};
+ material.mask=LoadTextureFromImage(silhouette);UnloadImage(img);
+ for(auto* tex:{&material.paint,&material.mask}){
+  GenTextureMipmaps(tex);SetTextureFilter(*tex,TEXTURE_FILTER_TRILINEAR);
+  SetTextureFilter(*tex,TEXTURE_FILTER_ANISOTROPIC_8X);
+ }
+ // Transparent spaces between the flight feathers and outside the antennae
+ // must not write depth over a farther painted part.
+ material.shader=LoadShaderFromMemory(nullptr,R"GLSL(#version 330
+in vec2 fragTexCoord; in vec4 fragColor; uniform sampler2D texture0; out vec4 finalColor;
+void main(){vec4 c=texture(texture0,fragTexCoord,-0.46);if(c.a<0.065)discard;finalColor=c*fragColor;}
+)GLSL");
+}
+inline void unload(){
+ if(material.paint.id)UnloadTexture(material.paint);
+ if(material.mask.id)UnloadTexture(material.mask);
+ if(material.shader.id)UnloadShader(material.shader);
+ material={};for(auto& slot:cached)slot={};nextCache=0;
+}
+inline float cross(Vector2 a,Vector2 b,Vector2 c){return (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);}
+inline bool touched(const Vertex& a,const Vertex& b,const Vertex& c,Vector2 q){
+ const float area=cross(a.xy,b.xy,c.xy);
+ if(std::abs(area)<.00001f)return false;
+ const float t=cross(a.xy,q,c.xy)/area,u=cross(a.xy,b.xy,q)/area;
+ if(t<0||u<0||t+u>1)return false;
+ const auto texel=[&](float v,float w,float z,int span){return std::clamp(int((v+t*(w-v)+u*(z-v))*span),0,span-1);};
+ const int x=texel(a.uv.x,b.uv.x,c.uv.x,material.paint.width);
+ const int y=texel(a.uv.y,b.uv.y,c.uv.y,material.paint.height);
+ return material.alpha[y*material.paint.width+x]>=45;
+}
+inline void paint(const Mesh& mesh,Texture2D tex,Color tint,bool lit,Vector2 band={}){
+ constexpr int group=640;
+ for(size_t first=0;first<mesh.faces.size();first+=group){
+  const int count=std::min<int>(group,int(mesh.faces.size()-first));
+  rlCheckRenderBatchLimit(count*4);rlSetTexture(tex.id);rlBegin(RL_QUADS);
+  for(int j=0;j<count;j++)for(auto i:mesh.faces[first+j]){
+   const auto& v=mesh.vertices[i];const float l=lit?v.light:1.f;
+   rlColor4ub((unsigned char)std::min(255.f,tint.r*l),(unsigned char)std::min(255.f,tint.g*l),(unsigned char)std::min(255.f,tint.b*l),tint.a);
+   rlTexCoord2f(v.uv.x,v.uv.y);
+   if(band.y)rlVertex3f(v.xy.x,v.xy.y,band.x+band.y*(.5f+v.depth/300.f));
+   else rlVertex2f(v.xy.x,v.xy.y);
+  }
+  rlEnd();
+ }
+}
+inline bool draw(const Enemy& e,float x,float y,Color outline,const Vector2* probe,bool shadow,float size=1,float opacity=1){
+ if(!material.paint.id||opacity<=0)return false;
+ const float scale=size*(e.type==EclipseMoth?MothScale:IbexScale);
+ if(probe&&(std::abs(probe->x-x)>110*size||probe->y<y-142*size||probe->y>y+37*size))return false;
+ const auto& mesh=geometry(pose(e));
+ if(probe){
+  const Vector2 local{(probe->x-x)/scale,(probe->y-y)/scale};
+  for(const auto& f:mesh.faces){
+   const auto& a=mesh.vertices[f[0]];const auto& c=mesh.vertices[f[2]];
+   if(touched(a,mesh.vertices[f[1]],c,local)||touched(a,c,mesh.vertices[f[3]],local))return true;
+  }
+  return false;
+ }
+ const auto render=[&]{
+  rlPushMatrix();rlTranslatef(x,y,0);rlScalef(scale,scale,1);
+  if(shadow){paint(mesh,material.mask,Fade(WHITE,opacity),false);rlSetTexture(rlGetTextureIdDefault());rlPopMatrix();return;}
+  BeginShaderMode(material.shader);
+  if(outline.a){
+   for(const Vector2 offset:{Vector2{-1,0},{1,0},{0,-1},{0,1}}){
+    rlPushMatrix();rlTranslatef(offset.x/scale,offset.y/scale,0);paint(mesh,material.mask,outline,false);rlPopMatrix();
+   }
+  }
+  const auto band=actor_art::reserveSpriteDepth();
+  rlEnableDepthTest();
+  static const auto compare=reinterpret_cast<void(*)(unsigned)>(glfwGetProcAddress("glDepthFunc"));
+  if(compare)compare(0x0201); // GL_LESS
+  if(opacity<1&&compare){
+   rlColorMask(false,false,false,false);paint(mesh,material.mask,WHITE,false,band);rlDrawRenderBatchActive();
+   rlColorMask(true,true,true,true);compare(0x0202); // Only the visible surface fades.
+  }
+  paint(mesh,material.paint,Fade(e.flash>.1f?rgb(255,215,189):WHITE,opacity),true,band);
+  rlDrawRenderBatchActive();if(compare)compare(0x0201);rlDisableDepthTest();EndShaderMode();
+  rlSetTexture(rlGetTextureIdDefault());rlPopMatrix();
+ };
+ if(!shadow&&actor_art::drawWithEdgeCoverage(outline,{x+mesh.lo.x*scale,y+mesh.lo.y*scale},
+                                            {x+mesh.hi.x*scale,y+mesh.hi.y*scale},render))return false;
+ render();return false;
+}
+}

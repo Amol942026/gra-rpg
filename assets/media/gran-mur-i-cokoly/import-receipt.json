@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\gran-ruch-zwierciadla-20261210\\masonry-release.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-mur-i-cokoly",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-mur-i-cokoly\\schodnia.png",
+      "sha256": "4bf1232380d95fed5e283f886732f3a40b4c943311e66c3060bb06e71b9592e0",
+      "bytes": 951234,
+      "role": "schodnia"
+    },
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-mur-i-cokoly\\posadowienie.png",
+      "sha256": "dec7dd59fd711134dfa8cacd97eb64cd0e42bd6974a677cddb1d94b78f738997",
+      "bytes": 19092,
+      "role": "posadowienie"
+    },
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-mur-i-cokoly\\lico.png",
+      "sha256": "31585b9011e867b6f0177dfb823ff2f2e8e4e1b44b4741e088b39478afa9e7a6",
+      "bytes": 314327,
+      "role": "lico"
+    }
+  ],
+  "provenance": {
+    "source": "Oryginalny łupek i schody Emberfall. Obróbka lokalna ComfyUI Real-ESRGAN general x4v3 i Krita.",
+    "comfy_id": "99696d80-5835-4329-952d-6e5d6cf497f3"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

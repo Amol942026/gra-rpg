@@ -12,9 +12,9 @@ void buildRidge(){
   const auto& info=enemyInfo(type);
   enemies.push_back({5000+int(enemies.size()),type,at,at,info.health,info.health});
  };
- resident({34,106},FrostWolf);resident({45.7f,89.8f},PassWarden);
- resident({52,82},FrostWolf);resident({55,80},FrostWolf);resident({72,62},PassWarden);
- resident({82,64},FrostWolf);resident({94,78},PassWarden);resident({95,42},PassWarden);
+ resident({34,106},SlateIbex);resident({45.7f,89.8f},EclipseMoth);
+ resident({52,82},SlateIbex);resident({55,80},SlateIbex);resident({72,62},EclipseMoth);
+ resident({82,64},SlateIbex);resident({94,78},EclipseMoth);resident({95,42},EclipseMoth);
  resident(ridge::Arena,CopperOwl);
  props.push_back({ridge::Pass+V{-2.8f,-2.3f},RidgeCairn,1.f});
  props.push_back({ridge::Fork+V{2.8f,1.9f},RidgeMeridian,1.06f});

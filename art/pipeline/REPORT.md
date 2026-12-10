@@ -1,5 +1,25 @@
 # Raport konfiguracji — 19.10.2026
 
+**Grań Zaćmienia — stabilny obrót kozioroga i ćmy, 10.12.2026**
+
+Kozioróg łupkowy i Ćma zaćmieniowa korzystają z 15 malowanych części w jednym atlasie 1024 × 1024 px. Współrzędne sierści, przyrostów na rogach i wzorów skrzydeł są przypisane do anatomii w całym obrocie. Obie sylwetki korzystają z podpikselowego położenia i miejscowego wygładzenia krawędzi. Wykrok kozioroga wynika z przebytej drogi, ćma zachowuje fazę uderzenia skrzydeł podczas rzucania pyłku. Upadek zaczyna się w bieżącej pozie i kończy w pozycji ciała z łupem.
+
+Weryfikacja obejmuje pełny obrót co jeden stopień, cykl w miejscu, kontakt kopyta z podłożem, przejście od ataku do upadku i zbieżność wskazywania z obrazem przy przesunięciu o pół piksela. Scena i pozostałe kontrole Grani przeszły 268 z 268 prób. Render i zapis 307 klatek gry z oboma stworzeniami zajął 9,03 s. Test działał w tle bez dźwięku. [Malowane warstwy Krity](C:/AI2D/sprites/gran-staly-rysunek-20261210-174450/Koziorog-i-cma.kra) · [Warstwy i krzywe Blendera](C:/AI2D/animations/gran-staly-rysunek-20261210-174450/Ruch-Grani-final.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/gran-staly-rysunek-20261210-174450/Koziorog-i-cma-w-ruchu.webp) · [Raport](C:/AI2D/pipeline/runs/gran-staly-rysunek-20261210-174450/report.json)
+
+**Grań Zaćmienia — obrót bestii, Schody Astronomów i zwierciadła, 10.12.2026**
+
+Kozioróg łupkowy i Ćma zaćmieniowa mają po 96 kierunków i 41 póz upadku. Śmiertelne trafienie zachowuje fazę wykroku, uderzenia rogami lub ruchu skrzydeł. Ostatnia poza służy również jako ciało z łupem. Warstwy Krity i półprzezroczyste włosy kozioroga sprawdzono na ciemnym tle. Klatki korzystają z dwóch atlasów 1920 × 1728 px. [Źródła Krity](C:/AI2D/sprites/gran-ruch-zwierciadla-20261210) · [Edytowalna animacja Blendera](C:/AI2D/animations/gran-ruch-zwierciadla-20261210/Obrot-i-upadek-Grani.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/gran-ruch-zwierciadla-20261210/Koziorog-i-cma.webp)
+
+Schody mają trzy biegi, 18 stopni i łącznie 100,8 piksela dodatkowej wysokości w projekcji gry. Wysokość podłoża uwzględniają ruch, celowanie, dolna krawędź lodu i ustawienie słupków. Materiał pionowych ścianek przygotowano lokalnie w ComfyUI i wykończono w Kricie. Wszystkie trzy zwierciadła mają cień stykowy dopasowany do obrysu rumoszu i wspólne osadzenie podstawy, cienia kierunkowego, maski myszy i promienia. [Schody w grze](C:/AI2D/pipeline/runs/gran-ruch-zwierciadla-20261210/Schody-Astronomow.png) · [Zwierciadło](C:/AI2D/pipeline/runs/gran-ruch-zwierciadla-20261210/Zwierciadlo-sloneczne.png)
+
+Na wszystkich 71 nazwanych punktach minimapy sprawdzono teleport przez dwuklik LPM w trybie deweloperskim. Sprawdzono także pojedyncze i spóźnione kliknięcia, przeciąganie, zmianę celu oraz zwykłą kampanię. Testy w tle z wyłączonym dźwiękiem zakończyły się powodzeniem. Przeszło 261 kontroli Grani i minimapy, 628 493 kontrole rozgrywki i animacji oraz 12 457 kontroli zapisu. Renderer ukończył 268 obrazów wraz z eksportem PNG w 21,59 s. [Raport odbioru](C:/AI2D/pipeline/runs/gran-ruch-zwierciadla-20261210/report.json)
+
+**Grań Zaćmienia — podłoże, Schody Astronomów i rodzime bestie**
+
+Śnieg i łupek korzystają ze wspólnych współrzędnych na całej trasie. Kamienne urwiska kończą się na przyczółkach wiszącego mostu. Schody Astronomów mają trzy rzeźbione podesty i zaporę z osobnych brył lodu. Kozioróg łupkowy szarżuje rogami, a ćma zaćmieniowa rozsiewa pył w dwóch oznaczonych miejscach. Oba gatunki mają własne malowane sylwetki, ruch, ataki i pośmiertne pozy. Na Grani występują po cztery osobniki każdego gatunku. [Projekty Krity](C:/AI2D/sprites/gran-bestie-i-schody-20261210-2) · [Animacja w Blenderze](C:/AI2D/animations/gran-bestie-i-schody-20261210-2/Bestie-Grani.blend)
+
+W tle i bez dźwięku przeszły 94 kontrole Grani, 628 494 kontrole rozgrywki i animacji oraz 12 457 kontroli zapisu. Sprawdzono po 100 000 losowań łupu każdego gatunku. W ośmiu ujęciach trasy i obu animacjach silnik wyrenderował 138 obrazów w 17,92 s. Na dawnej granicy płatów Tarasu Zwierciadeł mediana skoku jasności spadła z 88 do 3,83 w skali 0–255. [Porównanie tarasu](C:/AI2D/pipeline/runs/gran-bestie-i-schody-20261210-2/Taras-przed-i-po.png) · [Bestie w grze](C:/AI2D/pipeline/runs/gran-bestie-i-schody-20261210-2/Bestie-Grani.webp) · [Raport](C:/AI2D/pipeline/runs/gran-bestie-i-schody-20261210-2/report.json)
+
 **Miedziana Sowa — praca tułowia w locie**
 
 Przy uderzeniu skrzydeł pierś Sowy podnosi się o blisko 12 px i wysuwa o 8 px w kierunku lotu. Tułów zmienia pochylenie o 19°, głowa o około 5°, a ogon podąża za piersią z lekkim opóźnieniem. Sowa przechyla się do środka zakrętu. Skręt lotek zachowuje widoczną szerokość skrzydła w ujęciach pod skosem. Dwa uderzenia po 0,62 s przechodzą w pół sekundy szybowania. [Edytowalne animacje w Blenderze](C:/AI2D/animations/sowa-praca-tulowia-20261210-005641/master/Miedziana-Sowa-walka.blend) · [Lot w grze](C:/AI2D/pipeline/runs/sowa-praca-tulowia-20261210-005641/Lot-Miedzianej-Sowy.webp)

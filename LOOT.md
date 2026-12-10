@@ -525,36 +525,36 @@ nowych tabel po pokonaniu.
 
 ## Grań Zaćmienia — łup według gatunku
 
-### Wilk szronowy
+### Kozioróg łupkowy
 
 | Przedmiot | Rzadkość | Szansa za zwycięstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 32–55 |
-| Sierść wilka | Pospolity | 60% | 1–3 |
-| Kieł wilka | Pospolity | 60% | 1 |
+| Odłamek echa | Rzadki | 15% | 1–3 |
+| Kamień runiczny | Bardzo rzadki | 4% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
 | Tasak starego traktu | Pospolity | 16,4% | 1 |
-| Sztylet wilczego kła | Rzadki | 14,8% | 1 |
+| Hełm nitowanej straży | Rzadki | 14,8% | 1 |
 | Włócznia cierni kniei | Rzadki | 14,8% | 1 |
 | Włócznia bazaltowego grotu | Bardzo rzadki | 5,65% | 1 |
-| Amulet wilczego serca | Niezwykle rzadki | 2,6% | 1 |
-| Łuk księżycowego łowcy | Bardzo rzadki | 5,65% | 1 |
-| Płaszcz nocnego jedwabiu | Niezwykle rzadki | 2,6% | 1 |
+| Topór kamiennej przysięgi | Niezwykle rzadki | 2,6% | 1 |
+| Tarcza pieczęci strażnika | Bardzo rzadki | 5,65% | 1 |
+| Pierścień pradawnego echa | Niezwykle rzadki | 2,6% | 1 |
 
-### Wartownik przełęczy
+### Ćma zaćmieniowa
 
 | Przedmiot | Rzadkość | Szansa za zwycięstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 36–64 |
-| Fragment kości | Pospolity | 60% | 1–3 |
+| Odłamek echa | Rzadki | 15% | 1–2 |
 | Mikstura many | Pospolity | 60% | 1 |
 | Włócznia jesionowa | Pospolity | 19% | 1 |
-| Hełm nitowanej straży | Rzadki | 31% | 1 |
-| Tarcza pieczęci strażnika | Bardzo rzadki | 4,03% | 1 |
+| Kaptur mglistego runa | Rzadki | 31% | 1 |
+| Łuk księżycowego łowcy | Bardzo rzadki | 4,03% | 1 |
 | Słoneczny dysk wydm | Bardzo rzadki | 4,03% | 1 |
-| Łuk milczącej krypty | Bardzo rzadki | 4,03% | 1 |
+| Amulet palącego słońca | Bardzo rzadki | 4,03% | 1 |
 | Włócznia Ostatniego Świtu | Niezwykle rzadki | 3,2% | 1 |
-| Pierścień pradawnego echa | Niezwykle rzadki | 3,2% | 1 |
+| Płaszcz nocnego jedwabiu | Niezwykle rzadki | 3,2% | 1 |
 
 ### Miedziana Sowa
 

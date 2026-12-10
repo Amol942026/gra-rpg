@@ -44,8 +44,8 @@ inline const LootTable& enemyLootTable(int type){
   {{{Kind::Gold,18,38},{Kind::SlimeGel,1,3},{Kind::VenomRing},{Kind::Health},{Kind::SlimeBlade},{Kind::StingDagger},{Kind::SerpentAmulet}}},
   {{{Kind::Gold,26,48},{Kind::Mana,1,2},{Kind::ForestEssence},{Kind::EchoRing},{Kind::BirchBow},{Kind::WebCowl},{Kind::GroveAmulet},{Kind::GraveBow}}},
   {{{Kind::Gold,140,220},{Kind::RuneStone,2,4},{Kind::IronwoodRoundshield},{Kind::EchoRing},{Kind::DawnShard,1,1,5},{Kind::GroveAmulet},{Kind::DawnSpear},{Kind::GuardianArmor},{Kind::GraveBow},{Kind::NightSilkCloak}}},
-  {{{Kind::Gold,32,55},{Kind::WolfFur,1,3},{Kind::WolfFang},{Kind::Health},{Kind::TrailFalchion},{Kind::WolfKnife},{Kind::BriarSpear},{Kind::BasaltSpear},{Kind::WolfHeartAmulet},{Kind::MoonBow},{Kind::NightSilkCloak}}},
-  {{{Kind::Gold,36,64},{Kind::BoneShard,1,3},{Kind::Mana},{Kind::Spear},{Kind::RivetedGreathelm},{Kind::GuardianShield},{Kind::SunwheelShield},{Kind::GraveBow},{Kind::DawnSpear},{Kind::EchoRing}}},
+  {{{Kind::Gold,32,55},{Kind::Crystal,1,3},{Kind::RuneStone},{Kind::Health},{Kind::TrailFalchion},{Kind::RivetedGreathelm},{Kind::BriarSpear},{Kind::BasaltSpear},{Kind::OathAxe},{Kind::GuardianShield},{Kind::EchoRing}}},
+  {{{Kind::Gold,36,64},{Kind::Crystal,1,2},{Kind::Mana},{Kind::Spear},{Kind::SlimeCowl},{Kind::MoonBow},{Kind::SunwheelShield},{Kind::SunAmulet},{Kind::DawnSpear},{Kind::NightSilkCloak}}},
   {{{Kind::Gold,180,270},{Kind::Crystal,2,4},{Kind::RuneStone,2,3},{Kind::DawnBow},{Kind::DawnShard,1,1,6},{Kind::RivetedGreathelm},{Kind::SunwheelShield},{Kind::SunwardCuirass},{Kind::DawnSpear},{Kind::OathAxe},{Kind::EchoRing}}},
  };
  static_assert(sizeof(tables)/sizeof(tables[0])==EnemyTypeCount);

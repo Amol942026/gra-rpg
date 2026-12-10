@@ -1,4 +1,16 @@
 #pragma once
+const FieldSite* hoveredFieldSite(WorldLocation realm,Vector2 pointer);
+struct WaypointClicks {
+ const FieldSite* site=nullptr;
+ Vector2 first{};double time=0;
+ void moved(Vector2 p){if(site&&std::hypot(p.x-first.x,p.y-first.y)>InventoryClicks::Slop)site=nullptr;}
+ bool press(const FieldSite* next,Vector2 p,double now){
+  moved(p);
+  const bool pair=next&&site==next&&now>=time&&now-time<=InventoryClicks::Interval;
+  site=pair?nullptr:next;first=p;time=now;
+  return pair;
+ }
+} waypointClicks;
 
 // The sword tile indicates the world-click attack; UI clicks never swing it.
 bool gameplayInputAllowed(){return !developerMenuOpen&&!towerPanelOpen&&!intro.active()&&!towerStory.active()&&!game.storyBlocked()&&!weaponWheelOpen&&!welcome&&!help&&!paused&&!audioOpen&&!statsOpen&&!skillsOpen&&!spellBookOpen&&quickPickerSlot<0&&!game.allocationRequired&&!game.dead();}
@@ -54,6 +66,7 @@ bool clickWorldOrInventory(double now=GetTime()) {
     return archetype(game.equipment[0].kind)==Kind::Bow?game.beginBow(aim):game.beginMeleeHold(aim);
 }
 bool rightClickWorldOrInventory(){
+    waypointClicks.site=nullptr;
     inventoryClicks.clear();
     if(!gameplayInputAllowed()||dragging.place!=Place::None)return false;
     game.cancelBow();
@@ -100,7 +113,16 @@ Rectangle quickPickerTile(int slot){
  return slot<SkillSlotCount?skillActionRect(slot):actionRect(slot-SkillSlotCount+2);
 }
 void leftClickGameplay(V movement,double now=GetTime()){
-    if(!gameplayInputAllowed()||dragging.place!=Place::None){inventoryClicks.clear();return;}
+    if(!gameplayInputAllowed()||dragging.place!=Place::None){inventoryClicks.clear();waypointClicks.site=nullptr;return;}
+#ifndef EMBERFALL_PLAYER_BUILD
+    if(game.developerSession&&inside(minimapRect())){
+        inventoryClicks.clear();
+        const auto* site=hoveredFieldSite(game.location,mouse);
+        if(waypointClicks.press(site,mouse,now)&&jumpToDeveloperSite(game,*site)){nearbyPage=0;hovered={};}
+        return;
+    }
+#endif
+    waypointClicks.site=nullptr;
     if(clickDeveloperSummonHud())return;
     if(clickBagPage())return;
     for(int i=0;i<QuickPickerSlotCount;i++)if(inside(quickPickerTile(i))){

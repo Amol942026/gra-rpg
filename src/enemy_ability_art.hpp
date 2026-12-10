@@ -2,7 +2,8 @@
 #include "scarab_wave_art.hpp"
 // Combat indicators follow the same height projection as feet and paths.
 namespace enemy_ability_art {
-inline Color color(EnemyAbility ability){return ability==EnemyAbility::VenomFan?rgb(144,231,103):ability==EnemyAbility::CopperWave?rgb(242,177,103):ability==EnemyAbility::ObsidianCleave?rgb(196,175,253):rgb(255,154,69);}
+inline bool showCastNames=true;
+inline Color color(EnemyAbility ability){return ability==EnemyAbility::LunarPollen?rgb(241,201,133):ability==EnemyAbility::VenomFan?rgb(144,231,103):ability==EnemyAbility::CopperWave?rgb(242,177,103):ability==EnemyAbility::ObsidianCleave?rgb(196,175,253):rgb(255,154,69);}
 inline void ring(V center,float radius,Color tint,float width=2){
  for(int i=0;i<48;i++){float a=i*2*PI/48,b=(i+1)*2*PI/48;DrawLineEx(screen(center+V{std::cos(a),std::sin(a)}*radius),screen(center+V{std::cos(b),std::sin(b)}*radius),width,tint);}
 }
@@ -34,7 +35,21 @@ inline void ground(){
   Vector2 at=screen(e.pos);if(at.x<-340||at.x>WorldW+340||at.y<-180||at.y>H+300)continue;
   const auto& spec=enemyAbilityProfile(e.type);EnemyAbility ability=enemyAbility(e.type);Color tint=color(ability);float progress=std::min(1.f,e.abilityAge/spec.windup);bool warning=e.abilityAge<spec.windup,active=e.abilityAge<spec.windup+spec.active;
   float alpha=warning?.1f+.12f*progress:active?.3f:.08f;
-  if(ability==EnemyAbility::VenomFan){
+  if(ability==EnemyAbility::LunarPollen){
+   const float after=std::max(0.f,e.abilityAge-spec.windup);
+   const float opacity=warning?.32f+.56f*progress:std::max(0.f,1.f-after/.62f);
+   for(auto patch:PollenPatches){
+    const V patchAt=e.pos+e.abilityDirection*patch.ahead;
+    ring(patchAt,patch.radius,Fade(tint,opacity),1.4f);
+    for(int i=0;i<16;++i){
+     const float angle=i*2.399963f+float(e.id%11)*.4f+e.abilityAge*.42f;
+     const float radius=patch.radius*(.22f+.72f*float((i*7)%16)/15.f)*(warning?1.f:1.f+after*.65f);
+     auto mote=screen(patchAt+V{std::cos(angle),std::sin(angle)}*radius);
+     mote.y-=(warning?(1-progress)*(15+i%5):std::sin(std::min(1.f,after/.7f)*PI)*(9+i%9));
+     DrawCircleV(mote,i%4==0?1.9f:1.15f,Fade(i%3?tint:rgb(207,195,244),opacity));
+    }
+   }
+  }else if(ability==EnemyAbility::VenomFan){
    if(warning){cone(e.pos,e.abilityDirection,6,.34f,Fade(tint,alpha*.65f),Fade(tint,.7f));for(float angle:{-.28f,0.f,.28f})DrawLineEx(screen(e.pos+e.abilityDirection*.5f),screen(e.pos+rotateAbilityDirection(e.abilityDirection,angle)*6),1.3f,Fade(tint,.55f));}
   }else if(ability==EnemyAbility::CopperWave){
    if(e.type==BellKeeper){float phase=std::clamp((e.abilityAge-spec.windup)/spec.active,0.f,1.f);float radius=warning?CopperWaveOuter*(1-progress)+CopperWaveInner*progress:copperWaveRadius(phase);terrain_surface::ring(e.pos,radius,Fade(rgb(180,218,183),active?.91f:.30f));terrain_surface::ring(e.pos,radius+.11f,Fade(rgb(104,160,143),.55f));}
@@ -54,7 +69,7 @@ inline void ground(){
    if(warning||active)cone(e.pos,e.abilityDirection,4.8f,.610865f,Fade(tint,alpha),Fade(tint,warning?.8f:.45f));
    if(breathBehind(e))drakeBreath(e);
   }
-  if(warning){std::string name=spec.name;float width=textWidth(name,15);rect(at.x-width/2-7,at.y-enemyInfo(e.type).visualHeight-35,width+14,23,rgb(15,20,28,220));txt(name,at.x-width/2,at.y-enemyInfo(e.type).visualHeight-32,15,tint);}
+  if(warning&&showCastNames){std::string name=spec.name;float width=textWidth(name,15);rect(at.x-width/2-7,at.y-enemyInfo(e.type).visualHeight-35,width+14,23,rgb(15,20,28,220));txt(name,at.x-width/2,at.y-enemyInfo(e.type).visualHeight-32,15,tint);}
  }
 }
 inline void glob(const VenomGlob& value){

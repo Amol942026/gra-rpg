@@ -122,6 +122,14 @@ inline void prop(const Prop& value){
   return;
  }
  const float size=propArtSize(value);
+ if(value.type==RidgeMirror){
+  const int index=game.ridgeMirrorAt(value.pos,.01f);
+  if(index>=0){
+   ridge_art::mirrorStrips(index,base,size,false,[&](auto points,const auto& uv){
+    for(auto& q:points)q=projected(q,base.y);quad(texture,points,uv);
+   });return;
+  }
+ }
  if(!tree_wind::moves(value.type)){sprite(texture,{base.x-90*size,base.y-208*size,180*size,230*size},base);return;}
  // Use the exact same connected wind strips as the crown artwork.
  const auto& wind=tree_wind::samples(value,game.time);
@@ -220,11 +228,6 @@ template<std::size_t N>inline void softFootprint(Vector2 base,const std::array<V
  quad({rlGetTextureIdDefault()},{{{left,top},{left,bottom},{right,bottom},{right,top}}},{{{0,0},{0,1},{1,1},{1,0}}});
  BeginShaderMode(maskShader);
 }
-inline Vector2 marshFractionalBase(V pos,Vector2 snapped){
- const double x=(double(pos.x)-pos.y)*40*renderScale;
- const double y=((double(pos.x)+pos.y)*20-(flatGroundProjection?0:terrain_height::pixels(game.location,pos)))*renderScale;
- return {snapped.x+float((x-std::round(x))/renderScale),snapped.y+float((y-std::round(y))/renderScale)};
-}
 inline void leechGroundShadow(const Enemy& enemy,const marsh_art::ActorFrame& pose,Vector2 base){
  const auto offset=marsh_art::leechOffset(enemy,pose);
  base={base.x+offset.x,base.y+offset.y};
@@ -298,11 +301,11 @@ inline void marshActorShadow(const Enemy& enemy,Vector2 base){
  const auto pose=marsh_art::actorFrame(enemy,marsh_art::fallPhase(enemy));
  if(marsh_art::rigs[pose.species].marks.empty())return;
  if(enemy.type==MarshLeech&&marsh_art::leech::ready()&&footprintReady()){
-  leechGroundShadow(enemy,pose,marshFractionalBase(enemy.pos,base));
+  leechGroundShadow(enemy,pose,fractionalActorAnchor(enemy.pos,base));
   return;
  }
  if(enemy.alive&&enemy.type==MarshLight&&footprintReady()){
-  softFootprint(marshFractionalBase(enemy.pos,base),wispShadowFootprint(pose));
+  softFootprint(fractionalActorAnchor(enemy.pos,base),wispShadowFootprint(pose));
   return;
  }
  const auto& mesh=marsh_art::surface(pose);
@@ -450,7 +453,11 @@ inline void prepare(bool chamber=false){
     }
     continue;
    }
-   if(!e.alive&&(e.type==FrostWolf||e.type==PassWarden)){if(near(p,175)){auto pose=e;pose.type=ridgeAnatomy(e.type);if(!pose.corpseGrounded())legacyCorpseShadow(pose,p);else shadow_geometry::draw(fallen_art::spriteFor(pose).ground,p);visibleCasters++;}continue;}
+   if(ridgeResident(e.type)){
+    p=fractionalActorAnchor(e.pos,p);
+    if(near(p,175)){billboard(p.y,[&]{ridge_residents::draw(e,p.x,p.y,BLANK,nullptr,true);});visibleCasters++;}
+    continue;
+   }
    if(marshEnemy(e.type)){if(near(p,210)){marshActorShadow(e,p);visibleCasters++;}continue;}
    if(regionalEnemy(e.type)){
     if(near(p,215)){

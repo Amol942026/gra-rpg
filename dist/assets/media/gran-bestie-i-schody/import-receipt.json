@@ -1,0 +1,33 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\gran-bestie-i-schody-20261210-2\\asset-manifest.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-bestie-i-schody",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-bestie-i-schody\\koziorog.png",
+      "sha256": "90af79e4f60d3f642ef3d4182442cf759511aecda1f159278d551424410d5227",
+      "bytes": 221890,
+      "role": "przeciwnik"
+    },
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-bestie-i-schody\\cma.png",
+      "sha256": "567f54e87ccc8ea1271284d6287c5ff28c18dbcd0eb4e9f6c3f4358204ef1379",
+      "bytes": 253860,
+      "role": "przeciwnik"
+    },
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-bestie-i-schody\\schody.png",
+      "sha256": "d2f5cc3c78e541a54ad80fdd468f896bf320ca2db77754c5214a371095272bef",
+      "bytes": 298348,
+      "role": "stopnie, słupy i lód"
+    }
+  ],
+  "provenance": {
+    "art": "Oryginalne plansze GPT Image i warstwowa Krita",
+    "masonry": "Lokalny ComfyUI, realesr-general-x4v3",
+    "motion": "Blender, płaskie siatki deformacji i krzywe animacji",
+    "masters": "C:\\AI2D\\sprites\\gran-bestie-i-schody-20261210-2"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

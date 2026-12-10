@@ -96,7 +96,7 @@ struct PropMaskRow {
 };
 PropMaskRow propMaskRow(const Prop& prop,Vector2 base,float worldY){
     const float size=propArtSize(prop);
-    const float sourceY=(worldY-base.y)/size+208;
+    const float sourceY=(worldY-base.y)/size+(prop.type==RidgeMirror?ridge_art::MirrorFoot:208.f);
     const auto texture=propArt[prop.type].texture;
     const auto& pixels=propMasks[prop.type];
     if(sourceY<0||sourceY>=230||pixels.empty())return {};
@@ -129,7 +129,7 @@ float propOpacity(const Prop& prop,Vector2 base,Vector2 player,bool inFront,acto
     if(!inFront)return 1.f;
     const float size=propArtSize(prop);
     const bool settled=prop.type==caldera_tree_fit::Type;
-    const Rectangle art={base.x-110*size,base.y-208*size,220*size,(settled?260:230)*size};
+    const Rectangle art={base.x-110*size,base.y-(prop.type==RidgeMirror?ridge_art::MirrorFoot:208.f)*size,220*size,(settled?260:230)*size};
     const Rectangle heroBounds={player.x-actor_art::Silhouette::Width,player.y-156,
                                 actor_art::Silhouette::Width*2,actor_art::Silhouette::Height*2};
     if(!CheckCollisionRecs(art,heroBounds))return 1.f;
@@ -200,7 +200,7 @@ WorldHover pickWorld(Vector2 point) {
             const bool newRig=caldera_quadruped::handles(e.type);
             const float height=newRig?caldera_quadruped::hoverAbove(e.type):enemyInfo(e.type).visualHeight+(raisedBlade?46.f:0.f);
             const float low=newRig?caldera_quadruped::HoverBelow:raisedBlade?45.f:14.f;
-            if(e.type==CopperOwl||marshEnemy(e.type)||regionalEnemy(e.type)||CheckCollisionPointRec(point,{p.x-half,p.y-height,half*2,height+low})){
+            if(e.type==CopperOwl||ridgeResident(e.type)||marshEnemy(e.type)||regionalEnemy(e.type)||CheckCollisionPointRec(point,{p.x-half,p.y-height,half*2,height+low})){
                 touched=actor_art::drawEnemy(e,p.x,p.y,BLANK,&point);
             }
         }else if(it->type==4){
@@ -210,7 +210,7 @@ WorldHover pickWorld(Vector2 point) {
             float height=!e.corpseGrounded()?enemyInfo(e.type).visualHeight+28:enemyBoss(e.type)?115.f:92.f;
             const Rectangle area=e.corpseGrounded()&&fallen_art::cachedBody(e.type)?cachedCorpseBounds(e,p):
                 Rectangle{p.x-half,p.y-height,half*2,height+52};
-            if(e.type==CopperOwl||marshEnemy(e.type)||regionalEnemy(e.type)||CheckCollisionPointRec(point,area))touched=corpseArt(e,p.x,p.y,BLANK,&point);
+            if(e.type==CopperOwl||ridgeResident(e.type)||marshEnemy(e.type)||regionalEnemy(e.type)||CheckCollisionPointRec(point,area))touched=corpseArt(e,p.x,p.y,BLANK,&point);
         }else{
             position=game.player;Vector2 p=screen(position);
             if(CheckCollisionPointRec(point,{p.x-112,p.y-140,224,182})){

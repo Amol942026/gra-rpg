@@ -1,5 +1,6 @@
 #pragma once
 #include "copper_owl_qa.hpp"
+#include "ridge_residents_qa.hpp"
 // Traverse the same collision field, quest transitions and renderer as a normal session.
 inline bool runRidgeQA(const char* review){
  const fs::path out=review?fs::path(review):fs::path("qa-local/ridge");
@@ -44,6 +45,8 @@ inline bool runRidgeQA(const char* review){
  game.player=ridge::Mirrors[2]+V{0,1};const int orientation=game.ridgeLight.arena;
  check(game.useRidgeMirror(2)&&game.useRidgeMirror(2,true)&&orientation==game.ridgeLight.arena,"the summit mirror rotates in both directions");
  const Game unlocked=game;
+ checkRidgeResidents(unlocked,check);
+ checkRidgeRenderedEdges(check);
  game.player=ridge::Portal+V{1,0};
  check(game.useRidgePortal()&&game.inTower(),"the return portal reaches the tower between fights");
  game.player=MagePosition+V{1,0};
@@ -93,6 +96,25 @@ inline bool runRidgeQA(const char* review){
  }
  prepareCanvas(1.f);intro={};towerStory={};welcome=help=paused=false;mouse={};hovered={};
  game=unlocked;
+ checkRidgeWaypoints(unlocked,check);
+ {
+  const V path=ridge::StairHead-ridge::StairStart,dir=normalized(path),side{-dir.y,dir.x};
+  float error=0;
+  for(int i=0;i<=45;i++)for(float s:{-3.1f,-1.7f,0.f,1.7f,3.1f}){
+   const V p=ridge::StairStart+path*(i/30.f-.07f)+side*s;
+   error=std::max(error,distance(p,toWorld(screen(p))));
+  }
+  check(error<.065f&&ridge::stairLift(ridge::StairHead)>72.f&&ridge::stairLift(ridge::StairStart)==0,
+        "the raised flights, side slopes and picking share a continuous walk surface");
+  check(ridge_art::stairStone.id&&ridge_art::stairStone.mipmaps>1&&ridge_art::mirrorFootprint.id,
+        "the shaded masonry and the registered rubble contact are present in the installed game");
+  for(const V p:ridge::Mirrors){
+   const auto it=std::find_if(game.props.begin(),game.props.end(),[&](const Prop& o){return o.type==RidgeMirror&&distance(o.pos,p)<.01f;});
+   const auto base=screen(p);
+   check(it!=game.props.end()&&propContains(*it,{base.x,base.y-2})&&propContains(*it,{base.x,base.y+3}),
+         "the visible mirror plinth straddles the floor pivot and its picking mask");
+  }
+ }
  check(ridge_art::owl.id&&ridge_art::scenery.id&&ridge_art::passArt.id&&ridge_art::panorama.id&&ridge_art::rock.id&&
        ridge_art::terrain.id!=rlGetShaderIdDefault()&&ridge_art::mineralLoc>=0&&ridge_art::skyLoc>=0,"native textures and terrain shader are loaded");
  for(V p:{ridge::Refuge,ridge::StairHead,ridge::Vault,ridge::Arena}){
@@ -111,7 +133,15 @@ inline bool runRidgeQA(const char* review){
   check(shot("schronisko"),"captured the shelter from the game renderer");
   game.player=(ridge::BridgeA+ridge::BridgeB)*.5f;check(shot("most"),"captured the bridge from the game renderer");
   game.player=ridge::Fork;check(shot("taras"),"captured the mirror terrace from the game renderer");
+  game.player=ridge::Mirrors[1]+V{2.8f,1.8f};check(shot("zwierciadlo"),"captured the mounted solar mirror and contact shadow");
   game.player=ridge::Vault+V{2,1};check(shot("skarbiec"),"captured the vault from the game renderer");
+  game.player=ridge::Barriers[0].center+V{1,1};
+  check(shot("schody-otwarte"),"captured the masonry after melting the ice");
+  game.ridgeLight.steps=false;check(shot("schody-lod"),"captured the painted ice on the same masonry");
+  game.ridgeLight.steps=true;
+  game.player=ridge::Pass;check(shot("przelecz"),"captured the full pass surface");
+  game.player=ridge::Arena;check(shot("obserwatorium"),"captured the arena surface");
+  check(captureRidgeResidents(unlocked,target,out),"captured resident movement, attacks and a separate grounded body in the game scene");
   game.player={107,35};game.hp=float(game.maxHp());game.level=30;owl().owlCooldown=0;
   bool exported=true;
   for(int i=0;i<74;i++){

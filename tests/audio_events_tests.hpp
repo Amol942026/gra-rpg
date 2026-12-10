@@ -125,7 +125,7 @@ void audioEventTests() {
     std::array<bool,int(Cue::Count)> enemyCues{};
     for(int type=0;type<EnemyTypeCount;type++){
         for(Cue cue:{enemyAttackCue(type),enemyHitCue(type),enemyFallCue(type),enemyDyingCue(type)}){
-            const bool borrowed=type==DuneJackalType||type==GlassReaperType||marshEnemy(type)||type==FrostWolf||type==PassWarden||
+            const bool borrowed=type==DuneJackalType||type==GlassReaperType||marshEnemy(type)||ridgeResident(type)||
                                 (type==CopperOwl&&cue!=Cue::OwlFlyby&&cue!=Cue::OwlRelease);
             check(enemyCues[int(cue)]==borrowed,"each species uses its designated voice bank and the owl has its own flyby and release");
             if(!borrowed)enemyCues[int(cue)]=true;

@@ -53,6 +53,53 @@ inline Vector2 reserveSpriteDepth(){
  if(clear)clear(0x00000100); // GL_DEPTH_BUFFER_BIT
  return {-.95f,.90f};
 }
+template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 depthMin,Vector2 depthMax,Paint&& paint){
+    static const auto get=reinterpret_cast<void(*)(unsigned,int*)>(glfwGetProcAddress("glGetIntegerv"));
+    static const auto enabled=reinterpret_cast<unsigned char(*)(unsigned)>(glfwGetProcAddress("glIsEnabled"));
+    if(!get||!enabled||!edgeCoverage.id||depthMax.x<depthMin.x)return false;
+    const auto projection=rlGetMatrixProjection(),view=rlGetMatrixModelview(),local=rlGetMatrixTransform();
+    if(local.m0!=1||local.m5!=1||local.m1!=0||local.m4!=0||local.m12!=0||local.m13!=0||
+       view.m1!=0||view.m4!=0||projection.m15!=1)return false;
+    int viewport[4];get(0x0BA2,viewport);
+    const float px=projection.m0*viewport[2]*.5f,py=-projection.m5*viewport[3]*.5f;
+    const float sx=px*view.m0,sy=py*view.m5;
+    if(sx<=0||sy<=0)return false;
+    const float tx=(1+projection.m12)*viewport[2]*.5f+px*view.m12;
+    const float ty=(1-projection.m13)*viewport[3]*.5f+py*view.m13;
+    const int margin=outline.a?6:2;
+    const float left=std::floor(depthMin.x*sx+tx)-margin,top=std::floor(depthMin.y*sy+ty)-margin;
+    const int width=int(std::ceil(depthMax.x*sx+tx)-left)+margin;
+    const int height=int(std::ceil(depthMax.y*sy+ty)-top)+margin;
+    if(2*width>edgeCoverage.texture.width||2*height>edgeCoverage.texture.height)return false;
+    const bool clipped=enabled(0x0C11)!=0,world=native_world::drawingWorld,depth=sceneDepth;
+    int scissor[4];if(clipped)get(0x0C10,scissor);
+    const unsigned framebuffer=rlGetActiveFramebuffer();
+    if(framebuffer==edgeCoverage.id)return false;
+
+    // Resolve four coverage samples over the individual actor's pixel-aligned
+    // bounding box. Preserve the world's depth, camera and scissor state.
+    rlDrawRenderBatchActive();rlEnableFramebuffer(edgeCoverage.id);
+    rlViewport(0,0,width*2,height*2);rlEnableScissorTest();rlScissor(0,0,width*2,height*2);
+    ClearBackground(BLANK);
+    rlSetMatrixProjection(MatrixOrtho(0,width*2,height*2,0,0,1));
+    Matrix sampleView=MatrixScale(sx*2,sy*2,1);
+    sampleView.m12=(tx-left)*2;sampleView.m13=(ty-top)*2;
+    rlSetMatrixModelview(sampleView);
+    native_world::beginOpaqueFrame();sceneDepth=false;
+    paint();
+    rlDrawRenderBatchActive();
+    sceneDepth=depth;native_world::drawingWorld=world;
+    rlSetMatrixProjection(projection);rlSetMatrixModelview(view);
+    rlEnableFramebuffer(framebuffer);rlViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
+    if(clipped)rlScissor(scissor[0],scissor[1],scissor[2],scissor[3]);else rlDisableScissorTest();
+
+    BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
+    DrawTexturePro(edgeCoverage.texture,{0,0,float(width*2),-float(height*2)},
+                   {(left-tx)/sx,(top-ty)/sy,width/sx,height/sy},{},0,WHITE);
+    native_world::endBlendMode();
+    return true;
+}
+
 struct P3 {
     float r, f, z;
     P3 operator+(P3 b) const { return {r+b.r, f+b.f, z+b.z}; }
@@ -804,55 +851,9 @@ public:
         rlEnableScissorTest();rlScissor(left,bottom,std::max(0,right-left),std::max(0,top-bottom));clear(0x00000100);
         rlScissor(previous[0],previous[1],previous[2],previous[3]);if(!clipped)rlDisableScissorTest();
     }
-    bool drawWithEdgeCoverage(Color outline){
-        static const auto get=reinterpret_cast<void(*)(unsigned,int*)>(glfwGetProcAddress("glGetIntegerv"));
-        static const auto enabled=reinterpret_cast<unsigned char(*)(unsigned)>(glfwGetProcAddress("glIsEnabled"));
-        if(!get||!enabled||!edgeCoverage.id||depthMax.x<depthMin.x)return false;
-        const auto projection=rlGetMatrixProjection(),view=rlGetMatrixModelview(),local=rlGetMatrixTransform();
-        if(local.m0!=1||local.m5!=1||local.m1!=0||local.m4!=0||local.m12!=0||local.m13!=0||
-           view.m1!=0||view.m4!=0||projection.m15!=1)return false;
-        int viewport[4];get(0x0BA2,viewport);
-        const float px=projection.m0*viewport[2]*.5f,py=-projection.m5*viewport[3]*.5f;
-        const float sx=px*view.m0,sy=py*view.m5;
-        if(sx<=0||sy<=0)return false;
-        const float tx=(1+projection.m12)*viewport[2]*.5f+px*view.m12;
-        const float ty=(1-projection.m13)*viewport[3]*.5f+py*view.m13;
-        const int margin=outline.a?6:2;
-        const float left=std::floor(depthMin.x*sx+tx)-margin,top=std::floor(depthMin.y*sy+ty)-margin;
-        const int width=int(std::ceil(depthMax.x*sx+tx)-left)+margin;
-        const int height=int(std::ceil(depthMax.y*sy+ty)-top)+margin;
-        if(2*width>edgeCoverage.texture.width||2*height>edgeCoverage.texture.height)return false;
-        const bool clipped=enabled(0x0C11)!=0,world=native_world::drawingWorld,depth=sceneDepth;
-        int scissor[4];if(clipped)get(0x0C10,scissor);
-        const unsigned framebuffer=rlGetActiveFramebuffer();
-        if(framebuffer==edgeCoverage.id)return false;
-
-        // Resolve four coverage samples over just the cobra's pixel-aligned
-        // bounding box. Preserve the world's depth, camera and scissor state.
-        rlDrawRenderBatchActive();rlEnableFramebuffer(edgeCoverage.id);
-        rlViewport(0,0,width*2,height*2);rlEnableScissorTest();rlScissor(0,0,width*2,height*2);
-        ClearBackground(BLANK);
-        rlSetMatrixProjection(MatrixOrtho(0,width*2,height*2,0,0,1));
-        Matrix sampleView=MatrixScale(sx*2,sy*2,1);
-        sampleView.m12=(tx-left)*2;sampleView.m13=(ty-top)*2;
-        rlSetMatrixModelview(sampleView);
-        native_world::beginOpaqueFrame();sceneDepth=false;
-        draw(outline,false);
-        rlDrawRenderBatchActive();
-        sceneDepth=depth;native_world::drawingWorld=world;
-        rlSetMatrixProjection(projection);rlSetMatrixModelview(view);
-        rlEnableFramebuffer(framebuffer);rlViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
-        if(clipped)rlScissor(scissor[0],scissor[1],scissor[2],scissor[3]);else rlDisableScissorTest();
-
-        BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
-        DrawTexturePro(edgeCoverage.texture,{0,0,float(width*2),-float(height*2)},
-                       {(left-tx)/sx,(top-ty)/sy,width/sx,height/sy},{},0,WHITE);
-        native_world::endBlendMode();
-        return true;
-    }
     void draw(Color outline=BLANK,bool coverage=true) {
         if(!opacity)return;
-        if(coverage&&filterEdges&&scale<1.75f&&drawWithEdgeCoverage(outline))return;
+        if(coverage&&filterEdges&&scale<1.75f&&drawWithEdgeCoverage(outline,depthMin,depthMax,[&]{draw(outline,false);}))return;
         // In transparent targets material decals must not erase the solid
         // skin's alpha where their texture fades out.
         const bool transparentTarget=smoothSurfaces&&!native_world::drawingWorld;
@@ -940,7 +941,11 @@ inline bool draw(int species,float x,float y,float size,const AnimationState& st
         if(flash)e.flash=.76f*enemyHitRecovery(CopperOwl);
         return ridge_art::owlActor(e,x,y,outline,probe,shadowBuilding,size);
     }
-    species=ridgeAnatomy(species-1)+1;
+    if(ridgeResident(species-1)){
+        Enemy e{};e.type=species-1;e.animation=state;e.strike=attack>0?meleeRecovery(e.type)*.7f:0;
+        if(flash)e.flash=.76f*enemyHitRecovery(e.type);
+        return ridge_residents::draw(e,x,y,outline,probe,shadowBuilding,size);
+    }
     if(marshEnemy(species-1)){
         Enemy e{};e.type=species-1;e.animation=state;e.flash=flash?enemyHitRecovery(e.type)*.7f:0;
         e.strike=attack>0?meleeRecovery(e.type)*.7f:0;
@@ -1051,7 +1056,10 @@ template<class Draw> bool drawHitSprite(float y,Vector2 lean,const Vector2* prob
 }
 inline bool drawEnemy(const Enemy& e,float x,float y,Color outline=BLANK,const Vector2* probe=nullptr){
  if(e.type==CopperOwl)return ridge_art::owlActor(e,x,y,outline,probe,shadowBuilding);
- if(e.type==FrostWolf||e.type==PassWarden){auto pose=e;pose.type=ridgeAnatomy(e.type);return ridge_art::paintNative(e.type,shadowBuilding||probe,[&]{return drawEnemy(pose,x,y,outline,probe);});}
+ if(ridgeResident(e.type)){
+  const auto point=fractionalActorAnchor(e.pos,{x,y});
+  return ridge_residents::draw(e,point.x,point.y,outline,probe,shadowBuilding);
+ }
  const V impulse=e.hitLean();
  const Vector2 lean{impulse.x,impulse.y};
  if(marshEnemy(e.type))return marsh_art::actor(e,x,y,outline,probe,shadowBuilding);

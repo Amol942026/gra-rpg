@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\gran-ruch-zwierciadla-20261210\\manifest.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-obrot-i-upadek",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-obrot-i-upadek\\koziorog.png",
+      "sha256": "2f2d7ef6404c334e8fb9876cc825c6a965175a33aaec56a807554e80db7c57a8",
+      "bytes": 2982134,
+      "role": "kierunki i upadek koziorog"
+    },
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-obrot-i-upadek\\cma.png",
+      "sha256": "1201d249e2d468edc02cd3a890a5c0160791d4d5bde48fee38dd8997bccc0925",
+      "bytes": 3064102,
+      "role": "kierunki i upadek cma"
+    }
+  ],
+  "provenance": {
+    "source": "Oryginalne projekty Emberfall, lokalna maska BiRefNet Lite, malowane fazy GPT-Image Sunburst, rejestracja 2D i eksport Krita. Krzywe ruchu zapisane w Blenderze."
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

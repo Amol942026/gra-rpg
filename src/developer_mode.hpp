@@ -132,6 +132,25 @@ inline bool developerSpawnSafe(const Game& g,V pos){
  if(!g.inTower())for(const auto& enemy:g.enemies)if(enemy.alive&&distance(enemy.pos,pos)<enemy.radius()+.75f)return false;
  return true;
 }
+inline bool findDeveloperLanding(const Game& g,V target,const FieldSite* site,V& landing,int rings=16){
+ for(int ring=0;ring<=rings;ring++)for(int angle=0;angle<(ring?24:1);angle++){
+  const float a=angle*2.f*AnimationPi/24;
+  const V p=target+V{std::cos(a),std::sin(a)}*(ring*.25f);
+  if(developerSpawnSafe(g,p)&&(!site||&fieldRegion(g.location,p)==site)){landing=p;return true;}
+ }
+ return false;
+}
+inline bool jumpToDeveloperSite(Game& g,const FieldSite& site){
+ if(!g.developerSession||g.location!=site.realm||g.inTower()||g.dead()||g.storyBlocked())return false;
+ const int destination=developerDestination(site.id);
+ V landing{};
+ if(destination<0||!findDeveloperLanding(g,DeveloperDestinations[destination].spawn,&site,landing,32))return false;
+ g.cancelBow();g.cancelMeleeHold();g.clearHeroKnockback();g.clearHeroHitReaction();g.clearSandPrison();g.clearMarshRoots();
+ g.closeCorpse();g.rollRemaining=g.swing=g.stepDistance=0;
+ g.animation.stopSprint();g.animation.moving=false;g.animation.moveBlend=0;
+ g.player=landing;
+ return true;
+}
 inline bool summonDeveloperEnemy(Game& game,int type){
  if(!game.developerSession||game.inTower()||game.dead()||game.storyBlocked()||type<0||type>=EnemyTypeCount)return false;
  const auto& info=enemyInfo(type);
@@ -169,13 +188,9 @@ inline bool developerStart(Game& current,int destination,bool reset,unsigned see
  if(target.location==WorldLocation::MageTower){candidate.enterMageTower();candidate.towerFloor=target.floor;candidate.dawnQuest=DawnQuest::AtTower;}
  else{candidate.activateField(target.location);candidate.towerFloor=0;if(target.location==WorldLocation::Ridge){candidate.collectedFragments=std::max(4,candidate.collectedFragments);candidate.bossDead=candidate.desertBossDead=candidate.volcanoBossDead=candidate.marshBossDead=true;candidate.dawnQuest=DawnQuest::AtTower;}
  if(target.location==WorldLocation::Swamp){candidate.collectedFragments=std::max(3,candidate.collectedFragments);candidate.desertBossDead=candidate.volcanoBossDead=true;candidate.dawnQuest=DawnQuest::AtTower;}if(target.location==WorldLocation::Desert||target.location==WorldLocation::Volcano){candidate.collectedFragments=std::max(target.location==WorldLocation::Volcano?2:1,candidate.collectedFragments);candidate.dawnQuest=DawnQuest::AtTower;if(target.location==WorldLocation::Volcano)candidate.desertBossDead=true;}if(candidate.storyBlocked())candidate.dawnQuest=DawnQuest::AtTower;}
- bool found=false;V spawn{};
+ V spawn{};
  const FieldSite* site=target.location==WorldLocation::MageTower?nullptr:&fieldRegion(target.location,target.spawn);
- for(int ring=0;ring<=16&&!found;ring++)for(int angle=0;angle<(ring?24:1);angle++){
-  float a=angle*6.2831853f/24;V position=target.spawn+V{std::cos(a),std::sin(a)}*(ring*.25f);
-  if(developerSpawnSafe(candidate,position)&&(!site|| &fieldRegion(target.location,position)==site)){spawn=position;found=true;break;}
- }
- if(!found)return false;
+ if(!findDeveloperLanding(candidate,target.spawn,site,spawn))return false;
  candidate.cancelBoulderAttacks();candidate.clearSandPrison();
  candidate.player=spawn;candidate.facing={0,-1};candidate.animation={};candidate.animation.face(0,-1);
  candidate.cancelBow();candidate.closeCorpse();candidate.openedChest=-1;candidate.towerReturnPending=false;

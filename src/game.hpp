@@ -63,8 +63,10 @@ struct ChargeProfile {float windup,duration,recovery,speed,cooldown,minRange,mul
 inline constexpr ChargeProfile BoarCharge{BoarChargeWindup,BoarChargeDuration,BoarChargeRecovery,
  BoarChargeSpeed,BoarChargeCooldown,BoarChargeMinRange,BoarChargeDamageMultiplier};
 inline constexpr ChargeProfile CinderhornCharge{.74f,.66f,.64f,10.2f,5.2f,2.7f,1.8f};
-inline constexpr const ChargeProfile& chargeProfile(int type){return type==CinderhornType?CinderhornCharge:BoarCharge;}
-inline constexpr bool chargingSpecies(int type){return type==BoarType||type==CinderhornType;}
+inline constexpr ChargeProfile IbexCharge{.72f,.48f,.78f,9.1f,6.1f,2.6f,1.46f};
+inline constexpr float IbexStridePixels=74.f;
+inline constexpr const ChargeProfile& chargeProfile(int type){return type==SlateIbex?IbexCharge:type==CinderhornType?CinderhornCharge:BoarCharge;}
+inline constexpr bool chargingSpecies(int type){return type==BoarType||type==CinderhornType||type==SlateIbex;}
 constexpr float MeleeRange=2.1f, SwingDuration=.32f;
 constexpr float RollDuration=.4f, RollSpeed=7.f, RollCooldown=1.2f, RollProtection=.28f;
 constexpr float FireballCost=10,FireballCooldown=.8f,FireballSpeed=8,FireballRange=8,ManaRegenInterval=5;
@@ -209,6 +211,20 @@ struct Enemy {
   return {strength*projected.x,strength*.62f*projected.y};
  }
  bool abilityBusy()const{return abilityAge>=0&&enemyAbility(type)!=EnemyAbility::None;}
+ float lunarWingPhase(float now)const{
+  // Casting changes the wing stroke through the pose, without resetting its clock.
+  const float clock=now*1.9f+std::fmod(id*.217f,1.f);
+  return clock-std::floor(clock);
+ }
+ float ridgeAttackPhase()const{
+  if(boarWindup>0)return .58f*(1-boarWindup/IbexCharge.windup);
+  if(boarRush>0)return .66f+.18f*(1-boarRush/IbexCharge.duration);
+  if(abilityBusy())return .62f*std::min(1.f,abilityAge/LunarPollen.windup)
+                       +.38f*std::clamp((abilityAge-LunarPollen.windup)/LunarPollen.active,0.f,1.f);
+  if(windup>0)return .58f*(1-windup/meleeWindup(type));
+  if(strike>0)return .58f+.42f*(1-std::min(1.f,strike/meleeRecovery(type)));
+  return -1;
+ }
  EnemyAbility activeAbility()const{return keeperRootsCasting?EnemyAbility::MarshRoots:enemyAbility(type);}
  const EnemyAbilityProfile& abilityProfile()const{return keeperRootsCasting?MarshRoots:enemyAbilityProfile(type);}
  void endAbility(){abilityAge=-1;abilityMask=0;abilityDirection={};keeperRootsCasting=false;keeperRootsTarget={};}
@@ -273,13 +289,14 @@ enum class ImpactMaterial {Spark,Stone,Bark,Slime,Bone,Sand,Shell,Ember,Fur,Armo
 inline constexpr ImpactMaterial impactMaterial(int type){
  switch(type){
  case MarshLeech:case PeatToad:case 0:return ImpactMaterial::Slime;
- case PassWarden:case 2:return ImpactMaterial::Bone;
+ case EclipseMoth:return ImpactMaterial::Shell;
+ case 2:return ImpactMaterial::Bone;
  case 3:case 12:case 16:return ImpactMaterial::Stone;
  case BellKeeper:case 7:case SporekinType:return ImpactMaterial::Bark;
  case DesertBossType:case DuneEyeType:return ImpactMaterial::Sand;
  case 5:case 8:case 9:case 10:case 13:return ImpactMaterial::Shell;
  case 14:case 15:case 17:case 18:case CinderhornType:return ImpactMaterial::Ember;
- case FrostWolf:case 1:case 4:case DuneJackalType:return ImpactMaterial::Fur;
+ case SlateIbex:case 1:case 4:case DuneJackalType:return ImpactMaterial::Fur;
  case CopperOwl:case GlassReaperType:return ImpactMaterial::Armor;
  default:return ImpactMaterial::Spark;
  }
@@ -765,6 +782,9 @@ struct Game {
   if(e.type==CopperOwl){
    e.deathAction=ridge::diveFraction(e.pos,e.owlFrom,e.owlTarget);
    e.owlFrom=e.pos;e.owlTarget=inRidge()&&!testSummon(e.id)?ridge::Roost:e.pos;
+  }else if(ridgeResident(e.type)){
+   e.deathAction=e.ridgeAttackPhase();
+   e.deathSpecial=e.type==EclipseMoth?e.lunarWingPhase(time):-1.f;
   }else if(e.type>=VolcanoFirstType&&e.type<=VolcanoBossType){
    e.deathAction=e.volcanoAction();e.deathSpecial=volcanoSpecialPose(e);
   }else{
@@ -1206,8 +1226,10 @@ struct Game {
    else if(e.type==3)guardian_gait::advance(e.animation,gait.x,gait.y,dt,faceMovement);
    else if(e.type==7)treant_gait::advance(e.animation,gait.x,gait.y,dt,faceMovement);
    else if(e.type==6)grounded_gait::advance(e.animation,gait.x,gait.y,dt,grounded_gait::Bandit,faceMovement);
-   else if(ridgeAnatomy(e.type)==1||ridgeAnatomy(e.type)==2)grounded_gait::advance(e.animation,gait.x,gait.y,dt,
-       ridgeAnatomy(e.type)==1?forest_gait::Wolf:forest_gait::Skeleton,faceMovement);
+   else if(ridgeResident(e.type))desert_motion::advance(e.animation,gait.x,gait.y,dt,faceMovement,
+       e.type==SlateIbex?IbexStridePixels:54.f,e.type==SlateIbex?4.3f:4.9f,TurnPlane::Ground);
+   else if(e.type==1||e.type==2)grounded_gait::advance(e.animation,gait.x,gait.y,dt,
+       e.type==1?forest_gait::Wolf:forest_gait::Skeleton,faceMovement);
    else if(e.type==CopperScarabType)desert_motion::advance(e.animation,gait.x,gait.y,dt,faceMovement,
        2*desert_motion::ScarabStride/desert_motion::data::Support);
    else if(e.type==SandCobraType)desert_motion::advance(e.animation,gait.x,gait.y,dt,

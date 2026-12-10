@@ -13,8 +13,9 @@ constexpr int AshWraithType=15,ObsidianSentinelType=16;
 constexpr int SporekinType=19,DuneEyeType=20,CinderhornType=21;
 constexpr int DuneJackalType=22,GlassReaperType=23;
 constexpr int PeatToad=24,MarshLeech=25,MarshLight=26,BellKeeper=27;
-constexpr int FrostWolf=28,PassWarden=29,CopperOwl=30,EnemyTypeCount=31;
-constexpr int ridgeAnatomy(int type){return type==FrostWolf?1:type==PassWarden?2:type;}
+// Preserve the two resident slots in existing fifth-realm saves and developer summons.
+constexpr int SlateIbex=28,EclipseMoth=29,CopperOwl=30,EnemyTypeCount=31;
+constexpr bool ridgeResident(int type){return type==SlateIbex||type==EclipseMoth;}
 inline constexpr float PeatToadHopCycle=60.f;
 inline constexpr float MarshLeechCrawlCycle=34.f,MarshLeechVisualHeight=50.f;
 inline constexpr float BellKeeperWalkCycle=83.f,BellKeeperTurnRate=2.8f;
@@ -23,7 +24,7 @@ constexpr int marshMotionFamily(int type){return type==PeatToad?0:type==MarshLee
 constexpr bool newDesertEnemy(int type){return type==DuneJackalType||type==GlassReaperType;}
 constexpr bool smoothEnemyTurn(int type){
  return type==SlagCrawlerType||type==LavaSalamanderType||type==EmberDrakeType||type==FireImpType||type==AshWraithType||
-        type==ObsidianSentinelType||type==CinderhornType||type==CopperOwl||newDesertEnemy(type)||marshEnemy(type);
+        type==ObsidianSentinelType||type==CinderhornType||ridgeResident(type)||type==CopperOwl||newDesertEnemy(type)||marshEnemy(type);
 }
 constexpr int ForestDecorationStart=18,DesertDecorationStart=23,VolcanoDecorationStart=28;
 constexpr int DecorationsPerRealm=5,VolcanoLandmarkCount=4;
@@ -84,8 +85,8 @@ inline const EnemyInfo& enemyInfo(int type) {
         {"Pijawka denna","Pasożyt moczarów",WorldLocation::Swamp,237,2.05f,35,12,10,DamageType::Physical,.57f,104,1.02f,MarshLeechVisualHeight,1.35f},
         {"Błędnik trzcinowy","Bagienny ognik",WorldLocation::Swamp,291,2.05f,42,11,21,DamageType::Magic,.49f,120,2.1f,97,3.6f},
         {"Dzwonnik Topieli","Strażnik dzwonnicy · boss",WorldLocation::Swamp,1040,1.38f,52,21,18,DamageType::Magic,1.2f,500,2.25f,175,1.72f},
-        {"Wilk szronowy","Bestia grani",WorldLocation::Ridge,340,2.7f,44,18,23,DamageType::Physical,.8f,135,1.3f,76,1.45f},
-        {"Wartownik przełęczy","Nieumarły strażnik",WorldLocation::Ridge,394,1.75f,47,23,23,DamageType::Physical,.49f,155,1.5f,91,1.5f},
+        {"Kozioróg łupkowy","Rogata bestia grani",WorldLocation::Ridge,340,2.45f,44,22,17,DamageType::Physical,.8f,140,1.4f,107,1.55f},
+        {"Ćma zaćmieniowa","Ćma księżycowa",WorldLocation::Ridge,394,2.12f,46,16,25,DamageType::Magic,.49f,155,1.65f,102,1.55f},
         {"Miedziana Sowa","Strażniczka obserwatorium · boss",WorldLocation::Ridge,1280,1.5f,56,35,32,DamageType::Physical,1.05f,660,1.7f,145,2.1f}
     };
     static_assert(sizeof(entries)/sizeof(entries[0])==EnemyTypeCount);
