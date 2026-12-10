@@ -14,7 +14,7 @@ constexpr Rectangle SceneryCells[]={{720,0,360,460},{1080,0,360,460},{0,0,720,92
  {0,0,360,460},{360,0,360,460}};
 constexpr int FirstWorksite=MarshFishTrap-MarshPropStart;
 constexpr int FirstLandmark=MarshCausewayLantern-MarshPropStart;
-static_assert(std::size(SceneryCells)==PropTypeCount-MarshPropStart);
+static_assert(std::size(SceneryCells)==RidgePropStart-MarshPropStart);
 constexpr Rectangle ChestRow={360,920,768,256};
 inline Texture2D mini{},land{},peat{},waterDetail{},roadDetail{},mistBanks{},scenery{},worksites{},landmarks{};
 inline Texture2D contacts{};

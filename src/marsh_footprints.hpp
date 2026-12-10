@@ -29,7 +29,7 @@ constexpr Profile profiles[]={profile(willow,.81f,10),profile(reeds,.76f,5),prof
  profile(belfry,.78f,10),profile(hull,.40f,7),profile(net,.74f,4),profile(mill,.74f,11),profile(shrine,.73f,8),
  profile(fishTrap,.43f,4),profile(peatCart,.67f,5),profile(causewayLantern,.79f,5),profile(sluice,.74f,7),
  profile(closed,.67f,12),profile(opened,.67f,12),profile(gate,.78f,8)};
-constexpr int ClosedChest=PropTypeCount-MarshPropStart,OpenChest=ClosedChest+1,Portal=ClosedChest+2;
+constexpr int ClosedChest=RidgePropStart-MarshPropStart,OpenChest=ClosedChest+1,Portal=ClosedChest+2;
 static_assert(std::size(profiles)==Portal+1);
 inline float groundRow(const Profile& p,float x){
  for(int i=1;i<p.count;i++){

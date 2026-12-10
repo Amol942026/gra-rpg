@@ -25,9 +25,9 @@ Inspection inspectWorld(WorldHover hit) {
         info.secondary=game.mageReachable()?"E / PPM: porozmawiaj.":"Podejdź bliżej, aby porozmawiać.";
     }else if(hit.kind==HoverKind::Corpse){
         const Enemy* e=game.findCorpse(hit.index);if(!e)return info;
-        info.source=hit.kind;info.name=std::string("Ciało: ")+enemyInfo(e->type).name;info.kind="Pokonany potwór";
+        info.source=hit.kind;info.name=e->type==CopperOwl?"Miedziana Sowa":std::string("Ciało: ")+enemyInfo(e->type).name;info.kind=e->type==CopperOwl?"Uwolniona strażniczka":"Pokonany potwór";
         int count=0;for(const auto& value:e->loot)if(!value.empty())count++;
-        info.detail=count?"Otwórz łup w panelu W zasięgu.":"Ciało jest puste.";
+        info.detail=count?"Otwórz łup w panelu W zasięgu.":e->type==CopperOwl?"Sowa czuwa nad doliną.":"Ciało jest puste.";
         info.secondary=game.corpseReachable(e->id)?"Przeciągnij przedmioty do plecaka.":"Podejdź do ciała (maks. 2,5 pola).";
     }else if(hit.kind==HoverKind::Chest){
         const auto* c=game.findChest(hit.index);if(!c)return info;
@@ -38,7 +38,10 @@ Inspection inspectWorld(WorldHover hit) {
     }else if(hit.kind==HoverKind::Prop&&hit.index>=0&&hit.index<int(game.props.size())){
         const auto& prop=propInfo(game.props[hit.index].type);
         info.source=hit.kind;info.name=prop.name;info.kind=prop.kind;
-        info.detail=game.props[hit.index].type==13?"Powrót do wieży Eldrina.":"Przeszkoda terenowa.";info.secondary=game.props[hit.index].type==13?"Podejdź i użyj E / LPM / PPM.":"Blokuje ruch i przeturlanie.";
+        info.detail=game.props[hit.index].type==13?"Powrót do wieży Eldrina.":"Przeszkoda terenowa.";if(game.props[hit.index].type==RidgeMirror){
+            info.detail="Korba obraca miedziane zwierciadło.";
+            info.secondary="Podejdź i użyj E. Shift+E wybiera drugi kierunek.";
+        }else info.secondary=game.props[hit.index].type==13?"Podejdź i użyj E / LPM / PPM.":"Blokuje ruch i przeturlanie.";
     }else if(hit.kind==HoverKind::Forage){
         const Item* value=game.get({Place::Forage,hit.index});if(!value||value->empty())return info;
         info.source=hit.kind;info.name=itemName(*value);info.nameColor=rarity(*value);info.kind="Grzyb jadalny";info.detail="Pospolity · +10 HP.";

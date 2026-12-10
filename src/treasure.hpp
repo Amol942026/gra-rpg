@@ -1,6 +1,6 @@
 #pragma once
 // Included after V and WorldLocation. Stable IDs keep loot with its realm.
-constexpr int TreasureCount=10,ChestLootSize=3;
+constexpr int RidgeVaultChest=10,TreasureCount=11,ChestLootSize=3;
 constexpr float ChestUseRange=2.5f,ChestRadius=.65f;
 inline constexpr int ForestCircleChestId=1;
 inline constexpr int MarshFerryChestId=8,MarshMillChestId=9;
@@ -18,7 +18,8 @@ inline constexpr std::array<TreasureChest,TreasureCount> TreasureLayout{{
  {6,{72,75},WorldLocation::Swamp},
  {7,{60,24},WorldLocation::Swamp},
  {MarshFerryChestId,{43,94},WorldLocation::Swamp},
- {MarshMillChestId,{104,98},WorldLocation::Swamp}
+ {MarshMillChestId,{104,98},WorldLocation::Swamp},
+ {RidgeVaultChest,ridge::Vault,WorldLocation::Ridge}
 }};
 inline bool nearTreasure(V p,WorldLocation location,float radius=2.4f){
  for(const auto& chest:TreasureLayout)if(chest.location==location&&distance(p,chest.pos)<radius)return true;
@@ -45,5 +46,8 @@ inline std::array<TreasureChest,TreasureCount> makeTreasure(unsigned seed){
    if(!duplicate){chest.loot[slot]=item(kind);break;}
   }
  }
+ // The cartographers' sealed cache gives one expedition weapon and two supplies.
+ auto& cache=result[RidgeVaultChest];
+ cache.loot={item((seed&1)?Kind::DawnBow:Kind::DawnSpear),item(Kind::Gold,1,87),item(Kind::RuneStone,1,3)};
  return result;
 }

@@ -236,7 +236,7 @@ void marshCampaignTests(){
  const auto restored=saves::decode(saves::encode(oldHutSave));
  check(restored.game.walkable(restored.game.player)&&distance(restored.game.player,oldHutSave.game.player)<4,
        "a hero saved at the old hut wall loads on nearby accessible ground");
- for(int type=MarshPropStart;type<PropTypeCount;type++)check(std::any_of(g.props.begin(),g.props.end(),[&](const Prop& p){return p.type==type;}),"every authored marsh scenery type is present");
+ for(int type=MarshPropStart;type<RidgePropStart;type++)check(std::any_of(g.props.begin(),g.props.end(),[&](const Prop& p){return p.type==type;}),"every authored marsh scenery type is present");
  int counts[4]{};int boss=-1;
  for(const auto& e:g.enemies){check(marshEnemy(e.type)&&g.enemyPositionClear(e.pos,e.radius()),"marsh encounters start clear of water and props");counts[e.type-PeatToad]++;if(e.type==BellKeeper)boss=e.id;}
  check(counts[0]>=3&&counts[1]>=3&&counts[2]>=3&&counts[3]==1,"three roaming species and one guardian");

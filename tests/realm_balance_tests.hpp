@@ -1,17 +1,17 @@
 #pragma once
 
 void realmBalanceTests(std::ostream* report){
- const WorldLocation realms[]={WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp};
- const int levels[]={1,4,8,12};
+ const WorldLocation realms[]={WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp,WorldLocation::Ridge};
+ const int levels[]={1,4,8,12,16};
  // Builds spend the five points per level and carry gear available before entering their realm.
- const Attributes builds[]={{},{5,2,2,2,4,0},{10,5,5,5,9,1},{16,8,8,8,14,1}};
- const Kind weapons[]={Kind::Sword,Kind::BriarSword,Kind::OasisSpear,Kind::BasaltCleaver};
- const Kind armor[]={Kind::Armor,Kind::BoarArmor,Kind::DuneLamellar,Kind::AshBrigandine};
+ const Attributes builds[]={{},{5,2,2,2,4,0},{10,5,5,5,9,1},{16,8,8,8,14,1},{22,11,11,11,19,1}};
+ const Kind weapons[]={Kind::Sword,Kind::BriarSword,Kind::OasisSpear,Kind::BasaltCleaver,Kind::DawnSpear};
+ const Kind armor[]={Kind::Armor,Kind::BoarArmor,Kind::DuneLamellar,Kind::AshBrigandine,Kind::RiftCarapace};
  std::array<bool,EnemyTypeCount> seen{};
  std::array<double,3> previousMax{},previousBoss{};
  std::array<int,4> previousLoot{},previousBossLoot{};
  Game field;
- for(int region=0;region<4;++region){
+ for(int region=0;region<int(std::size(realms));++region){
   field.activateField(realms[region]);
   std::array<double,3> regionMax{};
   std::array<int,4> regionLoot{};
@@ -53,18 +53,19 @@ void realmBalanceTests(std::ostream* report){
     for(int r=0;r<4;r++)check(equipmentOdds(other).atLeast[r]<odds.atLeast[r],"each harder native opponent has better quality odds");
    foe.windup=.001f;foe.abilityCd=foe.boulderCd=foe.boarChargeCd=foe.eruptionCd=20;
    const float hpBefore=duel.hp;
-   for(int frame=0;frame<60&&duel.hp==hpBefore;frame++)duel.update(1.f/60,{},false);
+   for(int frame=0;frame<(type==CopperOwl?300:60)&&duel.hp==hpBefore;frame++)duel.update(1.f/60,{},false);
    const float received=hpBefore-duel.hp;
    check(std::abs(received-duel.incomingDamage(float(info.attack),info.attackType))<.01f,"a native enemy's real attack or projectile applies the balanced damage and the hero's matching defense");
    const int survives=int(std::ceil(hpBefore/received));
    check(survives>=3,"a healthy representative hero can survive two standard hits");
    Game physical=duel;int strikes=0;
    auto& target=physical.enemies.front();
+   if(type==CopperOwl)target.owlFlight=ridge::Flight::Exposed;
    while(target.alive&&strikes<150){physical.hit(target,float(physical.damage()));++strikes;}
    check(!target.alive&&strikes>=(boss?8:2)&&strikes<=(boss?32:12),"leveled melee builds have bounded ordinary and boss fights");
    if(report)*report<<"fight\t"<<region<<'\t'<<type<<'\t'<<info.name<<'\t'<<int(boss)<<'\t'<<info.health<<'\t'<<info.attack<<'\t'<<info.defense<<'\t'<<info.magicDefense<<'\t'<<levels[region]<<'\t'<<physical.damage()<<'\t'<<strikes<<'\t'<<received<<'\t'<<survives<<'\t'<<resistance[0]<<'\t'<<resistance[1]<<'\t'<<encounterRating(type)<<'\n';
   }
   previousMax=regionMax;previousLoot=regionLoot;
  }
- check(std::all_of(seen.begin(),seen.end(),[](bool visited){return visited;}),"combat and loot tests cover all 28 species on the campaign maps");
+ check(std::all_of(seen.begin(),seen.end(),[](bool visited){return visited;}),"combat and loot tests cover every native species across the five campaign maps");
 }

@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\sowa-lot-i-walka-20261209222804\\asset-manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\miedziana-sowa",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\miedziana-sowa\\obrot.png",
+      "sha256": "a882ac687ae5cd4856ce4937767973bd6c744c1e0f0dbdfae6fec67b1cb058b6",
+      "bytes": 1655286,
+      "role": "49 widoków tułowia, pełne koło 96 kierunków"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\miedziana-sowa\\stawy.png",
+      "sha256": "e61473671af3431e2468eee64cb2f0707525cb336dac99834d4d02502a97ae0f",
+      "bytes": 933943,
+      "role": "lotki, pokrywy i kierunkowe szpony"
+    }
+  ],
+  "provenance": {
+    "master": "C:\\AI2D\\sprites\\sowa-lot-i-walka-20261209222804\\Sowa-obrot-i-stawy.kra",
+    "sunburst": "C:\\AI2D\\pipeline\\runs\\sowa-lot-i-walka-20261209222804\\prompty.json",
+    "comfy": "RealESRGAN_x2plus",
+    "licence": "oryginalne zasoby Emberfall",
+    "workflow": "C:\\AI2D\\pipeline\\runs\\sowa-lot-i-walka-20261209222804\\comfy.json"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

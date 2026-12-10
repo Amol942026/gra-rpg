@@ -8,8 +8,9 @@ Po pokonaniu przeciwnika możesz znaleźć **jedną sztukę wyposażenia**. Gra 
 | Pustynia | 122–159 | 15–22,5% | 3,65–5,9% | 0,75–1,5% | 77% |
 | Kaldera Popiołu | 168–221 | 24,5–33,5% | 6,7–10% | 1,75–2,95% | 86% |
 | Mokradła | 237–291 | 35,5–44,5% | 11,3–15,5% | 3,3–4,8% | 94% |
+| Grań Zaćmienia | 340–394 | 46,1–49,5% | 16,5–18,5% | 5,2–6,4% | 99% |
 
-Procent oznacza szansę za jedno zabójstwo, również wtedy, gdy ciało pozostaje puste. Kolumny obejmują wyższe rzadkości i nie sumują się. Monety, materiały, mikstury i strzały losują się oddzielnie. Kieł i sierść wilka mają po 60% szansy, więc w 36% przypadków wypadną razem. Każdy z czterech bossów kampanii zostawia ponadto właściwą część Serca Świtu w piątym polu pierwszej strony. Zabranie fragmentu rozpoczyna powrót do wieży.
+Procent oznacza szansę za jedno zabójstwo, również wtedy, gdy ciało pozostaje puste. Kolumny obejmują wyższe rzadkości i nie sumują się. Monety, materiały, mikstury i strzały losują się oddzielnie. Kieł i sierść wilka mają po 60% szansy, więc w 36% przypadków wypadną razem. Każdy z pięciu strażników zostawia właściwą część Serca Świtu w piątym polu pierwszej strony. Na Grani Zaćmienia odłamek wypada z piór uwolnionej Sowy, gdy ta osiądzie przy kopule. Zabranie fragmentu rozpoczyna powrót do wieży.
 
 Ciało otworzysz PPM z odległości do 2,5 pola. Przedmioty można przeciągać do plecaka lub zbierać podwójnym LPM. Strony zmienia się strzałkami albo rolką nad oknem ciała. Zawartość powstaje przy śmierci. Wcześniejsze zapisy zachowują łup pokonanych przeciwników, a żywi zachowują taki sam procent zdrowia.
 
@@ -521,6 +522,55 @@ nowych tabel po pokonaniu.
 | Zbroja kamiennego strażnika | Bardzo rzadki | 15,33% | 1 |
 | Łuk milczącej krypty | Bardzo rzadki | 15,33% | 1 |
 | Płaszcz nocnego jedwabiu | Niezwykle rzadki | 5,33% | 1 |
+
+## Grań Zaćmienia — łup według gatunku
+
+### Wilk szronowy
+
+| Przedmiot | Rzadkość | Szansa za zwycięstwo | Liczba sztuk |
+|---|---|---:|---:|
+| Złote monety | Pospolity | 60% | 32–55 |
+| Sierść wilka | Pospolity | 60% | 1–3 |
+| Kieł wilka | Pospolity | 60% | 1 |
+| Mikstura zdrowia | Pospolity | 60% | 1 |
+| Tasak starego traktu | Pospolity | 16,4% | 1 |
+| Sztylet wilczego kła | Rzadki | 14,8% | 1 |
+| Włócznia cierni kniei | Rzadki | 14,8% | 1 |
+| Włócznia bazaltowego grotu | Bardzo rzadki | 5,65% | 1 |
+| Amulet wilczego serca | Niezwykle rzadki | 2,6% | 1 |
+| Łuk księżycowego łowcy | Bardzo rzadki | 5,65% | 1 |
+| Płaszcz nocnego jedwabiu | Niezwykle rzadki | 2,6% | 1 |
+
+### Wartownik przełęczy
+
+| Przedmiot | Rzadkość | Szansa za zwycięstwo | Liczba sztuk |
+|---|---|---:|---:|
+| Złote monety | Pospolity | 60% | 36–64 |
+| Fragment kości | Pospolity | 60% | 1–3 |
+| Mikstura many | Pospolity | 60% | 1 |
+| Włócznia jesionowa | Pospolity | 19% | 1 |
+| Hełm nitowanej straży | Rzadki | 31% | 1 |
+| Tarcza pieczęci strażnika | Bardzo rzadki | 4,03% | 1 |
+| Słoneczny dysk wydm | Bardzo rzadki | 4,03% | 1 |
+| Łuk milczącej krypty | Bardzo rzadki | 4,03% | 1 |
+| Włócznia Ostatniego Świtu | Niezwykle rzadki | 3,2% | 1 |
+| Pierścień pradawnego echa | Niezwykle rzadki | 3,2% | 1 |
+
+### Miedziana Sowa
+
+| Przedmiot | Rzadkość | Szansa za zwycięstwo | Liczba sztuk |
+|---|---|---:|---:|
+| Złote monety | Pospolity | 60% | 180–270 |
+| Odłamek echa | Rzadki | 15% | 2–4 |
+| Kamień runiczny | Bardzo rzadki | 4% | 2–3 |
+| Łuk ostatniej jutrzenki | Niezwykle rzadki | 4,2% | 1 |
+| Część Serca Świtu | Niezwykle rzadki | 100% | 1 |
+| Hełm nitowanej straży | Rzadki | 24% | 1 |
+| Słoneczny dysk wydm | Bardzo rzadki | 54% | 1 |
+| Kiryś Słonecznej Pieczęci | Niezwykle rzadki | 4,2% | 1 |
+| Włócznia Ostatniego Świtu | Niezwykle rzadki | 4,2% | 1 |
+| Topór kamiennej przysięgi | Niezwykle rzadki | 4,2% | 1 |
+| Pierścień pradawnego echa | Niezwykle rzadki | 4,2% | 1 |
 
 ## Nowe wyposażenie
 

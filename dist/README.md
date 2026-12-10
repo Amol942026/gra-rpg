@@ -1,6 +1,12 @@
 # Emberfall — Echa zapomnianych ruin
 
-Walka i wyposażenie mają cztery stopnie progresji. W lesie, na pustyni, w Kalderze i na Mokradłach rosną wytrzymałość przeciwników, siła ich ciosów oraz szansa na rzadszy sprzęt. W obrębie krainy szanse zależą od statystyk danego gatunku. Bossowie mają osobne pule nagród. [Szanse dla każdego przeciwnika](LOOT.md).
+Walka i wyposażenie mają pięć stopni progresji. W lesie, na pustyni, w Kalderze, na Mokradłach i na Grani Zaćmienia rosną wytrzymałość przeciwników, siła ich ciosów oraz szansa na rzadszy sprzęt. W obrębie krainy szanse zależą od statystyk danego gatunku. Bossowie mają osobne pule nagród. [Szanse dla każdego przeciwnika](LOOT.md).
+
+## Grań Zaćmienia
+
+Po zdobyciu czwartego odłamka porozmawiaj z Eldrinem w wieży. Szlak prowadzi od Zasypanego Schroniska przez Schody Astronomów i Most nad Chmurami do obserwatorium. Przy zwierciadle użyj **E**. Na Tarasie Zwierciadeł **E** kieruje wiązkę na bramę, a **Shift+E** na boczny Skarbiec Kartografów. Oba przejścia można otworzyć podczas jednej wyprawy.
+
+Cień na śniegu i świst skrzydeł zapowiadają nalot Miedzianej Sowy. Gdy dostrzeżesz krąg na śniegu, wyjdź poza niego, zanim Sowa spadnie na ciebie szponami. Możesz też zwabić ją w promień ostatniego zwierciadła. Gdy Sowa osiądzie przy kopule, podnieś piąty odłamek. Po ostatnim spojrzeniu w dolinę wrócisz do Eldrina. W menu deweloperskim zakładka **Grań Zaćmienia** prowadzi bezpośrednio do siedmiu miejsc na szlaku.
 
 09.11.2026: po pokonaniu Kamiennego Strażnika Eldrin prowadzi płatne lekcje
 magii w wieży. Kula ognia kosztuje 600 złota, Sopel lodu 1500, a Kulisty

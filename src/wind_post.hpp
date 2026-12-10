@@ -107,7 +107,7 @@ inline void unload(){
 }
 
 inline void draw(){
- if(game.inTower()||marshUniform<0)return;
+ if(game.inTower()||game.inRidge()||marshUniform<0)return;
  const int marsh=game.inMarsh()?1:0;
  const size_t index=game.inVolcano()?2:game.inDesert()?1:0;
  const Texture2D mask=marsh?marsh_art::mistBanks:masks[index];

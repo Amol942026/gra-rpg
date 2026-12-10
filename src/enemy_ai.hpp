@@ -2,6 +2,7 @@
 // so wandering never changes the random loot awarded for a kill.
 bool clearEnemySegment(V from,V to,float padding)const{
  V delta=to-from;
+ if(inRidge()){const int steps=std::max(1,int(std::ceil(length(delta)/.45f)));for(int i=0;i<=steps;i++)if(ridgeLight.blocked(from+delta*(float(i)/steps),padding))return false;}
  if(inMarsh()){int steps=std::max(1,int(std::ceil(length(delta)/.45f)));for(int i=0;i<=steps;i++)if(marsh::deep(from+delta*(float(i)/steps),padding))return false;}
  if(inVolcano()){int steps=std::max(1,int(std::ceil(length(delta)/.35f)));for(int i=0;i<=steps;i++)if(volcanoLava(from+delta*(float(i)/steps),padding))return false;}
  if(inDesert()&&segmentCircle(from,delta,DesertOasis,2.45f+padding)<=1)return false;
@@ -17,6 +18,7 @@ static void faceEnemyTowards(Enemy& e,V aim){
  e.animation.faceAim(aim.x,aim.y,smoothEnemyTurn(e.type));
 }
 bool enemyPositionClear(V p,float radius)const{
+ if(inRidge()&&ridgeLight.blocked(p,radius))return false;
  if(inVolcano()&&(volcanoLava(p,radius)||nearVolcanoFountain(p,radius)))return false;
  if(inMarsh()&&(marsh::deep(p,radius)||marsh::nearFountain(p,radius)))return false;
  if(inDesert()&&(desertWater(p,radius)||nearDesertFountain(p,radius)))return false;

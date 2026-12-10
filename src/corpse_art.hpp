@@ -7,7 +7,7 @@ constexpr int Width=192,Height=128,Density=2,OriginX=96,OriginY=80;
 constexpr int RestWidth=256,RestHeight=176;
 inline constexpr Vector2 RestOrigin{128,112};
 constexpr int Directions=8,ThumbnailDensity=2,ThumbnailColumns=18;
-constexpr int ThumbnailWidth=55*ThumbnailDensity,ThumbnailHeight=40*ThumbnailDensity;
+constexpr int ThumbnailWidth=55*ThumbnailDensity,ThumbnailHeight=36*ThumbnailDensity;
 inline RenderTexture2D thumbnails{};
 inline void initThumbnails();
 struct Sprite {Texture2D body{},edge{};std::vector<unsigned char> mask;shadow_geometry::Sprite ground;Rectangle footprint{};Vector2 origin{};};
@@ -105,6 +105,8 @@ inline void unload(){
 }
 }
 inline bool restingCorpseArt(const Enemy& e,float x,float y,Color outline=BLANK,const Vector2* probe=nullptr,float opacity=1,bool shadow=false){
+ if(e.type==CopperOwl)return ridge_art::owlActor(e,x,y,outline,probe,shadow);
+ if(e.type==FrostWolf||e.type==PassWarden){auto pose=e;pose.type=ridgeAnatomy(e.type);return ridge_art::paintNative(e.type,shadow||probe,[&]{return restingCorpseArt(pose,x,y,outline,probe,opacity,shadow);});}
  if(marshEnemy(e.type))return marsh_art::actor(e,x,y,outline,probe,shadow,1,1);
  if(!fallen_art::cachedBody(e.type)){
   if(regionalEnemy(e.type))return regional_enemy_art::rest(e,x,y,outline,probe,shadow,opacity);
@@ -183,6 +185,7 @@ inline bool animatedLegacyCorpse(const Enemy& e,float x,float y,float progress,C
 }
 
 inline Vector2 corpseDrawPoint(const Enemy& e,Vector2 anchor){
+ if(e.type==CopperOwl)return anchor;
  const V impulse=normalized({(e.deathDirection.x-e.deathDirection.y)*2,e.deathDirection.x+e.deathDirection.y});
  const float travel=e.corpseGrounded()?1.f:enemy_death::window(e.deathProgress(),.03f,enemy_death::groundContact(e.type));
  const float slide=(enemyBoss(e.type)?9.f:7.f)*travel;
@@ -219,6 +222,8 @@ inline bool regionalCorpse(const Enemy& e,float x,float y,Color outline,const Ve
 }
 
 inline bool corpseArt(const Enemy& e,float x,float y,Color outline=BLANK,const Vector2* probe=nullptr){
+ if(e.type==CopperOwl)return ridge_art::owlActor(e,x,y,outline,probe,false);
+ if(e.type==FrostWolf||e.type==PassWarden){auto pose=e;pose.type=ridgeAnatomy(e.type);return ridge_art::paintNative(e.type,probe,[&]{return corpseArt(pose,x,y,outline,probe);});}
  const auto p=corpseDrawPoint(e,{x,y});x=p.x;y=p.y;
  if(e.corpseGrounded())return restingCorpseArt(e,x,y,outline,probe);
  const float progress=e.deathProgress();

@@ -69,6 +69,7 @@ template<size_t N>inline float sample(const std::array<Hill,N>& hills,V p){
  return h;
 }
 inline float height(WorldLocation realm,V p){
+ if(realm==WorldLocation::Ridge)return ridge::elevation(p);
  if(realm==WorldLocation::Forest)return sample(Forest,p);
  if(realm==WorldLocation::Desert)return sample(Desert,p);
  if(realm!=WorldLocation::Volcano)return 0;

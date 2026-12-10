@@ -1,5 +1,29 @@
 # Raport konfiguracji — 19.10.2026
 
+**Miedziana Sowa — praca tułowia w locie**
+
+Przy uderzeniu skrzydeł pierś Sowy podnosi się o blisko 12 px i wysuwa o 8 px w kierunku lotu. Tułów zmienia pochylenie o 19°, głowa o około 5°, a ogon podąża za piersią z lekkim opóźnieniem. Sowa przechyla się do środka zakrętu. Skręt lotek zachowuje widoczną szerokość skrzydła w ujęciach pod skosem. Dwa uderzenia po 0,62 s przechodzą w pół sekundy szybowania. [Edytowalne animacje w Blenderze](C:/AI2D/animations/sowa-praca-tulowia-20261210-005641/master/Miedziana-Sowa-walka.blend) · [Lot w grze](C:/AI2D/pipeline/runs/sowa-praca-tulowia-20261210-005641/Lot-Miedzianej-Sowy.webp)
+
+Silnik przeszedł 69 kontroli grani i strażniczki, w tym testy połączeń tułowia w 96 kierunkach, chwili trafienia szponami i obu lądowań. Render 168 klatek lotu trwał 7,19 s. Pełne 315 klatek lotu i walki powstało w 13,32 s, a osobne 74 klatki kampanii i cztery widoki grani w 15,23 s. [Raport testów i renderowania](C:/AI2D/pipeline/runs/sowa-praca-tulowia-20261210-005641/report.json)
+
+**Miedziana Sowa — zwisające nogi i nalot szponami**
+
+Po dwóch uderzeniach skrzydeł Sowa przez chwilę szybuje. Nogi kołyszą się z lekkim opóźnieniem względem tułowia, a palce zginają się osobno. Podczas ataku Sowa dolatuje nad wybrane miejsce i uderza szponami z góry. Po ostatnim ciosie opuszcza jedno skrzydło. Przywołana Sowa osiada bokiem na śniegu, a strażniczka w kampanii odzyskuje równowagę i ląduje przy kopule. [Projekt Blendera](C:/AI2D/animations/sowa-szpony-i-lot-20261210-001910/final/Miedziana-Sowa-walka.blend) · [Podgląd z gry](C:/AI2D/pipeline/runs/sowa-szpony-i-lot-20261210-001910/Sowa-lot-szpony-i-upadek.webp)
+
+Gra przeszła 63 kontroli. W każdym z 96 kierunków szpony sięgają górnej części ciała bohatera przy naliczaniu obrażeń. W ostatnich 30% pikowania obniżają się o co najmniej 43,17 px. Render 275 klatek lotu i walki zajął 11,70 s. Osobny render 74 klatek strażniczki w kampanii i czterech widoków grani zajął 15,21 s. [Wyniki testów rozgrywki, renderowania i zapisu](C:/AI2D/pipeline/runs/sowa-szpony-i-lot-20261210-001910/report.json)
+
+**Miedziana Sowa — lot i walka**
+
+Pełny obrót obejmuje 96 kierunków. Podczas pikowania Sowa składa skrzydła, wysuwa szpony i wyhamowuje po ciosie. Trafienie odchyla tułów zależnie od strony uderzenia. Pokonana strażniczka ląduje na półce przy kopule. Sowa przywołana w trybie deweloperskim pada na bok, a jej ciało zachowuje ostatnią pozę animacji. [Blender](C:/AI2D/animations/sowa-lot-i-walka-20261209222804/Miedziana-Sowa-walka.blend) · [Krita](C:/AI2D/sprites/sowa-lot-i-walka-20261209222804/Sowa-obrot-i-stawy.kra)
+
+Gra przeszła 53 kontrole grani i strażniczki. Render 275 klatek lotu i walki zajął 11,68 s. Osobny render 74 klatek strażniczki w kampanii i czterech ujęć grani trwał 15,19 s. Testy rozgrywki i animacji przeszły 628 494 kontrole, a obsługa zapisu 12 457 kontroli. [Podgląd z gry](C:/AI2D/pipeline/runs/sowa-lot-i-walka-20261209222804/Miedziana-Sowa.webp) · [Raport](C:/AI2D/pipeline/runs/sowa-lot-i-walka-20261209222804/report.json)
+
+**Grań Zaćmienia — piąta wyprawa**
+
+Skalne półki, schronisko, wiszący most, heliostaty, skarbiec i obserwatorium otrzymały malowane grafiki 2D. Obiekty i Miedzianą Sowę przygotowano w GPT Image i Kricie, teksturę łupku w ComfyUI, a pozy lotu i lądowania w Blenderze. Lokalne Stable Audio 3 Small SFX oraz Audacity posłużyły do udźwiękowienia strażniczki. [Źródła i prompty](C:/AI2D/pipeline/runs/gran-zacmienia-20261209-223136/prompts.json) · [Projekt sowy](C:/AI2D/animations/gran-zacmienia-20261209-223136/Miedziana-Sowa.blend)
+
+W silniku gry przeszło 37 kontroli grani, w tym dostęp do obu odnóg, przechwycenie nalotu, lądowanie, zebranie piątego odłamka i powrót na szczyt po finale. Render 78 ujęć i klatek trwał 15,38 s. Osobna próba uruchomienia ukończyła 180 klatek z pełnym HUD-em w ukrytym oknie bez dźwięku. Moduły rozgrywki i animacji przeszły 628 494 kontrole, a obsługa zapisu 12 457 kontroli. [Podgląd z rozgrywki](C:/AI2D/pipeline/runs/gran-zacmienia-20261209-223136/Gran-Zacmienia.webp) · [Raport](C:/AI2D/pipeline/runs/gran-zacmienia-20261209-223136/report.json)
+
 **Wierzby Mokradeł, panorama i Eldrin — 8 grudnia 2026**
 
 Wierzby odzyskały naturalny kolor na całym obwodzie korony i korzeni. Kontrola wykazała 11484 poprawionych pikseli i pełną zgodność obrysu alfa. [Wierzba z gry](C:/AI2D/pipeline/runs/wieza-eldrina-i-mokradla-20261208-190519/review-final/Wierzba-na-Mokradlach.png)

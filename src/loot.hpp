@@ -44,6 +44,9 @@ inline const LootTable& enemyLootTable(int type){
   {{{Kind::Gold,18,38},{Kind::SlimeGel,1,3},{Kind::VenomRing},{Kind::Health},{Kind::SlimeBlade},{Kind::StingDagger},{Kind::SerpentAmulet}}},
   {{{Kind::Gold,26,48},{Kind::Mana,1,2},{Kind::ForestEssence},{Kind::EchoRing},{Kind::BirchBow},{Kind::WebCowl},{Kind::GroveAmulet},{Kind::GraveBow}}},
   {{{Kind::Gold,140,220},{Kind::RuneStone,2,4},{Kind::IronwoodRoundshield},{Kind::EchoRing},{Kind::DawnShard,1,1,5},{Kind::GroveAmulet},{Kind::DawnSpear},{Kind::GuardianArmor},{Kind::GraveBow},{Kind::NightSilkCloak}}},
+  {{{Kind::Gold,32,55},{Kind::WolfFur,1,3},{Kind::WolfFang},{Kind::Health},{Kind::TrailFalchion},{Kind::WolfKnife},{Kind::BriarSpear},{Kind::BasaltSpear},{Kind::WolfHeartAmulet},{Kind::MoonBow},{Kind::NightSilkCloak}}},
+  {{{Kind::Gold,36,64},{Kind::BoneShard,1,3},{Kind::Mana},{Kind::Spear},{Kind::RivetedGreathelm},{Kind::GuardianShield},{Kind::SunwheelShield},{Kind::GraveBow},{Kind::DawnSpear},{Kind::EchoRing}}},
+  {{{Kind::Gold,180,270},{Kind::Crystal,2,4},{Kind::RuneStone,2,3},{Kind::DawnBow},{Kind::DawnShard,1,1,6},{Kind::RivetedGreathelm},{Kind::SunwheelShield},{Kind::SunwardCuirass},{Kind::DawnSpear},{Kind::OathAxe},{Kind::EchoRing}}},
  };
  static_assert(sizeof(tables)/sizeof(tables[0])==EnemyTypeCount);
  return tables[std::clamp(type,0,EnemyTypeCount-1)];
@@ -77,7 +80,8 @@ inline const EquipmentOdds& equipmentOdds(int type){
   {}, // Mage Tower
   {{3850,1500,365,75},{4450,2250,590,150},{7700,7700,3500,700}}, // Desert
   {{4700,2450,670,175},{5300,3350,1000,295},{8600,8600,4800,1100}}, // Caldera
-  {{5550,3550,1130,330},{6150,4450,1550,480},{9400,9400,6200,1600}} // Marsh
+  {{5550,3550,1130,330},{6150,4450,1550,480},{9400,9400,6200,1600}}, // Marsh
+  {{6250,4610,1650,520},{6850,4950,1850,640},{9900,9900,7500,2100}} // Ridge
  };
  static const auto byType=[](){
   std::array<EquipmentOdds,EnemyTypeCount> result{};

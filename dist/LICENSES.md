@@ -1,5 +1,9 @@
 # Zależności i zasoby
 
+- Grafikę Grani Zaćmienia, atlas Miedzianej Sowy oraz dźwięk nalotu przygotowano dla Emberfall z użyciem Sunburst, lokalnego ComfyUI, Krity, Blendera i Audacity. Pochodzenie, role i sumy kontrolne grafiki przechowuje `assets/media/gran-zacmienia/import-receipt.json`.
+
+- Kierunkowe sylwetki Miedzianej Sowy, pokrywy skrzydeł, lotki i szpony stanowią autorskie zasoby Emberfall przygotowane w Sunburst, ComfyUI i Kricie. Lot, szybowanie i ruchy bojowe pochodzą z dziesięciu akcji Blendera. [Pochodzenie atlasów Sowy](assets/media/miedziana-sowa/import-receipt.json)
+
 - Atlasy `assets/volcano/fire-imp-puppet.png` i `assets/volcano/ash-wraith-puppet.png`
   powstały z autorskich wycinanek Sunburst przygotowanych dla Emberfall,
   opracowanych w Kricie i animowanych w Synfigu. Pochodzenie plików podaje

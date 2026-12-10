@@ -934,6 +934,13 @@ inline bool draw(int species,float x,float y,float size,const AnimationState& st
                  Color outline=BLANK,const Vector2* probe=nullptr,float roll=-1,float swingProgress=-1,float bowDraw=-1,int quiverArrows=3,bool empowered=false,const std::array<Item,6>* equipment=nullptr,float guardianThrow=-1,float knockdown=-1,float fallR=0,float fallF=-1,
                  PowerStyle power=PowerStyle::Count,float powerAge=0,float windup=-1,float enemyMelee=-1,Vector2 hitLean={},
                  Silhouette* fallbackSilhouette=nullptr,HeroReaction reaction={},float special=-1,float bowRelease=-1,float bowPreparation=1.f) {
+    if(species-1==CopperOwl){
+        Enemy e{};e.type=CopperOwl;e.animation=state;
+        if(attack>0){e.owlFlight=ridge::Flight::Dive;e.owlClock=std::min(1.f,attack)*ridge::Dive;}
+        if(flash)e.flash=.76f*enemyHitRecovery(CopperOwl);
+        return ridge_art::owlActor(e,x,y,outline,probe,shadowBuilding,size);
+    }
+    species=ridgeAnatomy(species-1)+1;
     if(marshEnemy(species-1)){
         Enemy e{};e.type=species-1;e.animation=state;e.flash=flash?enemyHitRecovery(e.type)*.7f:0;
         e.strike=attack>0?meleeRecovery(e.type)*.7f:0;
@@ -1043,6 +1050,8 @@ template<class Draw> bool drawHitSprite(float y,Vector2 lean,const Vector2* prob
  return hit;
 }
 inline bool drawEnemy(const Enemy& e,float x,float y,Color outline=BLANK,const Vector2* probe=nullptr){
+ if(e.type==CopperOwl)return ridge_art::owlActor(e,x,y,outline,probe,shadowBuilding);
+ if(e.type==FrostWolf||e.type==PassWarden){auto pose=e;pose.type=ridgeAnatomy(e.type);return ridge_art::paintNative(e.type,shadowBuilding||probe,[&]{return drawEnemy(pose,x,y,outline,probe);});}
  const V impulse=e.hitLean();
  const Vector2 lean{impulse.x,impulse.y};
  if(marshEnemy(e.type))return marsh_art::actor(e,x,y,outline,probe,shadowBuilding);

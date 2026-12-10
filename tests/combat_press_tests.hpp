@@ -31,7 +31,12 @@ void combatPressTests() {
         float expected=damageAfterArmor(20,enemyInfo(type).defense);arena.hit(foe,20);
         check(std::abs(foe.hp-(100-expected))<.001f,"displayed enemy defense is used by received damage");
         arena.enemies.push_back({0,type,{15.2f,15},{15.2f,15},100,100});arena.enemies[0].windup=.01f;
-        float received=arena.incomingDamage(float(enemyInfo(type).attack),enemyInfo(type).attackType);arena.update(.02f,{},false);
+        float received=arena.incomingDamage(float(enemyInfo(type).attack),enemyInfo(type).attackType);
+        if(type==CopperOwl){
+            auto& bird=arena.enemies[0];bird.owlFlight=ridge::Flight::Dive;bird.owlClock=ridge::Dive-.01f;
+            bird.owlFrom=bird.pos;bird.owlTarget=arena.player;
+        }
+        arena.update(.02f,{},false);
         check(std::abs(arena.hp-(100-received))<.001f,"displayed enemy attack is used by outgoing damage");
         check(arena.combatImpacts.size()==2&&arena.combatImpacts.back().material==ImpactMaterial::Armor&&
               arena.combatImpacts.back().type==enemyInfo(type).attackType,

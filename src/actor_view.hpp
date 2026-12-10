@@ -2,6 +2,14 @@
 Rectangle enemyHealthBar(const Enemy& enemy,Vector2 p){
     const float w=enemyBoss(enemy.type)||enemy.type==7?98.f:48.f;
     float y=p.y-enemyInfo(enemy.type).visualHeight;
+    if(enemy.type==CopperOwl&&ridge_art::owl.id&&ridge_art::owlParts.id){
+        const auto drawing=ridge_art::owlDrawing(ridge_art::owlState(enemy));
+        float crown=10000;
+        for(int i=0;i<drawing.count;++i)if(drawing.parts[i].cut->body){
+            for(auto uv:drawing.parts[i].cut->hull)crown=std::min(crown,ridge_art::owlPoint(drawing.parts[i],uv).y);
+        }
+        y=p.y-drawing.anchorY+crown-12;
+    }
     if(enemy.type==3&&enemy.boulderWindup>0){
         const auto socket=Game::boulderHand(enemy,enemy.boulderProgress());
         y=std::min(y,screen(socket.ground).y-socket.height-BoulderSpriteSize*.5f-10);

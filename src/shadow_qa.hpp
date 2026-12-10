@@ -156,7 +156,7 @@ bool runShadowQA(){
    float sy=(y+.5f)*230/source.height,sx=(x+.5f)*180/source.width;
    Vector2 base=screen(prop.pos);float bend=tree_wind::moves(type)?treeShift(prop,sy,game.time):0;
    Vector2 q=world_shadows::projected({base.x+(sx-90+bend)*size,base.y+(sy-208)*size},base.y);
-   if(type>=MarshPropStart){
+   if(type>=MarshPropStart&&type<RidgePropStart){
     auto point=marsh_footprints::castPoint(marsh_footprints::profiles[type-MarshPropStart],sx,sy);
     q={base.x+(point.x-90)*size,base.y+(point.y-208)*size};
    }

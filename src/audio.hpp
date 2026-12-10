@@ -61,7 +61,7 @@ public:
         "amber-scorpion-dying","copper-scarab-dying","sand-cobra-dying","living-dune-dying",
         "slag-crawler-dying","lava-salamander-dying","fire-imp-dying","ash-wraith-dying",
         "obsidian-sentinel-dying","ember-drake-dying","varkhor-dying","sporekin-dying",
-        "dune-eye-dying","cinderhorn-dying"
+        "dune-eye-dying","cinderhorn-dying","copper-owl-flyby","copper-owl-release"
     };
     static constexpr int ScoreCount=4;
     inline static constexpr const char* ScoreNames[ScoreCount]={"echoes-of-the-ruins","desert","volcano","tower"};
@@ -80,7 +80,7 @@ private:
     unsigned variation=0;
     void applyMusicVolume(){for(int i=0;i<ScoreCount;i++)if(IsMusicValid(scores[i]))SetMusicVolume(scores[i],currentMusicVolume*musicBlend.weights[i]);}
 public:
-    static int scoreFor(const ember::Game& world){return world.inTower()?3:world.inDesert()?1:world.inVolcano()?2:0;}
+    static int scoreFor(const ember::Game& world){return world.inTower()||world.inRidge()?3:world.inDesert()?1:world.inVolcano()?2:0;}
     void loadSettings(const char* path="audio-settings.cfg") {
         std::ifstream file(path);float m,e;int mute;
         if(file>>m>>e>>mute&&std::isfinite(m)&&std::isfinite(e)){

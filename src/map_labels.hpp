@@ -5,6 +5,17 @@ struct MapNameplate {
  bool title=false,bold=true;
 };
 template<class Emit> void forEachMapNameplate(Emit emit){
+ if(game.inRidge()){
+  const int m=game.ridgeMirrorAt(game.player,2.9f);
+  if(m>=0){auto q=screen(ridge::Mirrors[m]);const char* hint=m==1?"E · brama     Shift+E · skarbiec":m==0?"E · skieruj na schody":"E / PPM · obróć";
+   emit(MapNameplate{"ZWIERCIADŁO",hint,{q.x,q.y-146},14,Gold,Text});}
+  if(game.owlFreed&&game.dawnFragments()<5&&distance(game.player,ridge::Roost)<2.55f){
+   const auto at=screen(ridge::Roost);emit(MapNameplate{"ODŁAMEK SERCA ŚWITU","E · podnieś",{at.x,at.y-122},14,Gold,Text});
+  }
+  if(distance(game.player,ridge::Portal)<2.9f){
+   const auto at=screen(ridge::Portal);emit(MapNameplate{"BRAMA POWROTNA","E · wróć do Eldrina",{at.x,at.y-138},14,Gold,Text});
+  }return;
+ }
  if(!game.inTower())return;
  if(game.towerFloor==0){
   Vector2 p=screen(MagePosition);

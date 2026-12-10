@@ -107,13 +107,14 @@ inline constexpr float EnemyImpactLife=.24f;
 inline constexpr float EnemyHitRecovery=.18f;
 inline constexpr float enemyHitRecovery(int type){
  constexpr float marshHurt[]={.30f,.26f,.32f,.36f};
- return marshEnemy(type)?marshHurt[type-PeatToad]:EnemyHitRecovery;
+ return type==CopperOwl?.34f:marshEnemy(type)?marshHurt[type-PeatToad]:EnemyHitRecovery;
 }
 #include "forest_layout.hpp"
 #include "tower_layout.hpp"
 #include "desert_layout.hpp"
 #include "volcano_layout.hpp"
 #include "marsh_layout.hpp"
+#include "ridge_layout.hpp"
 #include "field_sites.hpp"
 #include "treasure.hpp"
 #include "terrain_height.hpp"
@@ -159,6 +160,8 @@ struct Enemy {
  int keeperPunchSide=KeeperRightHand,keeperPunchArc=0;
  V keeperPunchAim{};
  float keeperStepPhase=0,keeperStepWeight=0;
+ ridge::Flight owlFlight=ridge::Flight::Watch;
+ float owlClock=0,owlCooldown=1.f;V owlFrom{},owlTarget{};bool owlWhistled=false;
  float keeperRootsCd=MarshRootsFirstDelay;
  bool keeperRootsCasting=false;
  V keeperRootsTarget{};
@@ -257,9 +260,11 @@ struct Enemy {
  // Map units sized to the complete body footprint (including a wolf's muzzle
  // and tail), so separated centers also keep the rendered bodies apart.
  float radius()const{return enemyInfo(type).radius;}
+ bool owlOverhead()const{return type==CopperOwl&&(owlFlight==ridge::Flight::Above||owlFlight==ridge::Flight::Dive||
+        (owlFlight==ridge::Flight::Watch&&owlWhistled&&owlCooldown>ridge::OwlCooldown-ridge::OwlRecovery));}
  int damage()const{return enemyInfo(type).attack;}
- int defense()const{return enemyInfo(type).defense;}
- int magicDefense()const{return enemyInfo(type).magicDefense;}
+ int defense()const{return type==CopperOwl&&owlFlight==ridge::Flight::Exposed?5:enemyInfo(type).defense;}
+ int magicDefense()const{return type==CopperOwl&&owlFlight==ridge::Flight::Exposed?4:enemyInfo(type).magicDefense;}
  DamageType attackType()const{return enemyInfo(type).attackType;}
 };
 struct FieldState {std::vector<Enemy> enemies;std::vector<Prop> props;std::vector<Ground> forage;};
@@ -268,14 +273,14 @@ enum class ImpactMaterial {Spark,Stone,Bark,Slime,Bone,Sand,Shell,Ember,Fur,Armo
 inline constexpr ImpactMaterial impactMaterial(int type){
  switch(type){
  case MarshLeech:case PeatToad:case 0:return ImpactMaterial::Slime;
- case 2:return ImpactMaterial::Bone;
+ case PassWarden:case 2:return ImpactMaterial::Bone;
  case 3:case 12:case 16:return ImpactMaterial::Stone;
  case BellKeeper:case 7:case SporekinType:return ImpactMaterial::Bark;
  case DesertBossType:case DuneEyeType:return ImpactMaterial::Sand;
  case 5:case 8:case 9:case 10:case 13:return ImpactMaterial::Shell;
  case 14:case 15:case 17:case 18:case CinderhornType:return ImpactMaterial::Ember;
- case 1:case 4:case DuneJackalType:return ImpactMaterial::Fur;
- case GlassReaperType:return ImpactMaterial::Armor;
+ case FrostWolf:case 1:case 4:case DuneJackalType:return ImpactMaterial::Fur;
+ case CopperOwl:case GlassReaperType:return ImpactMaterial::Armor;
  default:return ImpactMaterial::Spark;
  }
 }
@@ -449,7 +454,10 @@ struct Game {
  WorldLocation location=WorldLocation::Forest;DawnQuest dawnQuest=DawnQuest::Seeking;
  int towerFloor=0,towerRuneMask=0;std::int64_t gold=0;
  bool towerReturnPending=false,desertBossDead=false,desertCreated=false;int collectedFragments=0;
- WorldLocation fieldLocation=WorldLocation::Forest;FieldState forestState,desertState,volcanoState,marshState;
+ WorldLocation fieldLocation=WorldLocation::Forest;FieldState forestState,desertState,volcanoState,marshState,ridgeState;
+ ridge::Light ridgeLight{};
+ std::array<float,3> ridgeMirrorTurnAt{{-1000,-1000,-1000}},ridgeMirrorFrom{};
+ bool ridgeCreated=false,owlFreed=false;
  bool marshCreated=false,marshBossDead=false;
  bool volcanoCreated=false,volcanoBossDead=false;
  int volcanoSceneryVersion=0;
@@ -462,14 +470,15 @@ struct Game {
  // Read-only narrative facts: defeating a guardian and taking its shard are
  // separate events. Inspect both the active field and saved off-screen corpses.
  bool dawnShardUnclaimed(WorldLocation realm)const{
-  const auto& bodies=realm==fieldLocation?enemies:realm==WorldLocation::Forest?forestState.enemies:realm==WorldLocation::Desert?desertState.enemies:realm==WorldLocation::Swamp?marshState.enemies:volcanoState.enemies;
-  int guardian=realm==WorldLocation::Forest?3:realm==WorldLocation::Desert?DesertBossType:realm==WorldLocation::Swamp?BellKeeper:VolcanoBossType;
+  const auto& bodies=realm==fieldLocation?enemies:realm==WorldLocation::Forest?forestState.enemies:realm==WorldLocation::Desert?desertState.enemies:realm==WorldLocation::Swamp?marshState.enemies:realm==WorldLocation::Ridge?ridgeState.enemies:volcanoState.enemies;
+  int guardian=realm==WorldLocation::Forest?3:realm==WorldLocation::Desert?DesertBossType:realm==WorldLocation::Swamp?BellKeeper:realm==WorldLocation::Ridge?CopperOwl:VolcanoBossType;
   for(const auto& body:bodies)if(body.type==guardian&&!body.alive)for(const auto& value:body.loot)if(value.kind==Kind::DawnShard&&!value.empty())return true;
   return false;
  }
- bool recoveredDawnPart(int index)const{return index>=0&&index<dawnFragments()&&(index>=4||!dawnShardUnclaimed(index==0?WorldLocation::Forest:index==1?WorldLocation::Desert:index==2?WorldLocation::Volcano:WorldLocation::Swamp));}
+ bool recoveredDawnPart(int index)const{return index>=0&&index<dawnFragments()&&!dawnShardUnclaimed(index==0?WorldLocation::Forest:index==1?WorldLocation::Desert:index==2?WorldLocation::Volcano:index==3?WorldLocation::Swamp:WorldLocation::Ridge);}
  int recoveredDawnFragments()const{int count=0;for(int i=0;i<dawnFragments();i++)count+=recoveredDawnPart(i);return count;}
  bool inDesert()const{return location==WorldLocation::Desert;}
+ bool inRidge()const{return location==WorldLocation::Ridge;}
  bool inMarsh()const{return location==WorldLocation::Swamp;}
  bool inVolcano()const{return location==WorldLocation::Volcano;}
  const char* currentRegion()const{return fieldRegion(location,player).name;}
@@ -477,6 +486,7 @@ struct Game {
  #include "volcano_system.hpp"
  #include "desert_system.hpp"
  #include "marsh_system.hpp"
+ #include "ridge_system.hpp"
  #include "regional_enemy_spawns.hpp"
  bool mageReachable()const{return inTower()&&towerFloor==0&&!dead()&&!allocationRequired&&!storyBlocked()&&distance(player,MagePosition)<=MageTalkRange;}
  bool takeTowerReturn(){bool pending=towerReturnPending;towerReturnPending=false;return pending;}
@@ -619,10 +629,10 @@ struct Game {
  void addGround(Item i,V p){ground.push_back({nextGround++,i,p,location,towerFloor});}
  Enemy* findCorpse(int id){for(auto& e:enemies)if(e.id==id&&!e.alive)return &e;return nullptr;}
  const Enemy* findCorpse(int id)const{for(const auto& e:enemies)if(e.id==id&&!e.alive)return &e;return nullptr;}
- bool corpseReachable(int id)const{const Enemy* e=findCorpse(id);return !inTower()&&e&&distance(player,e->pos)<=2.5f;}
+ bool corpseReachable(int id)const{const Enemy* e=findCorpse(id);return !inTower()&&e&&(e->type!=CopperOwl||!e->dying())&&distance(player,e->pos)<=2.5f;}
  bool openCorpse(int id){
   if(dead()||allocationRequired||storyBlocked()||inTower()||!findCorpse(id))return false;
-  if(!corpseReachable(id)){say("Podejdź do ciała (maks. 2,5 pola).");return false;}
+  if(!corpseReachable(id)){say(findCorpse(id)->type==CopperOwl?"Zaczekaj, aż Sowa osiądzie, i podejdź do niej.":"Podejdź do ciała (maks. 2,5 pola).");return false;}
   cancelBow();openedChest=-1;openedCorpse=id;sound(Cue::Ui,player);return true;
  }
  void closeCorpse(){openedCorpse=-1;openedChest=-1;}
@@ -635,10 +645,10 @@ struct Game {
  bool newDawnFragment(Slot source,Item value)const{
   const Enemy* body=source.place==Place::Corpse?findCorpse(source.owner):nullptr;
   return value.kind==Kind::DawnShard&&!value.empty()&&body&&
-   ((location==WorldLocation::Forest&&body->type==3&&dawnFragments()<1)||(inDesert()&&body->type==DesertBossType&&dawnFragments()<2)||(inVolcano()&&body->type==VolcanoBossType&&dawnFragments()<3)||(inMarsh()&&body->type==BellKeeper&&dawnFragments()<4));
+   ((location==WorldLocation::Forest&&body->type==3&&dawnFragments()<1)||(inDesert()&&body->type==DesertBossType&&dawnFragments()<2)||(inVolcano()&&body->type==VolcanoBossType&&dawnFragments()<3)||(inMarsh()&&body->type==BellKeeper&&dawnFragments()<4)||(inRidge()&&body->type==CopperOwl&&dawnFragments()<5));
  }
  void completeDawnFragmentPickup(){
-  collectedFragments=inMarsh()?4:inVolcano()?3:inDesert()?2:1;dawnQuest=DawnQuest::Returning;towerReturnPending=true;cancelBow();say(inMarsh()?"Czwarta część Serca Świtu odzyskana. Eldrin przywołuje cię do wieży…":inVolcano()?"Trzecia część Serca Świtu odzyskana. Eldrin przywołuje cię do wieży...":inDesert()?"Druga część Serca Świtu odzyskana. Eldrin przywołuje cię do wieży...":"Pierwsza część Serca Świtu odzyskana. Eldrin przywołuje cię do wieży...");
+  collectedFragments=inRidge()?5:inMarsh()?4:inVolcano()?3:inDesert()?2:1;dawnQuest=DawnQuest::Returning;towerReturnPending=true;cancelBow();say(inRidge()?"Piąty odłamek odzyskany. W oknie wieży płonie światło Eldrina.":inMarsh()?"Czwarta część Serca Świtu odzyskana. Eldrin przywołuje cię do wieży…":inVolcano()?"Trzecia część Serca Świtu odzyskana. Eldrin przywołuje cię do wieży...":inDesert()?"Druga część Serca Świtu odzyskana. Eldrin przywołuje cię do wieży...":"Pierwsza część Serca Świtu odzyskana. Eldrin przywołuje cię do wieży...");
  }
  bool transfer(Slot from,Slot to){
   if(dead()||allocationRequired||storyBlocked()||(from.place==to.place&&from.index==to.index&&from.owner==to.owner)||to.place==Place::Corpse||to.place==Place::Forage||to.place==Place::Chest)return false;
@@ -726,7 +736,7 @@ struct Game {
   for(int i=0;i<int(bag.size());i++)if(bag[i].kind==k&&!bag[i].empty())return use({Place::Bag,i});
   say("Brak mikstury w plecaku.");return false;
  }
- bool walkable(V p)const{if(inTower())return towerWalkable(p,towerFloor);if(inMarsh()&&(marsh::deep(p)||marsh::nearFountain(p)))return false;if(inVolcano()&&(volcanoLava(p)||nearVolcanoFountain(p)))return false;if(inDesert()&&(desertWater(p)||nearDesertFountain(p)))return false;if(p.x<MapWalkMin||p.y<MapWalkMin||p.x>MapWalkMax||p.y>MapWalkMax)return false;for(const auto& c:chests)if(c.location==location&&distance(p,c.pos)<ChestRadius)return false;for(auto&q:props){float radius=propRadius(q.type);if(!outsideCircleBounds(p-q.pos,radius)&&distance(p,q.pos)<radius)return false;}return true;}
+ bool walkable(V p)const{if(inTower())return towerWalkable(p,towerFloor);if(inRidge()&&ridgeLight.blocked(p,.16f))return false;if(inMarsh()&&(marsh::deep(p)||marsh::nearFountain(p)))return false;if(inVolcano()&&(volcanoLava(p)||nearVolcanoFountain(p)))return false;if(inDesert()&&(desertWater(p)||nearDesertFountain(p)))return false;if(p.x<MapWalkMin||p.y<MapWalkMin||p.x>MapWalkMax||p.y>MapWalkMax)return false;for(const auto& c:chests)if(c.location==location&&distance(p,c.pos)<ChestRadius)return false;for(auto&q:props){float radius=propRadius(q.type);if(!outsideCircleBounds(p-q.pos,radius)&&distance(p,q.pos)<radius)return false;}return true;}
  float elevation(V p)const{return terrain_height::height(location,p);}
  float surfaceDistance(V a,V b)const{return terrain_height::surfaceDistance(location,a,b);}
  void move(V delta,bool turn=true,terrain_height::Travel travel=terrain_height::Travel::Surface){
@@ -752,7 +762,10 @@ struct Game {
  void beginEnemyDeath(Enemy& e,float previousFlash){
   e.deathMotion=e.animation;e.deathDirection=e.hitDirection;e.deathElapsed=0;
   e.deathAttack=e.attackPose();e.deathWindup=e.windup;e.deathStrike=e.strike;e.deathFlash=previousFlash;
-  if(e.type>=VolcanoFirstType&&e.type<=VolcanoBossType){
+  if(e.type==CopperOwl){
+   e.deathAction=ridge::diveFraction(e.pos,e.owlFrom,e.owlTarget);
+   e.owlFrom=e.pos;e.owlTarget=inRidge()&&!testSummon(e.id)?ridge::Roost:e.pos;
+  }else if(e.type>=VolcanoFirstType&&e.type<=VolcanoBossType){
    e.deathAction=e.volcanoAction();e.deathSpecial=volcanoSpecialPose(e);
   }else{
    e.deathAction=e.type==BoarType?e.boarVisualPhase():newDesertEnemy(e.type)?e.volcanoAction():
@@ -773,11 +786,12 @@ struct Game {
   for(auto& e:enemies)if(e.dying()){
    const float before=e.deathElapsed,contact=enemy_death::groundContactTime(e.type);
    e.deathElapsed+=step;
+   if(e.type==CopperOwl){const float t=enemy_death::ease(e.deathElapsed/contact);e.pos=e.owlFrom+(e.owlTarget-e.owlFrom)*t;}
    if(before<contact&&e.deathElapsed>=contact)sound(enemyFallCue(e.type),e.pos);
    if(e.deathElapsed>=enemy_death::endTime(e.type))e.deathElapsed=-1;
   }
  }
- void settleEnemyDeaths(){for(auto& e:enemies)if(e.dying())e.deathElapsed=-1;}
+ void settleEnemyDeaths(){for(auto& e:enemies)if(e.dying()){if(e.type==CopperOwl)e.pos=e.owlTarget;e.deathElapsed=-1;}}
  void duneFootfalls(const Enemy& e,V previous,float oldPhase,float dt){
   if(!e.animation.moving||dt<=0)return;
   const V movement=e.pos-previous,travel=normalized(movement);
@@ -809,6 +823,7 @@ struct Game {
   }
  }
  void hit(Enemy& e,float amount,DamageType type=DamageType::Physical,bool critical=false,V direction={}){
+  if(e.type==CopperOwl&&(e.owlFlight==ridge::Flight::Above||e.owlFlight==ridge::Flight::Dive))return;
   if(!e.alive)return;
   direction=normalized(length(direction)>.001f?direction:e.pos-player);
   if(length(direction)<.001f)direction=normalized(facing);
@@ -839,6 +854,7 @@ struct Game {
   if(testSummon(e.id)){for(auto& drop:e.loot)if(drop.kind==Kind::DawnShard)drop={};}
   else if(e.type==3){bossDead=true;say("Kamienny Strażnik pokonany! PPM na ciele: łup i część Serca Świtu.");}
   else if(e.type==DesertBossType){if(!desertBossDead)merchantArrows=MerchantArrowCapacity;desertBossDead=true;say("Żywa Wydma rozsypała się! PPM: łup i druga część Serca Świtu.");}
+  else if(e.type==CopperOwl){owlFreed=true;say("Cień opuścił Sowę. Podejdź do niej i zabierz ostatni odłamek.");}
   else if(e.type==BellKeeper){marshBossDead=true;say("Dzwonnik Topieli pokonany. Zbierz czwartą część Serca z jego szczątków.");}
   else if(e.type==VolcanoBossType){volcanoBossDead=true;say("Varkhor pokonany! PPM na ciele: trzecia część Serca Świtu.");}
   while(xp>=experienceForLevel(level)){xp-=experienceForLevel(level);level++;attributePoints+=PointsPerLevel;skillPoints+=SkillPointsPerLevel;allocationRequired=true;cancelBow();hp=float(maxHp());mana=float(maxMana());manaRegenTime=0;sound(Cue::LevelUp,player);effects.push_back({player,"NOWY POZIOM",2,3});}
@@ -931,9 +947,10 @@ struct Game {
     auto& e=enemies[i];if(!e.alive)continue;
     V beforeStep=e.pos;
     e.recoil=e.recoil*std::exp(-10.f*step);
+    if(e.owlOverhead())continue;
     if(e.chargeBusy())advanceCharge(e,step,heroFrom+(heroEnd-heroFrom)*(float(sub)/steps),heroFrom+(heroEnd-heroFrom)*(float(sub+1)/steps),wasRolling,rollElapsed+sub*step);
     else e.pos=e.pos+terrain_height::step(location,e.pos,(desired[i]+e.recoil)*step);
-    if((inMarsh()&&marsh::deep(e.pos,e.radius()))||(inVolcano()&&volcanoLava(e.pos,e.radius())))e.pos=beforeStep;
+    if((inRidge()&&ridgeLight.blocked(e.pos,e.radius()))||(inMarsh()&&marsh::deep(e.pos,e.radius()))||(inVolcano()&&volcanoLava(e.pos,e.radius())))e.pos=beforeStep;
     constrainEnemy(e);
    }
    // Resolve the whole crowd, including stationary/winding-up enemies. Recheck
@@ -941,7 +958,7 @@ struct Game {
    for(int pass=0;pass<32;pass++){
     float overlap=0;
     for(size_t i=0;i<enemies.size();i++)for(size_t j=i+1;j<enemies.size();j++){
-     auto& a=enemies[i];auto& b=enemies[j];if(!a.alive||!b.alive)continue;
+     auto& a=enemies[i];auto& b=enemies[j];if(!a.alive||!b.alive||a.owlOverhead()||b.owlOverhead())continue;
      V delta=a.pos-b.pos;float clearance=a.radius()+b.radius()+.002f;
      if(outsideCircleBounds(delta,clearance))continue;
      float d=length(delta);
@@ -968,7 +985,7 @@ struct Game {
       for(Enemy* e:{&a,&b}){float speed=length(e->recoil);if(speed>4)e->recoil=e->recoil*(4/speed);}
      }
     }
-    for(auto& e:enemies)if(e.alive)overlap=std::max(overlap,constrainEnemy(e));
+    for(auto& e:enemies)if(e.alive&&!e.owlOverhead())overlap=std::max(overlap,constrainEnemy(e));
     if(overlap<.0001f)break;
    }
   }
@@ -1068,8 +1085,18 @@ struct Game {
     e.animation.facingAngle=e.animation.targetAngle=std::atan2(std::sin(yaw)*ActorGroundSquash,std::cos(yaw));
     e.animation.facingInitialized=true;
    }
+   if(e.type==CopperOwl&&!e.animation.facingInitialized){
+    e.animation.facingAngle=e.animation.targetAngle=int(e.animation.direction)*AnimationPi/4;
+    e.animation.facingInitialized=true;
+   }
    tick(e.sandCastPulse);
    const bool visible=canSeePlayer(e);
+   if(e.type==CopperOwl){
+    updateRidgeOwl(e,dt,wasRolling&&rollElapsed<RollProtection);
+    if(e.owlFlight==ridge::Flight::Watch&&!visible&&d>11.5f)desired[i]=patrolVelocity(e,dt);
+    else if(e.owlFlight!=ridge::Flight::Watch){e.behavior=EnemyBehavior::Chase;e.patrolGoalActive=false;}
+    continue;
+   }
    // Combat time, including ordinary attack windups, advances this independent cooldown.
    if((inDesert()||testSummon(e.id))&&e.type==DesertBossType&&visible){
     e.sandPrisonCd-=dt;
@@ -1152,7 +1179,10 @@ struct Game {
    const float previousPhase=e.animation.phase;
    // Body separation is not a step or a change of attack direction.
    const bool faceMovement=stepping&&!chasing&&!planted&&!e.chargeBusy();
-   if(chasing&&!planted&&!e.chargeBusy())faceEnemyTowards(e,player-e.pos);
+   if(chasing&&!planted&&!e.chargeBusy()){
+    const V aim=e.type==CopperOwl&&e.owlFlight!=ridge::Flight::Watch?e.owlTarget-e.owlFrom:player-e.pos;
+    faceEnemyTowards(e,aim);
+   }
    if(e.windup>0&&e.type!=VolcanoBossType&&((e.type!=3&&e.type!=7)||e.windup>.12f))faceEnemyTowards(e,player-e.pos);
    if(marshEnemy(e.type)){
     // Ground-plane pixels covered in a complete cycle of the painted limbs or tendrils.
@@ -1165,7 +1195,8 @@ struct Game {
     if(e.type==MarshLeech)marsh_leech::advance(e.crawlGrip,previousPhase,e.animation.phase,
       knownHeading?oldHeading:e.animation.facingAngle,e.animation.facingAngle,
       {(gait.x-gait.y)*40.f,(gait.x+gait.y)*20.f},e.animation.moving,dt);
-   }else if(e.type>=VolcanoFirstType&&e.type<=VolcanoBossType)advanceVolcanoAnimation(e,gait,dt,faceMovement);
+   }else if(e.type==CopperOwl)e.animation.advance(gait.x,gait.y,dt,false,faceMovement,false,3.8f,TurnPlane::Ground);
+   else if(e.type>=VolcanoFirstType&&e.type<=VolcanoBossType)advanceVolcanoAnimation(e,gait,dt,faceMovement);
    else if(e.type==CinderhornType)cinderhorn_gait::advance(e.animation,gait.x,gait.y,dt,faceMovement,e.boarRush>0);
    else if(e.type==DuneJackalType)desert_motion::advanceJackal(e.animation,gait.x,gait.y,dt,faceMovement);
    else if(e.type==GlassReaperType)desert_motion::advance(e.animation,gait.x,gait.y,dt,faceMovement,
@@ -1175,8 +1206,8 @@ struct Game {
    else if(e.type==3)guardian_gait::advance(e.animation,gait.x,gait.y,dt,faceMovement);
    else if(e.type==7)treant_gait::advance(e.animation,gait.x,gait.y,dt,faceMovement);
    else if(e.type==6)grounded_gait::advance(e.animation,gait.x,gait.y,dt,grounded_gait::Bandit,faceMovement);
-   else if(e.type==1||e.type==2)grounded_gait::advance(e.animation,gait.x,gait.y,dt,
-       e.type==1?forest_gait::Wolf:forest_gait::Skeleton,faceMovement);
+   else if(ridgeAnatomy(e.type)==1||ridgeAnatomy(e.type)==2)grounded_gait::advance(e.animation,gait.x,gait.y,dt,
+       ridgeAnatomy(e.type)==1?forest_gait::Wolf:forest_gait::Skeleton,faceMovement);
    else if(e.type==CopperScarabType)desert_motion::advance(e.animation,gait.x,gait.y,dt,faceMovement,
        2*desert_motion::ScarabStride/desert_motion::data::Support);
    else if(e.type==SandCobraType)desert_motion::advance(e.animation,gait.x,gait.y,dt,

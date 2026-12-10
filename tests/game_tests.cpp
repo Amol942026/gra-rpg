@@ -162,6 +162,12 @@ int main(int argc,char** argv){
    Game chase;chase.props.clear();chase.enemies.clear();
    chase.enemies.push_back({0,type,{15,15},{15,15},100,100});
    chase.player=V{15,15}+normalized(directions[d])*std::max(3.f,enemyInfo(type).attackReach+.8f);
+   if(type==CopperOwl){
+    auto& owl=chase.enemies[0];owl.owlCooldown=0;chase.update(.05f,{},false);
+    check(owl.owlFlight==ridge::Flight::Rise&&distance(owl.owlTarget,chase.player)<.001f&&int(owl.animation.direction)==d,
+          "the owl turns toward its fixed dive target from all eight bearings");
+    continue;
+   }
    chase.update(.05f,{},false);
    check(chase.enemies[0].animation.moving&&int(chase.enemies[0].animation.direction)==d,"every enemy type faces its actual chase direction");
    chase.player={1.6f,1.6f};chase.update(.05f,{},false);

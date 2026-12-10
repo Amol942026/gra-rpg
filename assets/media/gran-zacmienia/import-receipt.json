@@ -1,0 +1,52 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\gran-zacmienia-20261209-223136\\asset-manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-zacmienia",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-zacmienia\\lupek.png",
+      "sha256": "10c2ad630adca7c01f0bb3ceb2881e67073e6c60fb1dcbe5f0aac4b48dad30db",
+      "bytes": 1071630,
+      "role": "tekstura podłoża"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-zacmienia\\obiekty.png",
+      "sha256": "996e517e4098f8b0d7cad7ee78d8c515a3e4a3fa3a77a59d88c5f385eeca3a8e",
+      "bytes": 1044758,
+      "role": "atlas obiektów"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-zacmienia\\sowa.png",
+      "sha256": "0badb1410277c3f02ccb7be3afea6aa46abe53ebdae3d8a812f145e8962bb2af",
+      "bytes": 1228931,
+      "role": "atlas postaci"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-zacmienia\\skrzynia.png",
+      "sha256": "c852826bac8ccfa8b4e0cf5c5df92699ec29183899ec1cfca1b9fe55feadc5c1",
+      "bytes": 227183,
+      "role": "trzy stany skarbca"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-zacmienia\\panorama.png",
+      "sha256": "04f1ba2439b1a05be684541d78cc915c02ca1afa45e5482f74f6eb60d567ba3a",
+      "bytes": 1897577,
+      "role": "panorama i film"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-zacmienia\\przelecz.png",
+      "sha256": "9e3d8523cfbb503856a50a1e48998ee5bf712f260009a5ddf2c87b8b1d6401de",
+      "bytes": 1031620,
+      "role": "most, kopiec, jałowiec i południk"
+    }
+  ],
+  "provenance": {
+    "art": "GPT Image Sunburst; Krita",
+    "terrain": "ComfyUI RealESRGAN_x2plus",
+    "animation": "Blender, kamera ortograficzna i płaskie warstwy",
+    "source_projects": "C:\\AI2D\\sprites\\gran-zacmienia-20261209-223136",
+    "run": "C:\\AI2D\\pipeline\\runs\\gran-zacmienia-20261209-223136"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

@@ -23,7 +23,11 @@ inline constexpr Track marshTracks[]={
  marshFall(marsh_art::fall::WispContact),marshFall(marsh_art::fall::KeeperContact)};
 static_assert(data::framesPerSecond==marsh_art::fall::FallTicksPerSecond);
 static_assert(std::size(marshTracks)==BellKeeper-PeatToad+1);
-inline constexpr const Track& trackFor(int type){return marshEnemy(type)?marshTracks[type-PeatToad]:data::tracks[type];}
+// The last flight reaches the ledge before the folded settling pose.
+inline constexpr int OwlPerchFrame=61;
+inline constexpr Track owlLanding={{{0,0,0,0},{9,.08f,1,0},{31,.43f,.12f,0},
+                                    {OwlPerchFrame,1,0,0},{69,1,0,0},{76,1,0,0}}};
+inline constexpr const Track& trackFor(int type){return type==CopperOwl?owlLanding:marshEnemy(type)?marshTracks[type-PeatToad]:data::tracks[ridgeAnatomy(type)];}
 inline constexpr float durationScale(int type){return type==DuneJackalType?.70f:1.f;}
 inline float duration(int type){return trackFor(type).back().frame*durationScale(type)/data::framesPerSecond;}
 inline float endTime(int type){

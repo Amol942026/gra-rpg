@@ -12,7 +12,9 @@ constexpr int SlagCrawlerType=VolcanoFirstType,LavaSalamanderType=13,FireImpType
 constexpr int AshWraithType=15,ObsidianSentinelType=16;
 constexpr int SporekinType=19,DuneEyeType=20,CinderhornType=21;
 constexpr int DuneJackalType=22,GlassReaperType=23;
-constexpr int PeatToad=24,MarshLeech=25,MarshLight=26,BellKeeper=27,EnemyTypeCount=28;
+constexpr int PeatToad=24,MarshLeech=25,MarshLight=26,BellKeeper=27;
+constexpr int FrostWolf=28,PassWarden=29,CopperOwl=30,EnemyTypeCount=31;
+constexpr int ridgeAnatomy(int type){return type==FrostWolf?1:type==PassWarden?2:type;}
 inline constexpr float PeatToadHopCycle=60.f;
 inline constexpr float MarshLeechCrawlCycle=34.f,MarshLeechVisualHeight=50.f;
 inline constexpr float BellKeeperWalkCycle=83.f,BellKeeperTurnRate=2.8f;
@@ -21,7 +23,7 @@ constexpr int marshMotionFamily(int type){return type==PeatToad?0:type==MarshLee
 constexpr bool newDesertEnemy(int type){return type==DuneJackalType||type==GlassReaperType;}
 constexpr bool smoothEnemyTurn(int type){
  return type==SlagCrawlerType||type==LavaSalamanderType||type==EmberDrakeType||type==FireImpType||type==AshWraithType||
-        type==ObsidianSentinelType||type==CinderhornType||newDesertEnemy(type)||marshEnemy(type);
+        type==ObsidianSentinelType||type==CinderhornType||type==CopperOwl||newDesertEnemy(type)||marshEnemy(type);
 }
 constexpr int ForestDecorationStart=18,DesertDecorationStart=23,VolcanoDecorationStart=28;
 constexpr int DecorationsPerRealm=5,VolcanoLandmarkCount=4;
@@ -30,13 +32,15 @@ constexpr int MarshPropStart=VolcanoLandmarkStart+VolcanoLandmarkCount;
 constexpr int MarshFishingHut=MarshPropStart+2;
 constexpr int MarshFerryBoat=MarshPropStart+4;
 constexpr int MarshFishTrap=MarshPropStart+8,MarshPeatCart=MarshPropStart+9;
-constexpr int MarshCausewayLantern=MarshPropStart+10,MarshSluice=MarshPropStart+11,PropTypeCount=MarshSluice+1;
+constexpr int MarshCausewayLantern=MarshPropStart+10,MarshSluice=MarshPropStart+11,RidgePropStart=MarshSluice+1;
+constexpr int RidgeRefuge=RidgePropStart,RidgeDome=RidgePropStart+1,RidgePine=RidgePropStart+2,
+ RidgeMirror=RidgePropStart+3,RidgeSchist=RidgePropStart+4,RidgeGate=RidgePropStart+5,RidgeCairn=RidgePropStart+6,RidgeJuniper=RidgePropStart+7,RidgeMeridian=RidgePropStart+8,PropTypeCount=RidgeMeridian+1;
 inline constexpr bool volcanoLandmark(int type){return type>=VolcanoLandmarkStart&&type<MarshPropStart;}
 inline constexpr bool volcanoSceneryProp(int type){return type>=LegacyPropTypeCount&&type<ForestDecorationStart;}
 constexpr int RegionalEnemyTypeCount=CinderhornType-SporekinType+1;
 inline constexpr bool regionalEnemy(int type){return type>=SporekinType&&type<=GlassReaperType;}
 constexpr float RegionalEnemyFallTime=.48f;
-enum class WorldLocation {Forest,MageTower,Desert,Volcano,Swamp};
+enum class WorldLocation {Forest,MageTower,Desert,Volcano,Swamp,Ridge};
 enum class DamageType { Physical, Magic };
 struct EnemyInfo {
     const char* name;
@@ -79,7 +83,10 @@ inline const EnemyInfo& enemyInfo(int type) {
         {"Ropucha torfowa","Płaz mokradeł",WorldLocation::Swamp,270,2.15f,39,16,12,DamageType::Physical,.76f,111,1.45f,66,1.5f},
         {"Pijawka denna","Pasożyt moczarów",WorldLocation::Swamp,237,2.05f,35,12,10,DamageType::Physical,.57f,104,1.02f,MarshLeechVisualHeight,1.35f},
         {"Błędnik trzcinowy","Bagienny ognik",WorldLocation::Swamp,291,2.05f,42,11,21,DamageType::Magic,.49f,120,2.1f,97,3.6f},
-        {"Dzwonnik Topieli","Strażnik dzwonnicy · boss",WorldLocation::Swamp,1040,1.38f,52,21,18,DamageType::Magic,1.2f,500,2.25f,175,1.72f}
+        {"Dzwonnik Topieli","Strażnik dzwonnicy · boss",WorldLocation::Swamp,1040,1.38f,52,21,18,DamageType::Magic,1.2f,500,2.25f,175,1.72f},
+        {"Wilk szronowy","Bestia grani",WorldLocation::Ridge,340,2.7f,44,18,23,DamageType::Physical,.8f,135,1.3f,76,1.45f},
+        {"Wartownik przełęczy","Nieumarły strażnik",WorldLocation::Ridge,394,1.75f,47,23,23,DamageType::Physical,.49f,155,1.5f,91,1.5f},
+        {"Miedziana Sowa","Strażniczka obserwatorium · boss",WorldLocation::Ridge,1280,1.5f,56,35,32,DamageType::Physical,1.05f,660,1.7f,145,2.1f}
     };
     static_assert(sizeof(entries)/sizeof(entries[0])==EnemyTypeCount);
     return entries[std::clamp(type,0,EnemyTypeCount-1)];
@@ -114,7 +121,11 @@ inline const PropInfo& propInfo(int type) {
         {"Łódź przewoźnika","Przystań"},{"Suszarnia sieci","Sprzęt rybacki"},
         {"Koło dawnego młyna","Ruina młyna"},{"Kapliczka wotywna","Miejsce pamięci"},
         {"Wiklinowy więcierz","Pułapka rybacka"},{"Wózek torfiarza","Wózek do przewozu torfu"},
-        {"Latarnia groblowa","Oświetlenie szlaku"},{"Stary upust","Budowla przy młynie"}
+        {"Latarnia groblowa","Oświetlenie szlaku"},{"Stary upust","Budowla przy młynie"},
+        {"Schronisko graniowe","Dawna stacja astronomów"},{"Obserwatorium Zaćmienia","Kopuła heliografu"},
+        {"Sosna wiatrowa","Kosodrzewina na łupku"},{"Zwierciadło słoneczne","Obrotowy heliostat"},
+        {"Wychodnia łupku","Skała graniowa"},{"Brama słoneczna","Rozłupany dysk słońca"},
+        {"Kopiec szlakowy","Znak wędrowców"},{"Jałowiec graniowy","Zarośla wysokogórskie"},{"Południk astronomów","Instrument pomiarowy"}
     };
     static_assert(sizeof(entries)/sizeof(entries[0])==PropTypeCount);
     return entries[std::clamp(type,0,PropTypeCount-1)];
@@ -122,11 +133,11 @@ inline const PropInfo& propInfo(int type) {
 inline bool treeProp(int type){return type==0||type==4||type==5||type==12;}
 inline float propRadius(int type){
     static constexpr float decorations[]={.65f,.32f,.74f,.49f,.35f,.42f,.60f,.32f,.54f,.75f,.56f,.49f,.46f,.59f,.73f,
-                                          .78f,.91f,.69f,.34f,.68f,.25f,1.85f,1.2f,.67f,.54f,.79f,.45f,.47f,.83f,.43f,1.17f};
+                                          .78f,.91f,.69f,.34f,.68f,.25f,1.85f,1.2f,.67f,.54f,.79f,.45f,.47f,.83f,.43f,1.17f,1.7f,2.25f,.54f,.56f,.58f,.78f,.48f,.36f,.42f};
     static_assert(sizeof(decorations)/sizeof(*decorations)==PropTypeCount-ForestDecorationStart);
     if(type>=ForestDecorationStart&&type<PropTypeCount)return decorations[type-ForestDecorationStart];
     return type==14?.82f:type==15?.45f:type==16?.75f:type==17?.62f:type==13?.78f:type==9?.65f:type==7||type==8?.58f:type==11?.28f:treeProp(type)?.52f:type==6?.27f:.4f;
 }
 }
 
-namespace ember { inline bool enemyBoss(int type){return type==StoneGuardianType||type==11||type==VolcanoBossType||type==BellKeeper;} }
+namespace ember { inline bool enemyBoss(int type){return type==StoneGuardianType||type==11||type==VolcanoBossType||type==BellKeeper||type==CopperOwl;} }

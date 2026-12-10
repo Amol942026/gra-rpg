@@ -66,6 +66,13 @@ inline constexpr FieldSite FieldSites[]={
  {"swamp-mill","Martwy Młyn",WorldLocation::Swamp,marsh::Mill},
  {"swamp-peat","Torfowe Łąki",WorldLocation::Swamp,marsh::Peat},
  {"swamp-boss","Dzwonnica Topieli",WorldLocation::Swamp,marsh::Guardian},
+ {"ridge","Zasypane Schronisko",WorldLocation::Ridge,ridge::Arrival},
+ {"ridge-stairs","Schody Astronomów",WorldLocation::Ridge,ridge::StairFoot},
+ {"ridge-pass","Wietrzna Przełęcz",WorldLocation::Ridge,ridge::Pass},
+ {"ridge-bridge","Most nad Chmurami",WorldLocation::Ridge,{63,70}},
+ {"ridge-fork","Taras Zwierciadeł",WorldLocation::Ridge,ridge::Fork},
+ {"ridge-vault","Skarbiec Kartografów",WorldLocation::Ridge,ridge::Vault},
+ {"ridge-boss","Obserwatorium Zaćmienia",WorldLocation::Ridge,ridge::Arena},
 };
 inline const FieldSite& fieldRegion(WorldLocation realm,V p){
  const FieldSite* closest=&FieldSites[0];

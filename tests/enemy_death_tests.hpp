@@ -30,14 +30,15 @@ void enemyDeathTests(){
   constexpr int marshContactFrames[]={marsh_art::fall::ToadContact,marsh_art::fall::LeechContact,
                                       marsh_art::fall::WispContact,marsh_art::fall::KeeperContact};
   const int transformationFrames=marshEnemy(type)?marshContactFrames[type-PeatToad]:
-                                 type==StoneGuardianType?16:type==AshWraithType?24:
+                                 type==CopperOwl?enemy_death::OwlPerchFrame:type==StoneGuardianType?16:type==AshWraithType?24:
                                  type==FireImpType?23:type==9||type==ObsidianSentinelType?25:
                                  type==VolcanoBossType?39:type==DuneJackalType?23:type==GlassReaperType?27:0;
   const float expectedScale=type==DuneJackalType?.70f:1.f;
   const bool contactTiming=transformationFrames
        ? std::abs(contact-transformationFrames*expectedScale/52.f)<.0001f
        : contact>=.15f&&contact<=.33f;
-  const bool restingTiming=type==FireImpType?std::abs(restingTime-7.f/52)<.0001f:
+  const bool restingTiming=type==CopperOwl?std::abs(restingTime-15.f/52)<.0001f:
+                           type==FireImpType?std::abs(restingTime-7.f/52)<.0001f:
                            type==9?std::abs(restingTime-13.f/52)<.0001f:
                            type==StoneGuardianType?std::abs(restingTime-10.f/52)<.0001f:
                            type==DuneJackalType?std::abs(restingTime-9.f*expectedScale/52)<.0001f:
@@ -56,7 +57,7 @@ void enemyDeathTests(){
    arena.hit(e,10000);
    check(!e.alive&&e.dying()&&!e.corpseGrounded()&&e.deathProgress()==0&&e.deathMotion.phase==.25f&&e.deathMotion.moving&&e.deathWindup==.2f,
          "lethal damage captures the live pose and immediately marks the enemy dead");
-   check(arena.findEnemy(e.id)==nullptr&&arena.findCorpse(e.id)==&e&&arena.openCorpse(e.id),"corpse and loot are available throughout the visual clip");
+   check(arena.findEnemy(e.id)==nullptr&&arena.findCorpse(e.id)==&e&&(arena.openCorpse(e.id)==(type!=CopperOwl)),"fallen enemies are lootable and the owl guards the shard until landing");
    const auto landing=enemyFallCue(type);
    check(enemyDyingCue(cry)&&cueCount(arena,cry)==1&&enemyLandingCue(landing)&&cueCount(arena,landing)==0,
          "the death voice starts with the lethal pose, before a separate ground contact cue");

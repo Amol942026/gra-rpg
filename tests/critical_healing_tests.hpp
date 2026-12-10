@@ -8,7 +8,9 @@ void criticalHealingTests(){
  for(bool critical:{false,true}){
   float multiplier=critical?CriticalMultiplier:1.f;
   for(int type=0;type<EnemyTypeCount;type++)for(DamageType damageType:{DamageType::Physical,DamageType::Magic}){
-   Game g=combatArena(critical);Enemy enemy{800,type,g.player,g.player,5000,5000};float normal=damageAfterArmor(28,damageType==DamageType::Physical?enemy.defense():enemy.magicDefense());
+   Game g=combatArena(critical);Enemy enemy{800,type,g.player,g.player,5000,5000};
+   if(type==CopperOwl)enemy.owlFlight=ridge::Flight::Exposed;
+   float normal=damageAfterArmor(28,damageType==DamageType::Physical?enemy.defense():enemy.magicDefense());
    auto rng=g.combatRng;g.hit(enemy,28,damageType,critical);
    check(std::abs((5000-enemy.hp)-normal*multiplier)<.001f,"critical multiplier is exactly 250 percent after either armor type on each species");
    check(g.effects.size()==1&&g.effects[0].damageNumber&&g.effects[0].critical==critical&&g.effects[0].height>enemyInfo(type).visualHeight,"damage feedback retains critical flag and sits above complete enemy silhouette");

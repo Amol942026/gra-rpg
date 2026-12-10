@@ -25,8 +25,11 @@ std::vector<DrawObject> worldDrawOrder(bool includeAmbient=false) {
     }
     objects.reserve(game.props.size()+game.enemies.size()+1+game.duneDust.size()+game.boulderImpacts.size()*guardian_break::Pieces);
     for(int i=0;i<int(game.props.size());i++)objects.push_back({game.props[i].pos.x+game.props[i].pos.y,0,i});
-    for(int i=0;i<int(game.enemies.size());i++)
-        objects.push_back({game.enemies[i].pos.x+game.enemies[i].pos.y+(game.enemies[i].alive?0.f:-.03f),game.enemies[i].alive?1:4,i});
+    for(int i=0;i<int(game.enemies.size());i++){
+        const auto& enemy=game.enemies[i];
+        const float depth=enemy.alive?(enemy.owlOverhead()?.20f:0.f):-.03f;
+        objects.push_back({enemy.pos.x+enemy.pos.y+depth,enemy.alive?1:4,i});
+    }
     objects.push_back({game.player.x+game.player.y,2,0});
     for(int i=0;i<TreasureCount;i++)if(game.chests[i].location==game.location)objects.push_back({game.chests[i].pos.x+game.chests[i].pos.y,9,i});
     if(game.hasFountains())for(int i=0;i<FountainCount;i++)objects.push_back({game.fountains()[i].x+game.fountains()[i].y,12,i});
@@ -98,6 +101,13 @@ PropMaskRow propMaskRow(const Prop& prop,Vector2 base,float worldY){
     const auto& pixels=propMasks[prop.type];
     if(sourceY<0||sourceY>=230||pixels.empty())return {};
     const int row=int(sourceY*texture.height/230);
+    if(prop.type==RidgeMirror){
+        const int index=game.ridgeMirrorAt(prop.pos,.01f);
+        if(index>=0){
+            const float width=180*size*ridge_art::mirrorWidth(index,sourceY);
+            return {pixels.data()+row*texture.width,base.x-width*.5f,texture.width/width,texture.width};
+        }
+    }
     const float shift=tree_wind::moves(prop.type)?treeShift(prop,sourceY,game.time):0;
     return {pixels.data()+row*texture.width,base.x+(shift-90)*size,texture.width/(180*size),texture.width};
 }
@@ -190,7 +200,7 @@ WorldHover pickWorld(Vector2 point) {
             const bool newRig=caldera_quadruped::handles(e.type);
             const float height=newRig?caldera_quadruped::hoverAbove(e.type):enemyInfo(e.type).visualHeight+(raisedBlade?46.f:0.f);
             const float low=newRig?caldera_quadruped::HoverBelow:raisedBlade?45.f:14.f;
-            if(marshEnemy(e.type)||regionalEnemy(e.type)||CheckCollisionPointRec(point,{p.x-half,p.y-height,half*2,height+low})){
+            if(e.type==CopperOwl||marshEnemy(e.type)||regionalEnemy(e.type)||CheckCollisionPointRec(point,{p.x-half,p.y-height,half*2,height+low})){
                 touched=actor_art::drawEnemy(e,p.x,p.y,BLANK,&point);
             }
         }else if(it->type==4){
@@ -200,7 +210,7 @@ WorldHover pickWorld(Vector2 point) {
             float height=!e.corpseGrounded()?enemyInfo(e.type).visualHeight+28:enemyBoss(e.type)?115.f:92.f;
             const Rectangle area=e.corpseGrounded()&&fallen_art::cachedBody(e.type)?cachedCorpseBounds(e,p):
                 Rectangle{p.x-half,p.y-height,half*2,height+52};
-            if(marshEnemy(e.type)||regionalEnemy(e.type)||CheckCollisionPointRec(point,area))touched=corpseArt(e,p.x,p.y,BLANK,&point);
+            if(e.type==CopperOwl||marshEnemy(e.type)||regionalEnemy(e.type)||CheckCollisionPointRec(point,area))touched=corpseArt(e,p.x,p.y,BLANK,&point);
         }else{
             position=game.player;Vector2 p=screen(position);
             if(CheckCollisionPointRec(point,{p.x-112,p.y-140,224,182})){
@@ -248,7 +258,7 @@ void drawHoveredName() {
     else if(hovered.kind==HoverKind::Mage){name=game.mageReachable()?"Eldrin · E / PPM: porozmawiaj":"Eldrin · podejdź bliżej";}
     else if(hovered.kind==HoverKind::Corpse){
         Enemy* e=game.findCorpse(hovered.index);if(!e)return;
-        name=std::string("Ciało: ")+enemyInfo(e->type).name+" · PPM: otwórz";
+        name=(e->type==CopperOwl?std::string("Miedziana Sowa"):std::string("Ciało: ")+enemyInfo(e->type).name)+" · PPM: otwórz";
     }else if(hovered.kind==HoverKind::Forage){
         name="Borowik · pospolity · +10 HP";color=WHITE;
     }else{

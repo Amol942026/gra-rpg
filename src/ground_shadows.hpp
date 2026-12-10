@@ -107,7 +107,7 @@ inline void marshSprite(int id,Texture2D texture,Rectangle src,Rectangle local,V
 }
 inline void prop(const Prop& value){
  Vector2 base=screen(value.pos);Texture2D texture=propArt[value.type].texture;visibleCasters++;
- if(value.type>=MarshPropStart){
+ if(value.type>=MarshPropStart&&value.type<RidgePropStart){
   marshSprite(value.type-MarshPropStart,texture,{0,float(texture.height),float(texture.width),-float(texture.height)},
               {0,0,180,230},base,propArtSize(value));return;
  }
@@ -400,7 +400,7 @@ inline void prepare(bool chamber=false){
   Vector2 camera=cameraPixels();float x=std::fmod(camera.x,2.f),y=std::fmod(camera.y,2.f);if(x<0)x+=2;if(y<0)y+=2;
   maskOffset={(x+2)/renderScale,(y+2)/renderScale};width+=2;height+=2;
  }
- const bool raised=!chamber&&!game.inTower()&&!game.inMarsh();
+ const bool raised=!chamber&&!game.inTower()&&!game.inMarsh()&&!game.inRidge();
  if(raised){maskOffset.y+=terrain_height::MaxPixels;height+=int(std::ceil(terrain_height::MaxPixels*maskScale*2));}
  if(!mask.id||mask.texture.width!=width||mask.texture.height!=height){
   if(mask.id)UnloadRenderTexture(mask);mask=render_targets::colorOnly(width,height);SetTextureFilter(mask.texture,TEXTURE_FILTER_BILINEAR);
@@ -444,6 +444,13 @@ inline void prepare(bool chamber=false){
     if(near(p,270)){legacyCorpseShadow(e,p);visibleCasters++;}
     continue;
    }
+   if(e.type==CopperOwl){
+    if(near(p,245)&&e.corpseGrounded()){
+     billboard(p.y,[&]{ridge_art::owlActor(e,p.x,p.y,BLANK,nullptr,true);});visibleCasters++;
+    }
+    continue;
+   }
+   if(!e.alive&&(e.type==FrostWolf||e.type==PassWarden)){if(near(p,175)){auto pose=e;pose.type=ridgeAnatomy(e.type);if(!pose.corpseGrounded())legacyCorpseShadow(pose,p);else shadow_geometry::draw(fallen_art::spriteFor(pose).ground,p);visibleCasters++;}continue;}
    if(marshEnemy(e.type)){if(near(p,210)){marshActorShadow(e,p);visibleCasters++;}continue;}
    if(regionalEnemy(e.type)){
     if(near(p,215)){
@@ -527,7 +534,7 @@ inline void draw(){
  if(!ready||!softMask.id)return;
  // Filtering happens once at mask resolution, not nine times per world pixel.
  BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
- if(!chamberFrame&&!game.inTower()&&!game.inMarsh())terrain_surface::draw(softMask.texture,true,maskScale,maskOffset);
+ if(!chamberFrame&&!game.inTower()&&!game.inMarsh()&&!game.inRidge())terrain_surface::draw(softMask.texture,true,maskScale,maskOffset);
  else DrawTexturePro(softMask.texture,{0,0,float(softMask.texture.width),-float(softMask.texture.height)},
  {-maskOffset.x,-maskOffset.y,softMask.texture.width/maskScale,softMask.texture.height/maskScale},{0,0},0,WHITE);
  native_world::endBlendMode();

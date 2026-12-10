@@ -125,15 +125,24 @@ void audioEventTests() {
     std::array<bool,int(Cue::Count)> enemyCues{};
     for(int type=0;type<EnemyTypeCount;type++){
         for(Cue cue:{enemyAttackCue(type),enemyHitCue(type),enemyFallCue(type),enemyDyingCue(type)}){
-            const bool borrowed=type==DuneJackalType||type==GlassReaperType||marshEnemy(type);
-            check(enemyCues[int(cue)]==borrowed,"desert variants and marsh species share their designated voice banks");
+            const bool borrowed=type==DuneJackalType||type==GlassReaperType||marshEnemy(type)||type==FrostWolf||type==PassWarden||
+                                (type==CopperOwl&&cue!=Cue::OwlFlyby&&cue!=Cue::OwlRelease);
+            check(enemyCues[int(cue)]==borrowed,"each species uses its designated voice bank and the owl has its own flyby and release");
             if(!borrowed)enemyCues[int(cue)]=true;
         }
         check(enemyAttackSound(enemyAttackCue(type))&&enemyLandingCue(enemyFallCue(type))&&
               !enemyLandingCue(enemyHitCue(type)),"attack and landing retain their mixer categories");
         Game hit=emptyArena();Enemy target{0,type,{15,15},{15,15},10000,10000};hit.hit(target,10);
         check(cueCount(hit,enemyHitCue(type))==1,"all enemy species emit their assigned material impact");
-        Game attack=emptyArena();attack.enemies.push_back({0,type,{15.2f,15},{15.2f,15},100,100});attack.update(.01f,{},false);
+        Game attack=emptyArena();attack.enemies.push_back({0,type,{15.2f,15},{15.2f,15},100,100});if(type==CopperOwl){
+            attack.enemies[0].owlCooldown=0;
+            attack.update(.01f,{},false);
+            check(attack.enemies[0].owlFlight==ridge::Flight::Rise&&cueCount(attack,Cue::OwlFlyby)==0,"the owl rises silently before the warning");
+            for(int frame=0;frame<84;frame++)attack.update(.02f,{},false);
+            check(cueCount(attack,Cue::OwlFlyby)==1,"one wing whistle precedes the dive");
+            continue;
+        }
+        attack.update(.01f,{},false);
         check(cueCount(attack,enemyAttackCue(type))==0&&attack.enemies[0].windup>0,"ordinary attack sound waits for the actual strike instead of playing during preparation");
         for(int frame=0;frame<2+int(meleeWindup(type)/.02f);frame++)attack.update(.02f,{},false);
         check(cueCount(attack,enemyAttackCue(type))==1,"all enemy species emit one physical attack sound at their strike");

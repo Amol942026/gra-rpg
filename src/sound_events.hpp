@@ -43,14 +43,14 @@ enum class Cue {
     SlagCrawlerDying,LavaSalamanderDying,FireImpDying,AshWraithDying,
     ObsidianSentinelDying,EmberDrakeDying,VarkhorDying,SporekinDying,
     DuneEyeDying,CinderhornDying,
-    Count
+    OwlFlyby,OwlRelease,Count
 };
 // Preserve the original cue numbers in older saves; new entries are appended.
 static_assert(int(Cue::SlimeDying)-int(Cue::SlimeVoiceAttack)==3*SporekinType);
-static_assert(int(Cue::Count)-int(Cue::SlimeDying)==CinderhornType+1);
+static_assert(int(Cue::OwlFlyby)-int(Cue::SlimeDying)==CinderhornType+1);
 static_assert(int(Cue::CinderhornFall)-int(Cue::SporekinAttack)+1==3*RegionalEnemyTypeCount);
 inline constexpr int enemyVoiceType(int type){
-    return marshEnemy(type)?marshMotionFamily(type):type==DuneJackalType?1:type==GlassReaperType?ObsidianSentinelType:type;
+    return type==CopperOwl?ObsidianSentinelType:type==FrostWolf?1:type==PassWarden?2:marshEnemy(type)?marshMotionFamily(type):type==DuneJackalType?1:type==GlassReaperType?ObsidianSentinelType:type;
 }
 inline constexpr Cue enemyGestureCue(int type,int offset,Cue fallback){
     if(type<0||type>=EnemyTypeCount)return fallback;
@@ -58,13 +58,13 @@ inline constexpr Cue enemyGestureCue(int type,int offset,Cue fallback){
     if(regionalEnemy(type))return Cue(int(Cue::SporekinAttack)+(type-SporekinType)*3+offset);
     return Cue(int(Cue::SlimeVoiceAttack)+type*3+offset);
 }
-inline constexpr Cue enemyAttackCue(int type){return enemyGestureCue(type,0,Cue::EnemyAttack);}
+inline constexpr Cue enemyAttackCue(int type){return type==CopperOwl?Cue::OwlFlyby:enemyGestureCue(type,0,Cue::EnemyAttack);}
 inline constexpr Cue enemyHitCue(int type){return enemyGestureCue(type,1,Cue::StoneHit);}
 inline constexpr Cue enemyFallCue(int type){return enemyGestureCue(type,2,Cue::EnemyFall);}
-inline constexpr Cue enemyDyingCue(int type){return Cue(int(Cue::SlimeDying)+enemyVoiceType(type));}
-inline constexpr bool enemyDyingCue(Cue cue){return cue>=Cue::SlimeDying&&cue<Cue::Count;}
+inline constexpr Cue enemyDyingCue(int type){return type==CopperOwl?Cue::OwlRelease:Cue(int(Cue::SlimeDying)+enemyVoiceType(type));}
+inline constexpr bool enemyDyingCue(Cue cue){return (cue>=Cue::SlimeDying&&cue<Cue::OwlFlyby)||cue==Cue::OwlRelease;}
 inline constexpr bool enemyAttackSound(Cue cue){
-    return (cue>=Cue::SlimeVoiceAttack&&cue<Cue::SlimeDying&&(int(cue)-int(Cue::SlimeVoiceAttack))%3==0)||
+    return cue==Cue::OwlFlyby||(cue>=Cue::SlimeVoiceAttack&&cue<Cue::SlimeDying&&(int(cue)-int(Cue::SlimeVoiceAttack))%3==0)||
            (cue>=Cue::SporekinAttack&&cue<=Cue::CinderhornFall&&(int(cue)-int(Cue::SporekinAttack))%3==0);
 }
 inline constexpr bool enemyLandingCue(Cue cue){

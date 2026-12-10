@@ -8,6 +8,13 @@ void treasureTests(){
   auto chests=makeTreasure(seed),same=makeTreasure(seed);int forest=0,desert=0,volcano=0,swamp=0;
   for(int c=0;c<TreasureCount;c++){
    const auto& chest=chests[c];forest+=chest.location==WorldLocation::Forest;desert+=chest.location==WorldLocation::Desert;volcano+=chest.location==WorldLocation::Volcano;swamp+=chest.location==WorldLocation::Swamp;
+   if(chest.location==WorldLocation::Ridge){
+    check(c==RidgeVaultChest&&!chest.opened&&chest.loot[0].kind==same[c].loot[0].kind&&
+          (chest.loot[0].kind==Kind::DawnBow||chest.loot[0].kind==Kind::DawnSpear)&&
+          chest.loot[1].kind==Kind::Gold&&chest.loot[1].count==87&&chest.loot[2].kind==Kind::RuneStone&&chest.loot[2].count==3,
+          "the optional cartographers' vault holds a seeded expedition weapon, coins and rune stones");
+    continue;
+   }
    const auto realm=std::find(realms.begin(),realms.end(),chest.location);
    check(realm!=realms.end(),"treasure belongs to a field realm");
    check(chest.id==c&&!chest.opened,"stable chest IDs start closed");
@@ -24,7 +31,7 @@ void treasureTests(){
   }
   check(forest==2&&desert==2&&volcano==2&&swamp==4,"the marsh has four chests and each other field has two");
  }
- check(varied&&rare>TreasureCount*ChestLootSize*225&&rare<TreasureCount*ChestLootSize*275&&common+rare==TreasureCount*ChestLootSize*1000,"new seeds vary treasure and maintain the 75/25 rarity roll");
+ check(varied&&rare>RidgeVaultChest*ChestLootSize*225&&rare<RidgeVaultChest*ChestLootSize*275&&common+rare==RidgeVaultChest*ChestLootSize*1000,"new seeds vary treasure and maintain the 75/25 rarity roll");
  for(bool seen:slots)check(seen,"treasure can supply every equipment slot");
  for(const auto& realm:weaponsByRealm)for(int id=int(Kind::TrailFalchion);id<=int(Kind::AshBow);id++)
   check(realm[id],"all ten weapons can roll in each realm's treasure pool");
