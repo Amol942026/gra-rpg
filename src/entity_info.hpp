@@ -14,8 +14,9 @@ constexpr int SporekinType=19,DuneEyeType=20,CinderhornType=21;
 constexpr int DuneJackalType=22,GlassReaperType=23;
 constexpr int PeatToad=24,MarshLeech=25,MarshLight=26,BellKeeper=27;
 // Preserve the two resident slots in existing fifth-realm saves and developer summons.
-constexpr int SlateIbex=28,EclipseMoth=29,CopperOwl=30,EnemyTypeCount=31;
-constexpr bool ridgeResident(int type){return type==SlateIbex||type==EclipseMoth;}
+constexpr int SlateIbex=28,EclipseMoth=29,CopperOwl=30,FrostLynx=31,ShardHedgehog=32,EnemyTypeCount=33;
+constexpr bool highlandBeast(int type){return type==FrostLynx||type==ShardHedgehog;}
+constexpr bool ridgeResident(int type){return type==SlateIbex||type==EclipseMoth||highlandBeast(type);}
 inline constexpr float PeatToadHopCycle=60.f;
 inline constexpr float MarshLeechCrawlCycle=34.f,MarshLeechVisualHeight=50.f;
 inline constexpr float BellKeeperWalkCycle=83.f,BellKeeperTurnRate=2.8f;
@@ -87,7 +88,9 @@ inline const EnemyInfo& enemyInfo(int type) {
         {"Dzwonnik Topieli","Strażnik dzwonnicy · boss",WorldLocation::Swamp,1040,1.38f,52,21,18,DamageType::Magic,1.2f,500,2.25f,175,1.72f},
         {"Kozioróg łupkowy","Rogata bestia grani",WorldLocation::Ridge,340,2.45f,44,22,17,DamageType::Physical,.8f,140,1.4f,107,1.55f},
         {"Ćma zaćmieniowa","Ćma księżycowa",WorldLocation::Ridge,394,2.12f,46,16,25,DamageType::Magic,.49f,155,1.65f,102,1.55f},
-        {"Miedziana Sowa","Strażniczka obserwatorium · boss",WorldLocation::Ridge,1280,1.5f,56,35,32,DamageType::Physical,1.05f,660,1.7f,145,2.1f}
+        {"Miedziana Sowa","Strażniczka obserwatorium · boss",WorldLocation::Ridge,1280,1.5f,56,35,32,DamageType::Physical,1.05f,660,1.7f,145,2.1f},
+        {"Ryś szronny","Drapieżnik śnieżnych półek",WorldLocation::Ridge,367,2.92f,47,19,19,DamageType::Physical,.66f,150,1.26f,78,1.48f},
+        {"Jeż odłamkowy","Bestia kryształowych piargów",WorldLocation::Ridge,376,1.84f,48,25,18,DamageType::Physical,.58f,162,1.54f,62,1.32f}
     };
     static_assert(sizeof(entries)/sizeof(entries[0])==EnemyTypeCount);
     return entries[std::clamp(type,0,EnemyTypeCount-1)];

@@ -50,7 +50,7 @@ static_assert(int(Cue::SlimeDying)-int(Cue::SlimeVoiceAttack)==3*SporekinType);
 static_assert(int(Cue::OwlFlyby)-int(Cue::SlimeDying)==CinderhornType+1);
 static_assert(int(Cue::CinderhornFall)-int(Cue::SporekinAttack)+1==3*RegionalEnemyTypeCount);
 inline constexpr int enemyVoiceType(int type){
-    return type==CopperOwl?ObsidianSentinelType:type==SlateIbex?4:type==EclipseMoth?CopperScarabType:marshEnemy(type)?marshMotionFamily(type):type==DuneJackalType?1:type==GlassReaperType?ObsidianSentinelType:type;
+    return type==FrostLynx?1:type==ShardHedgehog?SlagCrawlerType:type==CopperOwl?ObsidianSentinelType:type==SlateIbex?4:type==EclipseMoth?CopperScarabType:marshEnemy(type)?marshMotionFamily(type):type==DuneJackalType?1:type==GlassReaperType?ObsidianSentinelType:type;
 }
 inline constexpr Cue enemyGestureCue(int type,int offset,Cue fallback){
     if(type<0||type>=EnemyTypeCount)return fallback;

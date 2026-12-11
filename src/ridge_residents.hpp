@@ -7,7 +7,7 @@ template<class Paint>inline bool drawWithEdgeCoverage(Color,Vector2,Vector2,Pain
 }
 namespace ridge_residents {
 struct Material {Texture2D paint{},mask{};Shader shader{};std::vector<unsigned char> alpha;};
-inline Material material;
+inline Material material,highlandMaterial;
 struct Cached {bool valid=false;Pose pose;Mesh mesh;};
 inline std::array<Cached,16> cached;
 inline unsigned nextCache=0;
@@ -15,10 +15,10 @@ inline const Mesh& geometry(const Pose& p){
  for(const auto& item:cached)if(item.valid&&item.pose==p)return item.mesh;
  auto& slot=cached[nextCache++%cached.size()];build(slot.mesh,p);slot.pose=p;slot.valid=true;return slot.mesh;
 }
-inline void load(){
- Image img=LoadImage("assets/media/gran-stale-czesci/ridge-paint.png");
+inline void loadPaint(Material& material,const char* path,int height=1024){
+ Image img=LoadImage(path);
  if(!img.data)return;
- if(img.width!=1024||img.height!=1024){UnloadImage(img);return;}
+ if(img.width!=1024||img.height!=height){UnloadImage(img);return;}
  ImageFormat(&img,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
  material.paint=LoadTextureFromImage(img);
  const auto* pixels=static_cast<Color*>(img.data);
@@ -38,14 +38,21 @@ in vec2 fragTexCoord; in vec4 fragColor; uniform sampler2D texture0; out vec4 fi
 void main(){vec4 c=texture(texture0,fragTexCoord,-0.46);if(c.a<0.065)discard;finalColor=c*fragColor;}
 )GLSL");
 }
-inline void unload(){
+inline void load(){
+ loadPaint(material,"assets/media/gran-stale-czesci/ridge-paint.png");
+ loadPaint(highlandMaterial,"assets/media/gran-rys-jez/rys-i-jez.png",HighlandAtlasHeight);
+}
+inline void releasePaint(Material& material){
  if(material.paint.id)UnloadTexture(material.paint);
  if(material.mask.id)UnloadTexture(material.mask);
  if(material.shader.id)UnloadShader(material.shader);
- material={};for(auto& slot:cached)slot={};nextCache=0;
+ material={};
+}
+inline void unload(){
+ releasePaint(material);releasePaint(highlandMaterial);for(auto& slot:cached)slot={};nextCache=0;
 }
 inline float cross(Vector2 a,Vector2 b,Vector2 c){return (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);}
-inline bool touched(const Vertex& a,const Vertex& b,const Vertex& c,Vector2 q){
+inline bool touched(const Material& material,const Vertex& a,const Vertex& b,const Vertex& c,Vector2 q){
  const float area=cross(a.xy,b.xy,c.xy);
  if(std::abs(area)<.00001f)return false;
  const float t=cross(a.xy,q,c.xy)/area,u=cross(a.xy,b.xy,q)/area;
@@ -71,15 +78,16 @@ inline void paint(const Mesh& mesh,Texture2D tex,Color tint,bool lit,Vector2 ban
  }
 }
 inline bool draw(const Enemy& e,float x,float y,Color outline,const Vector2* probe,bool shadow,float size=1,float opacity=1){
+ const auto& material=highlandBeast(e.type)?highlandMaterial:ridge_residents::material;
  if(!material.paint.id||opacity<=0)return false;
- const float scale=size*(e.type==EclipseMoth?MothScale:IbexScale);
+ const float scale=size*(e.type==FrostLynx?.87f:e.type==ShardHedgehog?.85f:e.type==EclipseMoth?MothScale:IbexScale);
  if(probe&&(std::abs(probe->x-x)>110*size||probe->y<y-142*size||probe->y>y+37*size))return false;
  const auto& mesh=geometry(pose(e));
  if(probe){
   const Vector2 local{(probe->x-x)/scale,(probe->y-y)/scale};
   for(const auto& f:mesh.faces){
    const auto& a=mesh.vertices[f[0]];const auto& c=mesh.vertices[f[2]];
-   if(touched(a,mesh.vertices[f[1]],c,local)||touched(a,c,mesh.vertices[f[3]],local))return true;
+   if(touched(material,a,mesh.vertices[f[1]],c,local)||touched(material,a,c,mesh.vertices[f[3]],local))return true;
   }
   return false;
  }

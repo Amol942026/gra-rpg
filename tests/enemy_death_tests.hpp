@@ -33,7 +33,7 @@ void enemyDeathTests(){
                                  type==CopperOwl?enemy_death::OwlPerchFrame:type==StoneGuardianType?16:type==AshWraithType?24:
                                  type==FireImpType?23:type==9||type==ObsidianSentinelType?25:
                                  type==VolcanoBossType?39:type==DuneJackalType?23:type==GlassReaperType?27:
-                                 type==SlateIbex?48:type==EclipseMoth?62:0;
+                                 type==SlateIbex?30:type==EclipseMoth?39:type==FrostLynx?27:type==ShardHedgehog?22:0;
   const float expectedScale=type==DuneJackalType?.70f:1.f;
   const bool contactTiming=transformationFrames
        ? std::abs(contact-transformationFrames*expectedScale/52.f)<.0001f

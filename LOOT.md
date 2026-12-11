@@ -556,6 +556,40 @@ nowych tabel po pokonaniu.
 | Włócznia Ostatniego Świtu | Niezwykle rzadki | 3,2% | 1 |
 | Płaszcz nocnego jedwabiu | Niezwykle rzadki | 3,2% | 1 |
 
+### Ryś szronny
+
+| Przedmiot | Rzadkość | Szansa za zwycięstwo | Liczba sztuk |
+|---|---|---:|---:|
+| Złote monety | Pospolity | 60% | 34–60 |
+| Odłamek echa | Rzadki | 15% | 1–2 |
+| Mikstura zdrowia | Pospolity | 60% | 1 |
+| Buty podróżnika | Pospolity | 17,94% | 1 |
+| Włócznia cierni kniei | Rzadki | 10,14% | 1 |
+| Włócznia bazaltowego grotu | Bardzo rzadki | 5,88% | 1 |
+| Łuk księżycowego łowcy | Bardzo rzadki | 5,88% | 1 |
+| Płaszcz tropiciela | Rzadki | 10,14% | 1 |
+| Sztylet słonecznego szkła | Rzadki | 10,14% | 1 |
+| Pierścień pradawnego echa | Niezwykle rzadki | 1,97% | 1 |
+| Płaszcz nocnego jedwabiu | Niezwykle rzadki | 1,97% | 1 |
+| Włócznia Ostatniego Świtu | Niezwykle rzadki | 1,97% | 1 |
+
+### Jeż odłamkowy
+
+| Przedmiot | Rzadkość | Szansa za zwycięstwo | Liczba sztuk |
+|---|---|---:|---:|
+| Złote monety | Pospolity | 60% | 37–66 |
+| Odłamek echa | Rzadki | 15% | 2–4 |
+| Kamień runiczny | Bardzo rzadki | 4% | 1 |
+| Mikstura many | Pospolity | 60% | 1 |
+| Włócznia jesionowa | Pospolity | 18,73% | 1 |
+| Włócznia bursztynowej oazy | Rzadki | 7,71% | 1 |
+| Włócznia bazaltowego grotu | Bardzo rzadki | 12,02% | 1 |
+| Hełm nitowanej straży | Rzadki | 7,71% | 1 |
+| Krąg żelaznego drewna | Rzadki | 7,71% | 1 |
+| Sztylet szklistego żaru | Rzadki | 7,71% | 1 |
+| Kiryś Słonecznej Pieczęci | Niezwykle rzadki | 3,14% | 1 |
+| Topór kamiennej przysięgi | Niezwykle rzadki | 3,14% | 1 |
+
 ### Miedziana Sowa
 
 | Przedmiot | Rzadkość | Szansa za zwycięstwo | Liczba sztuk |

@@ -1,7 +1,7 @@
 #pragma once
 
-bool runInspectionQA() {
-    fs::create_directories("qa-v13");std::ofstream report("qa-v13/inspection-tests.txt");int checks=0,failures=0;
+bool runInspectionQA(const fs::path& output) {
+    fs::create_directories(output);std::ofstream report(output/"inspection-tests.txt");int checks=0,failures=0;
     auto check=[&](bool ok,const char* text){checks++;if(!ok)failures++;report<<(ok?"PASS: ":"FAIL: ")<<text<<'\n';report.flush();};
     auto reset=[](){game=Game{};game.props.clear();game.enemies.clear();game.ground.clear();game.forage.clear();weaponWheelOpen=false;welcome=paused=help=audioOpen=false;dragging={};mouse={0,0};};
     reset();prepareCanvas(1.2f);
@@ -34,7 +34,7 @@ bool runInspectionQA() {
         game.swing=game.attackCd=0;
         activateMouseAction(0,{});
         check(game.swing==0&&game.attackCd==0,"clicking sword indicator cannot attack");
-        renderScene();saveTexture(canvas,std::string("qa-v13/enemy-")+std::to_string(type)+".png");
+        renderScene();saveTexture(canvas,(output/("enemy-"+std::to_string(type)+".png")).string());
         enemy.alive=false;check(inspectWorld(hit).source==HoverKind::None,"dead enemy cannot leave stale details");
     }
     for(int type=0;type<4;type++){
@@ -48,7 +48,7 @@ bool runInspectionQA() {
         }
         WorldHover hit=pickWorld(mouse);Inspection info=inspectWorld(hit);
         check(hit.kind==HoverKind::Prop&&info.name==propInfo(type).name&&info.kind==propInfo(type).kind,"terrain object name and type shown from its actual hovered shape");
-        if(type==0){renderScene();saveTexture(canvas,"qa-v13/tree.png");}
+        if(type==0){renderScene();saveTexture(canvas,(output/"tree.png").string());}
     }
     reset();game.ground.clear();game.addGround(item(Kind::Health,0,3),game.player+V{1,-2});
     Vector2 p=screen(game.ground[0].pos);mouse={p.x,p.y-14};
@@ -63,7 +63,7 @@ bool runInspectionQA() {
     const auto entries=nearbyEntries();
     check(entries.size()==2&&entries[0].target.kind==HoverKind::Chest&&entries[1].target.kind==HoverKind::Corpse,
           "nearby panel finds chests and fallen enemies alongside normal pickups");
-    mouse={lootRect(1).x+26,lootRect(1).y+18};renderScene();saveTexture(canvas,"qa-v13/nearby-containers.png");
+    mouse={lootRect(1).x+26,lootRect(1).y+18};renderScene();saveTexture(canvas,(output/"nearby-containers.png").string());
     leftClickGameplay({});
     check(game.openedCorpse==95&&hoverSlot().place==Place::Corpse,"left click opens the corpse loot in the nearby panel");
     game.closeCorpse();mouse={lootRect(0).x+26,lootRect(0).y+18};
@@ -71,16 +71,17 @@ bool runInspectionQA() {
     game.closeCorpse();game.player=game.player+V{6,0};
     check(nearbyEntries().empty(),"out-of-reach bodies and chests leave the tray");
     {
-        const auto& atlas=fallen_art::thumbnails.texture;
-        Image image=LoadImageFromTexture(atlas);
-        if(image.data)ImageFlipVertical(&image);
         const Rectangle card=lootRect(0);
         check(fallen_art::ThumbnailWidth==fallen_art::ThumbnailDensity*(card.width-2)&&
               fallen_art::ThumbnailHeight==fallen_art::ThumbnailDensity*(card.height-2),
               "the corpse atlas fills the interior of its nearby card at double resolution");
-        bool complete=image.data!=nullptr;
-        std::vector<std::vector<unsigned char>> silhouettes;
-        if(image.data){
+        for(int side:{1,-1}){
+            Image image=LoadImageFromTexture(fallen_art::thumbnails[side<0].texture);
+            check(image.data!=nullptr,"both flank pages of the corpse atlas can be read back");
+            if(!image.data)continue;
+            ImageFlipVertical(&image);
+            bool complete=true;
+            std::vector<std::vector<unsigned char>> silhouettes;
             Color* pixels=LoadImageColors(image);
             for(int type=0;type<EnemyTypeCount;type++)for(int direction=0;direction<fallen_art::Directions;direction++){
                 const Rectangle r=fallen_art::thumbnailCell(type,direction);
@@ -93,15 +94,15 @@ bool runInspectionQA() {
                     visible+=opaque;
                     clipped+=opaque&&(x==0||y==0||x==r.width-1||y==r.height-1);
                 }
-                complete&=fallen_art::thumbnailReady[type][direction]&&visible>140&&clipped==0;
+                complete&=fallen_art::thumbnailReady[fallen_art::thumbnailType(type,side)][direction]&&visible>140&&clipped==0;
                 if(direction!=int(Direction::SE))continue;
                 complete&=std::find(silhouettes.begin(),silhouettes.end(),shape)==silhouettes.end();
                 silhouettes.push_back(std::move(shape));
             }
             UnloadImageColors(pixels);UnloadImage(image);
+            check(complete&&silhouettes.size()==EnemyTypeCount,
+                  "all species have distinct, fitted corpse thumbnails across all eight directions on this flank");
         }
-        check(complete&&silhouettes.size()==EnemyTypeCount,
-              "all monster species have distinct, fitted corpse thumbnails across all eight directions");
         reset();
         const int species[]={0,2,DesertBossType,VolcanoBossType,CinderhornType};
         for(int i=0;i<int(std::size(species));i++){
@@ -111,7 +112,7 @@ bool runInspectionQA() {
             e.alive=false;e.animation.direction=Direction(i);
         }
         check(nearbyEntries().size()==std::size(species),"nearby tray accepts visible bodies from every renderer");
-        renderScene();saveTexture(canvas,"qa-v13/nearby-corpse-thumbnails.png");
+        renderScene();saveTexture(canvas,(output/"nearby-corpse-thumbnails.png").string());
         mouse={card.x+card.width*.5f,card.y+card.height-5};
         const bool pointsAtBody=nearbyUnderPointer().target.index==201;
         leftClickGameplay({});
@@ -123,7 +124,7 @@ bool runInspectionQA() {
         Rectangle r=bagRect(i);mouse={r.x+r.width/2,r.y+r.height/2};Slot slot=hoverSlot();
         check(slot.place==Place::Bag&&slot.index==i,"all 25 compact backpack slots remain clickable");
     }
-    mouse={0,0};renderScene();saveTexture(canvas,"qa-v13/idle-hud.png");
-    welcome=true;renderScene();saveTexture(canvas,"qa-v13/help.png");
+    mouse={0,0};renderScene();saveTexture(canvas,(output/"idle-hud.png").string());
+    welcome=true;renderScene();saveTexture(canvas,(output/"help.png").string());
     report<<"Checks: "<<checks<<"; failures: "<<failures<<'\n';return failures==0;
 }

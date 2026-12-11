@@ -47,6 +47,8 @@ inline const LootTable& enemyLootTable(int type){
   {{{Kind::Gold,32,55},{Kind::Crystal,1,3},{Kind::RuneStone},{Kind::Health},{Kind::TrailFalchion},{Kind::RivetedGreathelm},{Kind::BriarSpear},{Kind::BasaltSpear},{Kind::OathAxe},{Kind::GuardianShield},{Kind::EchoRing}}},
   {{{Kind::Gold,36,64},{Kind::Crystal,1,2},{Kind::Mana},{Kind::Spear},{Kind::SlimeCowl},{Kind::MoonBow},{Kind::SunwheelShield},{Kind::SunAmulet},{Kind::DawnSpear},{Kind::NightSilkCloak}}},
   {{{Kind::Gold,180,270},{Kind::Crystal,2,4},{Kind::RuneStone,2,3},{Kind::DawnBow},{Kind::DawnShard,1,1,6},{Kind::RivetedGreathelm},{Kind::SunwheelShield},{Kind::SunwardCuirass},{Kind::DawnSpear},{Kind::OathAxe},{Kind::EchoRing}}},
+  {{{Kind::Gold,34,60},{Kind::Crystal,1,2},{Kind::Health},{Kind::Boots},{Kind::BriarSpear},{Kind::BasaltSpear},{Kind::MoonBow},{Kind::WolfCloak},{Kind::SunDagger},{Kind::EchoRing},{Kind::NightSilkCloak},{Kind::DawnSpear}}},
+  {{{Kind::Gold,37,66},{Kind::Crystal,2,4},{Kind::RuneStone},{Kind::Mana},{Kind::Spear},{Kind::OasisSpear},{Kind::BasaltSpear},{Kind::RivetedGreathelm},{Kind::IronwoodRoundshield},{Kind::GlassDagger},{Kind::SunwardCuirass},{Kind::OathAxe}}},
  };
  static_assert(sizeof(tables)/sizeof(tables[0])==EnemyTypeCount);
  return tables[std::clamp(type,0,EnemyTypeCount-1)];

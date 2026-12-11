@@ -1,10 +1,18 @@
 #pragma once
 #include "generated/ridge_paint_shapes.hpp"
 #include "generated/ridge_puppet_tracks.hpp"
+#include "generated/ridge_highland_motion.hpp"
+#include "generated/ridge_highland_shapes.hpp"
+#include "generated/ridge_highland_joints.hpp"
+#include "generated/ridge_highland_gait.hpp"
 
 namespace ridge_residents {
 inline constexpr float IbexScale=.69f,MothScale=.74f;
-enum Part { Barrel, Skull, Neck, Foreleg, Hindleg, Horn, Forewing, Hindwing, Antenna, MothBody, MothLeg, MothHead, MothAbdomen, ThroatTuft, AmberEye };
+enum Part { Barrel, Skull, Neck, Foreleg, Hindleg, Horn, Forewing, Hindwing, Antenna, MothBody, MothLeg, MothHead, MothAbdomen, ThroatTuft, AmberEye,
+ LynxBody=16,LynxHead,CatLeg,Paw,Ear,EarTip,Tail,Cheek,HedgeBody,HedgeHead,HedgeFoot,Quartz,EarLeather,DarkFur,
+ SmokyQuartz,CopperQuartz,LynxLeftFore,LynxRightFore,LynxLeftHind,LynxRightHind,
+ HedgeLeftFore,HedgeRightFore,HedgeLeftHind,HedgeRightHind };
+inline constexpr int HighlandAtlasHeight=1280;
 
 inline float track(const float (&samples)[65],float t){
  const float pos=std::clamp(t,0.f,1.f)*64;
@@ -13,29 +21,46 @@ inline float track(const float (&samples)[65],float t){
 }
 struct Pose{
  int kind=0,flank=1;
- float yaw=0,phase=0,gait=0,attack=0,hurt=0,bank=0,settle=0,fold=0,carry=1;
+ float yaw=0,phase=0,gait=0,attack=0,hurt=0,bank=0,settle=0,fold=0,carry=1,fall=0,special=-1;
+ float strikePhase=0,turn=0,breath=0,travelFore=1,travelSide=0;
  bool operator==(const Pose& p)const{
   return kind==p.kind&&flank==p.flank&&yaw==p.yaw&&phase==p.phase&&gait==p.gait&&
-         attack==p.attack&&hurt==p.hurt&&bank==p.bank&&settle==p.settle&&fold==p.fold&&carry==p.carry;
+         attack==p.attack&&hurt==p.hurt&&bank==p.bank&&settle==p.settle&&fold==p.fold&&carry==p.carry&&fall==p.fall&&special==p.special&&
+         strikePhase==p.strikePhase&&turn==p.turn&&breath==p.breath&&travelFore==p.travelFore&&travelSide==p.travelSide;
  }
 };
 inline Pose pose(const Enemy& e){
  const auto& a=e.dying()?e.deathMotion:e.animation;
  const float angle=a.facingInitialized?a.facingAngle:int(a.direction)*PI/4;
  Pose p;
- p.kind=e.type==EclipseMoth;p.flank=(e.id%2)?-1:1;
+ p.kind=e.type==EclipseMoth?1:e.type==FrostLynx?2:e.type==ShardHedgehog?3:0;
+ p.flank=!e.alive&&length(e.deathDirection)>.01f?e.deathSide():((e.id%2)?-1:1);
+ p.special=highlandBeast(e.type)?(e.alive?e.ridgeSpecialPose():e.deathSpecial):-1;
  p.yaw=std::atan2(std::sin(angle)/ActorGroundSquash,std::cos(angle));
- p.phase=p.kind?(e.alive?e.lunarWingPhase(game.time):std::max(0.f,e.deathSpecial)):a.phase;
+ p.phase=p.kind==1?(e.alive?e.lunarWingPhase(game.time):std::max(0.f,e.deathSpecial)):a.phase;
  p.gait=std::clamp(a.moveBlend,0.f,1.f);
- p.attack=track(ridge_tracks::Strike,std::max(0.f,e.alive?e.ridgeAttackPhase():e.deathAction));
+ const float action=std::max(0.f,e.alive?e.ridgeAttackPhase():e.deathAction);
+ p.attack=track(ridge_tracks::Strike,action);
+ if(highlandBeast(e.type)){
+  p.strikePhase=p.special<0? action:0;
+  p.turn=std::clamp(a.turnLean,-1.f,1.f);
+  p.breath=std::sin(2*PI*(a.idleTime*(p.kind==2?.59f:.79f)+std::fmod(e.id*.137f,1.f)));
+  if(a.travelAxis.x!=0||a.travelAxis.y!=0){
+   const float c=std::cos(p.yaw),s=std::sin(p.yaw);
+   p.travelFore=c*a.travelAxis.x+s*a.travelAxis.y;
+   p.travelSide=c*a.travelAxis.y-s*a.travelAxis.x;
+  }
+ }
  const float flash=e.alive?e.flash:e.deathFlash;
  p.hurt=std::sin(PI*std::clamp(flash/enemyHitRecovery(e.type),0.f,1.f));
  if(!e.alive){
   const float time=e.corpseGrounded()?1.f:std::clamp(e.deathElapsed/enemy_death::groundContactTime(e.type),0.f,1.f);
-  p.bank=track(ridge_tracks::Bank,time);p.settle=track(ridge_tracks::Settle,time);
-  p.fold=track(ridge_tracks::Fold,time);p.carry=track(ridge_tracks::Carry,time);
+  p.fall=time;
+  p.bank=track(highland_motion::TipOver,time);p.settle=track(highland_motion::ChestDrop,time);
+  p.fold=track(highland_motion::WingLand,time);p.carry=track(highland_motion::ReleaseLive,time);
   p.gait*=p.carry;p.attack*=p.carry;p.hurt*=p.carry;
-  if(p.carry==0)p.phase=0;
+  p.turn*=p.carry;p.breath*=p.carry;
+  if(p.carry==0){p.phase=0;p.special=-1;p.strikePhase=0;p.travelFore=1;p.travelSide=0;}
  }
  return p;
 }
@@ -43,6 +68,26 @@ inline Pose pose(const Enemy& e){
 // Coordinates belong to flat painted pieces. The forward and lateral axes give
 // their foreshortening in the isometric view. Each mark keeps the same material UV.
 struct Pin {float f,s,h;};
+// An orthonormal placement keeps the painted torso and head at their original
+// proportions. The paws can stay grounded while the two placements move above them.
+struct PinFrame{
+ Pin offset{},forward{1,0,0},side{0,1,0},up{0,0,1};
+ Pin apply(Pin q)const{
+  return {offset.f+forward.f*q.f+side.f*q.s+up.f*q.h,
+          offset.s+forward.s*q.f+side.s*q.s+up.s*q.h,
+          offset.h+forward.h*q.f+side.h*q.s+up.h*q.h};
+ }
+ static PinFrame around(Pin pivot,Pin dest,float pitch,float roll,float yaw=0){
+  PinFrame m;
+  const float c=std::cos(pitch),s=std::sin(pitch),cr=std::cos(roll),sr=std::sin(roll);
+  const float cy=std::cos(yaw),sy=std::sin(yaw);
+  m.forward={cy*c+sy*sr*s,sy*c-cy*sr*s,cr*s};
+  m.side={-sy*cr,cy*cr,sr};
+  m.up={-cy*s+sy*sr*c,-sy*s-cy*sr*c,cr*c};
+  const auto at=m.apply(pivot);m.offset={dest.f-at.f,dest.s-at.s,dest.h-at.h};
+  return m;
+ }
+};
 inline float hoofAdvance(float phase){
  return track(ridge_tracks::HoofForward,phase)*(IbexStridePixels*ridge_tracks::Stance*.5f/IbexScale);
 }
@@ -54,8 +99,14 @@ struct Mesh {
  Vector2 lo{},hi{};
  void reset(){vertices.clear();faces.clear();vertices.reserve(3800);faces.reserve(3300);lo={1e6f,1e6f};hi={-1e6f,-1e6f};}
  int add(Part part,Point p,float u,float v,float light){
-  const float tx=(part%4*256+5.5f+(ridge_shapes::Slots[part][0]-1)*std::clamp(u,0.f,1.f))/1024.f;
-  const float ty=(part/4*256+5.5f+(ridge_shapes::Slots[part][1]-1)*std::clamp(v,0.f,1.f))/1024.f;
+  const int slot=int(part)%16;
+  const bool joint=part>=LynxLeftFore;
+  const float width=joint?122.f:part>=LynxBody?246.f:ridge_shapes::Slots[slot][0];
+  const float height=part>=LynxBody?246.f:ridge_shapes::Slots[slot][1];
+  const float x=joint?(part-LynxLeftFore)*128+3.5f:slot%4*256+5.5f;
+  const float y=joint?1029.5f:slot/4*256+5.5f;
+  const float tx=(x+(width-1)*std::clamp(u,0.f,1.f))/1024.f;
+  const float ty=(y+(height-1)*std::clamp(v,0.f,1.f))/(part>=LynxBody?HighlandAtlasHeight:1024);
   lo={std::min(lo.x,p.xy.x),std::min(lo.y,p.xy.y)};hi={std::max(hi.x,p.xy.x),std::max(hi.y,p.xy.y)};
   vertices.push_back({p.xy,{tx,ty},p.depth,std::clamp(light,.45f,1.08f)});
   return int(vertices.size())-1;
@@ -70,20 +121,25 @@ inline Pin lerpPin(Pin a,Pin b,float t){return {a.f+(b.f-a.f)*t,a.s+(b.s-a.s)*t,
 
 struct Drawing {
  Mesh& mesh;const Pose& p;
- float cy,sy,cr,sr,center,drop,bob,headC,headS;
+ const PinFrame* mount=nullptr;
+ float cy,sy,cr,sr,center,drop,bob,headC,headS,reach=0,bristle=0;
  Drawing(Mesh& dst,const Pose& pose):mesh(dst),p(pose){
   cy=std::cos(p.yaw);sy=std::sin(p.yaw);
-  const float roll=(p.kind?.27f:1.35f)*p.bank*p.flank;cr=std::cos(roll);sr=std::sin(roll);
-  center=p.kind?67.f:66.f;drop=(p.kind?55.f:40.f)*p.settle;
-  bob=p.kind?(2.5f+2.8f*track(ridge_tracks::Wing,p.phase))*p.carry:
+  const float roll=(p.kind==1?.33f:p.kind==3?1.06f:1.35f)*p.bank*p.flank;cr=std::cos(roll);sr=std::sin(roll);
+  center=p.kind==1?67.f:p.kind==2?43.f:p.kind==3?26.f:66.f;
+  drop=(p.kind==1?55.f:p.kind==2?28.f:p.kind==3?11.f:40.f)*p.settle;
+  bob=p.kind==1?(2.5f+2.8f*track(ridge_tracks::Wing,p.phase))*p.carry:
          2.f*track(ridge_tracks::Weight,p.phase)*p.gait;
-  const float nod=-.55f*p.attack+.065f*p.hurt-.16f*p.fold;
+  if(p.kind==2&&p.special>=0){bob+=track(highland_motion::PounceLift,p.special)*28*p.carry;reach=track(highland_motion::PounceReach,p.special)*p.carry;}
+  if(p.kind==3&&p.special>=0)bristle=track(highland_motion::QuillLift,p.special)*p.carry;
+  const float nod=-.55f*p.attack+.065f*p.hurt-.24f*track(highland_motion::NeckLag,p.fall);
   headC=std::cos(nod);headS=std::sin(nod);
  }
  Point project(Pin pin)const{
+  if(mount)pin=mount->apply(pin);
   const float s=pin.s*cr-(pin.h-center)*sr;
   float h=center+(pin.h-center)*cr+pin.s*sr-drop;
-  if(p.kind&&p.settle>0)h=std::max(h,1.3f*p.settle);
+  if(p.settle>0)h=std::max(h,1.1f*p.settle);
   const float near=pin.f*sy+s*cy;
   return {{pin.f*cy-s*sy,near*ActorGroundSquash-h},near+ActorGroundSquash*h};
  }
@@ -93,7 +149,8 @@ struct Drawing {
  }
  // The rows come from the painted silhouette, including the beard, belly and
  // shoulder. One continuous strip of pigment wraps around each painted section.
- void volume(Part part,Pin top,float width,float depth,float height,const float (*shape)[2],bool onHead=false){
+ void volume(Part part,Pin top,float width,float depth,float height,const float (*shape)[2],bool onHead=false,
+             const std::array<unsigned,24>* openings=nullptr){
   constexpr int bands=24,sectors=24;
   struct Meridian{float x,y,u;};
   static const auto ring=[](){
@@ -123,6 +180,7 @@ struct Drawing {
     mesh.add(part,project(q),m.u,v,sun);
    }
    if(j)for(int i=0;i<sectors;i++){
+    if(openings&&((*openings)[j-1]&(1u<<i)))continue;
     const int n=base+(j-1)*(sectors+1)+i;
     mesh.quad(n,n+1,n+sectors+2,n+sectors+1);
    }
@@ -158,11 +216,12 @@ struct Drawing {
   const float advance=hoofAdvance(phase)*p.gait;
   const float lift=track(ridge_tracks::HoofLift,phase)*12.f*p.gait;
   const float f=rear?-35.f:33.f,s=side*15.3f;
-  const float fold=p.fold;
+  const float limb=track(rear?highland_motion::HindYield:highland_motion::ForeYield,p.fall);
+  const float fold=limb*(side==p.flank?1.16f:.88f);
   const Pin hip{f,s,(rear?75.f:78.f)+bob};
   const Pin knee{f+(rear?8.f:-1.f)+advance*.27f+(rear?5.f:-4.f)*fold,s,44+bob*.35f+lift*.26f+5*fold};
   const Pin ankle{f+(rear?-9.f:-1.f)+advance*.83f-5*fold,s,15+lift*.85f+20*fold};
-  const Pin toe{f+(rear?-3.f:4.f)+advance-13*fold,s+side*4*fold,1+lift+26*fold};
+  const Pin toe{f+(rear?-3.f:4.f)+advance-13*fold,s+side*(4*fold+8*p.settle),1+lift+26*fold};
   ribbon(rear?Hindleg:Foreleg,24,[&](float t){
    if(t<.44f)return lerpPin(hip,knee,t/.44f);
    if(t<.80f)return lerpPin(knee,ankle,(t-.44f)/.36f);
@@ -207,9 +266,11 @@ struct Drawing {
   const float wing=track(ridge_tracks::Wing,p.phase), tip=track(ridge_tracks::WingTip,p.phase);
   const float beat=wing+(tip-wing)*std::clamp(span/72.f,0.f,1.f);
   const float angle=(.10f+.61f*beat+.12f*p.attack)*p.carry+(.05f+.15f*std::abs(float(side)-p.flank))*p.fold;
+  const float impulse=track(fore?highland_motion::WingCatch:highland_motion::WingTrail,p.fall);
+  const float flutter=impulse*(side==p.flank?.25f:.39f)*(.42f+.58f*std::clamp(span/70.f,0.f,1.f));
   const float spread=1-.23f*p.fold;
   const float bow=5.8f*std::sin(PI*std::clamp(span/85.f,0.f,1.f));
-  return {6+length*spread-.13f*span,side*(5+span*std::cos(angle)*spread),68+bob+.78f*length+span*std::sin(angle)+bow-(fore?0.f:3.f)};
+  return {6+length*spread-.13f*span,side*(5+span*std::cos(angle+flutter)*spread),68+bob+.78f*length+span*std::sin(angle+flutter)+bow-(fore?0.f:3.f)};
  }
  void wing(Part part,int side){
   constexpr int across=7,along=5;const int base=int(mesh.vertices.size());
@@ -244,7 +305,9 @@ struct Drawing {
   volume(MothHead,{16,0,84},20,10.5f,16,nullptr);
  }
 };
+#include "ridge_highland_rig.hpp"
 inline void build(Mesh& mesh,const Pose& p){
- mesh.reset();Drawing rig(mesh,p);if(p.kind)rig.moth();else rig.goat();
+ mesh.reset();if(p.kind>=2){HighlandDrawing rig(mesh,p);rig.build();return;}
+ Drawing rig(mesh,p);if(p.kind==1)rig.moth();else rig.goat();
 }
 }

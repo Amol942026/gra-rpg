@@ -1,5 +1,31 @@
 # Raport konfiguracji — 19.10.2026
 
+**Grań Zaćmienia — krok i ataki rysia oraz jeża**
+
+Ryś przenosi ciężar między łopatkami a biodrami i po skoku ląduje najpierw na przednich łapach. Jeż chodzi krótszym krokiem. Przed salwą ugina nogi, a kolce poruszają się od nasady. W silniku oba cykle wynikają z przebytej drogi. [Krzywe w Blenderze](C:/AI2D/animations/gran-sprezysty-krok-20261211-005013/Krok-i-atak-Grani.blend)
+
+Przeszło 315 kontroli Grani i 75 kontroli interfejsu. Silnik wyrenderował i zapisał 624 klatek gry w tle w 13,11 s. [Podgląd z gry](C:/AI2D/pipeline/runs/gran-sprezysty-krok-20261211-005013/Ruch-rysia-i-jeza.webp) · [Raport](C:/AI2D/pipeline/runs/gran-sprezysty-krok-20261211-005013/report.json)
+
+**Grań Zaćmienia — połączenia łap rysia i jeża**
+
+Obrys każdej z ośmiu łap łączy się bezpośrednio z futrem tułowia wzdłuż 26 krawędzi. Łopatki i biodra mają osobne profile ugięcia. Sierść po obu stronach połączenia pochodzi z tych samych warstw Krity. Atlas ma 1024 × 1280 px. [Rig 2D w Blenderze](C:/AI2D/animations/gran-lapy-20261211-001809/Lapy-Grani.blend) · [Malowania Krity](C:/AI2D/sprites/gran-lapy-20261211-001809/Nasady-lap.kra)
+
+Sprawdzono cztery łapy każdego zwierzęcia w 32 pozach, w tym w skręcie, ataku i upadku na oba boki. Przeszło 301 kontroli Grani i 75 kontroli interfejsu. Render i zapis 564 klatek gry w tle zajął 11,91 s. [Podgląd z gry](C:/AI2D/pipeline/runs/gran-lapy-20261211-001809/Lapy-rysia-i-jeza.webp) · [Raport](C:/AI2D/pipeline/runs/gran-lapy-20261211-001809/report.json)
+
+**Grań Zaćmienia — sierść rysia i kolce jeża, 10.12.2026**
+
+Ryś szronny ma srebrzystopłową sierść z drobnymi pasmami na policzkach i łapach, nieregularne cętki oraz bursztynowe oczy. Jeż odłamkowy ma kasztanowy podszerstek i trzy malowania kolców. Żyły mineralne biegną od nasady po czubek. Wszystkie części mieszczą się w jednym atlasie 1024 × 1024 px. [Warstwy Krity](C:/AI2D/sprites/gran-siersc-i-krysztal-20261210-225023/Rys-i-jez-Grani.kra)
+
+Sprawdzono tekstury na obu żywych zwierzętach i ich ciałach po upadku. Kontrole Grani (295) i interfejsu (75) zakończyły się powodzeniem. Render i zapis 564 klatek gry w tle zajął 12,02 s. [Podgląd z gry](C:/AI2D/pipeline/runs/gran-siersc-i-krysztal-20261210-225023/Rys-i-jez-w-grze.webp) · [Raport](C:/AI2D/pipeline/runs/gran-siersc-i-krysztal-20261210-225023/report.json)
+
+**Grań Zaćmienia — upadki, ryś szronny i jeż odłamkowy, 10.12.2026**
+
+Kozioróg ugina przednie nogi i przewraca się na bok w 0,58 s. Ćma próbuje podeprzeć się skrzydłem i osiada po 0,75 s. Przywołana Miedziana Sowa opada na bok w 0,73 s. W kampanii uwolniona Sowa siada przy kopule. Ostatnia poza upadku służy jako ciało z łupem.
+
+Na śnieżnych półkach żyją cztery rysie szronne i cztery jeże odłamkowe. Ryś przysiada i skacze na bohatera, a jeż stroszy kolce i wyrzuca wachlarz pięciu odłamków. Każdy gatunek ma malowane części, osobne reakcje na trafienie i własną pozę pośmiertną. [Warstwy Krity](C:/AI2D/sprites/gran-rys-jez-20261210-220302/Rys-i-jez.kra) · [Animacje w Blenderze](C:/AI2D/animations/gran-rys-jez-20261210-220302/Ruch-Grani.blend)
+
+Silnik wyrenderował i zapisał 564 klatki w 11,93 s w rozgrywce uruchomionej w tle bez dźwięku. Wszystkie kontrole Grani (294) i interfejsu (75) zakończyły się powodzeniem. Sprawdzono kontakt z podłożem, oba boki dla miniatur ciał, uniki i osłony oraz pojawianie się nowych gatunków w zapisach z poprzedniej wersji. [Podgląd z gry](C:/AI2D/pipeline/runs/gran-rys-jez-20261210-220302/Upadki-i-bestie-Grani.webp) · [Raport](C:/AI2D/pipeline/runs/gran-rys-jez-20261210-220302/report.json)
+
 **Grań Zaćmienia — stabilny obrót kozioroga i ćmy, 10.12.2026**
 
 Kozioróg łupkowy i Ćma zaćmieniowa korzystają z 15 malowanych części w jednym atlasie 1024 × 1024 px. Współrzędne sierści, przyrostów na rogach i wzorów skrzydeł są przypisane do anatomii w całym obrocie. Obie sylwetki korzystają z podpikselowego położenia i miejscowego wygładzenia krawędzi. Wykrok kozioroga wynika z przebytej drogi, ćma zachowuje fazę uderzenia skrzydeł podczas rzucania pyłku. Upadek zaczyna się w bieżącej pozie i kończy w pozycji ciała z łupem.

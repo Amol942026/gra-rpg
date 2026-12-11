@@ -64,9 +64,26 @@ inline constexpr ChargeProfile BoarCharge{BoarChargeWindup,BoarChargeDuration,Bo
  BoarChargeSpeed,BoarChargeCooldown,BoarChargeMinRange,BoarChargeDamageMultiplier};
 inline constexpr ChargeProfile CinderhornCharge{.74f,.66f,.64f,10.2f,5.2f,2.7f,1.8f};
 inline constexpr ChargeProfile IbexCharge{.72f,.48f,.78f,9.1f,6.1f,2.6f,1.46f};
-inline constexpr float IbexStridePixels=74.f;
-inline constexpr const ChargeProfile& chargeProfile(int type){return type==SlateIbex?IbexCharge:type==CinderhornType?CinderhornCharge:BoarCharge;}
-inline constexpr bool chargingSpecies(int type){return type==BoarType||type==CinderhornType||type==SlateIbex;}
+inline constexpr ChargeProfile LynxPounce{.48f,.44f,.56f,9.0f,5.8f,2.05f,1.37f};
+inline constexpr float IbexStridePixels=74.f,LynxStridePixels=67.f,HedgeStridePixels=33.f;
+inline void advanceHighlandGait(AnimationState& state,int type,float dx,float dy,float dt,bool faceMovement){
+ const float before=state.moveBlend;
+ const auto previous=state.travelAxis;
+ desert_motion::advance(state,dx,dy,dt,faceMovement,type==FrostLynx?LynxStridePixels:HedgeStridePixels,4.9f,TurnPlane::Ground);
+ const float target=state.moving?1.f:0.f;
+ const float response=(type==FrostLynx?10.f:13.f)*(state.moving?1.f:.82f);
+ state.moveBlend=target+(before-target)*std::exp(-response*std::max(0.f,dt));
+ if(state.moveBlend<.0001f)state.moveBlend=0;
+ // Carry the current step through a turn, including a change of travel direction
+ // while the head is still facing a target.
+ if(state.moving&&(previous.x!=0||previous.y!=0)){
+  const float angle=std::atan2(previous.y,previous.x),desired=std::atan2(state.travelAxis.y,state.travelAxis.x);
+  const float next=angle+std::remainder(desired-angle,2*AnimationPi)*(1-std::exp(-13.f*dt));
+  state.travelAxis={std::cos(next),std::sin(next)};
+ }
+}
+inline constexpr const ChargeProfile& chargeProfile(int type){return type==FrostLynx?LynxPounce:type==SlateIbex?IbexCharge:type==CinderhornType?CinderhornCharge:BoarCharge;}
+inline constexpr bool chargingSpecies(int type){return type==BoarType||type==CinderhornType||type==SlateIbex||type==FrostLynx;}
 constexpr float MeleeRange=2.1f, SwingDuration=.32f;
 constexpr float RollDuration=.4f, RollSpeed=7.f, RollCooldown=1.2f, RollProtection=.28f;
 constexpr float FireballCost=10,FireballCooldown=.8f,FireballSpeed=8,FireballRange=8,ManaRegenInterval=5;
@@ -180,8 +197,10 @@ struct Enemy {
  bool dying()const{return !alive&&deathElapsed>=0;}
  // Body, hover mask and shadow lock on the cue frame. The remaining time
  // is available to ground particles while the corpse stays still.
- bool corpseGrounded()const{return !alive&&(!dying()||deathElapsed>=enemy_death::groundContactTime(type));}
- float deathProgress()const{return dying()?std::min(1.f,deathElapsed/enemy_death::duration(type)):1.f;}
+ float fallTimeScale()const{return type==CopperOwl&&summonedEnemyId(id)?.62f:1.f;}
+ float contactTime()const{return enemy_death::groundContactTime(type)*fallTimeScale();}
+ bool corpseGrounded()const{return !alive&&(!dying()||deathElapsed>=contactTime());}
+ float deathProgress()const{return dying()?std::min(1.f,deathElapsed/(enemy_death::duration(type)*fallTimeScale())):1.f;}
  int deathSide()const{
   if(deathDirection.x==0&&deathDirection.y==0)return 1;
   const float angle=animation.facingInitialized?animation.facingAngle:int(animation.direction)*AnimationPi/4;
@@ -216,11 +235,21 @@ struct Enemy {
   const float clock=now*1.9f+std::fmod(id*.217f,1.f);
   return clock-std::floor(clock);
  }
+ float lynxLandingFrom=.82f;
+ float ridgeSpecialPose()const{
+  if(type==FrostLynx){
+   if(boarWindup>0)return .25f*(1-boarWindup/LynxPounce.windup);
+   if(boarRush>0)return .25f+.57f*(1-boarRush/LynxPounce.duration);
+   if(boarRecovery>0)return lynxLandingFrom+(1-lynxLandingFrom)*(1-boarRecovery/LynxPounce.recovery);
+  }
+  if(type==ShardHedgehog&&abilityBusy())return std::clamp(abilityAge/abilityProfile().duration(),0.f,1.f);
+  return -1;
+ }
  float ridgeAttackPhase()const{
-  if(boarWindup>0)return .58f*(1-boarWindup/IbexCharge.windup);
-  if(boarRush>0)return .66f+.18f*(1-boarRush/IbexCharge.duration);
-  if(abilityBusy())return .62f*std::min(1.f,abilityAge/LunarPollen.windup)
-                       +.38f*std::clamp((abilityAge-LunarPollen.windup)/LunarPollen.active,0.f,1.f);
+  if(boarWindup>0)return .58f*(1-boarWindup/chargeProfile(type).windup);
+  if(boarRush>0)return .66f+.18f*(1-boarRush/chargeProfile(type).duration);
+  if(abilityBusy())return .62f*std::min(1.f,abilityAge/abilityProfile().windup)
+                       +.38f*std::clamp((abilityAge-abilityProfile().windup)/abilityProfile().active,0.f,1.f);
   if(windup>0)return .58f*(1-windup/meleeWindup(type));
   if(strike>0)return .58f+.42f*(1-std::min(1.f,strike/meleeRecovery(type)));
   return -1;
@@ -289,6 +318,7 @@ enum class ImpactMaterial {Spark,Stone,Bark,Slime,Bone,Sand,Shell,Ember,Fur,Armo
 inline constexpr ImpactMaterial impactMaterial(int type){
  switch(type){
  case MarshLeech:case PeatToad:case 0:return ImpactMaterial::Slime;
+ case ShardHedgehog:return ImpactMaterial::Stone;
  case EclipseMoth:return ImpactMaterial::Shell;
  case 2:return ImpactMaterial::Bone;
  case 3:case 12:case 16:return ImpactMaterial::Stone;
@@ -296,7 +326,7 @@ inline constexpr ImpactMaterial impactMaterial(int type){
  case DesertBossType:case DuneEyeType:return ImpactMaterial::Sand;
  case 5:case 8:case 9:case 10:case 13:return ImpactMaterial::Shell;
  case 14:case 15:case 17:case 18:case CinderhornType:return ImpactMaterial::Ember;
- case SlateIbex:case 1:case 4:case DuneJackalType:return ImpactMaterial::Fur;
+ case FrostLynx:case SlateIbex:case 1:case 4:case DuneJackalType:return ImpactMaterial::Fur;
  case CopperOwl:case GlassReaperType:return ImpactMaterial::Armor;
  default:return ImpactMaterial::Spark;
  }
@@ -784,7 +814,7 @@ struct Game {
    e.owlFrom=e.pos;e.owlTarget=inRidge()&&!testSummon(e.id)?ridge::Roost:e.pos;
   }else if(ridgeResident(e.type)){
    e.deathAction=e.ridgeAttackPhase();
-   e.deathSpecial=e.type==EclipseMoth?e.lunarWingPhase(time):-1.f;
+   e.deathSpecial=e.type==EclipseMoth?e.lunarWingPhase(time):e.ridgeSpecialPose();
   }else if(e.type>=VolcanoFirstType&&e.type<=VolcanoBossType){
    e.deathAction=e.volcanoAction();e.deathSpecial=volcanoSpecialPose(e);
   }else{
@@ -804,11 +834,11 @@ struct Game {
  void advanceEnemyDeaths(float dt){
   const float step=std::clamp(dt,0.f,.05f);
   for(auto& e:enemies)if(e.dying()){
-   const float before=e.deathElapsed,contact=enemy_death::groundContactTime(e.type);
+   const float before=e.deathElapsed,contact=e.contactTime();
    e.deathElapsed+=step;
    if(e.type==CopperOwl){const float t=enemy_death::ease(e.deathElapsed/contact);e.pos=e.owlFrom+(e.owlTarget-e.owlFrom)*t;}
    if(before<contact&&e.deathElapsed>=contact)sound(enemyFallCue(e.type),e.pos);
-   if(e.deathElapsed>=enemy_death::endTime(e.type))e.deathElapsed=-1;
+   if(e.deathElapsed>=enemy_death::endTime(e.type)*e.fallTimeScale())e.deathElapsed=-1;
   }
  }
  void settleEnemyDeaths(){for(auto& e:enemies)if(e.dying()){if(e.type==CopperOwl)e.pos=e.owlTarget;e.deathElapsed=-1;}}
@@ -1226,7 +1256,10 @@ struct Game {
    else if(e.type==3)guardian_gait::advance(e.animation,gait.x,gait.y,dt,faceMovement);
    else if(e.type==7)treant_gait::advance(e.animation,gait.x,gait.y,dt,faceMovement);
    else if(e.type==6)grounded_gait::advance(e.animation,gait.x,gait.y,dt,grounded_gait::Bandit,faceMovement);
-   else if(ridgeResident(e.type))desert_motion::advance(e.animation,gait.x,gait.y,dt,faceMovement,
+   else if(highlandBeast(e.type)){
+    const V step=e.type==FrostLynx&&e.boarRush>0?V{}:gait;
+    advanceHighlandGait(e.animation,e.type,step.x,step.y,dt,faceMovement);
+   }else if(ridgeResident(e.type))desert_motion::advance(e.animation,gait.x,gait.y,dt,faceMovement,
        e.type==SlateIbex?IbexStridePixels:54.f,e.type==SlateIbex?4.3f:4.9f,TurnPlane::Ground);
    else if(e.type==1||e.type==2)grounded_gait::advance(e.animation,gait.x,gait.y,dt,
        e.type==1?forest_gait::Wolf:forest_gait::Skeleton,faceMovement);

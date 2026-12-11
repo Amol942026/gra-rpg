@@ -246,7 +246,7 @@ inline void checkCopperOwl(const Game& baseline,const fs::path& out,bool capture
  }
  log<<"RestingBreast MaximumGap "<<maxBreastGap<<'\n';
  check(maxBreastGap<5.5f,"the feathered flank settles against the snow on either side, away from the narrow tail tip");
- source.deathElapsed=.49f*enemy_death::duration(CopperOwl);
+ source.deathElapsed=.49f*enemy_death::duration(CopperOwl)*source.fallTimeScale();
  source.deathDirection={1,-1};const float rightFall=owlState(source).pose.bank;
  source.deathDirection={-1,1};const float leftFall=owlState(source).pose.bank;
  const float midFall=std::abs(leftFall);

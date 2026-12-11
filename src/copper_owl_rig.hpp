@@ -71,6 +71,11 @@ inline OwlState owlState(const Enemy& e){
   return {owlLivePose(e,motion,e.flash,at),yaw,ground,0};
  }
  auto p=owlSample(replica?Fall:Release,elapsed);
+ if(replica){
+  const float beat= ridge_residents::track(highland_motion::OwlCatch,elapsed);
+  p.wrist-=18*beat;p.stroke+=10*beat;p.neck-=7*beat;p.tail+=9*beat;
+  p.leftLeg-=7*beat;p.rightLeg+=6*beat;
+ }
  const float side=e.deathScreenSide()<0?-1.f:1.f;
  p.bank*=side;
  if(!replica){

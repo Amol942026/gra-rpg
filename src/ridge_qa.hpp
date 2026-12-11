@@ -1,6 +1,7 @@
 #pragma once
 #include "copper_owl_qa.hpp"
 #include "ridge_residents_qa.hpp"
+#include "ridge_highland_qa.hpp"
 // Traverse the same collision field, quest transitions and renderer as a normal session.
 inline bool runRidgeQA(const char* review){
  const fs::path out=review?fs::path(review):fs::path("qa-local/ridge");
@@ -33,7 +34,7 @@ inline bool runRidgeQA(const char* review){
  for(int i=0;i<32&&dialogue.phase==TowerPhase::Dialogue;i++){dialogue.update(.1f);dialogue.update(.1f);dialogue.advance();}
  check(dialogue.chooseRidge()&&game.travelToRidge()&&game.walkable(game.player),"Eldrin offers the fifth expedition and its arrival is walkable");
  if(!game.inRidge())return false;
- check(game.enemies.size()==9&&std::count_if(game.enemies.begin(),game.enemies.end(),[](const Enemy& e){return e.type==CopperOwl;})==1,"one guardian and eight native opponents");
+ check(game.enemies.size()==17&&std::count_if(game.enemies.begin(),game.enemies.end(),[](const Enemy& e){return e.type==CopperOwl;})==1,"one guardian and sixteen native opponents");
  check(reachable(ridge::Mirrors[0])&&!reachable(ridge::Pass),"the first ice barrier cannot be bypassed");
  game.player=ridge::Mirrors[0]+V{0,1};
  check(game.useRidgeMirror(0)&&reachable(ridge::Mirrors[1])&&!reachable(ridge::Vault)&&!reachable(ridge::Arena),"the stair mirror opens the bridge route only");
@@ -46,7 +47,9 @@ inline bool runRidgeQA(const char* review){
  check(game.useRidgeMirror(2)&&game.useRidgeMirror(2,true)&&orientation==game.ridgeLight.arena,"the summit mirror rotates in both directions");
  const Game unlocked=game;
  checkRidgeResidents(unlocked,check);
+ checkHighlandBeasts(unlocked,check);
  checkRidgeRenderedEdges(check);
+ if(const char* review=std::getenv("EMBERFALL_HIGHLAND_REVIEW"))check(captureHighlandBeasts(unlocked,review),"ridge combat and five final poses exported from gameplay");
  game.player=ridge::Portal+V{1,0};
  check(game.useRidgePortal()&&game.inTower(),"the return portal reaches the tower between fights");
  game.player=MagePosition+V{1,0};

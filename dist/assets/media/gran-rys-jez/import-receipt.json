@@ -1,0 +1,45 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\gran-sprezysty-krok-20261211-005013\\manifest-zasobu.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-rys-jez",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-rys-jez\\rys-i-jez.png",
+      "sha256": "e38dab016fea9f7fe66491c2dceef8f03ff346ca25098bfd79a3bf28d048971c",
+      "bytes": 2363257,
+      "role": "painted_2d_puppet_atlas"
+    }
+  ],
+  "provenance": {
+    "source": "GPT Image Sunburst – dwie osobne plansze anatomiczne rysia i jeża, odniesienie do pierwszej ilustracji gatunków",
+    "detail": "Lokalny RealESRGAN_x2plus.pth w węzłach ComfyUI Desktop, 1254 do 2508 px. Malowanie świateł oczu i mineralnych żył w Kricie.",
+    "paint": "Krita 5.3.4.1",
+    "source_project": "C:/AI2D/sprites/gran-lapy-20261211-001809/Nasady-lap.kra",
+    "motion_project": "C:/AI2D/animations/gran-sprezysty-krok-20261211-005013/Krok-i-atak-Grani.blend",
+    "role": "16 poprzednich malowań i osiem dwustronnie dopasowanych przejść z tułowia w łapy. Obwód każdej nasady jest wspólny dla skóry ciała i łapy.",
+    "path": "assets/media/gran-rys-jez/rys-i-jez.png",
+    "size": [
+      1024,
+      1280
+    ],
+    "rgba8_bytes": 5242880,
+    "sha256": "e38dab016fea9f7fe66491c2dceef8f03ff346ca25098bfd79a3bf28d048971c",
+    "painted_parts": 24,
+    "illustration_sources": [
+      {
+        "path": "C:/AI2D/sprites/gran-siersc-i-krysztal-20261210-225023/rys-sunburst.png",
+        "sha256": "4d0e585ec96c1e24ae0912534ddb706807b5ff9a2908e7ee1d03a75f350c9611"
+      },
+      {
+        "path": "C:/AI2D/sprites/gran-siersc-i-krysztal-20261210-225023/jez-sunburst.png",
+        "sha256": "bc3b2f714a99099320ec986ea89f26fc5a45f077f17391713a08040741b038ce"
+      }
+    ],
+    "previous_project": "C:/AI2D/sprites/gran-siersc-i-krysztal-20261210-225023/Rys-i-jez-Grani.kra",
+    "joint_profiles": "C:/AI2D/animations/gran-lapy-20261211-001809/profile.json",
+    "attachment_project": "C:/AI2D/animations/gran-lapy-20261211-001809/Lapy-Grani.blend",
+    "gait_controls": "C:/AI2D/animations/gran-sprezysty-krok-20261211-005013/krzywe-ruchu.json"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

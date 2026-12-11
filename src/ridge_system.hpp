@@ -1,5 +1,32 @@
 #pragma once
 // Included inside Game. Each lock, light setting and inhabitant survives a return to the tower.
+static void addHighlandBeasts(std::vector<Enemy>& residents,const std::vector<Prop>& scenery){
+ struct Habitat { int type; V home; };
+ static constexpr Habitat habitats[]={
+  {FrostLynx,{31,108}},{ShardHedgehog,{39,100}},{FrostLynx,{49,85}},{ShardHedgehog,{56,78}},
+  {FrostLynx,{78,62}},{ShardHedgehog,{83,54}},{ShardHedgehog,{100,79}},{FrostLynx,{98,38}}
+ };
+ for(int i=0;i<int(std::size(habitats));++i){
+  const int id=5100+i;
+  if(std::any_of(residents.begin(),residents.end(),[&](const Enemy& e){return e.id==id;}))continue;
+  const auto [type,home]=habitats[i];
+  const auto& info=enemyInfo(type);
+  const auto fits=[&](V at){
+   if(ridge::margin(at)<info.radius+.35f||ridge::Light{}.blocked(at,info.radius))return false;
+   for(const auto& prop:scenery)if(distance(at,prop.pos)<info.radius+propRadius(prop.type)+.30f)return false;
+   for(const auto& e:residents)if(distance(at,e.home)<info.radius+e.radius()+.55f)return false;
+   return true;
+  };
+  V at=home;bool found=fits(at);
+  for(int ring=1;!found&&ring<=12;++ring)for(int j=0;!found&&j<16;++j){
+   const float angle=(j+.37f*i)*AnimationPi/8;
+   at=home+V{std::cos(angle),std::sin(angle)}*(ring*.50f);found=fits(at);
+  }
+  if(!found)continue;
+  const auto guardian=std::find_if(residents.begin(),residents.end(),[](const Enemy& e){return e.type==CopperOwl;});
+  residents.insert(guardian,{id,type,at,at,info.health,info.health});
+ }
+}
 void buildRidge(){
  props.clear();enemies.clear();forage.clear();
  props.push_back({ridge::Portal,13,1});
@@ -16,6 +43,7 @@ void buildRidge(){
  resident({52,82},SlateIbex);resident({55,80},SlateIbex);resident({72,62},EclipseMoth);
  resident({82,64},SlateIbex);resident({94,78},EclipseMoth);resident({95,42},EclipseMoth);
  resident(ridge::Arena,CopperOwl);
+ addHighlandBeasts(enemies,props);
  props.push_back({ridge::Pass+V{-2.8f,-2.3f},RidgeCairn,1.f});
  props.push_back({ridge::Fork+V{2.8f,1.9f},RidgeMeridian,1.06f});
  props.push_back({ridge::Vault+V{-3,2},RidgeMeridian,.89f});

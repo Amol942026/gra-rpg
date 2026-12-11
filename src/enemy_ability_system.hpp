@@ -59,6 +59,23 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
    }
   }
  }
+ if(kind==EnemyAbility::ShardVolley&&!e.abilityMask&&after>=spec.windup&&before<spec.windup+spec.active){
+  const float a=std::max(before,spec.windup),b=std::min(after,spec.windup+spec.active);
+  const auto [rootA,heroA]=point(a);const auto [rootB,heroB]=point(b);
+  const float speed=(ShardReach-ShardOrigin)/spec.active;
+  const float radiusA=ShardOrigin+(a-spec.windup)*speed,radiusB=ShardOrigin+(b-spec.windup)*speed;
+  float earliest=2;
+  for(float angle:ShardAngles){
+   const V dir=rotateAbilityDirection(e.abilityDirection,angle);
+   const V shardA=rootA+dir*radiusA,shardB=rootB+dir*radiusB;
+   const float t=segmentCircle(shardA-heroA,(shardB-shardA)-(heroB-heroA),{},HeroBodyRadius+ShardThickness);
+   if(t<earliest&&t<=1&&clearEnemySegment(rootA,shardA+(shardB-shardA)*t,.05f))earliest=t;
+  }
+  if(earliest<=1){
+   e.abilityMask=1;enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,heroA+(heroB-heroA)*earliest,
+                                      wasRolling,rollAge,(a-before)+(b-a)*earliest,e.abilityDirection);
+  }
+ }
  if(kind==EnemyAbility::LunarPollen&&!e.abilityMask&&after+.000001f>=spec.windup){
   e.abilityMask=1;
   const auto [origin,hero]=point(spec.windup);

@@ -1,7 +1,7 @@
 #pragma once
 template<class Check>inline void checkRidgeRenderedEdges(Check check){
  auto target=LoadRenderTexture(206,184);
- for(int type:{int(SlateIbex),int(EclipseMoth),int(SandCobraType)}){
+ for(int type:{int(SlateIbex),int(EclipseMoth),int(FrostLynx),int(ShardHedgehog),int(SandCobraType)}){
   Enemy subject{5110,type,ridge::Pass,ridge::Pass,200,200};
   subject.animation.facingInitialized=true;subject.animation.facingAngle=.65f;
   subject.animation.moveBlend=.9f;subject.animation.phase=.27f;
@@ -28,15 +28,16 @@ template<class Check>inline void checkRidgeRenderedEdges(Check check){
   check(coverage&&skinHit&&std::abs(center[1]-center[0]-.5)<.22,
         type==SlateIbex?"ibex native outline and picking follow a half-pixel translation":
         type==EclipseMoth?"moth native outline and picking follow a half-pixel translation":
+        highlandBeast(type)?"alpine resident silhouette and picking follow subpixel translation":
                           "the cobra still resolves its original native edge coverage");
  }
  UnloadRenderTexture(target);
 }
 template<class Check>inline void checkRidgeResidents(const Game& baseline,Check check){
- for(int type:{SlateIbex,EclipseMoth})
+ for(int type:{SlateIbex,EclipseMoth,FrostLynx,ShardHedgehog})
   check(std::count_if(baseline.enemies.begin(),baseline.enemies.end(),[&](const Enemy& e){return e.type==type;})==4,
         "four residents of this native species on the campaign route");
- for(int type:{SlateIbex,EclipseMoth}){
+ for(int type:{SlateIbex,EclipseMoth,FrostLynx,ShardHedgehog}){
   const auto& loot=enemyLootTable(type);
   check(lootChance(type,item(Kind::Crystal))>0&&std::none_of(loot.begin(),loot.end(),[](const DropRule& r){
       return r.kind==Kind::WolfFur||r.kind==Kind::WolfFang||r.kind==Kind::BoneShard;
@@ -74,7 +75,7 @@ template<class Check>inline void checkRidgeResidents(const Game& baseline,Check 
   check(restored.enemies[0].type==SlateIbex&&restored.enemies[1].activeAbility()==EnemyAbility::LunarPollen&&restored.enemies[1].abilityAge==.24f,"resident slots and a pending pollen cast survive loading");
  }catch(const std::exception&){check(false,"resident save round trip");}
  saved=baseline;saved.developerSession=true;saved.player=ridge::Arena+V{2,2};
- check(summonDeveloperEnemy(saved,SlateIbex)&&summonDeveloperEnemy(saved,EclipseMoth),"developer bestiary creates both new opponents");
+ check(summonDeveloperEnemy(saved,SlateIbex)&&summonDeveloperEnemy(saved,EclipseMoth)&&summonDeveloperEnemy(saved,FrostLynx)&&summonDeveloperEnemy(saved,ShardHedgehog),"developer bestiary creates all four ordinary ridge species");
  for(int k=0;k<2;k++){
   const auto& material=ridge_residents::material;
   check(material.paint.id&&material.mask.id&&material.shader.id&&material.paint.mipmaps>1,

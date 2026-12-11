@@ -5,6 +5,7 @@ static void faceCharge(Enemy& e,V direction){
 }
 static void finishCharge(Enemy& e){
  const float recovery=chargeProfile(e.type).recovery;
+ if(e.type==FrostLynx)e.lynxLandingFrom=.25f+.57f*(1-std::clamp(e.boarRush/LynxPounce.duration,0.f,1.f));
  e.boarWindup=e.boarRush=0;e.boarRecovery=recovery;
  e.attack=std::max(e.attack,recovery);
 }
@@ -21,7 +22,7 @@ bool prepareCharge(Enemy& e,float dt,bool visible,float range){
  if(visible||e.chargeBusy())e.boarChargeCd=std::max(0.f,e.boarChargeCd-dt);
  if(e.boarWindup>0){e.boarAim=player;faceCharge(e,e.boarAim-e.pos);return true;}
  if(e.boarRush>0||e.boarRecovery>0)return true;
- if(dt>0&&visible&&range>=charge.minRange&&range<=EnemySightRange&&e.boarChargeCd<=.00001f&&e.attack<=0&&e.windup<=0&&e.strike<=0){
+ if(dt>0&&visible&&range>=charge.minRange&&range<=(e.type==FrostLynx?charge.speed*charge.duration+e.radius():EnemySightRange)&&e.boarChargeCd<=.00001f&&e.attack<=0&&e.windup<=0&&e.strike<=0){
   e.boarAim=player;e.boarDirection=normalized(player-e.pos);e.boarHit=false;e.boarWindup=charge.windup;
   e.behavior=EnemyBehavior::Chase;e.patrolGoalActive=false;e.patrolBlocked=0;e.patrolWait=.7f;e.recoil={};
   faceCharge(e,e.boarDirection);if(e.type==BoarType)sound(Cue::BeastAttack,e.pos);return true;

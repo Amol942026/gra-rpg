@@ -3,7 +3,7 @@
 // Combat indicators follow the same height projection as feet and paths.
 namespace enemy_ability_art {
 inline bool showCastNames=true;
-inline Color color(EnemyAbility ability){return ability==EnemyAbility::LunarPollen?rgb(241,201,133):ability==EnemyAbility::VenomFan?rgb(144,231,103):ability==EnemyAbility::CopperWave?rgb(242,177,103):ability==EnemyAbility::ObsidianCleave?rgb(196,175,253):rgb(255,154,69);}
+inline Color color(EnemyAbility ability){return ability==EnemyAbility::ShardVolley?rgb(146,199,225):ability==EnemyAbility::LunarPollen?rgb(241,201,133):ability==EnemyAbility::VenomFan?rgb(144,231,103):ability==EnemyAbility::CopperWave?rgb(242,177,103):ability==EnemyAbility::ObsidianCleave?rgb(196,175,253):rgb(255,154,69);}
 inline void ring(V center,float radius,Color tint,float width=2){
  for(int i=0;i<48;i++){float a=i*2*PI/48,b=(i+1)*2*PI/48;DrawLineEx(screen(center+V{std::cos(a),std::sin(a)}*radius),screen(center+V{std::cos(b),std::sin(b)}*radius),width,tint);}
 }
@@ -35,7 +35,25 @@ inline void ground(){
   Vector2 at=screen(e.pos);if(at.x<-340||at.x>WorldW+340||at.y<-180||at.y>H+300)continue;
   const auto& spec=enemyAbilityProfile(e.type);EnemyAbility ability=enemyAbility(e.type);Color tint=color(ability);float progress=std::min(1.f,e.abilityAge/spec.windup);bool warning=e.abilityAge<spec.windup,active=e.abilityAge<spec.windup+spec.active;
   float alpha=warning?.1f+.12f*progress:active?.3f:.08f;
-  if(ability==EnemyAbility::LunarPollen){
+  if(ability==EnemyAbility::ShardVolley){
+   for(float angle:ShardAngles){
+    const V dir=rotateAbilityDirection(e.abilityDirection,angle);
+    if(warning){
+     const auto end=screen(e.pos+dir*ShardReach);
+     DrawLineEx(screen(e.pos+dir*ShardOrigin),end,1.1f,Fade(tint,.21f+.36f*progress));
+    }else if(active){
+     const float t=(e.abilityAge-spec.windup)/spec.active;
+     const V atWorld=e.pos+dir*(ShardOrigin+(ShardReach-ShardOrigin)*t);
+     if(!game.clearEnemySegment(e.pos,atWorld,.05f))continue;
+     auto tip=screen(atWorld+dir*.16f),back=screen(atWorld-dir*.23f);
+     tip.y-=12+5*std::sin(t*PI);back.y-=12+5*std::sin(t*PI);
+     const Vector2 mid{(tip.x+back.x)*.5f,(tip.y+back.y)*.5f};
+     const float dx=tip.x-back.x,dy=tip.y-back.y,n=std::max(1.f,std::hypot(dx,dy));
+     const Vector2 a{mid.x-dy/n*2.7f,mid.y+dx/n*2.7f},b{mid.x+dy/n*2.7f,mid.y-dx/n*2.7f};
+     poly({tip,a,back},rgb(188,216,226));poly({tip,back,b},rgb(86,125,158));
+    }
+   }
+  }else if(ability==EnemyAbility::LunarPollen){
    const float after=std::max(0.f,e.abilityAge-spec.windup);
    const float opacity=warning?.32f+.56f*progress:std::max(0.f,1.f-after/.62f);
    for(auto patch:PollenPatches){

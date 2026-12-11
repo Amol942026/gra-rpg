@@ -53,7 +53,7 @@ void monster(Enemy& e,float x,float y) {
     if(chargingSpecies(e.type)&&e.boarWindup>0){
         const auto& charge=chargeProfile(e.type);
         float progress=1-e.boarWindup/charge.windup;
-        Color warning=Fade(e.type==SlateIbex?rgb(206,225,230):e.type==CinderhornType?rgb(255,125,70):rgb(244,154,73),.4f+.5f*progress);
+        Color warning=Fade((e.type==FrostLynx||e.type==SlateIbex)?rgb(206,225,230):e.type==CinderhornType?rgb(255,125,70):rgb(244,154,73),.4f+.5f*progress);
         V direction=normalized(e.boarAim-e.pos),side{-direction.y,direction.x};
         V delta=direction*(e.type==CinderhornType?charge.speed*charge.duration:std::min(distance(e.pos,e.boarAim),charge.speed*charge.duration));
         V end=e.pos+delta*std::min(1.f,game.chargeObstacleTime(e,delta));
@@ -65,12 +65,12 @@ void monster(Enemy& e,float x,float y) {
         line(left.x,left.y,tip.x,tip.y,warning,2);line(right.x,right.y,tip.x,tip.y,warning,2);
         ellipseOutline(x,y,34+progress*5,17+progress*2,warning);
     }
-    if(chargingSpecies(e.type)&&e.boarRush>0){
+    if(chargingSpecies(e.type)&&e.boarRush>0&&(e.type!=FrostLynx||e.boarRush>LynxPounce.duration*.8f)){
         // Bounded ground dust; existing creature gait still follows actual travel.
         for(int i=0;i<3;i++){
             auto p=screen(e.pos-e.boarDirection*(.5f+i*.35f));
             float pulse=.5f+.5f*std::sin(game.time*26-i*1.7f);
-            const Color ash=e.type==SlateIbex?rgb(211,222,230):e.type==CinderhornType?rgb(177,125,106):rgb(161,139,99);
+            const Color ash=(e.type==FrostLynx||e.type==SlateIbex)?rgb(211,222,230):e.type==CinderhornType?rgb(177,125,106):rgb(161,139,99);
             ellipse(p.x,p.y,5+i*2+pulse*2,2+i,Fade(ash,.27f-i*.06f));
         }
     }

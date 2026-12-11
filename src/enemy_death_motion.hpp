@@ -27,9 +27,10 @@ static_assert(std::size(marshTracks)==BellKeeper-PeatToad+1);
 inline constexpr int OwlPerchFrame=61;
 inline constexpr Track owlLanding={{{0,0,0,0},{9,.08f,1,0},{31,.43f,.12f,0},
                                     {OwlPerchFrame,1,0,0},{69,1,0,0},{76,1,0,0}}};
-inline constexpr Track ibexFall={{{0,0,0,0},{7,.08f,.70f,0},{28,.51f,.12f,0},{48,1,0,0},{51,1,0,0},{54,1,0,0}}};
-inline constexpr Track mothFall={{{0,0,0,0},{9,.07f,.55f,0},{36,.43f,.12f,0},{62,1,0,0},{65,1,0,0},{68,1,0,0}}};
-inline constexpr const Track& trackFor(int type){return type==CopperOwl?owlLanding:type==SlateIbex?ibexFall:type==EclipseMoth?mothFall:marshEnemy(type)?marshTracks[type-PeatToad]:data::tracks[type];}
+inline constexpr Track ibexFall={{{0,0,0,0},{3,.08f,.70f,0},{15,.51f,.12f,0},{30,1,0,0},{33,1,0,0},{36,1,0,0}}};
+inline constexpr Track mothFall={{{0,0,0,0},{4,.07f,.55f,0},{22,.43f,.12f,0},{39,1,0,0},{42,1,0,0},{45,1,0,0}}};
+inline constexpr Track lynxFall=marshFall(27),hedgeFall=marshFall(22);
+inline constexpr const Track& trackFor(int type){return type==FrostLynx?lynxFall:type==ShardHedgehog?hedgeFall: type==CopperOwl?owlLanding:type==SlateIbex?ibexFall:type==EclipseMoth?mothFall:marshEnemy(type)?marshTracks[type-PeatToad]:data::tracks[type];}
 inline constexpr float durationScale(int type){return type==DuneJackalType?.70f:1.f;}
 inline float duration(int type){return trackFor(type).back().frame*durationScale(type)/data::framesPerSecond;}
 inline float endTime(int type){

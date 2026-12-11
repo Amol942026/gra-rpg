@@ -7,14 +7,16 @@ constexpr int Width=192,Height=128,Density=2,OriginX=96,OriginY=80;
 constexpr int RestWidth=256,RestHeight=176;
 inline constexpr Vector2 RestOrigin{128,112};
 constexpr int Directions=8,ThumbnailDensity=2,ThumbnailColumns=18;
-constexpr int ThumbnailWidth=55*ThumbnailDensity,ThumbnailHeight=36*ThumbnailDensity;
-inline RenderTexture2D thumbnails{};
+constexpr int ThumbnailWidth=(int(lootRect(0).width)-2)*ThumbnailDensity;
+constexpr int ThumbnailHeight=(int(lootRect(0).height)-2)*ThumbnailDensity;
+inline std::array<RenderTexture2D,2> thumbnails{};
+inline void unloadThumbnails(){for(auto& page:thumbnails)if(page.id){UnloadRenderTexture(page);page={};}}
 inline void initThumbnails();
 struct Sprite {Texture2D body{},edge{};std::vector<unsigned char> mask;shadow_geometry::Sprite ground;Rectangle footprint{};Vector2 origin{};};
 inline std::array<std::array<Sprite,8>,LegacyEnemyTypeCount> sprites{};
 inline constexpr std::array SidedTypes{1,2,3,BoarType,6,7,8,9,10,11};
 inline constexpr int CachedSpriteCount=(LegacyEnemyTypeCount+SidedTypes.size())*Directions;
-inline constexpr int ThumbnailCount=EnemyTypeCount*Directions*2;
+inline constexpr int ThumbnailsPerFlank=EnemyTypeCount*Directions;
 inline std::array<std::array<bool,Directions>,EnemyTypeCount*2> thumbnailReady{};
 inline std::array<std::array<Sprite,Directions>,SidedTypes.size()> otherFlank{};
 inline int flankIndex(int type){
@@ -99,7 +101,7 @@ inline void unload(){
  auto clear=[](Sprite& sprite){if(sprite.body.id)UnloadTexture(sprite.body);if(sprite.edge.id)UnloadTexture(sprite.edge);shadow_geometry::unload(sprite.ground);sprite={};};
  for(auto& species:sprites)for(auto& sprite:species)clear(sprite);
  for(auto& species:otherFlank)for(auto& sprite:species)clear(sprite);
- if(thumbnails.id)UnloadRenderTexture(thumbnails);
+ unloadThumbnails();
  corpse_pose_mix::unload();
  thumbnails={};thumbnailReady={};prepared=0;
 }
@@ -235,8 +237,8 @@ inline bool corpseArt(const Enemy& e,float x,float y,Color outline=BLANK,const V
 
 namespace fallen_art {
 inline int thumbnailType(int type,int side){return type+(side<0?EnemyTypeCount:0);}
-inline Rectangle thumbnailCell(int type,int direction,int side=1){
- const int cell=thumbnailType(type,side)*Directions+direction;
+inline Rectangle thumbnailCell(int type,int direction){
+ const int cell=type*Directions+direction;
  return {float(cell%ThumbnailColumns*ThumbnailWidth),float(cell/ThumbnailColumns*ThumbnailHeight),
          float(ThumbnailWidth),float(ThumbnailHeight)};
 }
@@ -249,17 +251,19 @@ inline Rectangle maskBounds(const Sprite& sprite){
                   std::min(float(sprite.body.height),y+area.height*Density+1)-top};
 }
 inline void initThumbnails(){
- constexpr int Rows=(ThumbnailCount+ThumbnailColumns-1)/ThumbnailColumns;
+ constexpr int Rows=(ThumbnailsPerFlank+ThumbnailColumns-1)/ThumbnailColumns;
  constexpr int W=ThumbnailColumns*ThumbnailWidth,H=Rows*ThumbnailHeight;
  static_assert(W<=2048&&H<=2048);
- thumbnails=render_targets::colorOnly(W,H);
- if(!thumbnails.id)return;
+ for(auto& page:thumbnails){
+  page=render_targets::colorOnly(W,H);
+  if(!page.id){unloadThumbnails();return;}
+  SetTextureFilter(page.texture,TEXTURE_FILTER_BILINEAR);
+  BeginTextureMode(page);ClearBackground(BLANK);EndTextureMode();
+ }
  // The laid-out Cinderhorn uses the same depth-tested rig as in the world.
  auto sample=LoadRenderTexture(448,212);
- if(!sample.id){UnloadRenderTexture(thumbnails);thumbnails={};return;}
+ if(!sample.id){unloadThumbnails();return;}
  SetTextureFilter(sample.texture,TEXTURE_FILTER_BILINEAR);
- SetTextureFilter(thumbnails.texture,TEXTURE_FILTER_BILINEAR);
- BeginTextureMode(thumbnails);ClearBackground(BLANK);EndTextureMode();
  for(int type=0;type<EnemyTypeCount;type++)for(int side:{1,-1})for(int direction=0;direction<Directions;direction++){
   Texture2D texture{};
   Rectangle source{};
@@ -286,10 +290,10 @@ inline void initThumbnails(){
   const float height=std::abs(source.height);
   if(!texture.id||source.width<=0||height<=0)continue;
   const float scale=std::min((ThumbnailWidth-4.f)/source.width,(ThumbnailHeight-4.f)/height);
-  const auto cell=thumbnailCell(type,direction,side);
+  const auto cell=thumbnailCell(type,direction);
   const Rectangle dest{cell.x+(cell.width-source.width*scale)/2,cell.y+(cell.height-height*scale)/2,
                        source.width*scale,height*scale};
-  BeginTextureMode(thumbnails);
+  BeginTextureMode(thumbnails[side<0]);
   rlSetBlendFactors(RL_ONE,RL_ZERO,RL_FUNC_ADD);BeginBlendMode(BLEND_CUSTOM);
   DrawTexturePro(texture,source,dest,{},0,WHITE);
   EndBlendMode();EndTextureMode();
@@ -307,8 +311,8 @@ inline void drawCorpseThumbnail(const Enemy& e,Rectangle card){
   side=e.deathScreenSide();if(!side)side=direction>3?-1:1;
  }
  if(!fallen_art::thumbnailReady[fallen_art::thumbnailType(type,side)][direction])return;
- const auto texture=fallen_art::thumbnails.texture;
- auto source=fallen_art::thumbnailCell(type,direction,side);
+ const auto texture=fallen_art::thumbnails[side<0].texture;
+ auto source=fallen_art::thumbnailCell(type,direction);
  source.y=texture.height-source.y-source.height;source.height=-source.height;
  const Rectangle interior{card.x+1,card.y+1,card.width-2,card.height-2};
  BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);

@@ -143,7 +143,7 @@ constexpr float ProfileRise=34.f;
 constexpr Rectangle portraitRect(){return {1080,68-ProfileRise,63,68};}
 Rectangle equipRect(int i){return{1080.f+(i%3)*109,237.f-ProfileRise+(i/3)*51,98,44};}
 std::vector<int> nearby(){std::vector<int> a;for(auto&g:game.ground)if(game.groundVisible(g)&&!g.value.empty()&&distance(g.pos,game.player)<=2.5f)a.push_back(g.id);return a;}
-Rectangle lootRect(int i){return{1080.f+(i%5)*65,620,57,44};}
+constexpr Rectangle lootRect(int i){return{1080.f+(i%5)*65,620,57,44};}
 int corpsePages(){const Enemy* body=game.findCorpse(game.openedCorpse);int last=0;if(body)for(int i=0;i<CorpseLootSize;i++)if(!body->loot[i].empty())last=i;return last/5+1;}
 void syncCorpsePage(){if(corpsePageOwner!=game.openedCorpse){corpsePageOwner=game.openedCorpse;corpsePage=0;}corpsePage=std::clamp(corpsePage,0,corpsePages()-1);}
 Rectangle corpseCloseRect(){return{1375,590,27,25};}
@@ -1241,7 +1241,10 @@ int main(int argc,char**argv) {
     if(hoverQA)runHoverQA();
     if(rollQA)exportRollQA();
     if(audioQA)audioPassed=runAudioQA(noAudio);
-    if(inspectionQA)inspectionPassed=runInspectionQA();
+    if(inspectionQA){
+        const char* review=backgroundTest&&noAudio?std::getenv("EMBERFALL_INSPECTION_REVIEW"):nullptr;
+        inspectionPassed=runInspectionQA(review?review:"qa-v13");
+    }
     if(swingQA)swingPassed=runSwordMotionQA();
     if(crowdQA)crowdPassed=runCrowdQA();
     if(progressionQA)progressionPassed=runProgressionQA();

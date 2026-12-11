@@ -25,7 +25,7 @@
 namespace ember::saves {
 namespace fs=std::filesystem;
 constexpr size_t MaxBytes=4*1024*1024,MaxEntries=8192;
-constexpr int CurrentVersion=46;
+constexpr int CurrentVersion=47;
 struct Error:std::runtime_error {using std::runtime_error::runtime_error;};
 inline void require(bool ok){if(!ok)throw Error("Nieprawidłowy lub niezgodny zapis gry.");}
 struct Snapshot {Game game;IntroSequence intro;TowerSequence tower;std::string date;};
@@ -76,6 +76,7 @@ inline void visit(Archive& a,Enemy& v){
  else if(a.reading)v.deathDirection={};
  if(a.version>=32&&v.type==VolcanoBossType)a(v.varkhorPunch.target,v.varkhorPunch.arm);
  else if(a.reading)v.varkhorPunch={};
+ if(a.version>=47&&v.type==FrostLynx)a(v.lynxLandingFrom);
  if(a.version>=46&&v.type==CopperOwl)a(v.owlFlight,v.owlClock,v.owlCooldown,v.owlFrom,v.owlTarget,v.owlWhistled);
  if(a.version>=39&&v.type==BellKeeper)a(v.keeperPunchSide,v.keeperPunchArc,v.keeperPunchAim);
  else if(a.reading){v.keeperPunchSide=KeeperRightHand;v.keeperPunchArc=0;v.keeperPunchAim={};}
@@ -183,6 +184,7 @@ inline void validateField(const std::vector<Enemy>& enemies,const std::vector<Pr
  for(const auto& e:enemies){require(e.boulderCd>=0&&e.boulderCd<=BoulderCooldown+.001f&&e.boulderWindup>=0&&e.boulderWindup<=BoulderWindup+.001f&&e.boulderRecovery>=0&&e.boulderRecovery<=BoulderRecovery+.001f&&e.boulderThrows>=0);validatePos(e.boulderTarget);}
  for(const auto& e:enemies){
   const auto& charge=chargeProfile(e.type);
+  if(e.type==FrostLynx)require(e.lynxLandingFrom>=.2499f&&e.lynxLandingFrom<=.8201f);
   require(e.boarChargeCd>=0&&e.boarChargeCd<=charge.cooldown+.001f&&e.boarWindup>=0&&e.boarWindup<=charge.windup+.001f&&e.boarRush>=0&&e.boarRush<=charge.duration+.001f&&e.boarRecovery>=0&&e.boarRecovery<=charge.recovery+.001f&&e.boarCharges>=0);
   int phases=(e.boarWindup>0)+(e.boarRush>0)+(e.boarRecovery>0);require(phases<=1&&(!phases||(chargingSpecies(e.type)&&e.alive)));
   validatePos(e.boarAim);require(length(e.boarDirection)<=1.001f&&(!e.boarRush||std::abs(length(e.boarDirection)-1)<.001f));
@@ -319,6 +321,11 @@ inline Snapshot decode(const std::string& bytes){
     const float maxHp=enemyInfo(e.type).health;
     if(e.alive&&e.maxHp!=maxHp){e.hp=(e.hp/e.maxHp)*maxHp;e.maxHp=maxHp;}
    }
+ }
+ if(version==46&&result.game.ridgeCreated){
+  auto& g=result.game;
+  const bool active=g.fieldLocation==WorldLocation::Ridge;
+  Game::addHighlandBeasts(active?g.enemies:g.ridgeState.enemies,active?g.props:g.ridgeState.props);
  }
  result.game.expandWorld();result.game.refreshVolcanoScenery();
  if(version<18){
