@@ -83,14 +83,13 @@ inline void sprite(Texture2D texture,Rectangle bounds,Vector2 base,bool inverted
  float top=inverted?1:0,bottom=1-top;
  quad(texture,p,{{{0,top},{0,bottom},{1,bottom},{1,top}}});
 }
-inline void marshSprite(int id,Texture2D texture,Rectangle src,Rectangle local,Vector2 base,float size){
+inline void supportedSprite(const marsh_footprints::Profile& support,Texture2D texture,Rectangle src,Rectangle local,Vector2 base,float size,float pivot){
  if(!texture.id)return;
- const auto& support=marsh_footprints::profiles[id];
  const auto uv=[&](float x,float y){return Vector2{(src.x+(x-local.x)*src.width/local.width)/texture.width,
   (src.y+(y-local.y)*src.height/local.height)/texture.height};};
  const auto at=[&](float x,float y){
   auto q=marsh_footprints::castPoint(support,x,y);
-  return Vector2{base.x+(q.x-90)*size,base.y+(q.y-208)*size};
+  return Vector2{base.x+(q.x-90)*size,base.y+(q.y-pivot)*size};
  };
  float left=local.x;
  for(int i=0;i<=support.count;i++){
@@ -104,6 +103,9 @@ inline void marshSprite(int id,Texture2D texture,Rectangle src,Rectangle local,V
   strip(a,b,local.y+local.height,local.y+local.height);
   left=right;
  }
+}
+inline void marshSprite(int id,Texture2D texture,Rectangle src,Rectangle local,Vector2 base,float size){
+ supportedSprite(marsh_footprints::profiles[id],texture,src,local,base,size,208.f);
 }
 inline void prop(const Prop& value){
  Vector2 base=screen(value.pos);Texture2D texture=propArt[value.type].texture;visibleCasters++;
@@ -122,6 +124,11 @@ inline void prop(const Prop& value){
   return;
  }
  const float size=propArtSize(value);
+ const int support=ridge_art::supportIndex(value.type);
+ if(support>=0){
+  supportedSprite(ridge_art::supports[support],texture,{0,float(texture.height),float(texture.width),-float(texture.height)},
+                  {0,0,180,230},base,size,propFootRow(value.type));return;
+ }
  if(value.type==RidgeMirror){
   const int index=game.ridgeMirrorAt(value.pos,.01f);
   if(index>=0){
@@ -130,7 +137,7 @@ inline void prop(const Prop& value){
    });return;
   }
  }
- if(!tree_wind::moves(value.type)){sprite(texture,{base.x-90*size,base.y-208*size,180*size,230*size},base);return;}
+ if(!tree_wind::moves(value.type)){sprite(texture,{base.x-90*size,base.y-propFootRow(value.type)*size,180*size,230*size},base);return;}
  // Use the exact same connected wind strips as the crown artwork.
  const auto& wind=tree_wind::samples(value,game.time);
  for(int y=0;y<230;y+=5){
@@ -439,6 +446,14 @@ inline void prepare(bool chamber=false){
    marshSprite(frame?marsh_footprints::OpenChest:marsh_footprints::ClosedChest,treasure_art::atlas,
     {float(frame*treasure_art::Cell),float(3*treasure_art::Cell),256,256},{-38,25,256,256},at,treasure_art::Scale);
    visibleCasters++;
+  }
+  if(game.inRidge())for(const auto& chest:game.chests)if(chest.location==game.location){
+   const auto at=screen(chest.pos);if(!near(at,110))continue;
+   const Rectangle r=treasure_art::bounds(chest,at);
+   const float u=treasure_art::frame(chest)/3.f,v=4.f/5;
+   quad(treasure_art::atlas,{{projected({r.x,r.y},at.y),projected({r.x,r.y+r.height},at.y),
+        projected({r.x+r.width,r.y+r.height},at.y),projected({r.x+r.width,r.y},at.y)}},
+        {{{u,v},{u,1},{u+1.f/3,1},{u+1.f/3,v}}});visibleCasters++;
   }
   for(const auto& e:game.enemies){
    Vector2 p=screen(e.pos);

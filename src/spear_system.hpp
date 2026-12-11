@@ -75,7 +75,7 @@ void updateTimedWeaponAttack(float previousSwing){
   const bool critical=rollCritical();
   const float amount=float(damage())*((axe?1.65f:spear?1.40f:.90f)+rankBonus);
   if(axe){
-   for(auto& enemy:enemies)if(enemy.alive){
+   for(auto& enemy:enemies)if(enemy.alive&&!enemy.highOwl()){
     const V offset=enemy.pos-player;
     const float reach=length(offset);
     if(reach<=SkillAxeReach&&offset.x*axis.x+offset.y*axis.y>=reach*.32f&&weaponContactBlock(offset,.04f)>1)
@@ -87,7 +87,7 @@ void updateTimedWeaponAttack(float previousSwing){
   const float padding=spear?0.f:SpearTipRadius;
   const float block=weaponContactBlock(ray,padding);
   Enemy* first=nullptr;float closest=block;
-  for(auto& enemy:enemies)if(enemy.alive){
+  for(auto& enemy:enemies)if(enemy.alive&&!enemy.highOwl()){
    const float t=segmentCircle(player,ray,enemy.pos,enemy.radius()+padding);
    if(t>1||t>=block)continue;
    if(spear)hit(enemy,amount,DamageType::Physical,critical,ray);
@@ -103,7 +103,7 @@ void updateTimedWeaponAttack(float previousSwing){
  const float padding=spear?0.f:SpearTipRadius;
  const float block=weaponContactBlock(delta,padding);
  Enemy* first=nullptr;float contact=block;
- for(auto& enemy:enemies)if(enemy.alive){
+ for(auto& enemy:enemies)if(enemy.alive&&!enemy.highOwl()){
   const float t=segmentCircle(player,delta,enemy.pos,enemy.radius()+padding);
   if(t<contact){contact=t;first=&enemy;}
  }

@@ -28,8 +28,13 @@ float bowNockProgress()const{
 float bowCharge()const{return std::clamp(bowDrawTime/BowDrawDuration,0.f,1.f);}
 static float bowRange(float charge){return BowMinRange+(BowMaxRange-BowMinRange)*std::clamp(charge,0.f,1.f);}
 float arrowDamage(float charge)const{return float(damage())+12*std::clamp(charge,0.f,1.f);}
-void cancelBow(){bowDrawing=false;bowReleaseQueued=false;bowDrawTime=0;bowReleaseTime=0;piercingArrowArmed=false;lastBowPower=false;cancelMeleeHold();}
-void aimBow(V aim){if(!bowDrawing||bowReleaseQueued||length(aim)<.001f)return;bowAim=normalized(aim);facing=bowAim;animation.face(bowAim.x,bowAim.y);}
+void cancelBow(){bowDrawing=false;bowReleaseQueued=false;bowDrawTime=0;bowReleaseTime=0;bowRisePerTile=0;piercingArrowArmed=false;lastBowPower=false;cancelMeleeHold();}
+void aimBow(V aim,const Enemy* target=nullptr){
+ if(!bowDrawing||bowReleaseQueued)return;
+ bowRisePerTile=target&&target->highOwl()?(30.f+target->owlFlightHeight())/std::max(.45f,length(aim)):0.f;
+ if(length(aim)<.001f)return;
+ bowAim=normalized(aim);facing=bowAim;animation.face(bowAim.x,bowAim.y);
+}
 bool beginBow(V aim){
  if(!canHoldAttack()||bowDrawing||archetype(equipment[0].kind)!=Kind::Bow)return false;
  if(piercingArrowArmed&&mana<PiercingArrowCost){say("Przeszywająca strzała wymaga 20 many.");return false;}
@@ -49,7 +54,7 @@ bool releaseBow(bool allowPower=false){
  return shootBow(allowPower);
 }
 bool shootBow(bool allowPower){
- float charge=bowCharge();V direction=bowAim;bool piercing=piercingArrowArmed;
+ float charge=bowCharge();V direction=bowAim;bool piercing=piercingArrowArmed;const float elevation=bowRisePerTile;
  const bool power=allowPower&&!piercing&&bowDrawTime>=PowerHoldTime;cancelBow();
  for(auto& value:bag)if(value.kind==Kind::Arrow&&!value.empty()){if(--value.count<=0)value={};break;}
  const auto& heavy=powerAttack(PowerStyle::Bow);
@@ -58,6 +63,7 @@ bool shootBow(bool allowPower){
  const float moving=animation.motionInitialized?animation.moveBlend:float(animation.moving);
  const float angle=animation.facingInitialized?animation.facingAngle:int(animation.direction)*AnimationPi/4;
  arrows.back().launch={charge,animation.phase,moving,animation.idleTime,angle,equipment[0].kind};
+ arrows.back().risePerTile=elevation;
  if(piercing){mana-=PiercingArrowCost;piercingArrowCd=PiercingArrowCooldown;}
  lastBowPiercing=piercing;
  lastBowPower=power;attackCd=power?heavy.cooldown:BowCooldown;lastBowCharge=charge;
@@ -79,18 +85,27 @@ void updateArrows(float dt){
   std::vector<std::pair<float,int>> contacts;
   if(!inTower())for(const auto& enemy:enemies)if(enemy.alive&&std::find(shot.hitIds.begin(),shot.hitIds.end(),enemy.id)==shot.hitIds.end()){
    float t=segmentCircle(shot.pos,delta,enemy.pos,enemy.radius()+.09f);
-   if(t<=1&&t<block)contacts.push_back({t,enemy.id});
+   if(t>1||t>=block)continue;
+   if(enemy.highOwl()||shot.risePerTile>0){
+    const float top=enemy.type==CopperOwl?65.f+enemy.owlFlightHeight()+43.f:enemyInfo(enemy.type).visualHeight;
+    const float bottom=enemy.highOwl()?top-92.f:0.f;
+    const float start=shot.heightAt();
+    if(start>top||shot.heightAt(travel)<bottom)continue;
+    if(start<bottom&&travel>0&&shot.risePerTile>0)t=std::max(t,(bottom-start)/(travel*shot.risePerTile));
+    if(t>1||t>=block||shot.heightAt(t*travel)>top||distance(shot.pos+delta*t,enemy.pos)>enemy.radius()+.091f)continue;
+   }
+   contacts.push_back({t,enemy.id});
   }
   std::sort(contacts.begin(),contacts.end());bool stopped=block<=1;float stop=stopped?block:1.f;
   for(const auto& contact:contacts){
    Enemy* enemy=findEnemy(contact.second);if(!enemy)continue;
    shot.hitIds.push_back(enemy->id);V impact=shot.pos+delta*contact.first;
    if(shot.piercing)pierceFlashes.push_back({impact});
-   hit(*enemy,shot.damage,DamageType::Physical,shot.critical,shot.velocity);
+   hit(*enemy,shot.damage,DamageType::Physical,shot.critical,shot.velocity,HitSource::BowArrow);
    if(int(shot.hitIds.size())>=shot.maxTargets){stop=contact.first;stopped=true;break;}
    if(inTower()||storyBlocked()){stopped=true;stop=contact.first;break;}
   }
-  shot.pos=shot.pos+delta*stop;shot.remaining-=travel*stop;
+  shot.pos=shot.pos+delta*stop;shot.remaining-=travel*stop;shot.travelled+=travel*stop;
   bool expired=travel>=initialRemaining-.00001f;
   if(!stopped&&!expired&&!inTower()&&!storyBlocked()){arrows.insert(arrows.begin()+i,std::move(shot));i++;}
   if(allocationRequired||storyBlocked()||inTower())return;

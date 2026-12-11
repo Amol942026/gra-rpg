@@ -68,20 +68,114 @@ inline float stairLift(V p){
  return stairRise(u)*(1-stairBlend(1.02f,1.64f,u))*(1-stairBlend(2.55f,8.6f,lateral));
 }
 inline float elevation(V p){return (p.x-27)*.011f+(112-p.y)*.035f+stairLift(p)/32.f;}
+// Registration of the painted deck (1536 x 375). The walking strip alone
+// misses both high rope posts and the brackets below their landings.
+inline constexpr float BridgePostX=53,BridgePostSpan=1430,BridgeDeckRow=250,BridgeArtHeight=.93f;
+inline V projection(V p){return {(p.x-p.y)*40,(p.x+p.y)*20-elevation(p)*32};}
+inline bool sceneryOverBridge(V pos,int type,float size){
+ if(type!=RidgeCairn&&type!=RidgeSchist&&type!=RidgeJuniper)return false;
+ const auto a=projection(BridgeA),b=projection(BridgeB),rock=projection(pos);
+ const float dx=(b.x-a.x)/BridgePostSpan,dy=(b.y-a.y)/BridgePostSpan;
+ const float x=(rock.x-a.x)/dx+BridgePostX;
+ // Bounds relative to the painted footing. The juniper leans far to the right.
+ const bool shrub=type==RidgeJuniper;
+ const float extent=type==RidgeCairn?57.f:53.f;
+ const float left=x-((shrub?50.f:extent)*size+12.f)/dx;
+ const float right=x+((shrub?89.f:extent)*size+12.f)/dx;
+ if(right<0||left>1536)return false;
+ const float top=rock.y-(shrub?65.f:type==RidgeCairn?75.f:100.f)*size-12;
+ const float bottom=rock.y+(shrub?15.f:21.f)*size+12;
+ // Conservative upper and lower opaque rows of each 64-pixel-wide slice.
+ constexpr int upper[]={101,29,65,88,102,122,132,144,150,158,160,164,164,159,157,149,144,130,121,102,87,53,29,101};
+ constexpr int lower[]={368,368,318,308,305,317,317,315,324,317,325,318,317,324,315,321,312,309,314,302,305,319,368,367};
+ for(int i=std::max(0,int(left/64));i<=std::min(23,int(right/64));i++){
+  const float y=a.y+(i*64+32-BridgePostX)*dy,pad=32*std::abs(dy);
+  if(top<=y+(lower[i]-BridgeDeckRow)*BridgeArtHeight+pad&&bottom>=y+(upper[i]-BridgeDeckRow)*BridgeArtHeight-pad)return true;
+ }
+ return false;
+}
 struct Barrier{V center,forward;};
 inline constexpr Barrier Barriers[]={{{42.5f,93.f},{.56653f,-.82404f}},{Gate,{.707107f,-.707107f}},{VaultDoor,{.56921f,.82219f}}};
-inline bool across(V p,const Barrier& b,float padding){
+inline const V SolarArch=Gate+Barriers[1].forward*3.25f+V{-1.45f,-1.45f};
+struct IceSpan {float lo,hi;V front;};
+inline const IceSpan& iceSpan(int index){
+ static const auto spans=[]{
+  std::array<IceSpan,3> result{};
+  for(int i=0;i<3;i++){
+   const auto& b=Barriers[i];const V side{-b.forward.y,b.forward.x};
+   auto edge=[&](float sign){
+    float hi=.25f;
+    while(hi<24.f&&landMargin(b.center+side*(hi*sign))>0)hi+=.25f;
+    float lo=hi-.25f;
+    for(int k=0;k<12;k++){float m=(lo+hi)*.5f;if(landMargin(b.center+side*(m*sign))>0)lo=m;else hi=m;}
+    return (lo+hi)*.5f*sign;
+   };
+   const float lo=edge(-1),hi=edge(1);
+   const V a=b.center+side*lo,c=b.center+side*hi;
+   result[i]={lo,hi,projection(c).y>projection(a).y?c:a};
+  }
+  return result;
+ }();
+ return spans[index];
+}
+inline bool sceneryOverSolarIce(V pos,int type,float size){
+ if(type!=RidgeSchist&&type!=RidgeCairn&&type!=RidgeJuniper)return false;
+ const auto& b=Barriers[1];const V at=projection(pos),center=projection(b.center);
+ const float left=(type==RidgeJuniper?50.f:57.f)*size,right=(type==RidgeJuniper?89.f:57.f)*size;
+ if(at.x+right<center.x-46||at.x-left>center.x+46)return false;
+ const auto& span=iceSpan(1);const V side{-b.forward.y,b.forward.x};
+ const float back=projection(b.center+side*span.lo).y,front=projection(span.front).y;
+ return at.y+(type==RidgeJuniper?15.f:21.f)*size>back-54&&at.y-(type==RidgeSchist?100.f:75.f)*size<front+10;
+}
+inline bool across(V p,int index,float padding){
+ const auto& b=Barriers[index];
  const V d=p-b.center;
- return std::abs(dot(d,b.forward))<.85f+padding&&std::abs(d.x*b.forward.y-d.y*b.forward.x)<5.4f+padding;
+ if(std::abs(dot(d,b.forward))>=.85f+padding)return false;
+ const auto& span=iceSpan(index);const float cross=dot(d,{-b.forward.y,b.forward.x});
+ return cross>=span.lo-padding-.25f&&cross<=span.hi+padding+.25f;
+}
+inline constexpr float RefugeScale=1.92f,RefugeFoot=186.5f;
+// Footprints traced on the 720 by 920 painting. Invert the local ground slope
+// as well as isometric projection; the porch stairs form an open indentation.
+inline V refugePoint(float x,float y){
+ constexpr float scale=1.76f*RefugeScale/4.f;
+ const float difference=(x-360)*scale/40.f;
+ const float dy=((y-4*RefugeFoot)*scale-19.648f*difference)/40.768f;
+ return Refuge+V{difference+dy,dy};
+}
+inline float refugeDistance(V p,float pad,V* normal=nullptr){
+ const V local=p-Refuge;
+ if(std::abs(local.x)>8+pad||std::abs(local.y)>8+pad)return 100;
+ static const std::array<V,13> walls={{
+  refugePoint(66,737),refugePoint(80,650),refugePoint(348,567),refugePoint(612,622),
+  refugePoint(681,747),refugePoint(608,769),refugePoint(559,779),refugePoint(542,737),
+  refugePoint(455,757),refugePoint(453,787),refugePoint(346,816),refugePoint(256,812),refugePoint(154,784)
+ }};
+ float nearest=1000;V out{};bool inside=false;
+ for(size_t i=0,j=walls.size()-1;i<walls.size();j=i++){
+  const V a=walls[j],b=walls[i],edge=b-a;
+  if((a.y>p.y)!=(b.y>p.y)&&p.x<a.x+(p.y-a.y)*edge.x/edge.y)inside=!inside;
+  const V away=p-(a+edge*along(p,a,b));const float squared=dot(away,away);
+  if(squared<nearest){nearest=squared;out=squared>1e-10f?away:V{edge.y,-edge.x};}
+ }
+ if(normal)*normal=normalized(out)*(inside&&nearest>1e-10f?-1.f:1.f);
+ return (inside?-1.f:1.f)*std::sqrt(nearest);
+}
+inline bool refugeFoundation(V p,float pad){return refugeDistance(p,pad)<pad;}
+inline float separateRefuge(V& p,float radius){
+ V out{};const float depth=radius+.002f-refugeDistance(p,radius,&out);
+ if(depth<=0)return 0;
+ p=p+out*depth;return depth;
 }
 struct Light {
  bool steps=false,gate=false,vault=false;
  int fork=0,arena=0;
- bool blocked(V p,float pad=0)const{
+ bool blocked(V p,float pad=0,float bodyRadius=-1)const{
+  if(refugeFoundation(p,bodyRadius<0?pad:bodyRadius))return true;
   if(p.x>35&&p.x<52&&p.y>81&&p.y<102)
    for(int i=0;i<4;i++)if(distance(p,stairPost(i))<.32f+pad)return true;
-  return margin(p)<.12f+pad||(!steps&&across(p,Barriers[0],pad))||
-         (!gate&&across(p,Barriers[1],pad))||(!vault&&across(p,Barriers[2],pad));
+  return margin(p)<.12f+pad||(!steps&&across(p,0,pad))||
+         (!gate&&across(p,1,pad))||(!vault&&across(p,2,pad));
  }
  V beamEnd()const{
   constexpr V directions[]={{1,0},{0,-1},{-1,0},{0,1}};
@@ -90,6 +184,7 @@ struct Light {
 };
 inline constexpr float Lift=.64f,High=.76f,Dive=.54f,Land=2.65f;
 inline constexpr float OwlRecovery=.47f,OwlCooldown=1.35f;
+inline constexpr float OwlSight=16.f,OwlLeash=20.f,OwlStrikeRange=5.8f,OwlCruiseSpeed=5.4f;
 // Horizontal velocity rises from zero and dies away over the target. During the
 // last third of the dive most of the remaining movement is straight down.
 inline float diveRemaining(float t){

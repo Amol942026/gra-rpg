@@ -3,7 +3,8 @@
 // the same world coordinates as the walkable incline and its three locks.
 inline void ridgeStamp(int cell,V ground,float width,float height,bool flip=false){
  const auto p=screen(ground);
- DrawTexturePro(stairArt,{float(cell*256),0,flip?-256.f:256.f,256},
+ // Inset the atlas sampling rectangle; the opaque masonry cell borders the ice.
+ DrawTexturePro(stairArt,{float(cell*256+1),1,flip?-254.f:254.f,254},
                 {p.x-width*.5f,p.y-height*248/256,width,height},{},0,WHITE);
 }
 inline void astronomicalStairs(){
@@ -87,14 +88,16 @@ inline void astronomicalStairs(){
 }
 inline void frozenSeal(int index){
  const auto& lock=ridge::Barriers[index];const V side{-lock.forward.y,lock.forward.x};
- const auto center=screen(lock.center);
- if(center.x<-210||center.x>WorldW+210||center.y<-200||center.y>H+200)return;
- for(int band=-4;band<=4;band++){
-  const V at=lock.center+side*(float(band)*.93f);
-  if(ridge::margin(at)<.36f)continue;
+ const auto& span=ridge::iceSpan(index);const V far=lock.center+side*(span.lo+span.hi)-(span.front-lock.center);
+ const auto a=screen(far),b=screen(span.front);
+ if(std::max(a.x,b.x)<-45||std::min(a.x,b.x)>WorldW+45||b.y<-10||a.y>H+90)return;
+ const int intervals=std::max(1,int(std::ceil((span.hi-span.lo)/.94f)));
+ for(int band=0;band<=intervals;band++){
+  const V at=far+(span.front-far)*(float(band)/intervals);
   const unsigned seed=Game::hash(band+83,index+71);
   const int cell=(band+index)%3==0?1:2;
-  const float w=61.f+float(seed%16);
-  ridgeStamp(cell,at,w,(cell==1?87.f:74.f)+float((seed>>9)%16),bool(seed&16));
+  const bool lip=band==intervals;
+  const float w=(lip?54.f:63.f)+float(seed%12);
+  ridgeStamp(cell,at,w,(cell==1?83.f:68.f)+float((seed>>9)%23),bool(seed&16));
  }
 }

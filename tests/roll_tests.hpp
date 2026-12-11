@@ -35,16 +35,19 @@ void rollTests() {
     Game runWall=emptyArena();runWall.props.push_back({{15.7f,15},0,1});
     for(int i=0;i<20;i++)runWall.update(.05f,{1,0},false,true);
     check(runWall.walkable(runWall.player)&&runWall.player.x<15.7f,"running respects terrain collisions");
-    const float speeds[]={1.85f,2.6f,1.85f,1.35f,2.25f,2.8f,1.85f,1.45f,2.35f,2.1f,2.7f,1.45f,1.9f,2.9f,2.35f,1.75f,1.65f,2.65f,1.3f,2.2f,1.65f,1.95f,2.65f,1.78f,2.15f,2.05f,2.05f,1.38f,2.45f,2.12f,0.f,2.92f,1.84f};
+    const float speeds[]={1.85f,2.6f,1.85f,1.35f,2.25f,2.8f,1.85f,1.45f,2.35f,2.1f,2.7f,1.45f,1.9f,2.9f,2.35f,1.75f,1.65f,2.65f,1.3f,2.2f,1.65f,1.95f,2.65f,1.78f,2.15f,2.05f,2.05f,1.38f,2.45f,2.12f,5.4f,2.92f,1.84f};
     static_assert(sizeof(speeds)/sizeof(speeds[0])==EnemyTypeCount);
     for(int type=0;type<EnemyTypeCount;type++){
-        Game g=emptyArena();g.player={21,15};
+        Game g=emptyArena();g.player=type==CopperOwl?V{28,15}:V{21,15};
         g.enemies.push_back({0,type,{15,15},{15,15},100,100});
         g.enemies.back().boulderCd=BoulderCooldown; // Isolate chase speed from the boss's stationary throw windup.
         g.enemies.back().boarChargeCd=BoarChargeCooldown; // Measure ordinary chase, not the new rush.
         g.enemies.back().abilityCd=10.f;
-        float travelled=0;for(int i=0;i<20;i++){V before=g.enemies[0].pos;g.update(.05f,{},false);travelled+=g.surfaceDistance(before,g.enemies[0].pos);}
-        check(std::abs(travelled-speeds[type])<.001f,"all enemy types retain their authored ground movement speeds");
+        float travelled=0;for(int i=0;i<20;i++){
+            V before=g.enemies[0].pos;g.update(.05f,{},false);
+            travelled+=type==CopperOwl?distance(before,g.enemies[0].pos):g.surfaceDistance(before,g.enemies[0].pos);
+        }
+        check(std::abs(travelled-speeds[type])<.001f,"each enemy chases at its authored ground or flight speed");
     }
     const V directions[]={{1,-1},{1,0},{1,1},{0,1},{-1,1},{-1,0},{-1,-1},{0,-1}};
     for(int d=0;d<8;d++){

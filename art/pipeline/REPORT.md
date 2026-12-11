@@ -1,5 +1,30 @@
 # Raport konfiguracji — 19.10.2026
 
+**11.12.2026 · Brama Eldrina, pogoda na Grani i nalot Miedzianej Sowy**
+
+- Kamienno-mosiężny łuk Grani pochodzi z oryginalnego obrazu Sunburst. Lokalne ComfyUI wyostrzyło ryt kamienia modelem RealESRGAN, a w Kricie połączono rysunek z oryginalną sylwetką. Shader regionalnych bram pokazuje dolinę widzianą z wieży, warstwy gwiezdnego pyłu i światło progu. Rama, otwór i maska wyboru dzielą tę samą kotwicę. [Projekt Krity](<C:/AI2D/sprites/gran-brama-niebo-lot-20261211-7136911/Brama Eldrina.kra>) · [Portal w grze](<C:/AI2D/pipeline/runs/gran-brama-niebo-lot-20261211-7136911/Brama-Eldrina.webp>)
+- Na Grani chmury płyną na dwóch głębokościach za maską skał. Okna wież mają własne światło, a przez dolinę przelatują niewielkie stada ptaków. Sosna wiatrowa, skała łupkowa i kopiec szlakowy otrzymały osobne profile podparcia, które łączą namalowane korzenie i kamienie z cieniem. [Panorama](<C:/AI2D/pipeline/runs/gran-brama-niebo-lot-20261211-7136911/Panorama-Grani.webp>) · [Podparcie](<C:/AI2D/pipeline/runs/gran-brama-niebo-lot-20261211-7136911/Podparcie-na-Grani.png>)
+- Sowa poszerza łuk w fazie wznoszenia, zacieśnia go przed nurkowaniem i szybciej pracuje skrzydłami. Podczas wysokiego lotu trafiają ją zwykłe i przeszywające strzały wymierzone w widoczną sylwetkę. Nisko lecąca i oszołomiona Sowa ponownie przyjmuje trafienia bronią i czarami. Zapis 48 zachowuje wysokość strzału, a zapis 47 odtwarza dotychczasową trajektorię. [Projekt Blendera](<C:/AI2D/animations/gran-brama-niebo-lot-20261211-7136911/Miedziana-Sowa-walka.blend>) · [Nalot w grze](<C:/AI2D/pipeline/runs/gran-brama-niebo-lot-20261211-7136911/Nalot-Sowy.webp>)
+- W ukrytym oknie z wyłączonym dźwiękiem przeszło 376 kontroli Grani, 628 931 kontroli logiki i animacji oraz 12 458 kontroli zapisu. Przeszły także 194 kontrole pustyni, w tym wskazanie i przejście przez bramę. Render ujęć Grani zajął 34.9026 s, osobna sekwencja Sowy 15.4343 s, a 80 klatek pościgu 6.24701 s. [Wyniki z wydania](<C:/AI2D/pipeline/runs/gran-brama-niebo-lot-20261211-7136911/wynik.json>)
+
+**11.12.2026 · Grań Zaćmienia · murki schroniska, zapora i pościg Sowy**
+
+Kolizja schroniska odwzorowuje podstawę murów z obrazu Krity i zostawia przejście między nimi. Przednie fragmenty muru mają własną kolejność rysowania względem postaci. Jałowiec przy zachodnim przyczółku i kopiec przy zaporze zostały odsunięte. Korekta obejmuje również Grań przechowywaną w zapisie podczas pobytu w innej krainie. Brama i zapora miały 39 pikseli odstępu w sprawdzonym ujęciu 1050 × 900. Po otwarciu przejścia lód znikał także ze skalnej ściany. Nazwa skały w grze to „Skała łupkowa”. [Ujęcia z gry](C:/AI2D/pipeline/runs/gran-murek-brama-sowa-20261211-887256/Gran-Zacmienia.jpg)
+
+Lokalny Real-ESRGAN general x4v3 i Krita posłużyły do przygotowania tekstury obserwatorium 720 × 920. Kiedy budynek zasłania gracza, przezroczysty staje się tylko obszar wokół jego sylwetki. [Projekt kopuły](C:/AI2D/sprites/gran-murek-brama-sowa-20261211-887256/Obserwatorium.kra) · [Warstwa murków](C:/AI2D/sprites/gran-murek-brama-sowa-20261211-887256/Przedmurze.kra)
+
+Miedziana Sowa patroluje grań, podejmuje pościg i śledzi bohatera podczas wznoszenia. Cel uwzględnia ruch gracza i zostaje ustalony przy rozpoczęciu nurkowania. W rozgrywce sprawdzono trafienie idącej postaci, unik przewrotem, kolejny nalot, ogłuszenie promieniem oraz zachowanie przyzwanej Sowy. [Pościg w grze](C:/AI2D/pipeline/runs/gran-murek-brama-sowa-20261211-887256/Poscig-Miedzianej-Sowy.webp)
+
+Końcowy plik `dist/Emberfall.exe` uruchomiono w tle z wyłączonym dźwiękiem. Przeszły 354 kontrole Grani, 628 931 kontroli logiki i animacji oraz 12 457 kontroli zapisu. Render 80 klatek pościgu zajął 4,98 s, 315 klatek galerii Sowy 13,00 s, a pozostałe ujęcia regionu 27,61 s. [Raport odbioru](C:/AI2D/pipeline/runs/gran-murek-brama-sowa-20261211-887256/report.json)
+
+**Grań Zaćmienia — schronisko, urwisko, most i lot Sowy**
+
+Schronisko ma skalę 1,92× względem dotychczasowej grafiki, większe wejście i obrys fundamentu dopasowany do ścian. Detal gontu i drewna pochodzi z lokalnego Real-ESRGAN general x4v3 i eksportu Krity. Jałowiec odzyskał gałąź, której koniec znalazł się na obrazie południka. Korzenie krzewu, cokół instrumentu i skrzynia mają indywidualne punkty oparcia i cienie styku ze skałą. [Schronisko w Kricie](C:/AI2D/sprites/gran-oprawa-20261211-1837884/Schronisko.kra) · [Krzew i południk](C:/AI2D/sprites/gran-oprawa-20261211-1837884/Przyziemie.kra)
+
+Dolna krawędź łupku ma nieregularny skalny uskok, a na górnej krawędzi widać wąski pas śniegu. Kopiec i dwie wychodnie odsunięto od konstrukcji mostu. Układ aktualizuje się również po wczytaniu zapisanej wyprawy. Snop światła zwierciadeł rozprasza się w powietrzu i przechodzi w rozświetloną plamę na śniegu. Miedziana Sowa ma osobne kołysanie obu nóg w locie i słabszy ruch w szybowaniu. [Projekt Blendera](C:/AI2D/animations/gran-oprawa-20261211-1837884/Miedziana-Sowa-walka.blend) · [Ujęcia z gry](C:/AI2D/pipeline/runs/gran-oprawa-20261211-1837884/Gran-Zacmienia.jpg) · [Lot patrolowy](C:/AI2D/pipeline/runs/gran-oprawa-20261211-1837884/Miedziana-Sowa-lot.webp)
+
+W tle i bez dźwięku przeszły 334 kontrole Grani, 628 931 kontroli logiki i animacji oraz 12 457 kontroli zapisu. Na poprzedniej mapie obrysy trzech skał przecinały most. W aktualnej wersji wszystkie przechodzą kontrolę zarówno z właściwą maską mostu, jak i z jej poszerzonym obrysem. Render sekwencji Grani zajął 31,61 s, a osobny render 315 klatek Sowy 15,95 s. [Raport testów](C:/AI2D/pipeline/runs/gran-oprawa-20261211-1837884/report.json)
+
 **Grań Zaćmienia — krok i ataki rysia oraz jeża**
 
 Ryś przenosi ciężar między łopatkami a biodrami i po skoku ląduje najpierw na przednich łapach. Jeż chodzi krótszym krokiem. Przed salwą ugina nogi, a kolce poruszają się od nasady. W silniku oba cykle wynikają z przebytej drogi. [Krzywe w Blenderze](C:/AI2D/animations/gran-sprezysty-krok-20261211-005013/Krok-i-atak-Grani.blend)

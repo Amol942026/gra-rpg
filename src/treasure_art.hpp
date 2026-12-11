@@ -12,7 +12,13 @@ inline int frame(const TreasureChest& chest){
  for(const auto& value:chest.loot)if(!value.empty())return 1;
  return 2;
 }
-inline Rectangle bounds(Vector2 p){return {p.x-AnchorX*Scale,p.y-AnchorY*Scale,Cell*Scale,Cell*Scale};}
+inline Rectangle bounds(Vector2 p,float foot=AnchorY,float scale=1.f){
+ const float s=Scale*scale;
+ return {p.x-AnchorX*s,p.y-foot*s,Cell*s,Cell*s};
+}
+inline Rectangle bounds(const TreasureChest& chest,Vector2 p,float scale=1.f){
+ return bounds(p,chest.location==WorldLocation::Ridge?170.f:AnchorY,scale);
+}
 inline void make(){
  if(atlas.id)return;
  Image image=LoadImage("assets/sprites/treasure-chests.png");
@@ -50,18 +56,17 @@ inline void make(){
 }
 inline bool contains(const TreasureChest& chest,Vector2 p,Vector2 point){
  if(!atlas.id)return false;
- Rectangle r=bounds(p);if(!CheckCollisionPointRec(point,r))return false;
+ Rectangle r=bounds(chest,p);if(!CheckCollisionPointRec(point,r))return false;
  int x=int((point.x-r.x)/Scale),y=int((point.y-r.y)/Scale);
  return x>=0&&x<Cell&&y>=0&&y<Cell&&alpha[(realm(chest)*Cell+y)*Width+frame(chest)*Cell+x]>96;
 }
 inline void drawScaled(const TreasureChest& chest,Vector2 p,float scale){
- const float s=Scale*scale;
  if(atlas.id)DrawTexturePro(atlas,{float(frame(chest)*Cell),float(realm(chest)*Cell),float(Cell),float(Cell)},
-  {p.x-AnchorX*s,p.y-AnchorY*s,Cell*s,Cell*s},{0,0},0,WHITE);
+  bounds(chest,p,scale),{0,0},0,WHITE);
 }
 inline void draw(const TreasureChest& chest,Vector2 p,Color highlight=BLANK){
  if(highlight.a&&outline.id)DrawTexturePro(outline,{float(frame(chest)*Cell),float(realm(chest)*Cell),float(Cell),float(Cell)},
-  bounds(p),{},0,highlight);
+  bounds(chest,p),{},0,highlight);
  drawScaled(chest,p,1);
 }
 inline void unload(){if(atlas.id)UnloadTexture(atlas);if(outline.id)UnloadTexture(outline);atlas=outline={};alpha.fill(0);}

@@ -52,6 +52,8 @@ void realmBalanceTests(std::ostream* report){
    for(int other=0;other<EnemyTypeCount;other++)if(enemyInfo(other).realm==info.realm&&!enemyBoss(other)&&(boss||encounterRating(other)<encounterRating(type)))
     for(int r=0;r<4;r++)check(equipmentOdds(other).atLeast[r]<odds.atLeast[r],"each harder native opponent has better quality odds");
    foe.windup=.001f;foe.abilityCd=foe.boulderCd=foe.boarChargeCd=foe.eruptionCd=20;
+   // Measure the talon strike away from the beam that interrupts the approach.
+   if(type==CopperOwl)duel.ridgeLight.arena=2;
    const float hpBefore=duel.hp;
    for(int frame=0;frame<(type==CopperOwl?300:60)&&duel.hp==hpBefore;frame++)duel.update(1.f/60,{},false);
    const float received=hpBefore-duel.hp;
@@ -60,7 +62,7 @@ void realmBalanceTests(std::ostream* report){
    check(survives>=3,"a healthy representative hero can survive two standard hits");
    Game physical=duel;int strikes=0;
    auto& target=physical.enemies.front();
-   if(type==CopperOwl)target.owlFlight=ridge::Flight::Exposed;
+   if(type==CopperOwl){target.owlFlight=ridge::Flight::Exposed;target.owlClock=.32f;}
    while(target.alive&&strikes<150){physical.hit(target,float(physical.damage()));++strikes;}
    check(!target.alive&&strikes>=(boss?8:2)&&strikes<=(boss?32:12),"leveled melee builds have bounded ordinary and boss fights");
    if(report)*report<<"fight\t"<<region<<'\t'<<type<<'\t'<<info.name<<'\t'<<int(boss)<<'\t'<<info.health<<'\t'<<info.attack<<'\t'<<info.defense<<'\t'<<info.magicDefense<<'\t'<<levels[region]<<'\t'<<physical.damage()<<'\t'<<strikes<<'\t'<<received<<'\t'<<survives<<'\t'<<resistance[0]<<'\t'<<resistance[1]<<'\t'<<encounterRating(type)<<'\n';

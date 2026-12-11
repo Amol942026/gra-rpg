@@ -7,7 +7,8 @@ inline OwlPose owlAdd(OwlPose a,OwlPose b,float t){
  return {a.stroke+b.stroke*t,a.wrist+b.wrist*t,a.sweep+b.sweep*t,a.fold+b.fold*t,
          a.pitch+b.pitch*t,a.grip+b.grip*t,a.height+b.height*t,a.bank+b.bank*t,
          a.leftLeg+b.leftLeg*t,a.rightLeg+b.rightLeg*t,a.toes+b.toes*t,
-         a.surge+b.surge*t,a.neck+b.neck*t,a.tail+b.tail*t};
+         a.surge+b.surge*t,a.neck+b.neck*t,a.tail+b.tail*t,
+         a.leftSway+b.leftSway*t,a.rightSway+b.rightSway*t};
 }
 inline OwlPose owlBlend(OwlPose a,OwlPose b,float t){return owlAdd(a,owlAdd(b,a,-1),t);}
 inline OwlPose owlSample(const copper_owl_motion::Clip& clip,float time){
@@ -48,6 +49,11 @@ inline OwlPose owlLivePose(const Enemy& e,const AnimationState& motion,float fla
   p=owlBlend(owlSample(Dive,intercepted),stunned,enemy_death::window(e.owlClock,0,.26f));
   p=owlBlend(p,beat,enemy_death::window(t,.85f,1.f));break;
  }
+ }
+ if(e.owlFlight==Flight::Rise||e.owlFlight==Flight::Above){
+  const float entering=enemy_death::window(t,0,.24f);
+  const float leaving=1-enemy_death::window(t,.48f,1.f);
+  p.bank=(e.id&1?1.f:-1.f)*(e.owlFlight==Flight::Rise?17.f*entering:17.f*leaving);
  }
  if(flash>0){
   auto hurt=owlSample(Hurt,1-flash/enemyHitRecovery(CopperOwl));
@@ -196,11 +202,12 @@ inline OwlDrawing owlDrawing(OwlState state){
   const float c=std::cos(bank),s=std::sin(bank);
   // The shin hangs from the hip. The toe fan hinges on the *same* knuckle row
   // as the shin in every view; pitching the breast no longer drives the toes.
-  auto axis=[&](float angle){
-   const float f=std::sin(angle),out=side*(.10f+.085f*p.grip);
-   return Vector2{f*fx+out*sx,std::cos(angle)+(f*fy+out*sy)*ActorGroundSquash};
+  const float sway=(side<0?p.leftSway:p.rightSway)*DEG2RAD;
+  auto axis=[&](float angle,float lateral){
+   const float f=std::sin(angle)*std::cos(lateral),out=side*(.10f+.085f*p.grip)+std::sin(lateral);
+   return Vector2{f*fx+out*sx,std::cos(angle)*std::cos(lateral)+(f*fy+out*sy)*ActorGroundSquash};
   };
-  const auto upper=axis(shin),lower=axis(toes);
+  const auto upper=axis(shin,sway),lower=axis(toes,sway*.76f);
   auto point=[&](float u,float row){
    constexpr float ankle=16.f,scale=1.08f;
    const float shank=(std::min(row,float(OwlKnuckleRow))-ankle)*scale;

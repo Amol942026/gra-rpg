@@ -1,0 +1,57 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\gran-brama-niebo-lot-20261211-7136911\\asset-manifest.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\niebo-grani",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\niebo-grani\\brama.png",
+      "sha256": "ef13c113fbc8f7636aaa6139a2d3e747a6822adbc458dfb11b30c2b85c668d8f",
+      "bytes": 118968,
+      "role": "Kamienna oprawa Bramy Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\niebo-grani\\obrys.png",
+      "sha256": "20c3bd2b05edfdbf3572fb8bb9374314212142f06cb0b70cd60c6fee17c1bcf0",
+      "bytes": 3311,
+      "role": "Podświetlenie Bramy"
+    },
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\niebo-grani\\otwor.png",
+      "sha256": "039c1f86781bd4386a0ef87da56d7de7bcaba5955dc95ef9303c97945b018f3b",
+      "bytes": 2903,
+      "role": "Otwór na tunel światła"
+    },
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\niebo-grani\\trafienie.png",
+      "sha256": "686adb4c6f0237564129a5b6299d98be56e4891d17a93d9c0f5462aa540a4401",
+      "bytes": 2189,
+      "role": "Maska wskaźnika"
+    },
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\niebo-grani\\poswiata.png",
+      "sha256": "41ce2957022f881bc28aedf8e00892a9827a66b15414be1ba10f23510e4c9b73",
+      "bytes": 2561,
+      "role": "Światło na progu"
+    },
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\niebo-grani\\maska-chmur.png",
+      "sha256": "ff6a0e9e578599ce671b253e5afb2c999615c2df0fc87425f092232c505a6c8c",
+      "bytes": 34709,
+      "role": "Pokrywy chmur i ochrona skał za trasą"
+    },
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\niebo-grani\\podparcie.png",
+      "sha256": "87d3b8d5f88d7b8e129c753ffc373c6f6e11c438710c8db0f6596a51711c4d11",
+      "bytes": 15454,
+      "role": "Przyleganie korzeni i skał do gruntu"
+    }
+  ],
+  "provenance": {
+    "source": "Oryginalny portal Emberfall (Sunburst), poprawki lokalne RealESRGAN i Krita. Maski na podstawie obrazu panoramy i rekwizytów Emberfall.",
+    "model": "realesr-general-x4v3",
+    "comfy_prompt_id": "85e638a7-bec1-4ed9-8005-360ba55379d6",
+    "kra": "C:\\AI2D\\sprites\\gran-brama-niebo-lot-20261211-7136911\\Brama Eldrina.kra"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

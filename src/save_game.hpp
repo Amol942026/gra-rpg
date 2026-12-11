@@ -25,7 +25,7 @@
 namespace ember::saves {
 namespace fs=std::filesystem;
 constexpr size_t MaxBytes=4*1024*1024,MaxEntries=8192;
-constexpr int CurrentVersion=47;
+constexpr int CurrentVersion=48;
 struct Error:std::runtime_error {using std::runtime_error::runtime_error;};
 inline void require(bool ok){if(!ok)throw Error("Nieprawidłowy lub niezgodny zapis gry.");}
 struct Snapshot {Game game;IntroSequence intro;TowerSequence tower;std::string date;};
@@ -101,6 +101,7 @@ inline void visit(Archive& a,Arrow& v){
  auto& launch=v.launch;
  if(a.version>=30)a(launch.charge,launch.phase,launch.moving,launch.idleTime,launch.facing,launch.bow);
  else if(a.reading)launch={};
+ if(a.version>=48)a(v.risePerTile,v.travelled);
 }
 EF_SAVE(PierceFlash,v.pos,v.life)
 inline void visit(Archive& a,Explosion& v){a(v.pos,v.life);if(a.version>=15)a(v.spell);if(a.version>=31)a(v.cinderHandWeight,v.cinderFacing);}
@@ -121,6 +122,7 @@ inline void visit(Archive& a,Game& v){
  if(a.version>=22)a(v.developerSession,v.bag);
  else for(auto& item:v.bag)a(item);
  a(v.equipment,v.ground,v.forage,v.enemies,v.props,v.effects,v.weaponWheel,v.arrows,v.bowDrawing,v.bowDrawTime,v.bowReleaseTime,v.lastBowCharge,v.bowAim,v.fireballs,v.explosions,v.attributes,v.attributePoints,v.allocationRequired);
+ if(a.version>=48)a(v.bowRisePerTile);
  for(int i=0;i<SkillSlotCount;i++)a(v.skillRanks[i]);
  a(v.skillPoints,v.healingCd,v.healingPulse,v.strongCutCd,v.piercingArrowCd,v.meleeDuration,v.swingStrong,v.piercingArrowArmed,v.lastBowPiercing,v.pierceFlashes,v.selectedSpell,v.manaRegenTime,v.sounds,v.stepDistance,v.hp,v.mana,v.attackCd,v.spellCd,v.potionCd,v.swing,v.hurt,v.time,v.rollRemaining,v.rollCd,v.rollDirection,v.sandPrisonRemaining,v.level,v.xp,v.kills,v.nextGround,v.bossDead,v.location,v.dawnQuest,v.towerFloor,v.towerRuneMask,v.gold,v.towerReturnPending,v.desertBossDead,v.desertCreated,v.collectedFragments,v.fieldLocation,v.forestState,v.desertState,v.openedCorpse,v.message,v.messageTime);
  if(a.version>=2)a(v.boulders,v.boulderImpacts);
@@ -260,9 +262,11 @@ inline void validate(const Snapshot& s){
   validateDrain(g.marshFountainDrain[i],g.marshFountainUsed[i]);
  }
  for(auto& e:g.sounds)require(range(e.cue,int(Cue::Count)));
+ require(g.bowRisePerTile>=0&&g.bowRisePerTile<=512);
  for(const auto& arrow:g.arrows){
   const auto& launch=arrow.launch;
   require(arrow.maxTargets>=1&&arrow.maxTargets<=1000);
+  require(arrow.risePerTile>=0&&arrow.risePerTile<=512&&arrow.travelled>=0&&arrow.travelled<=64);
   require(launch.charge==-1||(launch.charge>=0&&launch.charge<=1));
   require(launch.phase>=0&&launch.phase<=1&&launch.moving>=0&&launch.moving<=1&&launch.idleTime>=0);
   require(range(launch.bow,int(Kind::Count))&&archetype(launch.bow)==Kind::Bow);
@@ -327,6 +331,18 @@ inline Snapshot decode(const std::string& bytes){
   const bool active=g.fieldLocation==WorldLocation::Ridge;
   Game::addHighlandBeasts(active?g.enemies:g.ridgeState.enemies,active?g.props:g.ridgeState.props);
  }
+ if(result.game.ridgeCreated){
+  auto& g=result.game;
+  const bool active=g.fieldLocation==WorldLocation::Ridge;
+  auto& props=active?g.props:g.ridgeState.props;
+  auto& residents=active?g.enemies:g.ridgeState.enemies;
+  for(auto& p:props)if(p.type==RidgeGate&&distance(p.pos,ridge::Gate+V{-1.6f,-1.6f})<.03f)p.pos=ridge::SolarArch;
+  for(auto& e:residents)if(e.alive){
+   ridge::separateRefuge(e.home,e.radius());
+   if(!e.owlOverhead())ridge::separateRefuge(e.pos,e.radius());
+  }
+  Game::clearRidgeCrossings(props,residents);
+ }
  result.game.expandWorld();result.game.refreshVolcanoScenery();
  if(version<18){
   for(auto realm:{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano})
@@ -351,15 +367,17 @@ inline Snapshot decode(const std::string& bytes){
   scenery.erase(std::remove_if(scenery.begin(),scenery.end(),[](const Prop& p){return p.type==MarshFerryBoat;}),scenery.end());
   g.addMarshLakeBoats(scenery,occupants,visitor);
  }
- // Older marsh saves can place the hero between the former wall and the new porch.
- if(result.game.inMarsh()){
+ // A saved visitor can stand inside a newly registered foundation or a
+ // relocated rock. Recover the closest walkable point on the same shelf.
+ if(result.game.inMarsh()||result.game.inRidge()){
   auto& game=result.game;
-  const auto hut=std::find_if(game.props.begin(),game.props.end(),[&](const Prop& p){
-   return p.type==MarshFishingHut&&distance(game.player,p.pos)<propRadius(p.type);
+  const auto obstacle=std::find_if(game.props.begin(),game.props.end(),[&](const Prop& p){
+   if(p.type==RidgeRefuge)return ridge::refugeFoundation(game.player,HeroBodyRadius);
+   return (p.type==MarshFishingHut||p.type==RidgeCairn||p.type==RidgeSchist||p.type==RidgeJuniper||p.type==RidgeGate)&&distance(game.player,p.pos)<propRadius(p.type);
   });
-  if(hut!=game.props.end()){
+  if(obstacle!=game.props.end()){
    const V start=game.player;
-   const float outward=std::atan2(start.y-hut->pos.y,start.x-hut->pos.x);
+   const float outward=std::atan2(start.y-obstacle->pos.y,start.x-obstacle->pos.x);
    for(int step=1;step<=20&&!game.walkable(game.player);step++){
     for(int i=0;i<16;i++){
      float a=outward+i*.39269908f;

@@ -4,7 +4,19 @@
 namespace ridge_art {
 inline Texture2D scenery{},passArt{},panorama{},rock{},field{},mini{},stairArt{},stairFlight{},stairStone{},mirrorFootprint{};
 inline Shader terrain{};
+inline Texture2D refuge{},observatory{},porchWalls{},settledProps{},footprints{},glow{},ridgeContacts{},weatherMask{};
+inline int weatherLoc=-1;
+inline constexpr marsh_footprints::Foot pineRoots[]={{25,190,7,2},{48,195,11,3},{69,193,12,4},{88,183,17,5},{112,193,12,3},{137,193,9,3},{158,186,6,2}};
+inline constexpr marsh_footprints::Foot slateBed[]={{40,192,6,2},{54,196,10,3},{81,198,16,5},{104,197,14,4},{125,193,10,3},{137,191,6,2}};
+inline constexpr marsh_footprints::Foot cairnBed[]={{39,193,6,2},{53,197,10,3},{76,198,15,4},{101,199,15,4},{124,195,12,3},{140,191,6,2}};
+inline constexpr marsh_footprints::Profile supports[]={marsh_footprints::profile(pineRoots,.79f,9),
+ marsh_footprints::profile(slateBed,.54f,8),marsh_footprints::profile(cairnBed,.49f,7)};
+inline int supportIndex(int type){return type==RidgePine?0:type==RidgeSchist?1:type==RidgeCairn?2:-1;}
+inline Shader sunlight{},domeReveal{};
+inline int domeEllipse=-1;
+inline int lightTime=-1,lightLength=-1;
 inline int originLoc=-1,clockLoc=-1,driftLoc=-1,mineralLoc=-1,skyLoc=-1;
+inline int iceToesLoc=-1;
 inline Texture2D texture(const char* name){
  const std::string path=std::string("assets/media/gran-zacmienia/")+name;
  Texture2D t=LoadTexture(path.c_str());
@@ -12,6 +24,24 @@ inline Texture2D texture(const char* name){
 }
 inline Vector2 mapPoint(V p){return {90+(p.x-p.y)*.77f,30+(p.x+p.y-119)*.82f};}
 inline void load(){
+ refuge=LoadTexture("assets/media/gran-przyczolki/schronisko.png");
+ observatory=LoadTexture("assets/media/gran-obserwatorium/obserwatorium.png");
+ porchWalls=LoadTexture("assets/media/gran-obserwatorium/przedmurze.png");
+ settledProps=LoadTexture("assets/media/gran-przyczolki/przyziemie.png");
+ footprints=LoadTexture("assets/media/gran-przyczolki/styk.png");
+ for(auto t:{refuge,observatory,porchWalls,settledProps,footprints})if(t.id)SetTextureFilter(t,TEXTURE_FILTER_BILINEAR);
+ domeReveal=LoadShader("assets/shaders/mokradla.vs","assets/shaders/obserwatorium.fs");
+ domeEllipse=GetShaderLocation(domeReveal,"revealEllipse");
+ sunlight=LoadShader("assets/shaders/mokradla.vs","assets/shaders/slonce-grani.fs");
+ lightTime=GetShaderLocation(sunlight,"moment");lightLength=GetShaderLocation(sunlight,"span");
+ Image halo=GenImageColor(96,96,WHITE);
+ auto* rgba=static_cast<Color*>(halo.data);
+ for(int y=0;y<96;y++)for(int x=0;x<96;x++){
+  const float dx=(x-47.5f)/47.5f,dy=(y-47.5f)/47.5f;
+  const float fall=std::max(0.f,1.f-dx*dx-dy*dy);
+  rgba[y*96+x].a=static_cast<unsigned char>(255*fall*fall*fall);
+ }
+ glow=LoadTextureFromImage(halo);UnloadImage(halo);SetTextureFilter(glow,TEXTURE_FILTER_BILINEAR);
  stairArt=LoadTexture("assets/media/gran-bestie-i-schody/schody.png");
  if(stairArt.id)SetTextureFilter(stairArt,TEXTURE_FILTER_BILINEAR);
  stairFlight=LoadTexture("assets/media/gran-mur-i-cokoly/schodnia.png");
@@ -22,6 +52,9 @@ inline void load(){
  if(mirrorFootprint.id)SetTextureFilter(mirrorFootprint,TEXTURE_FILTER_BILINEAR);
  ridge_residents::load();
  scenery=texture("obiekty.png");passArt=texture("przelecz.png");panorama=texture("panorama.png");rock=texture("lupek.png");
+ ridgeContacts=LoadTexture("assets/media/niebo-grani/podparcie.png");
+ weatherMask=LoadTexture("assets/media/niebo-grani/maska-chmur.png");
+ for(auto tex:{ridgeContacts,weatherMask})if(tex.id)SetTextureFilter(tex,TEXTURE_FILTER_BILINEAR);
  if(rock.id){GenTextureMipmaps(&rock);SetTextureFilter(rock,TEXTURE_FILTER_TRILINEAR);SetTextureWrap(rock,TEXTURE_WRAP_REPEAT);}
  loadOwl();
  constexpr int n=640;
@@ -42,9 +75,17 @@ inline void load(){
  terrain=LoadShader("assets/shaders/mokradla.vs","assets/shaders/gran-zacmienia.fs");
  originLoc=GetShaderLocation(terrain,"origin");clockLoc=GetShaderLocation(terrain,"moment");
  driftLoc=GetShaderLocation(terrain,"cameraDrift");mineralLoc=GetShaderLocation(terrain,"mineral");skyLoc=GetShaderLocation(terrain,"horizon");
+ iceToesLoc=GetShaderLocation(terrain,"iceToes[0]");
+ weatherLoc=GetShaderLocation(terrain,"weatherMask");
  const float extent=float(MapSize);SetShaderValue(terrain,GetShaderLocation(terrain,"extent"),&extent,SHADER_UNIFORM_FLOAT);
 }
 inline void prop(int type,int w,int h){
+ if((type==RidgeRefuge&&refuge.id)||(type==RidgeDome&&observatory.id)){
+  DrawTexturePro(type==RidgeRefuge?refuge:observatory,{0,0,720,920},{0,0,float(w),float(h)},{},0,WHITE);return;
+ }
+ if((type==RidgeJuniper||type==RidgeMeridian)&&settledProps.id){
+  DrawTexturePro(settledProps,{type==RidgeJuniper?0.f:360.f,0,360,460},{0,0,float(w),float(h)},{},0,WHITE);return;
+ }
  const int i=type-RidgePropStart;
  const bool pass=i>=6;
  DrawTexturePro(pass?passArt:scenery,{float((i%3)*360),pass?512.f:float((i/3)*460),360,460},{0,0,float(w),float(h)},{},0,WHITE);
@@ -58,6 +99,11 @@ inline float mirrorWidth(int index,float row){
 // Logical rows in the 180 × 230 painting: the masonry carries the weight
 // above the loose snow and stones, which extend in front of this footing.
 inline constexpr float MirrorFoot=192.f,MirrorGlass=115.f,MirrorScale=.96f;
+inline void contact(int slot,Vector2 base,float size){
+ if(!footprints.id||base.x+90*size<0||base.x-90*size>WorldW||base.y+34*size<0||base.y-22*size>H)return;
+ DrawTexturePro(footprints,{float(slot*360),0,360,112},
+                {base.x-90*size,base.y-22*size,180*size,56*size},{},0,WHITE);
+}
 template<class Paint>inline void mirrorStrips(int index,Vector2 base,float size,bool upright,Paint paint){
  constexpr float cuts[]={0,138,142,146,149,230};
  float widths[6];for(int i=0;i<6;i++)widths[i]=90*size*mirrorWidth(index,cuts[i]);
@@ -78,12 +124,36 @@ inline void mirrorContact(V world){
  if(mirrorFootprint.id)DrawTexturePro(mirrorFootprint,{0,0,320,144},
   {p.x-80*MirrorScale,p.y-32*MirrorScale,160*MirrorScale,72*MirrorScale},{},0,WHITE);
 }
+constexpr int PorchDrawType=21,PorchColumns=16,PorchStrip=27;
+inline void appendPorchWalls(std::vector<DrawObject>& objects){
+ if(!game.inRidge()||!porchWalls.id)return;
+ const auto base=screen(ridge::Refuge);
+ if(base.x<-320||base.x>WorldW+320||base.y<-110||base.y>H+115)return;
+ for(int i=0;i<PorchColumns;i++){
+  const float x=272+(i+.5f)*PorchStrip;
+  if(x>480&&x<538)continue; // open steps between the parapets
+  const float toe=x<346?816.f:x<500?816.f-(x-346)*.27f:780.f-(x-559)*.25f;
+  const V foot=ridge::refugePoint(x,toe);
+  objects.push_back({foot.x+foot.y+game.elevation(foot)*.8f,PorchDrawType,i});
+ }
+}
+inline void paintPorchWall(int strip){
+ const auto base=screen(ridge::Refuge);const float scale=1.76f*ridge::RefugeScale/4.f;
+ const float x=float(strip*PorchStrip);
+ DrawTexturePro(porchWalls,{x,0,PorchStrip,172},
+                {base.x+(272-360+x)*scale,base.y+(660-4*ridge::RefugeFoot)*scale,PorchStrip*scale,172*scale},{},0,WHITE);
+}
 inline void ground(){
  const auto origin=screen({0,0});const Vector2 drift{(game.player.x-game.player.y)*.00047f,(game.player.x+game.player.y-140)*.00065f};
  BeginShaderMode(terrain);
  SetShaderValue(terrain,originLoc,&origin,SHADER_UNIFORM_VEC2);SetShaderValue(terrain,driftLoc,&drift,SHADER_UNIFORM_VEC2);
  SetShaderValue(terrain,clockLoc,&game.time,SHADER_UNIFORM_FLOAT);
+ const bool closed[]={!game.ridgeLight.steps,!game.ridgeLight.gate,!game.ridgeLight.vault};
+ std::array<Vector3,3> ends{};
+ for(int i=0;i<3;i++){const V p=ridge::iceSpan(i).front;ends[i]={p.x,p.y,closed[i]?1.f:0.f};}
+ SetShaderValueV(terrain,iceToesLoc,ends.data(),SHADER_UNIFORM_VEC3,3);
  SetShaderValueTexture(terrain,mineralLoc,rock);SetShaderValueTexture(terrain,skyLoc,panorama);
+ SetShaderValueTexture(terrain,weatherLoc,weatherMask);
  DrawTexturePro(field,{0,0,float(field.width),float(field.height)},{0,0,WorldW,H},{},0,WHITE);EndShaderMode();
 }
 inline void segment(V a,V b,Color c,float width=1,float rise=0){
@@ -118,26 +188,60 @@ inline void fallbackBridge(V a,V b,float width,int count){
  }
 }
 #include "ridge_stairs_art.hpp"
-inline void ray(V a,V b){
- auto p=screen(a),q=screen(b);p.y-=(MirrorFoot-MirrorGlass)*MirrorScale;
- line(p.x,p.y,q.x,q.y-3,rgb(250,198,103,34),8);
- line(p.x,p.y,q.x,q.y-3,rgb(255,225,146,153),1.8f);
- for(int i=0;i<8;i++){const float t=std::fmod(game.time*.23f+i/8.f,1.f);
-  DrawCircleV({p.x+(q.x-p.x)*t,p.y+(q.y-p.y-3)*t},1.4f,Fade(Gold,.68f));}
- ellipse(q.x,q.y,18,8,rgb(255,219,129,54));
+inline bool beamTarget(int mirror,V& target){
+ if(mirror==0){target=ridge::Barriers[0].center;return game.ridgeLight.steps;}
+ if(mirror==1){target=game.ridgeLight.fork==1?ridge::Gate:ridge::VaultDoor;return game.ridgeLight.fork!=0;}
+ target=game.ridgeLight.beamEnd();return true;
+}
+inline void radiance(Vector2 p,float width,float height,Color tint,float angle=0){
+ DrawTexturePro(glow,{0,0,96,96},{p.x,p.y,width,height},{width*.5f,height*.5f},angle,tint);
+}
+inline void ray(int index,bool atMirror,float opacity=1.f){
+ V target;if(!beamTarget(index,target))return;
+ auto p=screen(ridge::Mirrors[index]),q=screen(target);
+ p.y-=(MirrorFoot-MirrorGlass)*MirrorScale;
+ if(std::max(p.x,q.x)<-45||std::min(p.x,q.x)>WorldW+45||std::max(p.y,q.y)<-35||std::min(p.y,q.y)>H+35)return;
+ const float dx=q.x-p.x,dy=q.y-p.y,span=std::hypot(dx,dy);
+ if(span<1)return;
+ const Vector2 n{-dy/span,dx/span};
+ // Only the opening of a forward-facing beam belongs in front of its own
+ // mirror. Other objects and actors still occlude the rest in depth order.
+ const bool forward=q.y>=screen(ridge::Mirrors[index]).y;
+ const float split=forward?std::min(1.f,34.f/span):0.f;
+ const float from=atMirror?0.f:split,to=atMirror?split:1.f;
+ BeginBlendMode(BLEND_ADDITIVE);
+ if(to>from){
+  BeginShaderMode(sunlight);
+  const float time=game.time+2.7f*index;
+  SetShaderValue(sunlight,lightTime,&time,SHADER_UNIFORM_FLOAT);SetShaderValue(sunlight,lightLength,&span,SHADER_UNIFORM_FLOAT);
+  rlSetTexture(rlGetTextureIdDefault());rlBegin(RL_QUADS);rlColor4ub(255,255,255,Fade(WHITE,opacity).a);
+  for(auto uv:std::array<Vector2,4>{{{from,0},{from,1},{to,1},{to,0}}}){
+   const float cross=(uv.y*2-1)*30.f;
+   rlTexCoord2f(uv.x,uv.y);rlVertex2f(p.x+dx*uv.x+n.x*cross,p.y+dy*uv.x+n.y*cross);
+  }
+  rlEnd();rlSetTexture(0);EndShaderMode();
+ }
+ if(atMirror){
+  const float flicker=.96f+.04f*std::sin(game.time*2.7f+index);
+  radiance(p,42,37,Fade(rgb(255,204,120),.52f*opacity*flicker));
+  radiance(p,12,10,Fade(rgb(255,251,221),.98f*opacity));
+ }else{
+  const float angle=std::atan2(dy,dx)*RAD2DEG;
+  radiance(q,77,32,rgb(255,201,125,94),angle);radiance(q,36,13,rgb(255,237,182,156),angle);
+ }
+ native_world::endBlendMode();
 }
 inline void routes(){
  for(const V p:ridge::Mirrors)mirrorContact(p);
  if(passArt.id){
   // The posts are at x=53 and 1483 on the painted plate. Register them to the abutments.
   const auto left=screen(ridge::BridgeA),right=screen(ridge::BridgeB);
-  const float dx=(right.x-left.x)/1430.f,dy=(right.y-left.y)/1430.f;
-  const float scaleY=.93f;
+  const float dx=(right.x-left.x)/ridge::BridgePostSpan,dy=(right.y-left.y)/ridge::BridgePostSpan;
   if(right.x+70>=0&&left.x-70<=WorldW&&std::max(left.y,right.y)+120>=0&&std::min(left.y,right.y)-240<=H){
    rlSetTexture(passArt.id);rlBegin(RL_QUADS);rlColor4ub(220,226,233,255);
    for(auto uv:std::array<Vector2,4>{{{0,0},{0,375},{1536,375},{1536,0}}}){
     rlTexCoord2f(uv.x/1536.f,uv.y/1024.f);
-    rlVertex2f(left.x+(uv.x-53)*dx,left.y+(uv.x-53)*dy+(uv.y-250)*scaleY);
+    rlVertex2f(left.x+(uv.x-ridge::BridgePostX)*dx,left.y+(uv.x-ridge::BridgePostX)*dy+(uv.y-ridge::BridgeDeckRow)*ridge::BridgeArtHeight);
    }
    rlEnd();rlSetTexture(0);
   }
@@ -145,14 +249,16 @@ inline void routes(){
  astronomicalStairs();
  const bool open[]={game.ridgeLight.steps,game.ridgeLight.gate,game.ridgeLight.vault};
  for(int i=0;i<3;i++)if(!open[i])frozenSeal(i);
- if(game.ridgeLight.steps)ray(ridge::Mirrors[0],ridge::Barriers[0].center);
- if(game.ridgeLight.fork)ray(ridge::Mirrors[1],game.ridgeLight.fork==1?ridge::Gate:ridge::VaultDoor);
- ray(ridge::Mirrors[2],game.ridgeLight.beamEnd());
+ for(int i=0;i<3;i++)ray(i,false);
 }
 inline void unload(){
+ for(auto tex:{ridgeContacts,weatherMask})if(tex.id)UnloadTexture(tex);
+ ridgeContacts=weatherMask={};
  ridge_residents::unload();
- for(auto t:{scenery,passArt,owl,owlParts,panorama,rock,field,mini,stairArt,stairFlight,stairStone,mirrorFootprint})if(t.id)UnloadTexture(t);
+ for(auto t:{scenery,passArt,owl,owlParts,panorama,rock,field,mini,stairArt,stairFlight,stairStone,mirrorFootprint,refuge,observatory,porchWalls,settledProps,footprints,glow})if(t.id)UnloadTexture(t);
  owlMask.clear();owlPartMask.clear();
  if(terrain.id&&terrain.id!=rlGetShaderIdDefault())UnloadShader(terrain);
+ if(sunlight.id&&sunlight.id!=rlGetShaderIdDefault())UnloadShader(sunlight);
+ if(domeReveal.id&&domeReveal.id!=rlGetShaderIdDefault())UnloadShader(domeReveal);
 }
 }

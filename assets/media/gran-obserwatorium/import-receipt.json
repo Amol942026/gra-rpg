@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\gran-murek-brama-sowa-20261211-887256\\asset-manifest.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-obserwatorium",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-obserwatorium\\obserwatorium.png",
+      "sha256": "304136063b984352ed395758ee7779bbd3981a3879a101d5bb7a37695a8a24b7",
+      "bytes": 874979,
+      "role": "Kopuła i kamień w rozdzielczości 720 × 920"
+    },
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-obserwatorium\\przedmurze.png",
+      "sha256": "48c508c2f62f31e8c0dbfd5a48a2a818229fe471a27278d776f9d455858747d8",
+      "bytes": 153785,
+      "role": "Widoczne od przodu kamienne murki schroniska"
+    }
+  ],
+  "provenance": {
+    "source": "Własne obrazy Emberfall z gran-zacmienia i gran-przyczolki. Pełna rejestracja i maski z malunku źródłowego.",
+    "comfy_model": "realesr-general-x4v3",
+    "comfy_prompt_id": "ea2f8fec-8072-48f2-87b9-cedf59dc287c",
+    "krita": [
+      "C:\\AI2D\\sprites\\gran-murek-brama-sowa-20261211-887256\\Obserwatorium.kra",
+      "C:\\AI2D\\sprites\\gran-murek-brama-sowa-20261211-887256\\Przedmurze.kra"
+    ]
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

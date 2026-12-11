@@ -58,7 +58,7 @@ void updatePowerMelee(float previousSwing){
  if(style==PowerStyle::Sword||style==PowerStyle::Axe){
   const float travel=weaponContactBlock(axis*1.42f,.10f);
   const V center=player+axis*(1.42f*std::min(1.f,travel));
-  for(auto& enemy:enemies)if(enemy.alive){
+  for(auto& enemy:enemies)if(enemy.alive&&!enemy.highOwl()){
    const V offset=enemy.pos-player;
    const float along=offset.x*axis.x+offset.y*axis.y;
    const bool area=style==PowerStyle::Sword?along>=distance(player,enemy.pos)*.26f&&length(offset)<=attack.reach+enemy.radius()*.25f
@@ -72,7 +72,7 @@ void updatePowerMelee(float previousSwing){
  const float padding=spear?0.f:SpearTipRadius;
  const float block=weaponContactBlock(ray,padding);
  Enemy* first=nullptr;Enemy* second=nullptr;float near=block,far=block;
- for(auto& enemy:enemies)if(enemy.alive){
+ for(auto& enemy:enemies)if(enemy.alive&&!enemy.highOwl()){
   const float t=segmentCircle(player,ray,enemy.pos,enemy.radius()+padding);
   if(t<near){far=near;second=first;near=t;first=&enemy;}
   else if(t<far){far=t;second=&enemy;}

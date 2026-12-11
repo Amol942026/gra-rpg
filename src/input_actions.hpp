@@ -22,10 +22,15 @@ V combatAimFromPointer(){
  WorldHover hit=pickWorld(mouse);if(hit.kind==HoverKind::Enemy)if(Enemy* enemy=game.findEnemy(hit.index))return enemy->pos-game.player;
  return toWorld({mouse.x,mouse.y+35})-game.player;
 }
+void aimWorldBow(){
+ const WorldHover hit=pickWorld(mouse);
+ const Enemy* target=hit.kind==HoverKind::Enemy?game.findEnemy(hit.index):nullptr;
+ game.aimBow(target?target->pos-game.player:toWorld({mouse.x,mouse.y+35})-game.player,target);
+}
 bool releaseWorldBow(){
  if(!game.bowDrawing||game.bowReleaseQueued)return false;
  if(!gameplayInputAllowed()||!worldPointerAllowed(mouse)||dragging.place!=Place::None){game.cancelBow();return false;}
- game.aimBow(combatAimFromPointer());return game.releaseBow(true);
+ aimWorldBow();return game.releaseBow(true);
 }
 bool releaseWorldAttack(){
  if(game.bowDrawing)return releaseWorldBow();

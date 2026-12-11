@@ -5,7 +5,8 @@ inline void checkOwlTorsoFlight(Check check,std::ostream& log){
  using namespace copper_owl_motion;
  bool seamless=true;
  for(auto member:{&Pose::stroke,&Pose::wrist,&Pose::sweep,&Pose::fold,&Pose::pitch,&Pose::grip,
-                  &Pose::height,&Pose::bank,&Pose::leftLeg,&Pose::rightLeg,&Pose::toes,&Pose::surge,&Pose::neck,&Pose::tail}){
+                  &Pose::height,&Pose::bank,&Pose::leftLeg,&Pose::rightLeg,&Pose::toes,&Pose::surge,&Pose::neck,&Pose::tail,
+                  &Pose::leftSway,&Pose::rightSway}){
   const float stop=Beat.back().*member;
   for(const Clip* flight:{&Beat,&Glide}){
    const float seconds=flight==&Beat?BeatSeconds:GlideSeconds;
@@ -159,6 +160,21 @@ inline void checkCopperOwl(const Game& baseline,const fs::path& out,bool capture
        rightPeak-leftPeak>=4&&rightPeak-leftPeak<=10&&clip[23].toes-clip[44].toes>12,
        "the two dangling legs and the toes follow the wingbeat with separate timing");
  constexpr int toeRow=600+OwlKnuckleRow;
+ {
+  float lo=100,hi=-100,glideSpan=0;
+  for(const auto* flight:{&clip,&glide})for(const auto pose:*flight){
+   auto fixed=pose;fixed.leftSway=fixed.rightSway=0;
+   const auto moving=owlDrawing({pose,0,0,0}),still=owlDrawing({fixed,0,0,0});
+   for(int i=0;i<moving.count;i++)if(!moving.parts[i].cut->body&&moving.parts[i].cut->y==toeRow){
+    const float dx=owlPoint(moving.parts[i],{.5f,.86f}).x-owlPoint(still.parts[i],{.5f,.86f}).x;
+    if(flight==&clip){lo=std::min(lo,dx);hi=std::max(hi,dx);}else glideSpan=std::max(glideSpan,std::abs(dx));
+   }
+  }
+  log<<"TalonLateralPixels "<<lo<<" "<<hi<<" GlideMax "<<glideSpan<<'\n';
+  check(lo< -3&&hi>3&&hi-lo<18&&glideSpan<hi*.70f&&glideSpan>.7f&&
+        copper_owl_motion::Dive.back().leftSway==0&&copper_owl_motion::Release.back().rightSway==0&&copper_owl_motion::Fall.back().leftSway==0,
+        "talons sway visibly in front view, settle in gliding flight and line up at impact and landing");
+ }
  float minClearance=1000,minBelowTail=1000,maxJointGap=0;
  for(int dir=0;dir<16;++dir)for(int f=0;f<=60;f+=3){
   const auto d=owlDrawing({clip[f],dir*PI/8,0,0});
@@ -285,7 +301,7 @@ inline void checkCopperOwl(const Game& baseline,const fs::path& out,bool capture
  game=baseline;game.developerSession=true;game.level=100;game.hp=float(game.maxHp());game.ridgeLight.arena=2;
  const V centerPoint{110,35};
  Enemy actor=game.enemies.back();actor.id=FirstSummonedEnemyId;actor.home=actor.pos=centerPoint;
- game.enemies={actor};game.player=centerPoint-V{9,9};
+ game.enemies={actor};game.player=ridge::Arrival;
  game.messageTime=0;mouse={-1900,-1900};hovered={};game.effects.clear();
  auto& bird=game.enemies.front();bool exported=true,framed=true;int frames=0;
  auto frame=[&](V anchor,float above){

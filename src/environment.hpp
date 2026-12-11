@@ -111,7 +111,7 @@ void drawPropTexture(const Prop& prop,Texture2D texture,bool upright,Color tint)
             BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
         }
         DrawTexturePro(texture,{0,0,float(texture.width),upright?float(texture.height):-float(texture.height)},
-            {base.x-90*size,base.y-208*size,180*size,230*size},{0,0},0,tint);
+            {base.x-90*size,base.y-propFootRow(prop.type)*size,180*size,230*size},{0,0},0,tint);
         if(willow)native_world::endBlendMode();
         return;
     }

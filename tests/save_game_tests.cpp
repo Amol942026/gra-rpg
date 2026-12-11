@@ -411,6 +411,10 @@ int main(int argc,char** argv){
          launch.moving==.68f&&launch.facing==-1.17f&&launch.idleTime==1.6f,
          "in-flight arrow preserves its original bow and release pose after a gear change and save");
    auto oldFlight=saves::decode(envelope(legacyDraw,29));
+   const auto beforeElevation=saves::decode(envelope(legacyDraw,47));
+   const auto& flat=beforeElevation.game.arrows.at(0);
+   check(flat.heightAt()==35.f&&flat.launch.charge==launch.charge,
+         "v47 arrows retain the saved nock pose and ordinary level trajectory");
    check(oldFlight.game.arrows.at(0).launch.charge==-1&&oldFlight.game.arrows[0].remaining==restoredShot.game.arrows[0].remaining,
          "v29 in-flight arrows keep their trajectory without inventing a visual launch pose");
   }

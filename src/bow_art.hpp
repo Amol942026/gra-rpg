@@ -8,7 +8,13 @@ inline hero_quiver::CarriedArrow flight(const Arrow& arrow){
  Vec along{arrow.velocity.x-arrow.velocity.y,(arrow.velocity.x+arrow.velocity.y)*.5f/ActorGroundSquash,0};
  along=along*(1/std::max(.001f,hero_motion::length(along)));
  const Vec forwardAcross{along.y,-along.x,0};
- const hero_quiver::CarriedArrow cruising{Vec{0,0,35}-along*length,along,forwardAcross,length};
+ if(arrow.risePerTile>0){
+  const V direction=normalized(arrow.velocity);
+  const float horizontal=40.f*std::hypot(direction.x-direction.y,(direction.x+direction.y)*.5f/ActorGroundSquash);
+  along=along*horizontal+Vec{0,0,arrow.risePerTile};
+  along=along*(1.f/hero_motion::length(along));
+ }
+ const hero_quiver::CarriedArrow cruising{Vec{0,0,arrow.heightAt()}-along*length,along,forwardAcross,length};
  const auto& launch=arrow.launch;
  if(launch.charge<0)return cruising;
  const float range=Game::bowRange(launch.charge)*(arrow.power?powerAttack(PowerStyle::Bow).reach:1.f);

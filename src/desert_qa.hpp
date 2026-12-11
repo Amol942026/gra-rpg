@@ -35,7 +35,8 @@ bool runDesertQA(){
   for(int y=0;y<im.height;y++)for(int x=0;x<im.width;x++){const auto& c=pixels[y*im.width+x];bool p=c.a>=160;solid+=p;clipCount+=p&&(x<3||y<3||x>=im.width-3||y>=im.height-3);mismatch+=(propMasks[type][y*im.width+x]!=0)!=p;if(p&&x%3==0&&y%3==0)colors.push_back((unsigned(c.r)<<16)|(unsigned(c.g)<<8)|c.b);}
   std::sort(colors.begin(),colors.end());int count=std::unique(colors.begin(),colors.end())-colors.begin();
   const int plant=desert_plant_art::slot(type);
-  const int density=plant>=0?3:2;
+  const bool architecturalMaster=type==MarshFishingHut||type==RidgeRefuge||type==RidgeDome;
+  const int density=architecturalMaster?4:plant>=0?3:2;
   check(im.width==density*180&&im.height==density*230&&solid>500&&clipCount==0&&
         (plant<0||desert_plant_art::baked[plant]),"desert prop "+std::to_string(type)+": native sprite fits its full cache");
   check(count>=(type==11?4:5)&&mismatch==0,"desert prop "+std::to_string(type)+": rich material shades and physical mouse mask agree with GPU pixels");UnloadImageColors(pixels);UnloadImage(im);

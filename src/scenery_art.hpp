@@ -10,7 +10,21 @@ inline float propArtScale(int type){
 inline float propArtSize(const Prop& prop){
  // Keep doorways at human scale even on the slightly larger cottages in older maps.
  if(prop.type==MarshFishingHut)return marsh::hutArtSize(prop.size);
+ if(prop.type==RidgeRefuge)return prop.size*ridge::RefugeScale;
  return prop.size*propArtScale(prop.type);
+}
+// Middle of the load-bearing footprint in the 180 x 230 logical cell.
+inline float propFootRow(int type){
+ switch(type){
+ case RidgeRefuge:return ridge::RefugeFoot;
+ case RidgeJuniper:return 195.f;
+ case RidgeMeridian:return 197.5f;
+ case RidgeMirror:return 192.f;
+ case RidgePine:return 184.f;
+ case RidgeSchist:return 188.f;
+ case RidgeCairn:return 190.f;
+ default:return 208.f;
+ }
 }
 
 // Static detail is baked once at startup; wind still deforms the finished

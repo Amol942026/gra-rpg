@@ -12,12 +12,13 @@ from forest_squirrel_tree_motion import plate
 BODY = ("stroke", "wrist", "sweep", "fold", "pitch", "grip", "height", "bank")
 LEGS = ("leftLeg", "rightLeg", "toes")
 SPINE = ("surge", "neck", "tail")
-FIELDS = BODY + LEGS + SPINE
-FLIGHT_SECONDS = {"Beat": .62, "Glide": .50}
+SWAY = ("leftSway", "rightSway")
+FIELDS = BODY + LEGS + SPINE + SWAY
+FLIGHT_SECONDS = {"Beat": .43, "Glide": .37}
 # Real-time tangents shared by the powered and gliding clips at their join.
 FLIGHT_TANGENT = {"stroke": 76, "wrist": 16, "pitch": 18, "height": -8,
                   "surge": -9, "neck": -12, "tail": -15, "sweep": 8,
-                  "leftLeg": -40, "rightLeg": -36, "toes": 16}
+                  "leftLeg": -40, "rightLeg": -36, "toes": 16, "leftSway": 25, "rightSway": 19}
 BODY_ROWS = (0, 23, 47, 63, 76, 92, 109, 128, 140, 158, 177, 192, 224)
 NECK_JOINT, TAIL_JOINT = 76, 158
 NECK_BLEND, TAIL_BLEND = (23,128), (140,192)
@@ -37,10 +38,14 @@ CLIPS = {
         (.79,(-21,-20,14,.05,45,.29,50.5,0)),(.91,(-3,-17,18,.065,49,.22,46.6,0)),(1,NEUTRAL)]),
     "Glide": ("Szybowanie", [(0,NEUTRAL),(.26,(12,-2,13,.018,56,.17,43,0)),
         (.52,(8,3,9,.008,59,.18,42.5,0)),(.79,(3,-8,14,.027,50,.19,45.5,0)),(1,NEUTRAL)]),
-    "Rise": ("Wybicie", [(0,NEUTRAL),(.19,(32,-10,18,.15,18,.34,33,0)),
-        (.40,(62,23,14,.05,14,.43,52,-2)),(.68,(-24,17,10,0,32,.10,101,-3)),(1,CREST)]),
-    "High": ("Krążenie nad celem", [(0,CREST),(.40,(16,-3,19,.09,32,.08,160,-9)),
-        (.73,(7,-8,27,.13,36,.09,163,-6)),(1,DROP)]),
+    "Rise": ("Wybicie", [(0,NEUTRAL),(.13,(47,-12,28,.15,29,.28,35,3)),
+        (.23,(53,18,18,.045,20,.36,40,6)),(.38,(-25,20,9,.01,24,.29,66,11)),
+        (.54,(13,-19,26,.17,34,.16,82,15)),(.65,(49,5,30,.19,32,.14,94,17)),
+        (.80,(-21,22,10,.015,25,.12,124,13)),(1,CREST)]),
+    "High": ("Krążenie nad celem", [(0,CREST),(.12,(42,2,31,.14,28,.10,151,-4)),
+        (.28,(-20,17,12,.02,30,.08,157,-9)),(.46,(26,-12,26,.13,32,.08,159,-12)),
+        (.55,(44,9,29,.13,33,.08,157,-11)),(.70,(-16,18,14,.035,34,.09,163,-8)),
+        (.83,(2,-11,32,.19,37,.11,162,-5)),(1,DROP)]),
     "Dive": ("Pikowanie i cios szponami", [(0,DROP),(.28,(24,-13,70,.60,53,.13,153,-4)),
         (.52,(16,-16,58,.38,45,.54,140,-2)),(.70,(13,-12,32,.13,29,.90,122,1)),
         (.83,(26,-1,18,.05,13,1.04,103,1)),(1,STRIKE)]),
@@ -100,6 +105,17 @@ TRIM = {
     "Hurt": [(0,STILL),(.24,(-1.4,7,3)),(.54,(.4,-4,-6)),(1,STILL)],
     "Release": [(0,CRUISE),(.26,(0,-6,5)),(.40,STILL),(1,STILL)],
     "Fall": [(0,CRUISE),(.20,(-1,-9,4)),(.37,STILL),(1,STILL)],
+}
+
+
+# Lateral angles in the bird's own frame. The claws trail the stroke with a
+# small delay between hips, settle in the glide, and align before impact.
+PENDULUM = {
+    "Beat": [(0,(0,0)),(.24,(6,4)),(.40,(7,7)),(.68,(-7,-3)),(.80,(-5,-6)),(1,(0,0))],
+    "Glide": [(0,(0,0)),(.27,(3,2)),(.50,(2,3)),(.76,(-2,-1)),(1,(0,0))],
+    "Rise": [(0,(0,0)),(.32,(5,3)),(.68,(-5,-3)),(1,(0,0))],
+    "High": [(0,(0,0)),(.36,(4,2)),(.72,(-2,-3)),(1,(0,0))],
+    "Recover": [(0,(0,0)),(.29,(3,1)),(.58,(-4,-2)),(1,(0,0))],
 }
 
 
@@ -197,7 +213,7 @@ def leg_plates(scene, image, side):
     return shin,toes
 
 
-def build(sprites, output):
+def build(sprites, output, render_stills=True):
     sprites,output=Path(sprites),Path(output)
     photos=[bpy.data.images.load(str(sprites/n)) for n in ("tulow-1.png","skrzydlo-0.png","szpony-1.png")]
     for image in photos: image.pack()
@@ -221,7 +237,8 @@ def build(sprites, output):
                 shin,toes=leg_plates(scene,photos[2],side)
                 shin.parent=body;shin.location=(side*9+5,-39,-.012)
                 wings.append((wing,wrist,twist,response));feet.append((shin,toes))
-            for fields,keys in ((BODY,marks),(LEGS,FEET[key]),(SPINE,TRIM[key])):
+            for fields,keys in ((BODY,marks),(LEGS,FEET[key]),(SPINE,TRIM[key]),
+                                (SWAY,PENDULUM.get(key,[(0,(0,0)),(1,(0,0))]))):
                 for u,values in keys:
                     frame=1+round(u*60)
                     for field,value in zip(fields,values):
@@ -251,8 +268,8 @@ def build(sprites, output):
             rows=[]
             for frame in range(1,62):
                 scene.frame_set(frame);row=[float(ctrl[f]) for f in FIELDS];rows.append(row)
-                picture=[a+b for a,b in zip(NEUTRAL+LOOSE+CRUISE,row)] if key=="Hurt" else row
-                st,wr,sw,fold,pitch,grip,height,roll,left,right,curl,surge,neck,tail=picture
+                picture=[a+b for a,b in zip(NEUTRAL+LOOSE+CRUISE+(0,0),row)] if key=="Hurt" else row
+                st,wr,sw,fold,pitch,grip,height,roll,left,right,curl,surge,neck,tail,lateral_l,lateral_r=picture
                 fallen=max(0,min(1,((frame-1)/60-.38)/(.803-.38))) if key=="Fall" else 0
                 fallen=fallen*fallen*(3-2*fallen)
                 body.location=(surge*.68,56+height-surge*.73*.52,.04)
@@ -270,7 +287,7 @@ def build(sprites, output):
                     twist.value=max(0,min(1,-neck/27))*(1-fold)
                     response.value=max(-1,min(1,twist.value*wr/30))
                     leg_bank=roll*.34*(1-fallen)-(70 if i==0 else 54)*fallen
-                    shin.rotation_euler.z=math.radians((left,right)[i]*.80-leg_bank)-body.rotation_euler.z
+                    shin.rotation_euler.z=math.radians((left,right)[i]*.80+(lateral_l,lateral_r)[i]*.68-leg_bank)-body.rotation_euler.z
                     toes.rotation_euler.z=math.radians(curl*.82)
                     toes.scale.x=.94+.15*grip
                     for part in (wing,shin,toes):part.keyframe_insert("rotation_euler",frame=frame)
@@ -296,6 +313,8 @@ def build(sprites, output):
         header.append("}};")
     header.append("}")
     (output/"copper_owl_flight.hpp").write_text("\n".join(header)+"\n",encoding="utf-8")
+    if not render_stills:
+        return
     try:
         for key,frame in (("Beat",40),("Glide",33),("Dive",60),("Release",23),("Fall",61)):
             scene=scenes[key]

@@ -28,6 +28,7 @@
 #include "generated/creature_motion_data.hpp"
 #include "generated/hero_hit_reaction_data.hpp"
 #include "generated/hero_impact_data.hpp"
+#include "generated/copper_owl_flight.hpp"
 
 namespace ember {
 constexpr int LegacyMapSize=72,PreviousMapSize=102,MapSize=144, BagSize=25, EquipSize=6;
@@ -162,6 +163,7 @@ inline int keeperLiftArc(float across,float depth){
 inline int keeperTargetLiftArc(V toHero,int hand){
  return keeperLiftArc(-hand*(toHero.x-toHero.y),(toHero.x+toHero.y)*.5f/ActorGroundSquash);
 }
+enum class HitSource { Ordinary, BowArrow };
 struct Enemy {
  int id,type; V pos,home; float hp,maxHp,attack=0,flash=0,windup=0; bool alive=true; AnimationState animation{}; float strike=0;
  V recoil{};
@@ -305,8 +307,31 @@ struct Enemy {
  // Map units sized to the complete body footprint (including a wolf's muzzle
  // and tail), so separated centers also keep the rendered bodies apart.
  float radius()const{return enemyInfo(type).radius;}
- bool owlOverhead()const{return type==CopperOwl&&(owlFlight==ridge::Flight::Above||owlFlight==ridge::Flight::Dive||
-        (owlFlight==ridge::Flight::Watch&&owlWhistled&&owlCooldown>ridge::OwlCooldown-ridge::OwlRecovery));}
+ // Vertical lift in sprite pixels, read from the same flight clips as the renderer.
+ float owlFlightHeight()const{
+  using namespace copper_owl_motion;
+  const auto height=[](const Clip& clip,float t){
+   const float f=std::clamp(t,0.f,1.f)*60;const int i=int(f);
+   return clip[i].height+(clip[std::min(i+1,60)].height-clip[i].height)*(f-i);
+  };
+  const float t=owlClock/ridge::duration(owlFlight);
+  switch(owlFlight){
+  case ridge::Flight::Rise:return height(Rise,t);
+  case ridge::Flight::Above:return height(High,t);
+  case ridge::Flight::Dive:return height(Dive,t);
+  case ridge::Flight::Exposed:
+   if(owlClock<.26f)return height(Dive,ridge::diveFraction(pos,owlFrom,owlTarget))*(1-enemy_death::window(owlClock,0,.26f));
+   return 0;
+  case ridge::Flight::Watch:
+   if(owlWhistled&&owlCooldown>ridge::OwlCooldown-ridge::OwlRecovery)
+    return height(Recover,(ridge::OwlCooldown-owlCooldown)/ridge::OwlRecovery);
+   return Beat.front().height;
+  }
+  return 0;
+ }
+ bool highOwl()const{return type==CopperOwl&&owlFlightHeight()>103.f;}
+ bool owlOverhead()const{return type==CopperOwl&&(owlFlight==ridge::Flight::Rise||owlFlight==ridge::Flight::Above||owlFlight==ridge::Flight::Dive||
+        (owlFlight==ridge::Flight::Watch&&(behavior==EnemyBehavior::Chase||(owlWhistled&&owlCooldown>ridge::OwlCooldown-ridge::OwlRecovery))));}
  int damage()const{return enemyInfo(type).attack;}
  int defense()const{return type==CopperOwl&&owlFlight==ridge::Flight::Exposed?5:enemyInfo(type).defense;}
  int magicDefense()const{return type==CopperOwl&&owlFlight==ridge::Flight::Exposed?4:enemyInfo(type).magicDefense;}
@@ -342,6 +367,8 @@ struct WeaponBinding { Kind kind=Kind::None;int tier=0; };
 struct Arrow {
  V pos,velocity;float remaining,damage;bool piercing=false;int maxTargets=1;std::vector<int> hitIds{};bool critical=false,power=false;
  struct Launch {float charge=-1,phase=0,moving=0,idleTime=0,facing=0;Kind bow=Kind::Bow;} launch{};
+ float risePerTile=0,travelled=0;
+ float heightAt(float ahead=0)const{return 35.f+(travelled+ahead)*risePerTile;}
 };
 struct PierceFlash {V pos;float life=.26f;};
 struct Explosion {
@@ -437,7 +464,7 @@ struct Game {
  std::array<WeaponBinding,WeaponWheelSize> weaponWheel{};
  std::vector<Arrow> arrows;bool bowDrawing=false,bowReleaseQueued=false;
  // Negative time covers reaching for and nocking the arrow. Tension starts at zero.
- float bowDrawTime=0,bowReleaseTime=0,lastBowCharge=0;V bowAim{0,-1};
+ float bowDrawTime=0,bowReleaseTime=0,lastBowCharge=0,bowRisePerTile=0;V bowAim{0,-1};
  Item heldAttackWeapon{};float heldAttackTime=0;
  bool lastBowPower=false;
  std::vector<Fireball> fireballs;std::vector<Explosion> explosions;
@@ -783,12 +810,25 @@ struct Game {
   for(int i=0;i<int(bag.size());i++)if(bag[i].kind==k&&!bag[i].empty())return use({Place::Bag,i});
   say("Brak mikstury w plecaku.");return false;
  }
- bool walkable(V p)const{if(inTower())return towerWalkable(p,towerFloor);if(inRidge()&&ridgeLight.blocked(p,.16f))return false;if(inMarsh()&&(marsh::deep(p)||marsh::nearFountain(p)))return false;if(inVolcano()&&(volcanoLava(p)||nearVolcanoFountain(p)))return false;if(inDesert()&&(desertWater(p)||nearDesertFountain(p)))return false;if(p.x<MapWalkMin||p.y<MapWalkMin||p.x>MapWalkMax||p.y>MapWalkMax)return false;for(const auto& c:chests)if(c.location==location&&distance(p,c.pos)<ChestRadius)return false;for(auto&q:props){float radius=propRadius(q.type);if(!outsideCircleBounds(p-q.pos,radius)&&distance(p,q.pos)<radius)return false;}return true;}
+ bool walkable(V p)const{
+  if(inTower())return towerWalkable(p,towerFloor);
+  if(inRidge()&&ridgeLight.blocked(p,.16f,HeroBodyRadius))return false;
+  if(inMarsh()&&(marsh::deep(p)||marsh::nearFountain(p)))return false;
+  if(inVolcano()&&(volcanoLava(p)||nearVolcanoFountain(p)))return false;
+  if(inDesert()&&(desertWater(p)||nearDesertFountain(p)))return false;
+  if(p.x<MapWalkMin||p.y<MapWalkMin||p.x>MapWalkMax||p.y>MapWalkMax)return false;
+  for(const auto& c:chests)if(c.location==location&&distance(p,c.pos)<ChestRadius)return false;
+  for(const auto& q:props){
+   if(q.type==RidgeRefuge&&inRidge())continue;
+   const float radius=propRadius(q.type);if(!outsideCircleBounds(p-q.pos,radius)&&distance(p,q.pos)<radius)return false;
+  }
+  return true;
+ }
  float elevation(V p)const{return terrain_height::height(location,p);}
  float surfaceDistance(V a,V b)const{return terrain_height::surfaceDistance(location,a,b);}
  void move(V delta,bool turn=true,terrain_height::Travel travel=terrain_height::Travel::Surface){
   if(heroImmobilized())return;
-  int steps=inTower()?std::max(1,int(std::ceil(length(delta)/.08f))):1;V step=delta*(1.f/steps);
+  const int steps=inTower()||inRidge()?std::max(1,int(std::ceil(length(delta)/(inTower()?.08f:.12f)))):1;V step=delta*(1.f/steps);
   auto pace=[&](V at,V delta){return travel==terrain_height::Travel::Surface?terrain_height::step(location,at,delta):delta;};
   for(int i=0;i<steps;i++){V p=player+pace(player,step);if(walkable(p))player=p;else{p=player+pace(player,{step.x,0});if(walkable(p))player=p;p=player+pace(player,{0,step.y});if(walkable(p))player=p;}}
   if(turn&&length(delta)>.001f&&!combatFacingActive())facing=normalized(delta);
@@ -872,21 +912,21 @@ struct Game {
    for(const auto rim:desert_motion::DuneDustRim)emit(rim,desert_motion::DuneRimGrains);
   }
  }
- void hit(Enemy& e,float amount,DamageType type=DamageType::Physical,bool critical=false,V direction={}){
-  if(e.type==CopperOwl&&(e.owlFlight==ridge::Flight::Above||e.owlFlight==ridge::Flight::Dive))return;
-  if(!e.alive)return;
+ void hit(Enemy& e,float amount,DamageType type=DamageType::Physical,bool critical=false,V direction={},HitSource source=HitSource::Ordinary){
+  if(!e.alive||(source!=HitSource::BowArrow&&e.highOwl()))return;
   direction=normalized(length(direction)>.001f?direction:e.pos-player);
   if(length(direction)<.001f)direction=normalized(facing);
   if(length(direction)<.001f)direction={1,0};
   e.hitDirection=direction;
-  addCombatImpact({e.pos-direction*(e.radius()*.34f),direction,enemyInfo(e.type).visualHeight*.47f,
+  const float airborne=e.highOwl()?65.f+e.owlFlightHeight():0.f;
+  addCombatImpact({e.pos-direction*(e.radius()*.34f),direction,airborne>0?airborne:enemyInfo(e.type).visualHeight*.47f,
                    EnemyImpactLife,type,critical,impactMaterial(e.type)});
   // Multiply the armor-reduced normal hit, so a critical is exactly +150%.
   amount=damageAfterArmor(amount,type==DamageType::Magic?e.magicDefense():e.defense())*(critical?CriticalMultiplier:1.f);
   const float previousFlash=e.flash;
   e.hp-=amount;e.flash=enemyHitRecovery(e.type);
   float lift=0;for(const auto& effect:effects)if(effect.damageNumber&&distance(effect.pos,e.pos)<.1f)lift=std::max(lift,effect.height-enemyInfo(e.type).visualHeight+24);
-  effects.push_back({e.pos,std::to_string(int(std::round(amount))),critical?1.25f:.95f,0,true,critical,enemyInfo(e.type).visualHeight+18+std::min(lift,90.f)});
+  effects.push_back({e.pos,std::to_string(int(std::round(amount))),critical?1.25f:.95f,0,true,critical,std::max(enemyInfo(e.type).visualHeight+18,airborne+30)+std::min(lift,90.f)});
   sound(enemyHitCue(e.type),e.pos);
   if(e.hp>0)return;
   beginEnemyDeath(e,previousFlash);
@@ -949,7 +989,7 @@ struct Game {
   for(size_t i=0;i<fireballs.size();){
    auto& ball=fireballs[i];ball.age+=dt;float travel=std::min(ball.remaining,length(ball.velocity)*dt);
    V delta=normalized(ball.velocity)*travel;float first=2;
-   for(const auto& e:enemies)if(e.alive)first=std::min(first,segmentCircle(ball.pos,delta,e.pos,e.radius()+.18f));
+   for(const auto& e:enemies)if(e.alive&&!e.highOwl())first=std::min(first,segmentCircle(ball.pos,delta,e.pos,e.radius()+.18f));
    if(hasFountains())for(V f:fountains())first=std::min(first,segmentCircle(ball.pos,delta,f,FountainRadius+.18f));
    for(const auto& p:props)first=std::min(first,segmentCircle(ball.pos,delta,p.pos,propRadius(p.type)+.18f));
    V end=ball.pos+delta;
@@ -978,9 +1018,11 @@ struct Game {
   if(inDesert()&&desertWater(e.pos,radius)){V d=e.pos-DesertOasis;float n=length(d);float gap=2.45f+radius+.002f;correction=std::max(correction,gap-n);e.pos=DesertOasis+normalized(n>.0001f?d:V{1,0})*gap;}
   if(hasFountains())for(V f:fountains()){V d=e.pos-f;float n=length(d),gap=FountainRadius+radius+.002f;if(n<gap){correction=std::max(correction,gap-n);e.pos=f+normalized(n>.00001f?d:V{1,0})*gap;}}
   for(const auto& p:props){
+   if(p.type==RidgeRefuge&&inRidge())continue;
    V delta=e.pos-p.pos;float clearance=radius+propRadius(p.type)+.002f;if(outsideCircleBounds(delta,clearance))continue;float d=length(delta);
    if(d<clearance){correction=std::max(correction,clearance-d);V normal=d>.00001f?delta*(1/d):V{1,0};e.pos=p.pos+normal*clearance;}
   }
+  if(inRidge())correction=std::max(correction,ridge::separateRefuge(e.pos,radius));
   if(inVolcano()&&volcanoLava(e.pos,radius)){
    V at=e.pos;bool found=false;for(int ring=1;ring<=30&&!found;ring++)for(int angle=0;angle<24;angle++){float a=angle*6.2831853f/24;V p=at+V{std::cos(a),std::sin(a)}*(ring*.1f);if(enemyPositionClear(p,radius)){e.pos=p;found=true;break;}}
    correction=std::max(correction,distance(at,e.pos));
@@ -1140,13 +1182,12 @@ struct Game {
     e.animation.facingInitialized=true;
    }
    tick(e.sandCastPulse);
-   const bool visible=canSeePlayer(e);
    if(e.type==CopperOwl){
-    updateRidgeOwl(e,dt,wasRolling&&rollElapsed<RollProtection);
-    if(e.owlFlight==ridge::Flight::Watch&&!visible&&d>11.5f)desired[i]=patrolVelocity(e,dt);
-    else if(e.owlFlight!=ridge::Flight::Watch){e.behavior=EnemyBehavior::Chase;e.patrolGoalActive=false;}
+    const V velocity=dt>0&&!wasRolling&&!wasKnockedBack?(player-before)*(1.f/dt):V{};
+    if(!updateRidgeOwl(e,dt,wasRolling&&rollElapsed<RollProtection,velocity))desired[i]=patrolVelocity(e,dt);
     continue;
    }
+   const bool visible=canSeePlayer(e);
    // Combat time, including ordinary attack windups, advances this independent cooldown.
    if((inDesert()||testSummon(e.id))&&e.type==DesertBossType&&visible){
     e.sandPrisonCd-=dt;
@@ -1224,13 +1265,14 @@ struct Game {
    }
    const bool chasing=e.behavior==EnemyBehavior::Chase;
    const bool planted=e.plantedAttack();
-   const bool stepping=length(desired[i])>.00001f||e.boarRush>0;
+   const bool stepping=length(desired[i])>.00001f||e.boarRush>0||(e.type==CopperOwl&&chasing&&length(movement)>.00001f);
    const V gait=stepping&&!(e.type==MarshLeech&&e.windup>0.f)?movement:V{};
    const float previousPhase=e.animation.phase;
    // Body separation is not a step or a change of attack direction.
    const bool faceMovement=stepping&&!chasing&&!planted&&!e.chargeBusy();
    if(chasing&&!planted&&!e.chargeBusy()){
-    const V aim=e.type==CopperOwl&&e.owlFlight!=ridge::Flight::Watch?e.owlTarget-e.owlFrom:player-e.pos;
+    const bool banking=e.type==CopperOwl&&(e.owlFlight==ridge::Flight::Rise||e.owlFlight==ridge::Flight::Above);
+    const V aim=banking&&length(movement)>.001f?movement:e.type==CopperOwl&&e.owlFlight==ridge::Flight::Dive?e.owlTarget-e.owlFrom:player-e.pos;
     faceEnemyTowards(e,aim);
    }
    if(e.windup>0&&e.type!=VolcanoBossType&&((e.type!=3&&e.type!=7)||e.windup>.12f))faceEnemyTowards(e,player-e.pos);

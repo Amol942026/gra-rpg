@@ -1,0 +1,36 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\gran-oprawa-20261211-1837884\\asset-manifest.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-przyczolki",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-przyczolki\\schronisko.png",
+      "sha256": "6be8df558f85e67a9af791e24574778ab794ff1aec0c64455ca3a13b80008ae1",
+      "bytes": 771645,
+      "role": "schronisko z wejściem w skali postaci"
+    },
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-przyczolki\\przyziemie.png",
+      "sha256": "5b87124e871d0c3ed06a26b6cacb76ac1228527db5a03757f0a9773f1388dcc3",
+      "bytes": 120856,
+      "role": "jałowiec i południk"
+    },
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\gran-przyczolki\\styk.png",
+      "sha256": "ce1c9e28ba94bfe9295cf0e6ad1b657bf6a719833743cd51a29ca3eb4b275ca0",
+      "bytes": 34161,
+      "role": "cztery maski kontaktu przy podłożu"
+    }
+  ],
+  "provenance": {
+    "source": "Oryginalne obrazy Emberfall z pakietu gran-zacmienia. Rejestracja i eksport Krita. Lokalny Real-ESRGAN general x4v3 na schronisku.",
+    "comfy_id": "4742d263-1354-41a2-9569-1f7d347ad814",
+    "krita": [
+      "C:\\AI2D\\sprites\\gran-oprawa-20261211-1837884\\Schronisko.kra",
+      "C:\\AI2D\\sprites\\gran-oprawa-20261211-1837884\\Przyziemie.kra",
+      "C:\\AI2D\\sprites\\gran-oprawa-20261211-1837884\\Styk-ze-skala.kra"
+    ]
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

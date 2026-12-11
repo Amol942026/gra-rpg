@@ -1,6 +1,7 @@
 #pragma once
 namespace volcano_actors {inline Vector2 impReleasePoint(const Enemy& owner);inline Vector2 impMuzzleAtHeading(float angle);}
 namespace wraith_death_art {inline Vector2 releaseAtHeading(float angle);}
+namespace tower_balcony {extern Texture2D valley;}
 namespace volcano_art {
 inline Texture2D tiles{},scenery{},sceneryEdge{},sky{},lava{},minimap{},macro{},road{},bank{},bridge{},steam{},channelWall{};inline RenderTexture2D terrain{};
 inline Shader bridgeBlend{},lavaMaterial{};
@@ -10,27 +11,51 @@ inline Texture2D abyssCliff{},abyssDistance{};
 inline std::vector<unsigned char> sceneryAlpha;
 inline Texture2D portalFrame{},portalLoop{},portalOutline{},desertPortalFrame{},desertPortalOutline{},portalAperture{},desertPortalAperture{};
 inline Shader portalClip{};
-inline int portalMaskLocation=-1,portalCellLocation=-1;
+inline int portalClock=-1,portalOpening=-1,portalLight=-1,portalValley=-1,portalEye=-1;
+inline Texture2D ridgeGateFrame{},ridgeGateOutline{},ridgeAperture{},thresholdGlow{};
+inline std::vector<unsigned char> ridgePortalMask;
 inline std::vector<unsigned char> portalMask,desertPortalMask;
-inline Texture2D gateFrame(){return game.inDesert()?desertPortalFrame:portalFrame;}
+inline Texture2D gateFrame(){return game.inRidge()&&ridgeGateFrame.id?ridgeGateFrame:game.inDesert()?desertPortalFrame:portalFrame;}
 inline int portalSample(float time){return int(std::floor(std::fmod(std::max(0.f,time)*60+.0001f,120.f)));}
 inline void drawPortal(const Prop& p,bool outline,Color tint){
  Vector2 at=screen(p.pos);Rectangle bounds{at.x-90*p.size,at.y-208*p.size,180*p.size,230*p.size};
- if(outline){DrawTexturePro(game.inDesert()?desertPortalOutline:portalOutline,{0,0,360,460},bounds,{0,0},0,tint);return;}
- int f=portalSample(game.time);
- Rectangle cell{float(f%15*132+2),float(f/15*212+2),128,208};
- const Texture2D aperture=game.inDesert()?desertPortalAperture:portalAperture;
- if(aperture.id&&IsShaderValid(portalClip)){
-  float uv[]={cell.x/portalLoop.width,cell.y/portalLoop.height,cell.width/portalLoop.width,cell.height/portalLoop.height};
+ const bool alpine=game.inRidge()&&ridgeGateFrame.id;
+ if(outline){DrawTexturePro(alpine?ridgeGateOutline:game.inDesert()?desertPortalOutline:portalOutline,{0,0,360,460},bounds,{0,0},0,tint);return;}
+ const Texture2D aperture=alpine?ridgeAperture:game.inDesert()?desertPortalAperture:portalAperture;
+ const Vector3 light=alpine?Vector3{.32f,.74f,1.f}:game.inDesert()?Vector3{.23f,.86f,.77f}:
+                     game.inMarsh()?Vector3{.31f,.80f,.76f}:Vector3{.62f,.43f,1.f};
+ const float clock=game.time;
+ if(thresholdGlow.id){
+  const Color spill{(unsigned char)(light.x*255),(unsigned char)(light.y*255),(unsigned char)(light.z*255),
+                   (unsigned char)((.39f+.045f*std::sin(clock*1.7f))*tint.a)};
+  const float y=alpine?3.f:-12.f;
+  DrawTexturePro(thresholdGlow,{0,0,192,64},{at.x-61*p.size,at.y+(y-8)*p.size,122*p.size,20*p.size},{},0,spill);
+ }
+ if(aperture.id&&portalClock>=0){
+  const Vector4 opening=alpine?Vector4{.5f,.653f,.197f,.228f}:Vector4{.5f,.568f,.231f,.232f};
+  const V eye=game.player-p.pos;
+  const Vector3 view{std::clamp((eye.x-eye.y)*.014f,-.075f,.075f),std::clamp((eye.x+eye.y)*.009f,-.05f,.05f),tower_balcony::valley.id?1.f:0.f};
   BeginShaderMode(portalClip);
-  SetShaderValueTexture(portalClip,portalMaskLocation,aperture);
-  SetShaderValue(portalClip,portalCellLocation,uv,SHADER_UNIFORM_VEC4);
-  DrawTexturePro(portalLoop,cell,bounds,{0,0},0,tint);
+  SetShaderValue(portalClip,portalClock,&clock,SHADER_UNIFORM_FLOAT);
+  SetShaderValue(portalClip,portalOpening,&opening,SHADER_UNIFORM_VEC4);
+  SetShaderValue(portalClip,portalLight,&light,SHADER_UNIFORM_VEC3);
+  SetShaderValue(portalClip,portalEye,&view,SHADER_UNIFORM_VEC3);
+  if(tower_balcony::valley.id)SetShaderValueTexture(portalClip,portalValley,tower_balcony::valley);
+  DrawTexturePro(aperture,{0,0,360,460},bounds,{0,0},0,tint);
   EndShaderMode();
- }else DrawTexturePro(portalLoop,cell,{at.x-48*p.size,at.y-163*p.size,96*p.size,142*p.size},{0,0},0,tint);
+ }else if(portalLoop.id){
+  const int f=portalSample(game.time);Rectangle cell{float(f%15*132+2),float(f/15*212+2),128,208};
+  DrawTexturePro(portalLoop,cell,{at.x-48*p.size,at.y-163*p.size,96*p.size,142*p.size},{0,0},0,tint);
+ }
  DrawTexturePro(gateFrame(),{0,0,360,460},bounds,{0,0},0,tint);
+ if(alpine)for(int i=0;i<8;i++){
+  const float u=std::fmod(clock*(.25f+.024f*(i%3))+i*.381966f,1.f);
+  const float angle=i*2.39996f+u*1.7f;
+  const Vector2 mote{at.x+(22+17*u)*std::cos(angle)*p.size,at.y-(13+93*u+4*std::sin(angle))*p.size};
+  DrawCircleV(mote,(.65f+.35f*std::sin(3.14159f*u))*p.size,{160,225,249,(unsigned char)(155*std::sin(3.14159f*u))});
+ }
 }
-inline bool portalContains(const Prop& p,Vector2 point){Vector2 at=screen(p.pos);int x=int(std::floor(((point.x-at.x)/p.size+90)*2)),y=int(std::floor(((point.y-at.y)/p.size+208)*2));const auto& mask=game.inDesert()?desertPortalMask:portalMask;return x>=0&&x<360&&y>=0&&y<460&&!mask.empty()&&mask[y*360+x];}
+inline bool portalContains(const Prop& p,Vector2 point){Vector2 at=screen(p.pos);int x=int(std::floor(((point.x-at.x)/p.size+90)*2)),y=int(std::floor(((point.y-at.y)/p.size+208)*2));const auto& mask=game.inRidge()&&ridgeGateFrame.id?ridgePortalMask:game.inDesert()?desertPortalMask:portalMask;return x>=0&&x<360&&y>=0&&y<460&&!mask.empty()&&mask[y*360+x];}
 struct Strip{std::array<V,4> corners;float from,to;};inline std::vector<Strip> lavaStrips;
 struct CanyonFace{std::array<V,4> corners;std::array<float,4> depth;float from,to;};inline std::vector<CanyonFace> canyonFronts;
 inline Vector2 projected(V p){return {TerrainOriginX+(p.x-p.y)*40,90+(p.x+p.y)*20};}
@@ -173,27 +198,20 @@ inline void drawAbyssFaces(Texture2D texture,const std::vector<CanyonFace>& face
 #include "volcano_road_art.hpp"
 inline void make(){
  if(terrain.id)return;
- portalFrame=LoadTexture("assets/volcano/portal-frame.png");portalLoop=LoadTexture("assets/volcano/portal-loop.png");portalOutline=LoadTexture("assets/volcano/portal-outline.png");
+ portalFrame=LoadTexture("assets/volcano/portal-frame.png");portalOutline=LoadTexture("assets/volcano/portal-outline.png");
  desertPortalFrame=LoadTexture("assets/sprites/desert-portal-frame.png");desertPortalOutline=LoadTexture("assets/sprites/desert-portal-outline.png");
  portalAperture=LoadTexture("assets/volcano/portal-aperture.png");desertPortalAperture=LoadTexture("assets/sprites/desert-portal-aperture.png");
  for(auto t:{portalFrame,portalLoop,portalOutline,desertPortalFrame,desertPortalOutline,portalAperture,desertPortalAperture})if(t.id)SetTextureFilter(t,TEXTURE_FILTER_BILINEAR);
- portalClip=LoadShaderFromMemory(nullptr,R"GLSL(#version 330
-in vec2 fragTexCoord;
-in vec4 fragColor;
-uniform sampler2D texture0;
-uniform sampler2D aperture;
-uniform vec4 frameUv;
-out vec4 finalColor;
-void main(){
- vec2 local=(fragTexCoord-frameUv.xy)/frameUv.zw;
- vec2 flow=clamp((local-vec2(.16,.22))/vec2(.68,.69),vec2(0.),vec2(1.));
- vec4 color=texture(texture0,frameUv.xy+flow*frameUv.zw)*fragColor;
- color.a=texture(aperture,local).r*fragColor.a;
- finalColor=color;
-}
-)GLSL");
- portalMaskLocation=GetShaderLocation(portalClip,"aperture");
- portalCellLocation=GetShaderLocation(portalClip,"frameUv");
+ ridgeGateFrame=LoadTexture("assets/media/niebo-grani/brama.png");ridgeGateOutline=LoadTexture("assets/media/niebo-grani/obrys.png");
+ ridgeAperture=LoadTexture("assets/media/niebo-grani/otwor.png");thresholdGlow=LoadTexture("assets/media/niebo-grani/poswiata.png");
+ for(auto tex:{ridgeGateFrame,ridgeGateOutline,ridgeAperture,thresholdGlow})if(tex.id)SetTextureFilter(tex,TEXTURE_FILTER_BILINEAR);
+ portalClip=LoadShader(nullptr,"assets/shaders/brama-eldrina.fs");
+ portalClock=GetShaderLocation(portalClip,"moment");portalOpening=GetShaderLocation(portalClip,"opening");portalLight=GetShaderLocation(portalClip,"tintLight");
+ portalValley=GetShaderLocation(portalClip,"valley");portalEye=GetShaderLocation(portalClip,"eye");
+ if(portalClock<0||!portalAperture.id||!desertPortalAperture.id||!ridgeAperture.id){
+  portalLoop=LoadTexture("assets/volcano/portal-loop.png");
+  if(portalLoop.id)SetTextureFilter(portalLoop,TEXTURE_FILTER_BILINEAR);
+ }
  auto loadPortalMask=[](const char* path,std::vector<unsigned char>& target){
   Image mask=LoadImage(path);
   if(mask.data&&mask.width==360&&mask.height==460){
@@ -204,6 +222,7 @@ void main(){
   if(mask.data)UnloadImage(mask);
  };
  loadPortalMask("assets/volcano/portal-mask.png",portalMask);
+ loadPortalMask("assets/media/niebo-grani/trafienie.png",ridgePortalMask);
  loadPortalMask("assets/sprites/desert-portal-mask.png",desertPortalMask);
  tiles=LoadTexture("assets/volcano/ground.png");scenery=LoadTexture("assets/volcano/scenery.png");sceneryEdge=LoadTexture("assets/volcano/scenery-edge.png");sky=LoadTexture("assets/volcano/sky.png");macro=LoadTexture("assets/volcano/macro.png");road=LoadTexture("assets/volcano/road.png");bank=LoadTexture("assets/volcano/bank.png");bridge=LoadTexture("assets/volcano/bridge.png");steam=LoadTexture("assets/volcano/steam-flow.png");
  channelWall=LoadTexture("assets/volcano/channel-wall.png");SetTextureFilter(channelWall,TEXTURE_FILTER_BILINEAR);SetTextureWrap(channelWall,TEXTURE_WRAP_REPEAT);
@@ -459,5 +478,5 @@ inline void bolt(const CinderBolt& b){
  if(caldera_attack_art::draw(caldera_attack_art::Clip::Cinder,p,{80,48},std::atan2(v.y,v.x)*RAD2DEG,phase,1,{.64f,.5f}))return;
  for(int i=4;i>=0;i--)ellipse(p.x-v.x*i*5,p.y-v.y*i*5,6-i*.7f,5-i*.6f,Fade(rgb(255,110+i*15,48),1-i*.16f));ellipse(p.x,p.y,2.3f,2.3f,rgb(255,239,183));
 }
-inline void unload(){for(auto t:{tiles,scenery,sceneryEdge,extraScenery,extraSceneryEdge,sky,lava,minimap,macro,road,bank,bridge,steam,channelWall,portalFrame,portalLoop,portalOutline,desertPortalFrame,desertPortalOutline,portalAperture,desertPortalAperture,abyssCliff,abyssDistance})if(t.id)UnloadTexture(t);if(terrain.id)UnloadRenderTexture(terrain);if(IsShaderValid(bridgeBlend))UnloadShader(bridgeBlend);bridgeBlend={};if(lavaClock>=0)UnloadShader(lavaMaterial);lavaMaterial={};lavaClock=-1;if(IsShaderValid(portalClip))UnloadShader(portalClip);portalClip={};tiles=scenery=sceneryEdge=extraScenery=extraSceneryEdge=sky=lava=minimap=macro=road=bank=bridge=steam=channelWall=portalFrame=portalLoop=portalOutline=desertPortalFrame=desertPortalOutline=portalAperture=desertPortalAperture=abyssCliff=abyssDistance={};terrain={};lavaStrips.clear();canyonFronts.clear();abyssFaces.clear();abyssFalls.clear();abyssLips.clear();sceneryAlpha.clear();extraSceneryAlpha.clear();portalMask.clear();desertPortalMask.clear();}
+inline void unload(){for(auto t:{ridgeGateFrame,ridgeGateOutline,ridgeAperture,thresholdGlow})if(t.id)UnloadTexture(t);ridgeGateFrame=ridgeGateOutline=ridgeAperture=thresholdGlow={};ridgePortalMask.clear();for(auto t:{tiles,scenery,sceneryEdge,extraScenery,extraSceneryEdge,sky,lava,minimap,macro,road,bank,bridge,steam,channelWall,portalFrame,portalLoop,portalOutline,desertPortalFrame,desertPortalOutline,portalAperture,desertPortalAperture,abyssCliff,abyssDistance})if(t.id)UnloadTexture(t);if(terrain.id)UnloadRenderTexture(terrain);if(IsShaderValid(bridgeBlend))UnloadShader(bridgeBlend);bridgeBlend={};if(lavaClock>=0)UnloadShader(lavaMaterial);lavaMaterial={};lavaClock=-1;if(IsShaderValid(portalClip))UnloadShader(portalClip);portalClip={};tiles=scenery=sceneryEdge=extraScenery=extraSceneryEdge=sky=lava=minimap=macro=road=bank=bridge=steam=channelWall=portalFrame=portalLoop=portalOutline=desertPortalFrame=desertPortalOutline=portalAperture=desertPortalAperture=abyssCliff=abyssDistance={};terrain={};lavaStrips.clear();canyonFronts.clear();abyssFaces.clear();abyssFalls.clear();abyssLips.clear();sceneryAlpha.clear();extraSceneryAlpha.clear();portalMask.clear();desertPortalMask.clear();}
 }

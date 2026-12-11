@@ -63,6 +63,7 @@ std::vector<DrawObject> worldDrawOrder(bool includeAmbient=false) {
         if(grounded)object.depth+=game.elevation(p)*.8f;
     }
     if(includeAmbient){
+        ridge_art::appendPorchWalls(objects);
         forest_squirrels::appendVisible(objects);
         desert_tumbleweeds::appendVisible(objects);
         marsh_pond_life::appendVisible(objects);
@@ -96,7 +97,7 @@ struct PropMaskRow {
 };
 PropMaskRow propMaskRow(const Prop& prop,Vector2 base,float worldY){
     const float size=propArtSize(prop);
-    const float sourceY=(worldY-base.y)/size+(prop.type==RidgeMirror?ridge_art::MirrorFoot:208.f);
+    const float sourceY=(worldY-base.y)/size+propFootRow(prop.type);
     const auto texture=propArt[prop.type].texture;
     const auto& pixels=propMasks[prop.type];
     if(sourceY<0||sourceY>=230||pixels.empty())return {};
@@ -129,7 +130,7 @@ float propOpacity(const Prop& prop,Vector2 base,Vector2 player,bool inFront,acto
     if(!inFront)return 1.f;
     const float size=propArtSize(prop);
     const bool settled=prop.type==caldera_tree_fit::Type;
-    const Rectangle art={base.x-110*size,base.y-(prop.type==RidgeMirror?ridge_art::MirrorFoot:208.f)*size,220*size,(settled?260:230)*size};
+    const Rectangle art={base.x-110*size,base.y-propFootRow(prop.type)*size,220*size,(settled?260:230)*size};
     const Rectangle heroBounds={player.x-actor_art::Silhouette::Width,player.y-156,
                                 actor_art::Silhouette::Width*2,actor_art::Silhouette::Height*2};
     if(!CheckCollisionRecs(art,heroBounds))return 1.f;

@@ -128,7 +128,7 @@ inline const PropInfo& propInfo(int type) {
         {"Latarnia groblowa","Oświetlenie szlaku"},{"Stary upust","Budowla przy młynie"},
         {"Schronisko graniowe","Dawna stacja astronomów"},{"Obserwatorium Zaćmienia","Kopuła heliografu"},
         {"Sosna wiatrowa","Kosodrzewina na łupku"},{"Zwierciadło słoneczne","Obrotowy heliostat"},
-        {"Wychodnia łupku","Skała graniowa"},{"Brama słoneczna","Rozłupany dysk słońca"},
+        {"Skała łupkowa","Skała graniowa"},{"Brama słoneczna","Rozłupany dysk słońca"},
         {"Kopiec szlakowy","Znak wędrowców"},{"Jałowiec graniowy","Zarośla wysokogórskie"},{"Południk astronomów","Instrument pomiarowy"}
     };
     static_assert(sizeof(entries)/sizeof(entries[0])==PropTypeCount);

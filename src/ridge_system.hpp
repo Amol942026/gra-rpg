@@ -27,13 +27,32 @@ static void addHighlandBeasts(std::vector<Enemy>& residents,const std::vector<Pr
   residents.insert(guardian,{id,type,at,at,info.health,info.health});
  }
 }
+static void clearRidgeCrossings(std::vector<Prop>& scenery,const std::vector<Enemy>& residents){
+ for(auto& prop:scenery){
+  auto overlaps=[&](V at){
+   return ridge::sceneryOverBridge(at,prop.type,prop.size)||ridge::sceneryOverSolarIce(at,prop.type,prop.size);
+  };
+  if(!overlaps(prop.pos))continue;
+  const V old=prop.pos;
+  const float phase=(hash(int(old.x*10),int(old.y*10))%24)*AnimationPi/12;
+  bool placed=false;
+  for(int ring=1;ring<=24&&!placed;ring++)for(int i=0;i<24;i++){
+   const float angle=phase+i*AnimationPi/12;
+   const V candidate=old+V{std::cos(angle),std::sin(angle)}*(ring*.50f);
+   if(ridge::landMargin(candidate)<1.35f||ridge::road(candidate)<2.05f||overlaps(candidate))continue;
+   if(std::any_of(scenery.begin(),scenery.end(),[&](const Prop& p){return &p!=&prop&&distance(candidate,p.pos)<2.1f+propRadius(p.type);})||
+      std::any_of(residents.begin(),residents.end(),[&](const Enemy& e){return distance(candidate,e.home)<2.f;}))continue;
+   prop.pos=candidate;placed=true;break;
+  }
+ }
+}
 void buildRidge(){
  props.clear();enemies.clear();forage.clear();
  props.push_back({ridge::Portal,13,1});
  props.push_back({ridge::Refuge,RidgeRefuge,1.76f});
  props.push_back({ridge::Dome,RidgeDome,2.50f});
  for(V p:ridge::Mirrors)props.push_back({p,RidgeMirror,.96f});
- props.push_back({ridge::Gate+V{-1.6f,-1.6f},RidgeGate,1.28f});
+ props.push_back({ridge::SolarArch,RidgeGate,1.28f});
  props.push_back({ridge::Vault+V{1.8f,-2.8f},RidgeGate,.94f});
  auto resident=[&](V at,int type){
   const auto& info=enemyInfo(type);
@@ -61,6 +80,7 @@ void buildRidge(){
      std::any_of(enemies.begin(),enemies.end(),[&](const Enemy& e){return distance(at,e.home)<2.f;}))continue;
   props.push_back({at,type,size});
  }
+ clearRidgeCrossings(props,enemies);
  ridgeCreated=true;
 }
 bool canTravelRidge()const{return mageReachable()&&recoveredDawnFragments()>=4&&recoveredDawnPart(3);}
@@ -107,18 +127,62 @@ bool useRidgeMirror(int index,bool alternate=false){
  }
  sound(Cue::Ui,ridge::Mirrors[index]);return true;
 }
-void updateRidgeOwl(Enemy& owl,float dt,bool dodge){
+// The guardian flies above scenery. A closed quest seal still separates the two sides.
+bool owlFlightLane(V from,V to)const{
+ if(!inRidge())return true;
+ const bool open[]={ridgeLight.steps,ridgeLight.gate,ridgeLight.vault};
+ for(int i=0;i<3;i++)if(!open[i]){
+  const auto& b=ridge::Barriers[i];const float a=ridge::dot(from-b.center,b.forward),z=ridge::dot(to-b.center,b.forward);
+  if(std::min(a,z)>.85f||std::max(a,z)<-.85f)continue;
+  const float t=std::abs(a-z)>.0001f?std::clamp(a/(a-z),0.f,1.f):.5f;
+  if(ridge::across(from+(to-from)*t,i,.06f))return false;
+ }
+ return true;
+}
+bool updateRidgeOwl(Enemy& owl,float dt,bool dodge,V velocity={}){
  using ridge::Flight;
- if(dead())return;
+ if(dead())return false;
  auto phase=[&](Flight next){owl.owlFlight=next;owl.owlClock=0;};
+ const V toward=player-owl.pos;const float range=length(toward);
+ auto follow=[&](float speed,float standoff){
+  if(range>standoff)owl.pos=owl.pos+normalized(toward)*std::min(speed*dt,range-standoff);
+ };
  if(owl.owlFlight==Flight::Watch){
   owl.owlCooldown=std::max(0.f,owl.owlCooldown-dt);
-  if(owl.owlCooldown>0||distance(player,owl.pos)>11.5f||!clearEnemySegment(owl.pos,player,0))return;
-  owl.owlFrom=owl.pos;owl.owlTarget=player;owl.owlWhistled=false;faceEnemyTowards(owl,player-owl.pos);phase(Flight::Rise);return;
+  if(owl.flash>0)return true;
+  if(owl.owlWhistled&&owl.owlCooldown>ridge::OwlCooldown-ridge::OwlRecovery)return true;
+  if(range>(owl.behavior==EnemyBehavior::Chase?ridge::OwlLeash:ridge::OwlSight)||!owlFlightLane(owl.pos,player))return false;
+  owl.behavior=EnemyBehavior::Chase;owl.patrolGoalActive=false;faceEnemyTowards(owl,toward);
+  if(owl.owlCooldown>0||range>ridge::OwlStrikeRange){follow(ridge::OwlCruiseSpeed,1.65f);return true;}
+  owl.owlFrom=owl.pos;owl.owlTarget=player;owl.owlWhistled=false;phase(Flight::Rise);return true;
  }
  const auto current=owl.owlFlight;
  owl.owlClock+=dt;const float t=std::min(1.f,owl.owlClock/ridge::duration(current));
- if(current==Flight::Above&&t>=.48f&&!owl.owlWhistled){
+ if(current==Flight::Rise||current==Flight::Above){
+  if(range>ridge::OwlLeash||!owlFlightLane(owl.pos,player)){phase(Flight::Watch);owl.owlWhistled=false;return false;}
+  // Follow an arc around the live target, preserving the launch side across saves.
+  const float side=(owl.id&1)?1.f:-1.f;
+  const V radial=range>.03f?toward*(-1.f/range):V{.707107f,.707107f*side};
+  const V tangent={-radial.y*side,radial.x*side};
+  const float bank=current==Flight::Rise?.48f+.70f*ridge::stairBlend(0,.65f,t):
+                   1.18f-.96f*ridge::stairBlend(.32f,1.f,t);
+  // First swing out on the climbing wingbeat, then turn in and tuck for the strike.
+  const float radius=current==Flight::Rise?4.7f:4.7f-1.6f*ridge::stairBlend(.08f,.96f,t);
+  const float radialSpeed=std::clamp((radius-range)*2.8f,-5.65f,4.5f);
+  const V next=owl.pos+(radial*radialSpeed+tangent*(3.7f*bank))*dt;
+  if(owlFlightLane(owl.pos,next))owl.pos=next;
+  else follow(3.5f,2.65f);
+  // Lead a steady walk or run; the target stays fixed after the dive begins.
+  V lead=velocity*(ridge::Dive*(current==Flight::Rise?0.f:ridge::stairBlend(0,.70f,t)));
+  if(length(lead)>3.15f)lead=normalized(lead)*3.15f;
+  owl.owlTarget=player;
+  if(length(lead)>.02f){
+   for(int k=1;k<=4;k++){
+    const V at=player+lead*(k*.25f);if(!walkable(at))break;owl.owlTarget=at;
+   }
+  }
+ }
+ if(current==Flight::Above&&t>=.70f&&!owl.owlWhistled){
   sound(enemyAttackCue(owl.type),owl.owlTarget);owl.owlWhistled=true;
  }
  if(current==Flight::Dive){
@@ -133,18 +197,18 @@ void updateRidgeOwl(Enemy& owl,float dt,bool dodge){
    // Sample the travelled segment as well as its endpoints on a slow frame.
    for(int k=0;k<=4;k++)if(ridge::segment(previous+(owl.pos-previous)*(k*.25f),lamp,end)<.85f){
     if(distance(owl.pos,lamp)<1.9f)owl.pos=lamp+normalized(end-lamp)*2.f;
-    sound(Cue::StoneHit,owl.pos);phase(Flight::Exposed);return;
+    sound(Cue::StoneHit,owl.pos);phase(Flight::Exposed);return true;
    }
   }
  }
- if(t<1)return;
- if(current==Flight::Rise){phase(Flight::Above);return;}
- if(current==Flight::Above){phase(Flight::Dive);return;}
+ if(t<1)return true;
+ if(current==Flight::Rise){phase(Flight::Above);return true;}
+ if(current==Flight::Above){owl.owlFrom=owl.pos;phase(Flight::Dive);return true;}
  if(current==Flight::Dive){
   const V approach=owl.owlTarget-owl.owlFrom;
   if(!dodge&&ridge::withinTalons(player,owl.owlTarget,approach))
    takeMonsterDamage(incomingDamage(float(owl.damage()),DamageType::Physical),player,.25f,normalized(approach),DamageType::Physical);
   owl.owlCooldown=ridge::OwlCooldown;
  }else{owl.owlCooldown=.85f;owl.owlWhistled=false;}
- phase(Flight::Watch);
+ phase(Flight::Watch);return true;
 }
