@@ -57,7 +57,7 @@ void makeSkillArt(){
 }
 void unloadSkillArt(){for(auto& art:skillIconArt){if(art.id)UnloadRenderTexture(art);art={};}}
 void drawSkillsMenu(){
- rect(0,0,W,H,rgb(6,15,18,215));panel({225,100,990,682},Panel);line(250,121,1190,121,Gold);
+ shadeScreen(rgb(6,15,18,215));panel({225,100,990,682},Panel);line(250,121,1190,121,Gold);
  center(game.skillAllocationPending()?TextFormat("UMIEJĘTNOŚCI — POZIOM %d",game.level):"UMIEJĘTNOŚCI BOHATERA",720,147,28,Text,true);
  center("1 punkt za każdy zdobyty poziom",720,190,17,Muted);
  center(game.skillAllocationPending()?TextFormat("Punkty do rozdania: %d / %d",skillDraftRemaining(),game.skillPoints):"Zdobywaj poziomy, aby uczyć się i rozwijać umiejętności.",720,213,17,Gold);
@@ -92,7 +92,7 @@ PotionPickerChoices potionPickerChoices(int slot){
 }
 Rectangle quickPickerBounds(int slot,int rowCount){
  const float height=78.f+57.f*rowCount;
- return {quickPickerTile(slot).x,792.f-height,350,height};
+ return {quickPickerTile(slot).x,WorldH-108.f-height,350,height};
 }
 Rectangle quickPickerOption(Rectangle bounds,int row){
  return {bounds.x+12,bounds.y+52.f+57.f*row,bounds.width-24,49};
@@ -173,9 +173,9 @@ void drawSkillHud(){
    if(cooldown>0)rect(button.x+1,button.y+1,button.width-2,(button.height-2)*std::clamp(cooldown,0.f,1.f),Fade(Ink,.65f));
   }else line(button.x+24,button.y+23,button.x+42,button.y+23,Muted,2);
   center(assigned?TextFormat("%s · %d MP",skillSlotKeys[i],profile.mana):skillSlotKeys[i],button.x+32,button.y+46,14,assigned&&learned&&weapon?Gold:Muted);
-  center(assigned?(learned?profile.label:"ZABLOK."):"PUSTY",button.x+32,870,14,Muted);
+  center(assigned?(learned?profile.label:"ZABLOK."):"PUSTY",button.x+32,WorldH-30,14,Muted);
   if(!inside(button)||!gameplayInputAllowed())continue;
-  const float x=button.x,y=608;
+  const float x=button.x,y=WorldH-292;
   panel({x,y,378,174},rgb(12,22,25,250));
   txt(assigned?skillName(skill):"Bez przypisania",x+15,y+13,20,Text);
   if(assigned){

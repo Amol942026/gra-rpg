@@ -61,10 +61,28 @@ public:
         "amber-scorpion-dying","copper-scarab-dying","sand-cobra-dying","living-dune-dying",
         "slag-crawler-dying","lava-salamander-dying","fire-imp-dying","ash-wraith-dying",
         "obsidian-sentinel-dying","ember-drake-dying","varkhor-dying","sporekin-dying",
-        "dune-eye-dying","cinderhorn-dying","copper-owl-flyby","copper-owl-release"
+        "dune-eye-dying","cinderhorn-dying","copper-owl-flyby","copper-owl-release",
+        "jackal-attack","jackal-hit","jackal-fall","jackal-dying",
+        "glass-reaper-attack","glass-reaper-hit","glass-reaper-fall","glass-reaper-dying",
+        "peat-toad-attack","peat-toad-hit","peat-toad-fall","peat-toad-dying",
+        "marsh-leech-attack","marsh-leech-hit","marsh-leech-fall","marsh-leech-dying",
+        "reed-wisp-attack","reed-wisp-hit","reed-wisp-fall","reed-wisp-dying",
+        "bell-keeper-attack","bell-keeper-hit","bell-keeper-fall","bell-keeper-dying",
+        "slate-ibex-attack","slate-ibex-hit","slate-ibex-fall","slate-ibex-dying",
+        "eclipse-moth-attack","eclipse-moth-hit","eclipse-moth-fall","eclipse-moth-dying",
+        "copper-owl-hit","copper-owl-fall",
+        "frost-lynx-attack","frost-lynx-hit","frost-lynx-fall","frost-lynx-dying",
+        "shard-hedgehog-attack","shard-hedgehog-hit","shard-hedgehog-fall","shard-hedgehog-dying",
+        "boar-rush","guardian-throw","guardian-crash","dune-prison",
+        "varkhor-eruption","varkhor-fissure","bell-keeper-toll","bell-keeper-roots",
+        "slate-ibex-rush","frost-lynx-pounce","eclipse-moth-pollen","shard-hedgehog-volley",
+        "copper-owl-storm","copper-owl-vortex","copper-owl-stagger","imp-burst",
+        "wraith-burst",
+        "fountain-health","fountain-mana","tower-renewal","stairs-up","stairs-down",
+        "merchant-buy","merchant-sell","teleport-cast","pause-hover"
     };
-    static constexpr int ScoreCount=4;
-    inline static constexpr const char* ScoreNames[ScoreCount]={"echoes-of-the-ruins","desert","volcano","tower"};
+    static constexpr int ScoreCount=MusicBlend::Count;
+    inline static constexpr const char* ScoreNames[ScoreCount]={"echoes-of-the-ruins","desert","volcano","tower","marsh","ridge"};
     static constexpr float DefaultMusicVolume=.85f,DefaultEffectsVolume=.95f,MasterGain=.9f;
     float musicVolume=DefaultMusicVolume,effectsVolume=DefaultEffectsVolume;
     bool muted=false,musicMuted=false,effectsMuted=false,available=false;
@@ -76,11 +94,23 @@ private:
     std::array<Music,ScoreCount> scores{};
     MusicBlend musicBlend{};
     bool suspended=false,wasBlocked=false,savePreferences=true,deviceOpened=false;
+    bool vortexPlaying=false;
     float currentMusicVolume=0;
     unsigned variation=0;
     void applyMusicVolume(){for(int i=0;i<ScoreCount;i++)if(IsMusicValid(scores[i]))SetMusicVolume(scores[i],currentMusicVolume*musicBlend.weights[i]);}
 public:
-    static int scoreFor(const ember::Game& world){return world.inTower()||world.inRidge()?3:world.inDesert()?1:world.inVolcano()?2:0;}
+    static int scoreFor(const ember::Game& world){
+        using Location=ember::WorldLocation;
+        switch(world.location){
+            case Location::Forest:    return 0;
+            case Location::Desert:    return 1;
+            case Location::Volcano:   return 2;
+            case Location::MageTower: return 3;
+            case Location::Swamp:     return 4;
+            case Location::Ridge:     return 5;
+        }
+        return 0;
+    }
     void loadSettings(const char* path="audio-settings.cfg") {
         std::ifstream file(path);float m,e;int mute;
         if(file>>m>>e>>mute&&std::isfinite(m)&&std::isfinite(e)){
@@ -136,7 +166,8 @@ public:
         int i=int(cue);if(i<0||i>=CueCount)return;
         auto& bank=banks[i];if(!IsSoundValid(bank.sources[0]))return;
         const bool dying=ember::enemyDyingCue(cue);
-        double now=GetTime();if(!dying&&!ember::enemyLandingCue(cue)&&now-bank.last<(cue==ember::Cue::Step?.085:.045))return;
+        const double spacing=cue==ember::Cue::Step?.085:cue==ember::Cue::PauseHover?.065:.045;
+        double now=GetTime();if(!dying&&!ember::enemyLandingCue(cue)&&now-bank.last<spacing)return;
         float attenuation=1,pan=.5f;
         if(spatial){
             const ember::V delta=position-listener;
@@ -150,15 +181,18 @@ public:
         int slot=bank.next;Sound voice=bank.voices[slot];bank.next=(slot+1)%3;
         if(!IsSoundValid(voice))return;
         StopSound(voice);float pitch=1;
-        if(cue!=ember::Cue::Ui&&cue!=ember::Cue::Reject&&cue!=ember::Cue::LevelUp&&cue!=ember::Cue::Victory&&cue!=ember::Cue::Pickup&&cue!=ember::Cue::BowDraw){
+        // Keep the tuned chimes, the portal build-up and the authored step sequences intact.
+        const bool interaction=cue>=ember::Cue::FountainHealth&&cue<=ember::Cue::PauseHover;
+        if(!interaction&&cue!=ember::Cue::Ui&&cue!=ember::Cue::Reject&&cue!=ember::Cue::LevelUp&&cue!=ember::Cue::Victory&&cue!=ember::Cue::Pickup&&cue!=ember::Cue::BowDraw){
             variation=variation*1664525u+1013904223u;pitch=.975f+(variation%51)/1000.f;
         }
         SetSoundPitch(voice,pitch);SetSoundPan(voice,pan);
         bank.gains[slot]=gain*attenuation*(cue==ember::Cue::Step?.52f:1.f);
         SetSoundVolume(voice,effectsVolume*bank.gains[slot]);
         PlaySound(voice);bank.last=now;playedEffects++;
+        if(cue==ember::Cue::OwlStorm||cue==ember::Cue::OwlVortex)vortexPlaying=true;
     }
-    void update(float dt,ember::Game& world,bool blocked,bool focused,bool cinematicArrival=false) {
+    void update(float dt,ember::Game& world,bool blocked,bool focused,bool cinematic=false,bool merchantOpen=false) {
         if(!available){world.sounds.clear();return;}
         if(blocked&&!wasBlocked)stopEffects();wasBlocked=blocked;
         const bool stringUnderTension=world.bowDrawing&&world.bowDrawTime>=0;
@@ -176,6 +210,11 @@ public:
             if(musicBlend.weights[i]>.001f){if(!IsMusicStreamPlaying(scores[i]))PlayMusicStream(scores[i]);UpdateMusicStream(scores[i]);}
             else if(IsMusicStreamPlaying(scores[i]))StopMusicStream(scores[i]);
         }
+        if(vortexPlaying&&(blocked||!focused||world.dead()||std::none_of(world.enemies.begin(),world.enemies.end(),[](const auto& e){
+            return e.alive&&e.type==ember::CopperOwl&&e.owlFlight==ember::ridge::Flight::Storm;
+        }))){
+            stopCue(ember::Cue::OwlStorm);stopCue(ember::Cue::OwlVortex);vortexPlaying=false;
+        }
         if(focused){
             const bool audibleDeath=!blocked&&std::any_of(world.sounds.begin(),world.sounds.end(),[&](const auto& event){
                 return ember::enemyDyingCue(event.cue)&&ember::distance({event.x,event.y},world.player)<17.f;
@@ -184,9 +223,12 @@ public:
                 const bool fanfare=event.cue==ember::Cue::LevelUp||event.cue==ember::Cue::Victory;
                 const bool deathSound=ember::enemyDyingCue(event.cue)||ember::enemyLandingCue(event.cue);
                 const bool gameplaySound=!blocked&&(!world.allocationRequired||deathSound);
+                // The two overlays freeze combat, but their own actions still have sound.
+                const bool portal=cinematic&&(event.cue==ember::Cue::TeleportCast||event.cue==ember::Cue::TeleportArrival);
+                const bool trade=merchantOpen&&(event.cue==ember::Cue::MerchantBuy||event.cue==ember::Cue::MerchantSell);
                 if((event.cue!=ember::Cue::BowDraw||stringUnderTension)&&
-                   (gameplaySound||fanfare||event.cue==ember::Cue::SpellLearn||(cinematicArrival&&event.cue==ember::Cue::TeleportArrival)))
-                    play(event.cue,{event.x,event.y},world.player,true,audibleDeath&&fanfare?.58f:1.f);
+                   (gameplaySound||fanfare||event.cue==ember::Cue::SpellLearn||portal||trade))
+                    play(event.cue,{event.x,event.y},world.player,!trade,audibleDeath&&fanfare?.58f:1.f);
             }
         }
         world.sounds.clear();

@@ -6,10 +6,11 @@ inline constexpr bool hood(Kind kind){
     return kind==Kind::WebCowl||kind==Kind::SlimeCowl||kind==Kind::WolfHood||kind==Kind::BanditHelm;
 }
 inline constexpr bool closed(Kind kind){
+    kind=gearCut(kind);
     return kind==Kind::RivetedGreathelm||kind==Kind::SunwardHelm||kind==Kind::AshenVisor;
 }
 inline constexpr bool open(Kind kind){
-    return openHelmetKind(kind);
+    return openHelmetKind(gearCut(kind));
 }
 inline Color finish(unsigned pigment,bool flash){
     return flash?Text:equipment_art::color(pigment);
@@ -108,7 +109,7 @@ inline constexpr OpenCut openCut(Kind kind){
     }
 }
 inline void drawOpen(Rig& rig,float head,const GearAppearance& look,bool flash=false){
-    const Kind kind=look.value.kind;
+    const Kind kind=gearCut(look.value.kind);
     const OpenCut cut=openCut(kind);
     const Color shell=finish(look.paint.primary,flash),shadow=finish(look.paint.secondary,flash);
     const Color trim=finish(look.paint.trim,flash),accent=finish(look.paint.accent,flash);
@@ -215,7 +216,7 @@ inline void drawOpen(Rig& rig,float head,const GearAppearance& look,bool flash=f
     }
 }
 inline void drawClosed(Rig& rig,float head,const GearAppearance& look,bool flash=false){
-    const Kind kind=look.value.kind;
+    const Kind kind=gearCut(look.value.kind);
     const bool iron=kind==Kind::RivetedGreathelm;
     const bool sun=kind==Kind::SunwardHelm;
     const Color plate=finish(look.paint.primary,flash);

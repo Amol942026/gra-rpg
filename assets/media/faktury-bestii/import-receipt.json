@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\faktury-bestii-1797180147319\\skins-pack.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\faktury-bestii",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\faktury-bestii\\skory.png",
+      "sha256": "acfa883c9970792ef8271b434fc440d8a8b73e7108fa2e9c69cda9391b04cfe8",
+      "bytes": 1851992,
+      "role": "creature-material-atlas"
+    }
+  ],
+  "provenance": {
+    "original": "Emberfall",
+    "art": "OpenAI imagegen, ComfyUI RealESRGAN_x2plus, Krita",
+    "master": "e4055072607798d0aca5f3d10e022a9fd8d36614b002f026c61de2a6c470e946",
+    "tool": "tools/media/beast_surfaces.cpp",
+    "files_before": "before.json"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

@@ -1,7 +1,7 @@
 #pragma once
 #include "generated/copper_owl_flight.hpp"
 namespace ridge_art {
-constexpr int OwlHalfTurns=48, WingBands=8, OwlKnuckleRow=38;
+constexpr int OwlHalfTurns=48, WingBands=8, OwlAnkleRow=16, OwlKnuckleRow=38;
 constexpr int OwlBodyBands=int(copper_owl_motion::BodyRows.size())-1;
 inline Texture2D owl{},owlParts{};
 inline std::vector<unsigned char> owlMask,owlPartMask;
@@ -14,7 +14,7 @@ inline std::array<OwlCut,OwlHalfTurns+1> owlBodies;
 inline std::array<std::array<std::array<OwlCut,2>,OwlBodyBands>,OwlHalfTurns+1> owlBreastPanels;
 inline std::array<std::array<OwlCut,WingBands>,9> owlWings;
 inline std::array<std::array<OwlCut,2>,25> owlClaws;
-inline std::array<float,25> owlAnkleX;
+inline std::array<float,25> owlAnkleX,owlKnuckleX;
 inline OwlCut owlAirShadow{},owlContactShadow{};
 
 inline Texture2D owlTexture(const char* name,int w,int h,std::vector<unsigned char>& mask){
@@ -66,12 +66,17 @@ inline void loadOwl(){
  for(int i=0;i<25;++i){
   owlClaws[i][0]=owlCut(i*40,600,40,OwlKnuckleRow,false);
   owlClaws[i][1]=owlCut(i*40,600+OwlKnuckleRow,40,64-OwlKnuckleRow,false);
-  float weight=0,moment=0;
-  for(int y=14;y<=18;++y)for(int x=0;x<40;++x){
-   const float alpha=owlPartMask[(600+y)*owlParts.width+i*40+x];
-   weight+=alpha;moment+=(x+.5f)*alpha;
-  }
-  owlAnkleX[i]=weight>0?moment/weight:20.f;
+  auto centre=[i](int row,int radius){
+   float weight=0,moment=0;
+   for(int y=row-radius;y<=row+radius;++y)for(int x=0;x<40;++x){
+    const float alpha=owlPartMask[(600+y)*owlParts.width+i*40+x];
+    weight+=alpha;moment+=(x+.5f)*alpha;
+   }
+   return weight>0?moment/weight:20.f;
+  };
+  owlAnkleX[i]=centre(OwlAnkleRow,2);
+  // Sample just above the fan of toes, where the outline still follows the shin.
+  owlKnuckleX[i]=centre(OwlKnuckleRow-2,0);
  }
  for(int face=0;face<9;++face)for(int j=0;j<WingBands;++j)
   owlWings[face][j]=owlCut(face%3*384+j*48,face/3*196,48,196,false);

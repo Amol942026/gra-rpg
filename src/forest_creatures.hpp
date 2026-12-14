@@ -42,7 +42,7 @@ inline void buildForestCreature(Rig& r,int type,const AnimationState& s,float at
   for(int i=0;i<4;i++)for(float side:{-1.f,1.f}){
    auto k=creature_motion::sample(3,s.phase+i*.25f+(side>0?.5f:0));float f=-16+i*10.f;
    P3 root{side*10,f,z-4},joint{side*24,f-4+k.travel*walk*2,z+4},foot{side*34,f-8+k.travel*walk*6,1.5f+k.lift*walk*5};
-   creatureJoint(r,root,joint,4.3f,shell,.72f);creatureJoint(r,joint,foot,3.2f,shade(shell,.88f),.35f);
+   creatureJoint(r,root,joint,4.3f,shell,.72f,flash?-1:5);creatureJoint(r,joint,foot,3.2f,shade(shell,.88f),.35f);
    r.rounded(joint,{4.5f,4.5f,4.5f},shade(shell,1.15f));
   }
   creatureSkin(r,{0,-12,z+3},{29,33,25},shell,5);
@@ -55,6 +55,7 @@ inline void buildForestCreature(Rig& r,int type,const AnimationState& s,float at
   }
  }else{
   Color stone=flash?Text:rgb(104,134,123);
+  const int rock=flash?-1:creature_paint::RockCell;
   float lift=bob*.5f;
   const bool throwing=guardianThrow>=0;
   const float punchPhase=heavyMeleePreview(enemyMelee,attack,GuardianPunchWindup/(GuardianPunchWindup+GuardianPunchRecovery));
@@ -71,9 +72,9 @@ inline void buildForestCreature(Rig& r,int type,const AnimationState& s,float at
    P3 knee{side*10,3+k.travel*walk*3-lower*.55f,17+lift*(throwing?.45f:1.f)};
    auto bend=guardian_gait::knee(foot.f-lean*.35f,31+lift,foot.z);
    knee.f+=(lean*.35f+bend.forward-knee.f)*walk;knee.z+=(bend.height-knee.z)*walk;
-   creatureJoint(r,{side*10,lean*.35f,31+lift},knee,12,stone);
-   creatureJoint(r,knee,foot,12*.85f,stone);
-   r.rounded(foot+P3{0,3,-1},{14,20,6},shade(stone,.86f));
+   creatureJoint(r,{side*10,lean*.35f,31+lift},knee,12,stone,.72f,rock);
+   creatureJoint(r,knee,foot,12*.85f,stone,.72f,rock);
+   forest_detail::surface(r,foot+P3{0,3,-1},{14,20,6},shade(stone,.86f),creature_paint::RockCell,flash);
   }
   creatureSkin(r,{0,lean*.35f,30+lift},{29,14,9},stone,3);
   if(!throwing)r.setBodyYaw(-punch.twist*DEG2RAD);
@@ -97,10 +98,10 @@ inline void buildForestCreature(Rig& r,int type,const AnimationState& s,float at
     elbow={arm.elbow.side,arm.elbow.forward,arm.elbow.up};
     hand={arm.hand.side,arm.hand.forward,arm.hand.up};
    }
-   creatureJoint(r,shoulder,elbow,12,stone,.75f);
-   creatureJoint(r,elbow,hand,12*.85f,stone,.72f);
+   creatureJoint(r,shoulder,elbow,12,stone,.75f,rock);
+   creatureJoint(r,elbow,hand,12*.85f,stone,.72f,rock);
    creatureSkin(r,shoulder+P3{0,0,1},{17,13,10},stone,3);
-   r.rounded(hand,{13,12,13},stone);
+   forest_detail::surface(r,hand,{13,12,13},stone,creature_paint::RockCell,flash);
   }
   float hz=67+lift;
   r.rounded({0,lean*.8f,hz},{25,23,23},stone,103);

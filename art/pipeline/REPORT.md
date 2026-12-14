@@ -1,5 +1,310 @@
 # Raport konfiguracji — 19.10.2026
 
+**Trafienia trzema rodzajami strzał, 14.12.2026**
+
+[Atlas efektów](../../assets/media/arrow-impacts/impact.png) zawiera pęd
+cierniowy, półksiężyc i skrzydło feniksa. Źródło powstało w GPT Image,
+warstwy i ich położenie w Kricie, a atlas RGBA8 w lokalnym ComfyUI.
+Gra wczytuje 768 × 256 px przy starcie (768 KiB bez mipmap).
+[Projekt ruchu](../../tools/media/arrow_impact_blender.py) w Blenderze 5.3
+korzysta z siedmiu płaskich warstw. Przez lokalny MCP wyeksportowano
+37 próbek ruchu na 0,6 s oraz kontrolne klatki RGBA. Render Blendera trwał
+0,545 s. [Renderer](../../src/arrow_impact_art.hpp) korzysta z transformacji
+warstw i atlasu. Każde trafienie pamięta amunicję z chwili wystrzału.
+
+W tle bez dźwięku przeszło 130 kontroli łuku, 100 umiejętności i 384
+piątej krainy. Przechwycenie i zapis 33 klatek z gry trwały 1,194 s.
+Sprawdzono wszystkie klatki GIF po dekodowaniu. Nie mierzono FPS na
+pierwszym planie. Diagnostyka nie znalazła Laigtera i Synfiga pod
+domyślnymi ścieżkami. Osobno potwierdzono przenośny Synfig 1.4.5.
+Te programy nie uczestniczyły w tworzeniu efektów.
+
+Źródła, plik BLEND i raport są w katalogach `C:\AI2D\sprites`,
+`C:\AI2D\animations` i `C:\AI2D\pipeline\runs` w podfolderze
+`trafienia-strzal-1797205194167`. Projekt Blendera znajduje się w `motion-3`.
+
+**Strzały cierniowe, księżycowe i feniksa, 14.12.2026**
+
+[Atlas strzał](../../assets/media/enchanted-arrows/arrows.png) ma trzy pola
+192 × 192 px. Ilustracje powstały w GPT Image. W Kricie rozdzielono warstwy,
+wyrównano osie i rozjaśniono detale liścia i skrzydeł. Lokalny ComfyUI
+złożył kanał alfa i przeskalował atlas filtrem Lanczosa. Obraz RGBA8
+576 × 192 px zajmuje 432 KiB przed dodaniem mipmap. Gra wczytuje go
+przy starcie. Kołczan, łuk i pocisk w locie korzystają z tych samych
+motywów w [rendererze postaci](../../src/hero_weapon_art.hpp).
+
+W sześciu porównaniach masek czterech rodzajów amunicji różnice wyniosły
+od 143 do 380 pikseli przy skali 1. Test 1309 kontroli ikon zakończył się
+bez błędów. Render i zapis podglądu czterech pól plecaka trwały 0,012 s.
+Okno było ukryte, dźwięk wyłączony. Nie mierzono FPS na pierwszym planie.
+Test łuku zaliczył 124 kontrole, a test podnoszenia łupu z 11 skrzyń
+zaliczył 258 kontroli. Pełny `doctor` nie odnalazł Synfiga i Laigtera
+w domyślnych lokalizacjach. Oddzielnie potwierdzono działanie przenośnego
+Synfiga 1.4.5. Żaden z tych dwóch programów nie uczestniczył w tworzeniu ikon.
+
+Pliki źródłowe i przebieg ComfyUI są w `C:\AI2D\sprites\strzaly-1797201943502`.
+Raport i podglądy są w `C:\AI2D\pipeline\runs\strzaly-1797201943502`.
+
+**Szczecina leśnego dzika, 13.12.2026**
+
+[Rysunek grzbietu](../../src/forest_boar_art.hpp) korzysta z 104 drobnych
+włosków o stałych nasadach na profilu tułowia. Wcześniej na grzbiecie
+były 42 stożki. Włoski pobierają kolor z tej samej tekstury co boki dzika.
+Najdłuższe rosną przy karku i stopniowo skracają się w stronę zadu.
+
+Porównano 444 klatki z gry i 72 ujęcia w dwóch skalach. Ujęcia wilka
+i szkieleta pozostały identyczne. Wszystkie 11 035 kontroli grafiki,
+obsługi ciał i upadków zakończyło się pomyślnie. Render i zapis sekwencji
+dzika trwały 17,52 s, a 72 ujęć porównawczych 2,50 s. W teście upadków
+render z odczytem i eksportem trwał 33,67 s. Gra działała w ukrytym
+oknie bez dźwięku. Nie mierzono FPS na pierwszym planie.
+Raport i podglądy są w `C:\AI2D\pipeline\runs\knieja-grzbiet-1797191873342`.
+
+**Drobniejsza sierść wilka i dzika, 13.12.2026**
+
+[Nowe próbki i odtworzenie atlasu](../creatures/knieja-futro-kosci/README.md)
+zastępują długie, kontrastowe kreski drobnym włosem i krótką szczeciną.
+Zmieniło się sześć pól w istniejącej teksturze. Dwa pola szkieleta i wszystkie
+24 jego ujęcia pozostały identyczne. Wymiary atlasu, sylwetki i ruch pozostały
+bez zmian. Import obejmuje zasoby projektu i gry w `dist`.
+
+W ukrytym oknie bez dźwięku przeszło 11 035 kontroli grafiki, obsługi
+ciał i upadków. Render i zapis 72 ujęć porównawczych zajęły 3,58 s.
+W teście upadków render z odczytem i eksportem trwał 39,98 s. Render
+i zapis całej sekwencji ruchu i walki z kontrolą szkieleta trwał 59,73 s.
+Nie mierzono FPS na pierwszym planie. Raport, kopie i podglądy są w
+`C:\AI2D\pipeline\runs\knieja-wlos-1797190490960`.
+
+**Wilk, dzik i szkielet Wielkiej Kniei, 13.12.2026**
+
+[Źródła i odtworzenie atlasu](../creatures/knieja-futro-kosci/README.md)
+obejmują cztery próbki z generatora OpenAI, lokalne powiększenie
+RealESRGAN_x2plus i korektę w Kricie. Atlas 1024 × 512 px rozdziela
+długą sierść, szczecinę, kość i metal. Wzór biegnie wzdłuż obu boków
+zwierzęcia także po upadku. Szkielet ma wspólny rysunek czaszki, żeber,
+kończyn, naramiennika i tkaniny dla wszystkich póz.
+
+Pierwszy pełny test śmierci wykazał 197 niezgodności u pięciu innych
+przeciwników. Poprawiono przejście z chodu do upadku szakala i Błędnika,
+zaznaczanie macek, ułożenie rąk Dzwonnika po trafieniu i cień Sowy.
+Próba ćmy korzysta teraz z tego samego zegara co renderer. Testy osobno
+sprawdzają powrót fabularnej Sowy na grzędę i upadek przywołanej Sowy.
+
+Po poprawkach wszystkie 11 419 kontroli zakończyło się pomyślnie.
+Obejmowały grafikę (2273), obsługę ciał (40), upadki i przejścia między
+pozami (8722) oraz piątą krainę (384).
+
+Render i zapis 72 ujęć trwały 2,98 s, a w teście śmierci render, odczyt
+i eksport trwały 33,74 s. Próby odbyły się bez dźwięku w ukrytym oknie.
+Render i zapis ujęć porównawczych wcześniejszej wersji zajęły 2,91 s.
+Wszystkie 36 ujęć sprzed zmian w zwykłej skali odtworzono piksel w piksel.
+Nie mierzono FPS na pierwszym planie. Kopie, ujęcia i raport są w
+`C:\AI2D\pipeline\runs\knieja-futro-kosci-1797185170744`.
+
+**Tekstury 33 przeciwników z pięciu krain, 13.12.2026**
+
+[Materiały źródłowe i sposób odtworzenia](../creatures/faktury-bestii/README.md)
+obejmują 16 próbek z wbudowanego generatora obrazów, obróbkę RealESRGAN_x2plus
+w ComfyUI i korektę w Kricie. Atlas ma 1024 × 1280 px i 19 pól z marginesami.
+W 51 pozostałych arkuszach wszystkie wartości kanału alfa są identyczne
+z oryginałami. Dla kozioroga i ćmy poprawiono prześwitywanie złotego obrysu
+przez prawie kryjące powierzchnie. Animacje i reguły kolizji pozostały bez zmian.
+
+Test grafiki przeszedł 2273 kontrole, próba grani 410, a osobny test
+wskazywania mieszkańców grani 128. Render i zapis 396 ujęć trwały 12,37 s,
+a render w teście grani 39,60 s. Próby odbyły się w ukrytym oknie bez dźwięku.
+Nie mierzono FPS na pierwszym planie. Kopie, manifesty i raport znajdują się
+w `C:\AI2D\pipeline\runs\faktury-bestii-1797180147319`.
+
+**Interakcje w świecie i menu pauzy**
+
+Z 28 ujęć Stable Audio 3.0 Small SFX w lokalnym ComfyUI wybrano 24.
+Powstały po trzy warianty otwierania skrzyni, fontann zdrowia i many,
+źródła odnowy, wejścia i zejścia po schodach, zakupu, sprzedaży,
+otwarcia portalu Eldrina i najechania kursorem na przycisk pauzy.
+Zatrzask i wieko zastąpiły trzy starsze pliki `chest-open`.
+Pozostałe dziewięć sygnałów dopisano na końcu tabeli zdarzeń.
+Otwarcie przejścia poprzedza dotychczasowy efekt materializacji o 0,9 s.
+
+[Skrypt montażu](../../tools/media/interaction_sfx.py) przyjmuje `--no-audio`,
+etap `render`, `master` lub `split`, katalog źródeł FLAC, nowy katalog
+montażu i katalog raportów. Audacity 3.7.9 zapisało projekt
+[Interakcje.aup3](C:/AI2D/audio/interakcje-1797165469566/mix/Interakcje.aup3). Okno pozostało otwarte.
+Generowanie ujęć zajęło 27,70 s, render montażu 12,72 s, a obróbka
+w Audacity 2,61 s. Wszystkie 30 plików stereo PCM16 48 kHz ma różne
+próbki. Najwyższy szczyt rzeczywisty wynosi −3,19 dBTP.
+
+Dekoder raylib odczytał 696 plików WAV i sześć utworów. Przeszły
+2894 kontrole miksera, 961 kontroli menu i grafiki, osiem kontroli EXE
+z wyłączonym audio oraz testy rozgrywki i zapisów. Bez odsłuchu.
+[Katalog efektów](../../assets/media/interakcje/interakcje.json)
+· [Raport](C:/AI2D/pipeline/runs/interakcje-1797165469566/report.json)
+· [Próbka](C:/AI2D/pipeline/runs/interakcje-1797165469566/Emberfall-interakcje.wav)
+
+**Ludzkie krzyki śmierci**
+
+Leśny rozbójnik, Szklany żniwiarz i Obsydianowy wojownik korzystają
+z dziewięciu osobnych nagrań HaelDB (CC0). Obowiązujące sumy dla tych
+sygnałów są w `assets/media/ludzkie-glosy-smierci/voices.json`.
+Każdy głos ma osobne ujęcia i cichy efekt towarzyszący ze Stable Audio
+3.0 Small SFX. Upadek nadal uruchamia się przy kontakcie z podłożem.
+
+Montaż można powtórzyć przez `tools/media/human_death_voices.py --no-audio`
+z katalogiem źródeł `C:/AI2D/audio/ludzkie-glosy-20261213-0115`, nowym
+katalogiem wyników i katalogiem logów. Osiem zachowanych projektów
+Audacity włączyło wariant FFmpeg/Python. Receptura i raport są w
+`C:/AI2D/pipeline/runs/ludzkie-glosy-20261213-0115`.
+
+Render efektów trwał 17,17 s, końcowy montaż i pomiary 6,75 s.
+Wynik to stereo PCM16 48 kHz, od −15,78 do −15,75 LUFS, maksymalnie
+−5,30 dBTP. Test miksera przeszedł 2763 kontrole, w tym 462 kontrole
+unikalności danych PCM. Diagnostyka audio zakończyła się powodzeniem.
+Weryfikacja przebiegała bez odsłuchu.
+
+**Głosy przeciwników i odgłosy umiejętności**
+
+Każdy z 33 rodzajów przeciwników ma własny odgłos ataku, trafienia,
+śmierci i kontaktu z podłożem. Uzupełniono braki u 11 gatunków.
+Wszystkie 16 umiejętności specjalnych ma osobne brzmienie. U Dzwonnika
+Topieli osobno słychać uderzenie dzwonu i zaciskanie się korzeni. Szum wiru
+sowy podąża za tornadem i milknie po przerwaniu czaru.
+
+Z 67 lokalnych nagrań Stable Audio 3.0 Small SFX w ComfyUI wybrano 64.
+Csound i Audacity 3.7.9 przygotowały 59 nowych efektów po trzy warianty.
+Do gry trafiło 177 nowych WAV PCM16 stereo 48 kHz. Wspólny master ma
+−18,19 LUFS i −4,36 dBTP. Nie stwierdzono przesterowania. Zapisany projekt
+AUP3 pozostał otwarty. Zachowano wszystkie dotychczasowe numery zdarzeń
+i pliki dźwiękowe. Katalog zawiera opis źródeł, wariantów i pomiarów.
+
+- [Katalog nagrań](../../assets/media/glosy-przeciwnikow/voices.json)
+- [Synteza i montaż](../../tools/media/field_enemy_sfx.py)
+- [Orkiestra Csound](../../tools/media/field_enemy_sfx.orc)
+
+Zbudowano jeden plik EXE. Dekoder raylib odczytał 669 plików WAV
+oraz sześć utworów. 2763 kontrole miksera, osiem kontroli z wyłączonym
+audio, testy rozgrywki i zgodności zapisów zakończyły się powodzeniem.
+Porównanie zdekodowanych próbek 465 nagrań przeciwników objęło również
+dodatkowe fazy ataków. Wszystkie przebiegi były różne. Testy nie odtwarzały
+dźwięku. Raport i lokalny odsłuch zapisano w katalogu
+`C:\AI2D\pipeline\runs\glosy-przeciwnikow-20261213-002716`.
+
+**Muzyka pięciu krain i połączenie z Audacity 3.7.9**
+
+Każda kraina ma osobną, zapętloną kompozycję. Motyw wieży pozostał bez zmian.
+Partie LMMS i Csound uzupełniają pojedyncze akcenty z lokalnego Stable Audio
+3.0 Small SFX. Edycja w Audacity obejmowała usunięcie składowej stałej
+i wspólną normalizację kanałów. Wszystkie pięć pętli zachowało liczbę ramek
+po eksporcie do Vorbis q5. Nie wykryto przerw ani przesterowania.
+Łączna długość wynosi 9 min 13,33 s. Po dekodowaniu głośność wynosi od
+−16,54 do −16,47 LUFS, maksymalny szczyt rzeczywisty −1,86 dBTP.
+
+Render pięciu utworów z połączeniem pętli trwał 205,75 s. Kodowanie,
+kontrola i pomiary końcowe zajęły 67,25 s. Kompilacja jednej wersji gry
+trwała 144,83 s. Przeszło 1709 kontroli audio, 8 kontroli gry bez dźwięku
+i 1 127 891 kontroli mechaniki oraz animacji. Dekoder raylib odczytał sześć
+ścieżek. Testy przeprowadzono bez otwierania urządzenia odtwarzającego.
+
+Przywrócono skrypty w C:\AI2D\audio\scripts. W osobnych oknach pozostało
+pięć projektów muzycznych, próbka i montaż odsłuchowy. Zweryfikowano bazy
+AUP3, blokadę poleceń odtwarzania i zamykania, wyłączność połączenia,
+ponowne połączenie oraz wariant offline przy symulowanym limicie ośmiu okien.
+Test doctor --audio-only potwierdził Audacity, LMMS i Csound. Pełny doctor
+nie znalazł Synfiga i Laigtera w domyślnych lokalizacjach graficznych.
+
+[Minuta muzyki](C:/AI2D/pipeline/runs/muzyka-krain-20261212-234821/Emberfall-Piec-krain.mp3) · [Raport testów](C:/AI2D/pipeline/runs/muzyka-krain-20261212-234821/report.json) · [Źródła i projekty](C:/AI2D/audio/muzyka-krain-20261212-234821) · [Skrypty](../../tools/media/audacity/README-Audacity.md)
+
+**Grań Zaćmienia — obfitszy opad**
+
+Liczba płatków wzrosła z 896 do 1792 w powtarzającym się obszarze. Wokół postaci śnieg jest bardziej przezroczysty. Przy schronisku odsetek pikseli śniegu z alfą co najmniej 8/255 wzrósł z 0,61% do 1,27%. Piksele z alfą co najmniej 128/255 zajęły 0,079% widoku. Na panelu bocznym nie było śniegu.
+
+[Podgląd z gry](C:/AI2D/pipeline/runs/gran-obfitszy-opad-20261212-223120/Snieg.webp) i [wyniki porównania](C:/AI2D/pipeline/runs/gran-obfitszy-opad-20261212-223120/report.json). Przeszło 405 kontroli Grani i 75 kontroli interfejsu. Render i eksport 80 klatek w ukrytym oknie bez dźwięku zajęły 8,91 s. Podgląd obejmuje pierwszych 55 klatek.
+
+**Grań Zaćmienia — gęstszy śnieg**
+
+Do 392 płatków w powtarzającym się obszarze dodałem 504 drobniejsze, dalsze płatki. Przy schronisku odsetek pikseli warstwy śniegu z alfą co najmniej 8/255 wzrósł z 0,32% do 0,61% widoku świata. W dwóch próbkach nad bohaterem maksymalna alfa wyniosła 22/255. Na panelu bocznym pozostała zerowa.
+
+[Podgląd z gry](C:/AI2D/pipeline/runs/gran-gestszy-snieg-20261212-215004/Snieg.webp) i [porównanie](C:/AI2D/pipeline/runs/gran-gestszy-snieg-20261212-215004/report.json). Przeszły 404 kontrole Grani i 75 kontroli interfejsu. Render i eksport 80 klatek w ukrytym oknie bez dźwięku zajęły 4,95 s. Podgląd obejmuje pierwszych 55 klatek.
+
+**Grań Zaćmienia — lekki opad śniegu**
+
+[Projekt animacji w Blenderze 5.3](C:/AI2D/animations/gran-snieg-20261212-214203/Gran-snieg.blend) zawiera ośmiosekundową pętlę podmuchów i kołysania płatków. Silnik odczytuje krzywe w różnych fazach, z osobną prędkością opadania każdego płatka. Pozycje wynikają z czasu gry i współrzędnych świata. Płatki łagodnie bledną wokół bohatera. Efekt korzysta z istniejącego renderera pogody i nie wymaga dodatkowych tekstur.
+
+[Podgląd ze schroniska](C:/AI2D/pipeline/runs/gran-snieg-20261212-214203/Snieg.webp) i [raport](C:/AI2D/pipeline/runs/gran-snieg-20261212-214203/report.json). W ukrytym oknie bez dźwięku przeszły 404 kontrole Grani i 75 kontroli interfejsu. Sprawdzono ruch kamery, zatrzymanie czasu oraz brak opadu w wieży i na bocznym panelu. Render i eksport 80 klatek zajęły 4,74 s. Podgląd obejmuje pierwszych 55 klatek. Pomiar nie określa FPS na pierwszym planie.
+
+**Miedziana Sowa i tornado**
+
+Po 7,5 s walki strażniczka może rozpocząć wznoszenie, gdy skończy poprzedni manewr. Utrzymuje pozycję i śledzi wir przez 10 s. Kolejne przywołanie wymaga 18 s walki po zejściu z zawisu. Wysoko lecącą Sowę dosięgają tylko strzały. Przy podstawie wiru o promieniu 0,84 pola bohater otrzymuje 26 bazowych obrażeń magicznych co 0,75 s. Unik chroni przed kontaktem. Po pokonaniu Sowy wir gaśnie. Zapis w wersji 50 zachowuje fazę, tor lotu, prędkość wiru i czas do następnego trafienia.
+
+[Blender 5.3 przez lokalny MCP](C:/AI2D/animations/sowa-tornado-20261212-211127/Miedziana-Sowa-walka.blend) zachowuje dotychczasowe warstwy 2D i dziesięć wcześniejszych animacji. Dwie nowe animacje obejmują zawis z 32 uderzeniami skrzydeł i wyjście z zawisu. Silnik wylicza podmuchy od końcówek skrzydeł, wir i śnieg po obu stronach postaci. Na podejściu do areny kamera płynnie odsłania przestrzeń nad bohaterem.
+
+[Podgląd z gry](C:/AI2D/pipeline/runs/sowa-tornado-20261212-211127/Tornado.webp) i [wyniki](C:/AI2D/pipeline/runs/sowa-tornado-20261212-211127/report.json). Render i eksport 280 klatek zajęły 19,93 s. Próba w ukrytym oknie z wyłączonym dźwiękiem potwierdziła 720 kroków symulacji po 1/72 s i pełną widoczność skrzydeł. Pomiar nie określa FPS na pierwszym planie. Przeszło 411 kontroli piątej krainy, 75 kontroli interfejsu, 1 127 880 kontroli rozgrywki i animacji oraz 20 133 kontroli zapisu.
+
+**Skarby pięciu krain — 180 nowych przedmiotów**
+
+Po 36 przedmiotów w każdej krainie, po trzy odmiany każdego z 12 rodzajów. Sprzęt pochodzi z lokalnych przeciwników i czwartego pola skrzyni. Przy wczytywaniu zapisu sprzed wersji 49 gra uzupełnia tylko zamknięte skrzynie. Tryb DEV udostępnia całość przy starcie, przeniesieniu i wczytaniu postaci. [Katalog z szansami na łup](C:/AI2D/pipeline/runs/skarby-krain-20261212-202428/Skarby-pieciu-krain.html)
+
+Wbudowany GPT Image przygotował 15 amuletów. [Projekt Krity](C:/AI2D/sprites/skarby-krain-20261212-202428/Amulety.kra) rozdziela je na pięć warstw. Oryginał, polecenie generatora i manifest importu są w [raporcie](C:/AI2D/pipeline/runs/skarby-krain-20261212-202428/report.json). Pozostałe przedmioty wykorzystują profile, barwy i zdobienia silnika oraz wcześniejsze materiały bohatera z ComfyUI i Krity. Włócznie korzystają z pięciu istniejących rodzin animacji i dźwięków.
+
+[Ikony](C:/AI2D/pipeline/runs/skarby-krain-20261212-202428/icons2/regional.png) i [75 wariantów na bohaterze](C:/AI2D/pipeline/runs/skarby-krain-20261212-202428/icons2/regional-worn.png) pochodzą z renderera gry. Atlas broni 768 × 1536 zajmuje 4 718 592 B, a atlas noszonego wyposażenia 1664 × 1280 zajmuje 8 519 680 B w RGBA8 bez mipmap. Arkusz amuletów 1619 × 971 zajmuje tymczasowo 6 288 196 B. Gra zwalnia go po przygotowaniu ikon.
+
+Testy bez dźwięku przeszły bez błędów. Wykonano 1 121 375 kontroli rozgrywki, 20 133 kontroli zapisu, 1293 kontrole grafiki i interfejsu oraz 902 kontrole DEV na gotowym `dist/Emberfall.exe`. Render i eksport obu plansz zajęły 0,527 s. Pomiar w ukrytym oknie nie określa FPS na pierwszym planie.
+
+[Dodatkowy test broni](C:/AI2D/pipeline/runs/skarby-krain-20261212-202428/carry2/render-verification.json) objął 122 bronie, 4461 wyrenderowanych póz i 507 775 kontroli. Wynik to zero przyciętych pikseli i zero błędów. Cała próba z eksportem trwała 48,672 s. Dla łuku pomiar ładowania zaczyna się po założeniu strzały. Sprawdzono także mocny atak każdej z 75 nowych broni.
+
+**Miedziana Sowa — wyrównane łapy po upadku**
+
+Na plecach Sowa trzyma obie łapy równolegle. Nasady leżą na tej samej linii w poprzek tułowia, a szpony zginają się jednakowo ku piersi. Przy ładowaniu atlasu silnik wyznacza oś skoku na podstawie zarysu łapy w każdym z 25 widoków. [Projekt Blendera](C:/AI2D/animations/sowa-rowne-skoki-20261212-201306/Miedziana-Sowa-walka.blend)
+
+W 96 kierunkach i dla obu stron upadku odchylenie od równoległego ustawienia skoków i szponów wyniosło poniżej 0,01 px. W widokach od głowy i ogona odstęp między wewnętrznymi szponami wyniósł 4,3 px. Stawy palców znalazły się co najmniej 17,8 px powyżej nasad łap. W ośmiu ujęciach z gry sprawdzono pozę na śniegu. Kąt skrzydeł nadal wynosi 45°, a upadek trwa 0,50 s. Przeszło 391 kontroli Grani i 75 kontroli interfejsu. Render i zapis 339 klatek Sowy w tle trwały 14,35 s. [Dwa widoki z gry](C:/AI2D/pipeline/runs/sowa-rowne-skoki-20261212-201306/Sowa-lapy.png) · [Animacja](C:/AI2D/pipeline/runs/sowa-rowne-skoki-20261212-201306/Sowa-rowne-lapy.webp) · [Raport testów](C:/AI2D/pipeline/runs/sowa-rowne-skoki-20261212-201306/report.json)
+
+**Miedziana Sowa — uniesione łapy po upadku**
+
+Gdy Sowa przewraca się na plecy, każda łapa obraca się osobno i podkurcza szpony. Łapy wystają ponad pióra pod różnymi kątami. Cień przy nasadzie słabnie w stronę palców. [Projekt Blendera](C:/AI2D/animations/sowa-uniesione-lapy-20261212-193358/Miedziana-Sowa-walka.blend)
+
+Sprawdzono 96 kierunków i obie strony upadku. Stawy palców znalazły się co najmniej 16,6 px powyżej nasad łap. W ośmiu ujęciach z gry sprawdzono pozę na śniegu. Kąt skrzydeł nadal wynosi 45°, a upadek trwa 0,50 s. Przeszło 389 kontroli Grani i 75 kontroli interfejsu. Render i zapis 339 klatek Sowy w tle trwały 14,35 s. [Podgląd z gry](C:/AI2D/pipeline/runs/sowa-uniesione-lapy-20261212-193358/Sowa-uniesione-lapy.webp) · [Raport testów](C:/AI2D/pipeline/runs/sowa-uniesione-lapy-20261212-193358/report.json)
+
+**Miedziana Sowa — objętość po upadku**
+
+Podczas upadku na plecy przywołana Sowa odsłania ciemniejszą warstwę piór przy śniegu. Pierś unosi się razem z łapami, a lotki wyginają się między barkiem i końcówkami. Głowa, grzbiet i oba skrzydła rzucają osobne cienie. Tułów widziany z boku ma 59 px wysokości przy poprzednich ok. 40 px. Pomiar pomija łapy, skrzydła i cień. [Projekt Blendera](C:/AI2D/animations/sowa-objetosc-po-upadku-20261212-192126/final/Miedziana-Sowa-walka.blend)
+
+Silnik potwierdził kąt skrzydeł 45° w 96 kierunkach, widoczność obu łap, położenie błysku i nieruchomą pozę od kontaktu ze śniegiem po 0,50 s. Przeszło 387 kontroli Grani i 75 kontroli interfejsu. Render i zapis 339 klatek Sowy w tle trwał 14,27 s. [Podgląd z gry](C:/AI2D/pipeline/runs/sowa-objetosc-po-upadku-20261212-192126/Sowa-po-upadku.webp) · [Raport testów](C:/AI2D/pipeline/runs/sowa-objetosc-po-upadku-20261212-192126/report.json)
+
+**Miedziana Sowa — skrzydła i błysk trafienia**
+
+Po upadku na plecy końce obu skrzydeł przywołanej Sowy wskazują w stronę ogona pod kątem 45° względem osi tułowia. Odgłos i kontakt ze śniegiem wypadają po 0,50 s. Błysk trafienia podąża za piersią Sowy także na początku upadku. Przy pojawianiu się cienia zniknęło białe mignięcie na ziemi. [Projekt Blendera](C:/AI2D/animations/sowa-skrzydla-i-trafienie-20261212-185507/Miedziana-Sowa-walka.blend)
+
+Gra potwierdziła kąt obu skrzydeł w 96 kierunkach, widoczność łap i położenie błysku po obu ciosach mieczem. Przeszło 385 kontroli Grani i 75 kontroli interfejsu. Render i zapis 339 klatek Sowy w tle trwał 14,20 s. [Podgląd z gry](C:/AI2D/pipeline/runs/sowa-skrzydla-i-trafienie-20261212-185507/Sowa-skrzydla-i-trafienie.webp) · [Raport testów](C:/AI2D/pipeline/runs/sowa-skrzydla-i-trafienie-20261212-185507/report.json)
+
+**Miedziana Sowa — szybszy upadek**
+
+Po ostatnim trafieniu przywołana Sowa pada na plecy w 0,50 s. Wcześniej zajmowało to 0,73 s. Gra wyzwala odgłos i efekt uderzenia w chwili kontaktu ze śniegiem. Obrys ciała z rozłożonymi skrzydłami i podkurczonymi łapami pozostaje od tej chwili nieruchomy. [Projekt Blendera](C:/AI2D/animations/sowa-szybszy-upadek-20261212-155734/Miedziana-Sowa-walka.blend)
+
+Przeszły 382 kontrole Grani i 75 kontroli interfejsu. Silnik wyrenderował i zapisał 339 klatek w tle w 14,48 s. [Podgląd z gry](C:/AI2D/pipeline/runs/sowa-szybszy-upadek-20261212-155734/Szybszy-upadek-sowy.webp) · [Raport testów](C:/AI2D/pipeline/runs/sowa-szybszy-upadek-20261212-155734/report.json)
+
+**Miedziana Sowa — widoczne łapy po upadku**
+
+Sowa podkurcza łapy nad brzuchem podczas upadku na plecy. Szpony stopniowo wychodzą spod piór, a obie łapy utrzymują pozę po kontakcie ze śniegiem. Renderer potwierdził ich widoczność z 24 kierunków dla obu stron upadku. [Projekt Blendera](C:/AI2D/animations/sowa-widoczne-lapy-20261212-020200/odbior/Miedziana-Sowa-walka.blend)
+
+Przeszło 381 kontroli Grani i 75 kontroli interfejsu. Silnik wyrenderował i zapisał 339 klatek w tle w 15,31 s. [Podgląd z gry](C:/AI2D/pipeline/runs/sowa-widoczne-lapy-20261212-020200/Widoczne-lapy-sowy.webp) · [Raport testów](C:/AI2D/pipeline/runs/sowa-widoczne-lapy-20261212-020200/report.json)
+
+**Miedziana Sowa — upadek na plecy i mniejsze łapy**
+
+Przywołana sowa odchyla się do tyłu i rozkłada skrzydła, obracając pierś ku górze. Oba skrzydła i tułów utrzymują pozę po kontakcie ze śniegiem. Łapy są o 7,5% krótsze i o 8% węższe. Sprawdzono kontakt szponów podczas nurkowania we wszystkich 96 kierunkach. [Projekt Blendera](C:/AI2D/animations/sowa-upadek-na-plecy-20261212-014635/Miedziana-Sowa-walka.blend)
+
+Przeszło 379 kontroli Grani i 75 kontroli interfejsu. Silnik wyrenderował i zapisał 339 klatek Sowy w tle w 15,26 s. [Podgląd z gry](C:/AI2D/pipeline/runs/sowa-upadek-na-plecy-20261212-014635/Miedziana-Sowa-upadek-na-plecy.webp) · [Raport testów](C:/AI2D/pipeline/runs/sowa-upadek-na-plecy-20261212-014635/report.json)
+
+**Miedziana Sowa — wyraźny ruch piersi i krótsze łapy**
+
+Pierś obniża się przed uderzeniem skrzydeł, potem wyraźnie unosi i wysuwa do przodu. Na nieruchomej kamerze punkt piersi pokonuje co najmniej 29 px w pionie, a w ujęciach bocznych porusza się o 28 px wzdłuż kierunku lotu. Łapy są krótsze o około 15%. Każda łapa zgina się na wspólnym przegubie, a szpony sięgają celu podczas nurkowania we wszystkich 96 kierunkach. [Projekt Blendera](C:/AI2D/animations/sowa-praca-piersi-20261212-011653/finalna/Miedziana-Sowa-walka.blend)
+
+Przeszło 380 kontroli Grani i 75 kontroli interfejsu. Silnik wyrenderował i zapisał 339 klatek Sowy w tle w 15,28 s. [Podgląd z gry](C:/AI2D/pipeline/runs/sowa-praca-piersi-20261212-011653/Lot-i-krotsze-lapy.webp) · [Raport testów](C:/AI2D/pipeline/runs/sowa-praca-piersi-20261212-011653/report.json)
+
+**Miedziana Sowa — praca tułowia i głowy w locie**
+
+Po uderzeniu skrzydeł pierś mocniej się unosi, a sterówki reagują z opóźnieniem. Głowa ma osobną pracę karku i wychyla się do środka skrętu. Ruch słabnie w szybowaniu. Klatka piersiowa zachowuje proporcje, a kark przechodzi płynnie w pierś przez pełny obrót. [Krzywe i warstwy Blendera](C:/AI2D/animations/sowa-miekki-lot-20261212-004149/finalna/Miedziana-Sowa-walka.blend)
+
+Przeszło 378 kontroli Grani i 75 kontroli interfejsu. Silnik wyrenderował i zapisał 315 klatek Sowy w tle w 14,39 s. [Lot w grze](C:/AI2D/pipeline/runs/sowa-miekki-lot-20261212-004149/Lot-Miedzianej-Sowy.webp) · [Raport testów](C:/AI2D/pipeline/runs/sowa-miekki-lot-20261212-004149/report.json)
+
 **11.12.2026 · Brama Eldrina, pogoda na Grani i nalot Miedzianej Sowy**
 
 - Kamienno-mosiężny łuk Grani pochodzi z oryginalnego obrazu Sunburst. Lokalne ComfyUI wyostrzyło ryt kamienia modelem RealESRGAN, a w Kricie połączono rysunek z oryginalną sylwetką. Shader regionalnych bram pokazuje dolinę widzianą z wieży, warstwy gwiezdnego pyłu i światło progu. Rama, otwór i maska wyboru dzielą tę samą kotwicę. [Projekt Krity](<C:/AI2D/sprites/gran-brama-niebo-lot-20261211-7136911/Brama Eldrina.kra>) · [Portal w grze](<C:/AI2D/pipeline/runs/gran-brama-niebo-lot-20261211-7136911/Brama-Eldrina.webp>)

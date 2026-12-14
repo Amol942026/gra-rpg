@@ -21,6 +21,8 @@ inline void draw(float time){
  auto motion=menu_motion::sample(time);
  auto paint=[&](int layer,float x,float y,float alpha=1,float zoom=1){
   const auto& texture=layers[layer];
+  // Uniform cover for background artwork only. Buttons and text keep their scale.
+  zoom*=std::max(viewWidth()/float(W),WorldH/float(H));
   DrawTexturePro(texture,{0,0,float(texture.width),float(texture.height)},{720-740*zoom+x,450-462.5f*zoom+y,1480*zoom,925*zoom},{0,0},0,Fade(WHITE,alpha));
  };
  paint(0,motion.cameraX,motion.cameraY);

@@ -1,6 +1,7 @@
 #pragma once
 #include "generated/marsh_wind_data.hpp"
 #include "wind_motion.hpp"
+#include "ridge_snow.hpp"
 
 namespace wind_post {
 struct Weather {
@@ -17,7 +18,7 @@ inline constexpr Weather MarshMist{"marsh",{128,177,106,255},.051f,.0076f,.32f,.
 inline std::array<Texture2D,weather.size()> masks{};
 inline Shader shader{};
 inline int driftUniform=-1,shapeUniform=-1,actorUniform=-1,fieldUniform=-1,spacingUniform=-1;
-inline int marshUniform=-1,marshLandUniform=-1,desertUniform=-1;
+inline int projection=-1,marshUniform=-1,marshLandUniform=-1,desertUniform=-1,layersUniform=-1;
 
 inline void load(){
  if(shader.id)return;
@@ -34,6 +35,7 @@ uniform sampler2D marshLand;
 uniform vec3 marshProjection;
 uniform int marshMist;
 uniform int desertWind;
+uniform int layers;
 out vec4 finalColor;
 
 float paintedMist(vec2 uv,bool nearLayer){
@@ -47,24 +49,28 @@ float paintedMist(vec2 uv,bool nearLayer){
 
 void main(){
  vec2 uv=fragTexCoord;
- vec2 world=uv+field.xy;
+ vec2 pixel=(uv+field.xy)*marshProjection.xy;
+ vec2 world=pixel/vec2(1050.,900.);
  float bend=sin(world.y*9.0+world.x*4.0+shape.y)*field.w;
  vec2 nearUV=vec2(world.x*1.24,world.y*2.12+world.x*shape.z+bend)*frequencies*field.z+drift.xy;
  vec2 farUV=vec2(world.x*1.84,world.y*3.18+world.x*shape.z*.75-bend*.66)*frequencies*field.z+drift.zw;
  float nearMask=marshMist!=0?paintedMist(nearUV,true):texture(texture0,nearUV).a;
- float farMask=marshMist!=0?paintedMist(farUV,false):texture(texture0,farUV).a;
+ float farMask=0.;
+ if(layers>1)farMask=marshMist!=0?paintedMist(farUV,false):texture(texture0,farUV).a;
  float veil=clamp(nearMask*1.22+farMask*.65,0.0,1.0);
  if(marshMist!=0){
   // An offset wisp fills openings between the two passing banks.
-  float between=paintedMist(farUV+vec2(.43,.38),true);
-  veil+=(1.-veil)*.66*between;
-  vec2 s=world*marshProjection.xy;
+  if(layers>=3){
+   float between=paintedMist(farUV+vec2(.43,.38),true);
+   veil+=(1.-veil)*.66*between;
+  }
+  vec2 s=pixel;
   vec2 tile=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
   float ground=textureLod(marshLand,tile/marshProjection.z,0.).r;
   veil*=mix(.18,1.,smoothstep(.31,.60,ground));
  }
  if(desertWind!=0){
-  vec2 s=world*marshProjection.xy;
+  vec2 s=pixel;
   vec2 tile=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
   float inset=min(min(tile.x,tile.y),marshProjection.z-1.-max(tile.x,tile.y));
   veil*=smoothstep(1.38,4.7,inset);
@@ -82,12 +88,11 @@ void main(){
  spacingUniform=GetShaderLocation(shader,"frequencies");
  marshUniform=GetShaderLocation(shader,"marshMist");
  desertUniform=GetShaderLocation(shader,"desertWind");
+ layersUniform=GetShaderLocation(shader,"layers");
  marshLandUniform=GetShaderLocation(shader,"marshLand");
- const int projection=GetShaderLocation(shader,"marshProjection");
+ projection=GetShaderLocation(shader,"marshProjection");
  if(driftUniform<0||shapeUniform<0||actorUniform<0||fieldUniform<0||spacingUniform<0||
     marshUniform<0||marshLandUniform<0||projection<0)return;
- constexpr float worldSize[]={float(WorldW),float(H),float(MapSize)};
- SetShaderValue(shader,projection,worldSize,SHADER_UNIFORM_VEC3);
  for(size_t i=0;i<weather.size();i++){
   const std::string path=std::string("assets/sprites/wind/")+weather[i].file+".png";
   if(!FileExists(path.c_str()))continue;
@@ -107,7 +112,9 @@ inline void unload(){
 }
 
 inline void draw(){
- if(game.inTower()||game.inRidge()||marshUniform<0)return;
+ if(game.inTower())return;
+ if(game.inRidge()){snow::draw();return;}
+ if(marshUniform<0)return;
  const int marsh=game.inMarsh()?1:0;
  const size_t index=game.inVolcano()?2:game.inDesert()?1:0;
  const Texture2D mask=marsh?marsh_art::mistBanks:masks[index];
@@ -117,7 +124,8 @@ inline void draw(){
  // Undo the exact projection used by the terrain before evaluating either
  // layer. Camera movement only selects a different view of the same field.
  const Vector2 origin=screenFlat({0,0});
- const float field[]={-origin.x/WorldW,-origin.y/H,wind.textureScale,wind.bend};
+ const float worldSize[]={float(WorldW),float(WorldH),float(MapSize)};
+ const float field[]={-origin.x/WorldW,-origin.y/WorldH,wind.textureScale,wind.bend};
  // A wider separation between horizontal streaks leaves the wind visible
  // at the same opacity. Scatter the Caldera's ash on both axes.
  const float ashFrequency=1/wind_motion::ParticleSpacing;
@@ -129,8 +137,10 @@ inline void draw(){
  const float gust=marsh?breathe.w:.76f+.16f*std::sin(time*.73f+float(index))+.08f*std::sin(time*1.31f);
  const float shape[]={wind.opacity*gust,std::fmod(time*1.02f,2*PI),wind.slope,index==0?.17f:.34f};
  const Vector2 player=screen(game.player);
- const float actor[]={player.x/WorldW,(player.y-47)/H,WorldW/146.f,H/118.f};
+ const float actor[]={player.x/WorldW,(player.y-47)/WorldH,WorldW/146.f,WorldH/118.f};
  BeginShaderMode(shader);
+ SetShaderValue(shader,projection,worldSize,SHADER_UNIFORM_VEC3);
+ SetShaderValue(shader,layersUniform,&graphicsQuality.detail().weatherLayers,SHADER_UNIFORM_INT);
  SetShaderValue(shader,driftUniform,drift,SHADER_UNIFORM_VEC4);
  SetShaderValue(shader,shapeUniform,shape,SHADER_UNIFORM_VEC4);
  SetShaderValue(shader,actorUniform,actor,SHADER_UNIFORM_VEC4);
@@ -140,7 +150,7 @@ inline void draw(){
  const int desert=game.inDesert()?1:0;
  SetShaderValue(shader,desertUniform,&desert,SHADER_UNIFORM_INT);
  if(marsh)SetShaderValueTexture(shader,marshLandUniform,marsh_art::land);
- DrawTexturePro(mask,{0,0,float(mask.width),float(mask.height)},{0,0,WorldW,H},{},0,wind.tint);
+ DrawTexturePro(mask,{0,0,float(mask.width),float(mask.height)},{0,0,WorldW,WorldH},{},0,wind.tint);
  EndShaderMode();
 }
 }

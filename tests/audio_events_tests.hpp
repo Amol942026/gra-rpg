@@ -119,19 +119,51 @@ void audioEventTests() {
     check(bounded.sounds.size()==64,"unconsumed sound queue is bounded");
     Game chest;chest.player=chest.chests[0].pos+V{1,0};
     check(chest.openChest(chest.chests[0].id)&&cueCount(chest,Cue::ChestOpen)==1&&cueCount(chest,Cue::Ui)==0,"opening a real treasure chest emits latch and hinge instead of a button click");
+    check(chest.openNearestChest()&&cueCount(chest,Cue::ChestOpen)==1,"repeated input on the visible loot panel cannot double the hinge");
+    chest.closeCorpse();
+    check(chest.openNearestChest()&&cueCount(chest,Cue::ChestOpen)==2,"a new chest interaction can play again");
     chest.sounds.clear();chest.player={1,1};check(!chest.openChest(chest.chests[0].id)&&chest.sounds.empty(),"out-of-range chest interaction cannot emit a success sound");
+    Game visit;
+    for(auto realm:{WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp}){
+        visit.activateField(realm);
+        for(int id=0;id<FountainCount;id++){
+            visit.sounds.clear();visit.player=visit.fountains()[id]+V{1,0};
+            visit.mana=visit.maxMana();visit.hp=visit.maxHp();
+            check(!visit.useFountain(id)&&visit.sounds.empty(),"full resource does not play a fountain");
+            visit.mana=visit.hp=1;
+            check(visit.useNearestFountain()&&visit.sounds.size()==1&&
+                  cueCount(visit,id==0?Cue::FountainMana:Cue::FountainHealth)==1,"active spring plays the matching resource cue once");
+            visit.mana=visit.hp=1;
+            check(!visit.useFountain(id)&&visit.sounds.size()==1,"a spent fountain stays quiet");
+        }
+    }
+    visit.enterMageTower();visit.dawnQuest=DawnQuest::AtTower;
+    visit.player=towerFurnishings(0)[7].pos+V{1,0};
+    check(visit.restAtTower(7)&&cueCount(visit,Cue::TowerRenewal)==1,"the combined tower spring has a separate renewal sound");
+    visit.sounds.clear();
+    check(!visit.climbTower(-1)&&visit.sounds.empty(),"absent stairs stay quiet");
+    for(int dir:{1,-1}){
+        visit.player=towerStairApproach(dir);
+        check(visit.climbTower(dir)&&visit.sounds.size()==1&&cueCount(visit,dir==1?Cue::StairsUp:Cue::StairsDown)==1&&
+              distance(visit.player,{visit.sounds[0].x,visit.sounds[0].y})==0,"stone steps follow the floor change and play at the new listener position");
+        visit.sounds.clear();
+    }
+    visit.towerFloor=MerchantFloor;visit.player=MerchantPosition+V{-1,0};visit.gold=1000;
+    check(visit.buyMerchantItem(0,3)==TradeResult::Success&&cueCount(visit,Cue::MerchantBuy)==1,"one purchase sound for a stack");
+    check(visit.sellMerchantItem({Place::Bag,0},2)==TradeResult::Success&&cueCount(visit,Cue::MerchantSell)==1&&visit.sounds.size()==2,"sale pays out once without an inventory pickup");
+    visit.sounds.clear();visit.gold=0;
+    check(visit.buyMerchantItem(0)==TradeResult::NotEnoughGold&&visit.sellMerchantItem({})!=TradeResult::Success&&
+          cueCount(visit,Cue::Reject)==2&&visit.sounds.size()==2,"failed trades never emit a payment");
     Game weapon=emptyArena();weapon.bag[12]=item(Kind::Bow);weapon.transfer({Place::Bag,12},{Place::Equip,0});
     check(cueCount(weapon,Cue::WeaponEquip)==1&&cueCount(weapon,Cue::Equip)==0,"changing a weapon emits a distinct draw and fastening sound");
     std::array<bool,int(Cue::Count)> enemyCues{};
     for(int type=0;type<EnemyTypeCount;type++){
         for(Cue cue:{enemyAttackCue(type),enemyHitCue(type),enemyFallCue(type),enemyDyingCue(type)}){
-            const bool borrowed=type==DuneJackalType||type==GlassReaperType||marshEnemy(type)||ridgeResident(type)||
-                                (type==CopperOwl&&cue!=Cue::OwlFlyby&&cue!=Cue::OwlRelease);
-            check(enemyCues[int(cue)]==borrowed,"each species uses its designated voice bank and the owl has its own flyby and release");
-            if(!borrowed)enemyCues[int(cue)]=true;
+            check(!enemyCues[int(cue)],"no two species or events share an enemy sound");
+            enemyCues[int(cue)]=true;
         }
         check(enemyAttackSound(enemyAttackCue(type))&&enemyLandingCue(enemyFallCue(type))&&
-              !enemyLandingCue(enemyHitCue(type)),"attack and landing retain their mixer categories");
+              enemyDyingCue(enemyDyingCue(type))&&!enemyLandingCue(enemyHitCue(type)),"attacks, cries and ground impacts retain separate mixer categories");
         Game hit=emptyArena();Enemy target{0,type,{15,15},{15,15},10000,10000};hit.hit(target,10);
         check(cueCount(hit,enemyHitCue(type))==1,"all enemy species emit their assigned material impact");
         Game attack=emptyArena();attack.enemies.push_back({0,type,{15.2f,15},{15.2f,15},100,100});if(type==CopperOwl){
@@ -147,15 +179,96 @@ void audioEventTests() {
         for(int frame=0;frame<2+int(meleeWindup(type)/.02f);frame++)attack.update(.02f,{},false);
         check(cueCount(attack,enemyAttackCue(type))==1,"all enemy species emit one physical attack sound at their strike");
     }
+    // Exercise the same windup / release transitions used by the game. A
+    // cancelled windup should never sound like a successful ability.
+    auto abilityCue=[&](Cue cue){
+        check(!enemyCues[int(cue)],"each ability has a distinct sound separate from ordinary attacks");
+        enemyCues[int(cue)]=true;
+    };
+    struct Cast {int type; Cue cue;};
+    const Cast casts[]={{CopperScarabType,Cue::CopperWave},{SandCobraType,Cue::VenomCast},
+                        {ObsidianSentinelType,Cue::ObsidianCleave},{EmberDrakeType,Cue::FireBreath},
+                        {BellKeeper,Cue::KeeperToll},{BellKeeper,Cue::KeeperRoots},
+                        {EclipseMoth,Cue::LunarPollen},{ShardHedgehog,Cue::ShardVolley}};
+    for(auto [type,cue]:casts){
+        abilityCue(cue);
+        Game arena=emptyArena();arena.location=enemyInfo(type).realm;
+        // The default empty arena is in deep water on the swamp map.
+        if(type==BellKeeper)arena.player=marsh::Arrival;
+        const V at=arena.player+V{2,0};
+        Enemy e{1,type,at,at,2500,2500};
+        e.abilityCd=0;e.keeperRootsCd=cue==Cue::KeeperRoots?0:30;
+        check(arena.prepareEnemyAbility(e,.01f,true,2),"ready enemy starts casting in its own realm");
+        check(e.keeperRootsCasting==(cue==Cue::KeeperRoots),"roots require a dry target and a ready separate cooldown");
+        const auto spec=e.abilityProfile();
+        auto advance=[&](float dt){arena.advanceEnemyAbility(e,dt,e.pos,arena.player,false,0);};
+        advance(spec.windup-.02f);
+        check(arena.sounds.empty(),"ability preparation is silent until the release");
+        advance(.04f);
+        check(cueCount(arena,cue)==1,"each special cast emits its own sound at release");
+        advance(spec.duration());
+        check(cueCount(arena,cue)==1&&cueCount(arena,enemyAttackCue(type))==0,"pulses do not repeat or layer an ordinary attack");
+    }
+    const Cast charges[]={{BoarType,Cue::BoarRush},{CinderhornType,Cue::CinderhornCharge},
+                          {SlateIbex,Cue::IbexRush},{FrostLynx,Cue::LynxPounce}};
+    for(auto [type,cue]:charges){
+        abilityCue(cue);
+        Game arena=emptyArena();arena.location=enemyInfo(type).realm;
+        // The forest fixture at (15,15) is over the cliff on the ridge.
+        if(arena.inRidge())arena.player=ridge::Arena;
+        const V start=arena.player+V{3.8f,0};
+        Enemy e{1,type,start,start,2500,2500};e.boarChargeCd=0;
+        check(arena.enemyPositionClear(start,e.radius())&&arena.canSeePlayer(e),"charge audio uses a legal approach");
+        check(arena.prepareCharge(e,.01f,true,3.8f)&&arena.sounds.empty(),"a bracing creature waits for launch");
+        arena.advanceCharge(e,chargeProfile(type).windup,arena.player,arena.player,false,0);
+        arena.advanceCharge(e,.01f,arena.player,arena.player,false,0);
+        check(e.boarCharges==1&&cueCount(arena,cue)==1,"each charge emits one species-specific launch");
+    }
+    for(Cue cue:{Cue::GuardianThrow,Cue::GuardianCrash,Cue::DunePrison,Cue::VarkhorEruption,
+                 Cue::VarkhorFissure,Cue::OwlStorm,Cue::OwlVortex,Cue::OwlStagger,Cue::ImpBurst,Cue::WraithBurst})abilityCue(cue);
+    {
+        Game arena=emptyArena();
+        Enemy e{1,StoneGuardianType,{19,15},{19,15},2500,2500};e.boulderCd=0;
+        arena.updateGuardianThrow(e,.01f,true,4);
+        check(cueCount(arena,Cue::GuardianThrow)==0,"a raised stone has not yet been thrown");
+        arena.updateGuardianThrow(e,BoulderWindup,true,4);
+        check(cueCount(arena,Cue::GuardianThrow)==1&&cueCount(arena,Cue::GuardianCrash)==0,"the sound follows the stone leaving the hand");
+        arena.updateBoulders(1.f,arena.player);
+        check(cueCount(arena,Cue::GuardianCrash)==1,"the boulder lands with its own impact");
+    }
+    {
+        Game arena=emptyArena();arena.location=WorldLocation::Desert;
+        Enemy e{1,DesertBossType,{19,15},{19,15},2500,2500};
+        arena.imprisonInSand(e);
+        check(cueCount(arena,Cue::DunePrison)==1,"the sand prison sounds when the hero is bound");
+    }
+    {
+        Game arena=emptyArena();arena.location=WorldLocation::Volcano;
+        Enemy e{1,VolcanoBossType,{19,15},{19,15},2500,2500};e.eruptionCd=0;
+        arena.prepareEruption(e,.01f,true);
+        check(cueCount(arena,Cue::VarkhorEruption)==1&&cueCount(arena,Cue::VarkhorFissure)==0,"Varkhor warns before the fissures open");
+        arena.updateVolcanoAttacks(VarkhorFirstFissure+.01f,arena.player,false,0);
+        check(cueCount(arena,Cue::VarkhorFissure)==1,"the first fissure sounds on impact");
+        arena.updateVolcanoAttacks(.3f,arena.player,false,0);
+        check(cueCount(arena,Cue::VarkhorFissure)==3,"the two side fissures follow the first");
+    }
+    for(int type:{FireImpType,AshWraithType}){
+        Game arena=emptyArena();arena.location=WorldLocation::Volcano;
+        arena.enemies.push_back({1,type,{17,15},{17,15},2500,2500});
+        arena.launchCinder(arena.enemies.front());
+        arena.updateVolcanoAttacks(.5f,arena.player,false,0);
+        check(cueCount(arena,enemyAttackCue(type))==1&&cueCount(arena,type==FireImpType?Cue::ImpBurst:Cue::WraithBurst)==1&&
+              !cueCount(arena,Cue::FireballImpact),"enemy projectiles use their own launch and impact sounds");
+    }
     for(int fps:{30,60,120}){
         MusicBlend blend;
-        for(int target:{1,2,3,0}){
+        for(int target:{1,2,3,4,5,0}){
             bool headroom=true;for(int frame=0;frame<fps*3;frame++){blend.update(1.f/fps,target);float sum=0;for(float weight:blend.weights)sum+=weight;headroom&=std::abs(sum-1)<.0001f;}
             check(headroom,"crossfade preserves music headroom through every realm transition");
             check(blend.selected==target&&blend.weights[target]>.999f,"each location smoothly becomes the dominant score at 30/60/120 Hz");
         }
         auto weights=blend.weights;blend.update(0,2);check(blend.weights==weights,"a zero-time update cannot jump music volumes");
     }
-    MusicBlend rapid;bool boundedGains=true;for(int i=0;i<500;i++){rapid.update(.01f,i%4);for(float weight:rapid.weights)boundedGains&=weight>=0&&weight<=1;}check(boundedGains,"rapid travel keeps every music gain bounded");
+    MusicBlend rapid;bool boundedGains=true;for(int i=0;i<500;i++){rapid.update(.01f,i%MusicBlend::Count);for(float weight:rapid.weights)boundedGains&=weight>=0&&weight<=1;}check(boundedGains,"rapid travel keeps every music gain bounded");
 }
 

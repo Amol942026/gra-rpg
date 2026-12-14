@@ -1,13 +1,21 @@
 // Included inside Game. Patrol choices have a separate deterministic sequence,
 // so wandering never changes the random loot awarded for a kill.
-bool clearEnemySegment(V from,V to,float padding)const{
+bool clearEnemySegment(V from,V to,float padding,const std::vector<const Prop*>* nearby=nullptr)const{
  V delta=to-from;
- if(inRidge()){const int steps=std::max(1,int(std::ceil(length(delta)/.45f)));for(int i=0;i<=steps;i++)if(ridgeLight.blocked(from+delta*(float(i)/steps),padding))return false;}
- if(inMarsh()){int steps=std::max(1,int(std::ceil(length(delta)/.45f)));for(int i=0;i<=steps;i++)if(marsh::deep(from+delta*(float(i)/steps),padding))return false;}
- if(inVolcano()){int steps=std::max(1,int(std::ceil(length(delta)/.35f)));for(int i=0;i<=steps;i++)if(volcanoLava(from+delta*(float(i)/steps),padding))return false;}
+ if(inRidge()||inMarsh()||inVolcano()){
+  const float spacing=padding>0?.09f:(inVolcano()?.35f:.45f);
+  const int steps=std::max(1,int(std::ceil(length(delta)/spacing)));
+  for(int i=0;i<=steps;i++)if(blockedGround(from+delta*(float(i)/steps),padding))return false;
+ }
  if(inDesert()&&segmentCircle(from,delta,DesertOasis,2.45f+padding)<=1)return false;
  if(hasFountains())for(V f:fountains())if(segmentCircle(from,delta,f,FountainRadius+padding)<=1)return false;
- for(const auto& p:props)if((p.type!=RidgeRefuge||!inRidge())&&segmentCircle(from,delta,p.pos,propRadius(p.type)+padding)<=1)return false;
+ for(const auto& c:chests)if(c.location==location&&segmentCircle(from,delta,c.pos,ChestRadius+padding)<=1)return false;
+ auto blocks=[&](const Prop& p){
+  if(p.type==RidgeRefuge&&inRidge())return false;
+  return anyPropContact(p,[&](V center,float r){return segmentCircle(from,delta,center,r+padding)<=1;});
+ };
+ if(nearby){for(const auto* p:*nearby)if(blocks(*p))return false;}
+ else for(const auto& p:props)if(blocks(p))return false;
  return true;
 }
 bool canSeePlayer(const Enemy& e)const{
@@ -17,24 +25,32 @@ static void faceEnemyTowards(Enemy& e,V aim){
  if(length(aim)<=.05f)return;
  e.animation.faceAim(aim.x,aim.y,smoothEnemyTurn(e.type));
 }
-bool enemyPositionClear(V p,float radius)const{
- if(inRidge()&&ridgeLight.blocked(p,radius))return false;
- if(inVolcano()&&(volcanoLava(p,radius)||nearVolcanoFountain(p,radius)))return false;
- if(inMarsh()&&(marsh::deep(p,radius)||marsh::nearFountain(p,radius)))return false;
- if(inDesert()&&(desertWater(p,radius)||nearDesertFountain(p,radius)))return false;
- if(p.x<1.6f+radius||p.y<1.6f+radius||p.x>MapWalkMax-radius||p.y>MapWalkMax-radius)return false;
- for(const auto& prop:props){if(prop.type==RidgeRefuge&&inRidge())continue;float gap=radius+propRadius(prop.type)+.003f;if(!outsideCircleBounds(p-prop.pos,gap)&&distance(p,prop.pos)<gap)return false;}
+bool enemyPositionClear(V p,float radius,float clearance=.003f)const{
+ if(blockedGround(p,radius)||(inDesert()&&desertWater(p,radius)))return false;
+ if(p.x<MapWalkMin+radius||p.y<MapWalkMin+radius||p.x>MapWalkMax-radius||p.y>MapWalkMax-radius)return false;
+ if(hasFountains())for(V f:fountains())if(distance(p,f)<FountainRadius+radius)return false;
+ for(const auto& c:chests)if(c.location==location&&distance(p,c.pos)<ChestRadius+radius+clearance)return false;
+ for(const auto& prop:props)if((prop.type!=RidgeRefuge||!inRidge())&&propBlocks(prop,p,radius+clearance))return false;
  return true;
 }
-V chaseDirection(const Enemy& enemy)const{
- const V aim=player-enemy.pos;
- const float distanceToHero=length(aim);
- if(distanceToHero<=.00001f)return {};
- const V forward=aim*(1.f/distanceToHero),side{-forward.y,forward.x};
- float nearest=distanceToHero,offset=0;
+// Check the active field when it becomes playable. An old patrol anchor can
+// now be inside a chest even if its owner is currently on the other side.
+void ensureEnemyFooting(){
+ if(inTower())return;
+ for(auto& e:enemies)if(e.alive){
+  auto clear=[&](V at){return enemyPositionClear(at,e.radius(),0);};
+  repairFooting(e.home,clear);
+  if(!e.owlOverhead()&&repairFooting(e.pos,clear))e.patrolGoalActive=false;
+ }
+}
+V chaseDirection(const Enemy& enemy,V aim)const{
+ const float remaining=length(aim);
+ if(remaining<=.00001f)return {};
+ const V forward=aim*(1.f/remaining),side{-forward.y,forward.x};
+ float nearest=remaining,offset=0;
  const Enemy* blocker=nullptr;
  for(const auto& other:enemies){
-  if(!other.alive||other.id==enemy.id)continue;
+  if(!other.alive||other.id==enemy.id||other.owlOverhead())continue;
   const V delta=other.pos-enemy.pos;
   const float clearance=enemy.radius()+other.radius();
   if(outsideCircleBounds(delta,clearance+.75f))continue;
@@ -52,11 +68,17 @@ V chaseDirection(const Enemy& enemy)const{
  }
  return {};
 }
+#include "pursuit.hpp"
 // Direct return is cheap. A blocked return uses a small map-grid search, only
 // when selecting the next waypoint, with clearance for the creature's body.
 bool homeWaypoint(const Enemy& e,V& goal)const{
- const float radius=e.radius()+.001f;
- if(enemyPositionClear(e.home,e.radius())&&clearEnemySegment(e.pos,e.home,radius)){goal=e.home;return true;}
+ const float radius=e.radius();
+ if(enemyPositionClear(e.home,radius,0)&&clearEnemySegment(e.pos,e.home,radius)){goal=e.home;return true;}
+ if(distance(e.pos,e.home)<=EnemySightRange){
+  std::vector<V> turns;
+  if(planLocalRoute(e,e.home,.25f,turns)&&!turns.empty()){goal=turns.back();return true;}
+  if(distance(e.pos,e.home)<=PatrolRadius)return false;
+ }
  constexpr int Cells=MapSize*MapSize;
  std::array<int,Cells> parents,queue;parents.fill(-2);
  std::array<signed char,Cells> usable;usable.fill(-1);
@@ -99,17 +121,23 @@ bool choosePatrolGoal(Enemy& e){
 }
 V patrolVelocity(Enemy& e,float dt){
  if(dt<=0)return {};
- if(e.behavior==EnemyBehavior::Chase){e.behavior=EnemyBehavior::Return;e.patrolGoalActive=false;e.patrolWait=0;}
+ if(e.behavior==EnemyBehavior::Chase){e.behavior=EnemyBehavior::Return;e.patrolGoalActive=false;e.patrolWait=e.patrolBlocked=0;e.detour.turns.clear();}
  if(distance(e.pos,e.home)>PatrolRadius+.1f&&e.behavior!=EnemyBehavior::Return){e.behavior=EnemyBehavior::Return;e.patrolGoalActive=false;e.patrolWait=0;}
  const bool returning=e.behavior==EnemyBehavior::Return;
  if(returning&&distance(e.pos,e.home)<.3f){e.behavior=EnemyBehavior::Idle;e.patrolGoalActive=false;e.patrolWait=patrolPause(e);return {};}
- if(e.patrolGoalActive&&distance(e.pos,e.patrolGoal)<.1f){
+ if(e.patrolGoalActive&&distance(e.pos,e.patrolGoal)<(returning?.005f:.1f)){
   e.patrolGoalActive=false;
   if(!returning){e.behavior=EnemyBehavior::Idle;e.patrolWait=patrolPause(e);return {};}
  }
  if(!e.patrolGoalActive){
   if(e.patrolWait>0){e.patrolWait=std::max(0.f,e.patrolWait-dt);return {};}
-  if(returning){if(!homeWaypoint(e,e.patrolGoal)){e.patrolWait=.5f;return {};}e.patrolGoalActive=true;}
+  if(returning){
+   if(!homeWaypoint(e,e.patrolGoal)){
+    if(distance(e.pos,e.home)<=PatrolRadius)e.behavior=EnemyBehavior::Idle;
+    e.patrolWait=.5f;return {};
+   }
+   e.patrolGoalActive=true;
+  }
   else if(!choosePatrolGoal(e))return {};
  }
  V delta=e.patrolGoal-e.pos;float speed=enemySpeed(e.type)*(returning?1.f:PatrolSpeedFactor);

@@ -3,29 +3,77 @@
 namespace forest_boar_art {
 inline constexpr Color Flank{115,86,65,255}, Shoulder{98,73,58,255}, Belly{119,93,73,255}, Bristle{61,49,41,255};
 inline constexpr Color Muzzle{139,96,79,255}, Nose{146,99,89,255}, HoofColor{48,40,33,255}, Ivory{205,192,155,255};
+inline constexpr int Bristles=creature_paint::BoarLeg;
 inline Color finish(Color color,bool flash){return flash?Text:color;}
 
-inline void trunk(Rig& rig,float cycle,float rush,float wag,float flick,bool flash){
-    const Color flank=finish(Flank,flash), shoulder=finish(Shoulder,flash);
-    const Color belly=finish(Belly,flash),bristle=finish(Bristle,flash);
-    forest_detail::surface(rig,{0,-5,-.4f},{27.6f,35.5f,23.2f},flank,4,flash);
-    forest_detail::surface(rig,{0,-16,-1.f},{22.4f,22,21},flank,4,flash);
-    forest_detail::surface(rig,{0,9,3.7f},{31,28,30.4f},shoulder,4,flash);
-    forest_detail::surface(rig,{0,17,-2},{23.4f,16.5f,21.5f},shoulder,4,flash);
-    forest_detail::surface(rig,{0,0,-8},{22,28,10.7f},belly,4,flash);
-    // Short overlapping guard hairs are tallest above the forequarters.
-    for(int i=0;i<14;i++){
-        const float f=-24.f+i*3.25f;
-        const float ridge=7.5f+10.5f*std::exp(-(f-7.f)*(f-7.f)*.006f);
-        const float height=2.3f+2.9f*std::exp(-(f-6.f)*(f-6.f)*.004f);
-        const Color tuft=shade(bristle,1.12f+(i%4)*.062f);
-        const float sway=std::sin(cycle+i*.28f)*(.24f+rush*.5f);
-        rig.spike({sway*.3f,f,ridge},{sway,f-2.7f,ridge+height},3.3f,4.8f,tuft);
+// Shared anchors for the continuous coat and the bristles along the spine.
+inline constexpr std::array<forest_detail::pelts::Section,11> backProfile{{
+    {-27.3f,-1,0,0},{-24,-.7f,8.1f,7.3f},{-18,-.9f,11.9f,10.5f},
+    {-12,-.8f,13.4f,11.8f},{-5,-.4f,13.8f,12.7f},{1,1.3f,14.4f,14.4f},
+    {7,3.2f,15.4f,15.5f},{12,3.6f,15.1f,15.0f},{17,2.4f,13,13.5f},
+    {22,1.1f,9.9f,10.3f},{25,0,0,0}
+}};
+
+inline void guardHairs(Rig& rig,float cycle,float rush,bool flash){
+    // Fine, swept-back strokes anchored in the painted pelt. Both endpoints
+    // follow the actual back line, including the slope behind the shoulders.
+    struct Hair { P3 root,tip,halfWidth; Vector2 uv,tipUV; float light; };
+    static const auto brush=[]{
+        constexpr int steps=forest_detail::pelts::FlankSteps;
+        std::array<Hair,104> hairs{};
+        const auto surface=[](float f,float side){
+            size_t j=1;
+            while(j+1<backProfile.size()&&backProfile[j].forward<f)++j;
+            const auto& a=backProfile[j-1];const auto& b=backProfile[j];
+            const float t=(f-a.forward)/(b.forward-a.forward);
+            const auto point=[&](const auto& cut){
+                // First arc of the pelt, between the spine and the next rib.
+                const float arc=PI/steps;
+                return P3{cut.width*std::sin(arc)*side,cut.forward,
+                          cut.height+cut.depth*(1-(1-std::cos(arc))*std::abs(side))};
+            };
+            return point(a)*(1-t)+point(b)*t;
+        };
+        const auto uv=[](P3 p,float side){
+            return Vector2{(p.f-backProfile.front().forward)/(backProfile.back().forward-backProfile.front().forward),
+                           std::abs(side)/steps};
+        };
+        unsigned seed=4919;
+        auto jitter=[&](){seed=1664525u*seed+1013904223u;return (seed>>16)/65536.f;};
+        for(size_t i=0;i<hairs.size();i++){
+            const float f=-20.f+40.f*(i+jitter())/hairs.size();
+            const float spread=jitter()-.5f;
+            const float side=spread+(jitter()-.5f)*.76f;
+            const float endSide=side+.22f*(jitter()-.5f);
+            const float crest=std::exp(-.009f*(f-7.f)*(f-7.f))*(1-std::abs(side));
+            const float reach=1.35f+1.40f*jitter()+1.04f*crest;
+            const float lift=(.63f+1.57f*crest)*(.66f+.48f*jitter());
+            P3 root=surface(f,side),tip=surface(f-reach,endSide);
+            root.z-=.32f;tip.z+=lift;
+            const P3 width{spread*.52f,.31f+.16f*jitter(),0};
+            hairs[i]={root,tip,width,uv(root,side),uv(tip,endSide),.90f+.30f*jitter()};
+        }
+        return hairs;
+    }();
+    const int material=flash?-1:creature_paint::BoarPelt;
+    const Color base=finish(Flank,flash);
+    const float drift=std::sin(cycle)*(.06f+.14f*rush);
+    for(const auto& hair:brush){
+        const P3 tip=hair.tip+P3{drift,0,0};
+        // Flat, two-sided hair tips use the same pigment as their roots.
         for(float side:{-1.f,1.f}){
-            const float x=side*(3.3f+(i%3)*.42f);
-            rig.spike({x,f+.6f,ridge-.9f},{x+sway+side*.8f,f-3.0f,ridge+height*.52f},3.2f,3.5f,shade(tuft,1.16f));
+            const auto d=hair.halfWidth*side;
+            rig.paintedCreatureQuad({hair.root-d,hair.root+d,tip+d*.24f,tip-d*.24f},
+                {hair.uv,hair.uv,hair.tipUV,hair.tipUV},{.81f,.81f,hair.light,hair.light},
+                material,base);
         }
     }
+}
+
+inline void trunk(Rig& rig,float cycle,float rush,float wag,float flick,bool flash){
+    const Color flank=finish(Flank,flash),bristle=finish(Bristle,flash);
+    forest_detail::pelts::draw(rig,backProfile,0,0,flash,creature_paint::BoarPelt,Flank);
+    guardHairs(rig,cycle,rush,flash);
     rig.tapered({0,-26,1.7f},{wag,-29,2.8f+flick},2.9f,2.9f,flank,.72f);
     rig.tapered({wag,-29,2.8f+flick},{wag+.8f,-34,1.0f+flick},2.18f,2.23f,flank,.66f);
     rig.spike({wag+.8f,-33.2f,1.3f+flick},{wag+1.7f,-38,.2f+flick},3.5f,2.8f,bristle);
@@ -37,9 +85,9 @@ inline void head(Rig& rig,float earLag,bool flash,bool eyesClosed=false){
     const Color muzzle=finish(Muzzle,flash),nose=finish(Nose,flash);
     const Color hoofColor=finish(HoofColor,flash), ivory=finish(Ivory,flash);
     const Color cheek=shade(shoulder,1.13f), gum=shade(muzzle,.44f);
-    forest_detail::surface(rig,{0,.6f,0.5f},{21,20.8f,19.8f},shoulder,4,flash);
-    forest_detail::surface(rig,{0,7.4f,-2.7f},{17,17.1f,12.4f},cheek,4,flash);
-    forest_detail::surface(rig,{0,13.7f,-5.f},{14.6f,13.7f,9.3f},muzzle,14,flash);
+    forest_detail::surface(rig,{0,.6f,0.5f},{21,20.8f,19.8f},shoulder,Bristles,flash);
+    forest_detail::surface(rig,{0,7.4f,-2.7f},{17,17.1f,12.4f},cheek,Bristles,flash);
+    forest_detail::surface(rig,{0,13.7f,-5.f},{14.6f,13.7f,9.3f},muzzle,creature_paint::BoarMuzzle,flash);
     rig.rounded({0,12.65f,-8.3f},{13.6f,11,4.8f},shade(bristle,1.23f));
     rig.rounded({0,19.1f,-5.4f},{14.6f,4.3f,8.5f},nose);
     for(float side:{-1.f,1.f}){
@@ -112,8 +160,8 @@ inline void draw(Rig& rig,const AnimationState& state,float walk,float attack,fl
         const auto upper=shade(flank,front?.92f:1.f);
         const auto shin=shade(bristle,1.3f);
         const auto lower=shade(bristle,1.15f);
-        rig.tapered(hip,hinge,width,width*1.06f,upper,.66f,flash?-1:4);
-        rig.rounded(hinge,{width*.63f,width*.69f,width*.64f},upper);
+        rig.tapered(hip,hinge,width,width*1.06f,upper,.66f,flash?-1:Bristles);
+        rig.rounded(hinge,{width*.63f,width*.69f,width*.64f},upper,flash?-1:100+Bristles,false,-1,true);
         rig.tapered(hinge,hock,front?4.6f:5.25f,front?4.7f:5.2f,shin,.71f);
         rig.rounded(hock,{3.65f,4.05f,3.85f},shin);
         rig.tapered(hock,foot,3.65f,4.05f,lower,.97f);

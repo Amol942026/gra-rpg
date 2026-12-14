@@ -20,14 +20,32 @@ bool selectWeapon(int index){
  cancelBow();if(source.place==Place::Equip)return true;
  return transfer(source,{Place::Equip,0});
 }
-int ammoCount()const{int count=0;for(const auto& value:bag)if(value.kind==Kind::Arrow&&!value.empty())count+=value.count;return count;}
+// A preference belongs to a kind, so sorting the bag or splitting a stack cannot change it.
+Item activeAmmo()const{
+ std::array<int,AmmoTypes.size()> counts{};
+ for(const auto& stack:bag)if(isAmmo(stack.kind)&&!stack.empty())counts[ammoIndex(stack.kind)]+=stack.count;
+ if(int count=counts[ammoIndex(selectedAmmo)])return item(selectedAmmo,0,count);
+ for(const auto& ammo:AmmoTypes)if(int count=counts[ammoIndex(ammo.kind)])return item(ammo.kind,0,count);
+ return item(Kind::Arrow,0,0);
+}
+int ammoCount()const{return activeAmmo().count;}
+bool selectAmmo(Kind kind){
+ if(!isAmmo(kind)||bagCount(kind)<=0||dead()||allocationRequired||storyBlocked())return false;
+ if(bowDrawing){say("Zmień strzały po strzale lub anuluj naciąg.");return false;}
+ selectedAmmo=kind;
+ sound(Cue::Ui,player);
+ say(kind==Kind::Arrow?"W kołczanie masz teraz zwykłe strzały.":std::string(ammoType(kind).name)+" w kołczanie.");
+ return true;
+}
 float bowNockProgress()const{
  if(bowDrawing)return std::clamp(1.f+bowDrawTime/BowNockDuration,0.f,1.f);
  return bowReleaseTime>0?1.f:-1.f;
 }
 float bowCharge()const{return std::clamp(bowDrawTime/BowDrawDuration,0.f,1.f);}
 static float bowRange(float charge){return BowMinRange+(BowMaxRange-BowMinRange)*std::clamp(charge,0.f,1.f);}
-float arrowDamage(float charge)const{return float(damage())+12*std::clamp(charge,0.f,1.f);}
+float arrowDamage(float charge,Kind kind)const{return float(damage()+ammoType(kind).bonus)+12*std::clamp(charge,0.f,1.f);}
+float arrowDamage(float charge)const{return arrowDamage(charge,activeAmmo().kind);}
+int displayedAttack()const{return archetype(equipment[0].kind)==Kind::Bow?int(arrowDamage(0)):damage();}
 void cancelBow(){bowDrawing=false;bowReleaseQueued=false;bowDrawTime=0;bowReleaseTime=0;bowRisePerTile=0;piercingArrowArmed=false;lastBowPower=false;cancelMeleeHold();}
 void aimBow(V aim,const Enemy* target=nullptr){
  if(!bowDrawing||bowReleaseQueued)return;
@@ -55,14 +73,18 @@ bool releaseBow(bool allowPower=false){
 }
 bool shootBow(bool allowPower){
  float charge=bowCharge();V direction=bowAim;bool piercing=piercingArrowArmed;const float elevation=bowRisePerTile;
+ const Item ammo=activeAmmo();
  const bool power=allowPower&&!piercing&&bowDrawTime>=PowerHoldTime;cancelBow();
- for(auto& value:bag)if(value.kind==Kind::Arrow&&!value.empty()){if(--value.count<=0)value={};break;}
+ if(ammo.empty())return false;
+ for(auto& value:bag)if(value.kind==ammo.kind&&!value.empty()){if(--value.count<=0)value={};break;}
+ if(ammo.count==1)selectedAmmo=Kind::Arrow;
  const auto& heavy=powerAttack(PowerStyle::Bow);
  arrows.push_back({player,direction*(power?24.f:12+8*charge),bowRange(charge)*(power?heavy.reach:1.f),
-                   arrowDamage(charge)*(power?heavy.multiplier:1.f),piercing,piercing?piercingTargets():1,{},rollCritical(),power});
+                   arrowDamage(charge,ammo.kind)*(power?heavy.multiplier:1.f),piercing,piercing?piercingTargets():1,{},rollCritical(),power});
  const float moving=animation.motionInitialized?animation.moveBlend:float(animation.moving);
  const float angle=animation.facingInitialized?animation.facingAngle:int(animation.direction)*AnimationPi/4;
  arrows.back().launch={charge,animation.phase,moving,animation.idleTime,angle,equipment[0].kind};
+ arrows.back().ammunition=ammo.kind;
  arrows.back().risePerTile=elevation;
  if(piercing){mana-=PiercingArrowCost;piercingArrowCd=PiercingArrowCooldown;}
  lastBowPiercing=piercing;
@@ -101,7 +123,7 @@ void updateArrows(float dt){
    Enemy* enemy=findEnemy(contact.second);if(!enemy)continue;
    shot.hitIds.push_back(enemy->id);V impact=shot.pos+delta*contact.first;
    if(shot.piercing)pierceFlashes.push_back({impact});
-   hit(*enemy,shot.damage,DamageType::Physical,shot.critical,shot.velocity,HitSource::BowArrow);
+   hit(*enemy,shot.damage,DamageType::Physical,shot.critical,shot.velocity,HitSource::BowArrow,shot.ammunition);
    if(int(shot.hitIds.size())>=shot.maxTargets){stop=contact.first;stopped=true;break;}
    if(inTower()||storyBlocked()){stopped=true;stop=contact.first;break;}
   }

@@ -67,11 +67,93 @@ inline float stairLift(V p){
  const float lateral=std::abs(13*d.x+9*d.y)/15.8113883f;
  return stairRise(u)*(1-stairBlend(1.02f,1.64f,u))*(1-stairBlend(2.55f,8.6f,lateral));
 }
-inline float elevation(V p){return (p.x-27)*.011f+(112-p.y)*.035f+stairLift(p)/32.f;}
+// The walking surface follows the rope bridge. Its painted center drops
+// about 24 logical pixels between the fixed landings. Screen X is constant
+// along an isometric picking ray, including at the edges of the deck.
+inline constexpr float BridgeSag=24.f;
+inline float bridgeDrop(V p){
+ const float u=((p.x-p.y)-(BridgeA.x-BridgeA.y))/((BridgeB.x-BridgeB.y)-(BridgeA.x-BridgeA.y));
+ if(u<=.04f||u>=.96f)return 0;
+ const float lateral=std::abs(p.x+p.y-(BridgeA.x+BridgeA.y+u*((BridgeB.x+BridgeB.y)-(BridgeA.x+BridgeA.y))));
+ if(lateral>=6.f)return 0;
+ const float t=(u-.04f)/.92f;
+ return BridgeSag*4*t*(1-t)*(1-stairBlend(2.4f,6.f,lateral));
+}
+inline float surfaceLift(V p){return stairLift(p)-bridgeDrop(p);}
+inline float elevation(V p){return (p.x-27)*.011f+(112-p.y)*.035f+surfaceLift(p)/32.f;}
 // Registration of the painted deck (1536 x 375). The walking strip alone
 // misses both high rope posts and the brackets below their landings.
-inline constexpr float BridgePostX=53,BridgePostSpan=1430,BridgeDeckRow=250,BridgeArtHeight=.93f;
+// Keep the painted timbers and their solid bases together. The clear lane
+// between each pair has to fit an ibex with room to turn onto the deck.
+inline constexpr float BridgePostX=53,BridgePostSpan=1430,BridgeDeckRow=229,BridgeArtHeight=1.065f;
 inline V projection(V p){return {(p.x-p.y)*40,(p.x+p.y)*20-elevation(p)*32};}
+// The two pairs of posts do not line up along an isometric normal. Register
+// the foot of each one to the same sloping painted deck used by the renderer.
+struct BridgePost {
+ float x,footRow;
+ V center,base,brace;
+ bool front()const{return footRow>BridgeDeckRow;}
+};
+inline V bridgePoint(float x,float row){
+ const float u=(x-BridgePostX)/BridgePostSpan;
+ const V line=BridgeA+(BridgeB-BridgeA)*u;
+ const float y=projection(BridgeA).y+(projection(BridgeB).y-projection(BridgeA).y)*u+
+               (row-BridgeDeckRow)*BridgeArtHeight;
+ // Moving both map coordinates together preserves screen X. Include the
+ // local slope in the inverse, just as for the refuge on the lower shelf.
+ return line+V{1,1}*((y-projection(line).y)/40.768f);
+}
+inline const std::array<BridgePost,4>& bridgePosts(){
+ static const auto posts=[]{
+  std::array<BridgePost,4> result{{{99,190,{},{},{}},{57,265,{},{},{}},{1433,190,{},{},{}},{1475,265,{},{},{}}}};
+  for(auto& post:result){
+   post.center=bridgePoint(post.x,post.footRow);
+   // The front timber continues down the bank, with a diagonal strut
+   // supporting the deck. Both overlap otherwise traversable rock.
+   post.base=post.front()?bridgePoint(post.x,352):post.center;
+   post.brace=post.front()?bridgePoint(post.x<768?150:1380,282):post.center;
+  }
+  return result;
+ }();
+ return posts;
+}
+inline constexpr float BridgePostRadius=.49f,BridgeBraceRadius=.29f;
+inline bool nearBridgeLanding(V p,float pad){
+ const float range=4.5f+pad;
+ return (std::abs(p.x-BridgeA.x)<range&&std::abs(p.y-BridgeA.y)<range)||
+        (std::abs(p.x-BridgeB.x)<range&&std::abs(p.y-BridgeB.y)<range);
+}
+// Signed distance to the closest upright or strut. The same geometry
+// governs walking, rolls, enemy separation and old save recovery.
+inline float bridgePostDistance(V p,float pad,V* normal=nullptr){
+ if(!nearBridgeLanding(p,pad))return 1000;
+ float nearest=1000;
+ for(const auto& post:bridgePosts()){
+  auto test=[&](V contact,float radius){
+   const V delta=p-contact;
+   const float d=length(delta);
+   if(d-radius>=nearest)return;
+   nearest=d-radius;
+   if(normal)*normal=d>.0001f?delta*(1.f/d):normalized((post.x<768?BridgeA:BridgeB)-post.center);
+  };
+  if(!post.front()){test(post.center,BridgePostRadius);continue;}
+  auto closest=[&](V end){return post.base+(end-post.base)*along(p,post.base,end);};
+  test(closest(post.center),BridgePostRadius);
+  test(closest(post.brace),BridgeBraceRadius);
+ }
+ return nearest;
+}
+inline bool bridgePostBlocked(V p,float pad){return bridgePostDistance(p,pad)<pad;}
+inline float separateBridgePosts(V& p,float radius){
+ const V start=p;
+ for(int step=0;step<4;++step){
+  V normal{};
+  const float depth=radius+.002f-bridgePostDistance(p,radius,&normal);
+  if(depth<=0)break;
+  p=p+normal*depth;
+ }
+ return distance(start,p);
+}
 inline bool sceneryOverBridge(V pos,int type,float size){
  if(type!=RidgeCairn&&type!=RidgeSchist&&type!=RidgeJuniper)return false;
  const auto a=projection(BridgeA),b=projection(BridgeB),rock=projection(pos);
@@ -171,7 +253,8 @@ struct Light {
  bool steps=false,gate=false,vault=false;
  int fork=0,arena=0;
  bool blocked(V p,float pad=0,float bodyRadius=-1)const{
-  if(refugeFoundation(p,bodyRadius<0?pad:bodyRadius))return true;
+  const float radius=bodyRadius<0?pad:bodyRadius;
+  if(bridgePostBlocked(p,radius)||refugeFoundation(p,radius))return true;
   if(p.x>35&&p.x<52&&p.y>81&&p.y<102)
    for(int i=0;i<4;i++)if(distance(p,stairPost(i))<.32f+pad)return true;
   return margin(p)<.12f+pad||(!steps&&across(p,0,pad))||
@@ -209,9 +292,17 @@ inline bool withinTalons(V player,V target,V direction){
  const V forward=normalized(direction),span={-.23f*forward.y,.23f*forward.x};
  return segment(player,target-span,target+span)<=.48f;
 }
-enum class Flight{Watch,Rise,Above,Dive,Exposed};
+// The ten seconds start at full height. Telegraph and descent are harmless.
+inline constexpr float StormDelay=7.5f,StormCooldown=18.f,StormDuration=10.f;
+inline constexpr float StormSpeed=3.55f,StormRadius=.84f,StormHitInterval=.75f,StormDamage=26.f;
+enum class Flight{Watch,Rise,Above,Dive,Exposed,StormRise,Storm,Settle};
+inline bool stormPhase(Flight phase){
+ return phase==Flight::StormRise||phase==Flight::Storm||phase==Flight::Settle;
+}
 inline float duration(Flight phase){
  switch(phase){case Flight::Rise:return Lift;case Flight::Above:return High;case Flight::Dive:return Dive;
+ case Flight::StormRise:return Lift;case Flight::Storm:return StormDuration;
+ case Flight::Settle:return copper_owl_motion::SettleSeconds;
  case Flight::Exposed:return Land;default:return 1.f;}
 }
 }

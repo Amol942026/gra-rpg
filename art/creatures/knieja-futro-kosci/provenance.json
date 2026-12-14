@@ -1,0 +1,168 @@
+{
+  "asset": "knieja-futro-kosci",
+  "date": "2026-12-13",
+  "sources": "Original OpenAI imagegen swatches for Emberfall, no external artwork",
+  "input": {
+    "pigment.png": {
+      "sha256": "754d500abbbea9952185be97928e54fc65dc89f2bdad141cf5a6f39f6a9b3fdd",
+      "bytes": 4204572,
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGB"
+    },
+    "prompt.txt": {
+      "sha256": "e698edc59f2fb0b731b3b63a0017b9c7a7140ccca38bcb9d5f6e98a95f7f1145",
+      "bytes": 2121
+    },
+    "comfy.json": {
+      "sha256": "ed9df9a1f65edb8e714184a43711ea80d963b11a85c7edeec10ec61eb09eccf9",
+      "bytes": 845
+    },
+    "wlos.png": {
+      "sha256": "0a12b361d20e5c6faa6303755a2e12cf402f0be29f3d1003d60f92af6d6aa103",
+      "bytes": 4550475,
+      "size": [
+        1774,
+        887
+      ],
+      "mode": "RGB"
+    },
+    "wlos-prompt.txt": {
+      "sha256": "431edb5d522e0a97939ff911649d2744b5e45cee093c20f45cb85fadc9641669",
+      "bytes": 1933
+    },
+    "wlos-comfy.json": {
+      "sha256": "893b7a4f79aca01f3f457e5dd284fb9d984673b1046969a374283219ba3f2854",
+      "bytes": 838
+    }
+  },
+  "base": {
+    "reference_directory": "C:\\AI2D\\sprites\\knieja-futro-kosci-1797185170744",
+    "archive": "C:\\AI2D\\pipeline\\runs\\knieja-futro-kosci-1797185170744",
+    "comfyui": {
+      "local": true,
+      "model": "RealESRGAN_x2plus.pth",
+      "job": "23c208de-6bd0-4580-bb8e-dd5ce1b76adf",
+      "output": {
+        "sha256": "da44f99a1230d79e98566bda375153ef44a68cb2028a6588aaf694b9137e5dd6",
+        "bytes": 8295784,
+        "size": [
+          2048,
+          2048
+        ],
+        "mode": "RGB"
+      }
+    },
+    "krita": {
+      "version": "5.3.4.1",
+      "layers": [
+        [
+          "Sierść, szczecina, kość i metal",
+          "normal",
+          1
+        ],
+        [
+          "Kontrast włosia i przetarcia",
+          "soft_light",
+          0.3098
+        ]
+      ],
+      "masters": {
+        "Okrywa.png": {
+          "sha256": "2dd23a3ad68b39a75f69d249141326780696f3e1ed3aab67af5f4275fc3ac702",
+          "bytes": 9425834,
+          "size": [
+            2048,
+            2048
+          ],
+          "mode": "RGBA"
+        },
+        "Okrywa.kra": {
+          "sha256": "493d81b7cdaa2c1aca5bc918703476dd1068de6cb271d5c40db5396c1eef13a2",
+          "bytes": 35196503
+        }
+      }
+    },
+    "cells": [
+      "OldBone",
+      "OldIron"
+    ]
+  },
+  "comfyui": {
+    "local": true,
+    "model": "RealESRGAN_x2plus.pth",
+    "job": "9ca36c75-e18e-48dc-a8a0-cb797884ec5f",
+    "output": {
+      "sha256": "95030e6deccbc60c0dafd5d67882902d1f7fd6a2df11698a6491d18f01cb141d",
+      "bytes": 5205620,
+      "size": [
+        2048,
+        1024
+      ],
+      "mode": "RGB"
+    }
+  },
+  "krita": {
+    "version": "5.3.4.1",
+    "layers": [
+      [
+        "Podkład • kość i metal",
+        "normal",
+        1
+      ],
+      [
+        "Podszerstek wilka i szczecina dzika",
+        "normal",
+        1
+      ],
+      [
+        "Drobny włos okrywowy",
+        "soft_light",
+        0.1804
+      ]
+    ],
+    "masters": {
+      "Drobna-siersc.png": {
+        "sha256": "424efc7883dfa4972357bc0e83a73d302049e3f128c4a983f8ffac789b04fd25",
+        "bytes": 9849753,
+        "size": [
+          2048,
+          2048
+        ],
+        "mode": "RGBA"
+      },
+      "Drobna-siersc.kra": {
+        "sha256": "6349e8b9e92fbfc08ffdce351e43b007c668d60f94b005d754dd678983f7c195",
+        "bytes": 35794569
+      }
+    }
+  },
+  "reference_directory": "C:\\AI2D\\sprites\\knieja-wlos-1797190490960",
+  "archive": "C:\\AI2D\\pipeline\\runs\\knieja-wlos-1797190490960",
+  "baker": "tools/media/forest_coats.cpp",
+  "atlas": {
+    "path": "assets/media/knieja-futro-kosci/okrywa.png",
+    "sha256": "dccc9b40793b4198b33ac080d4665a597bfe44a0d13b343d0cfd3a54c25d2181",
+    "bytes": 888491,
+    "size": [
+      1024,
+      512
+    ],
+    "mode": "RGBA",
+    "rgba8_base_bytes": 2097152,
+    "cell_size": 256,
+    "border": 24,
+    "cells": [
+      "WolfPelt",
+      "BoarPelt",
+      "OldBone",
+      "OldIron",
+      "WolfRuff",
+      "BoarMuzzle",
+      "WolfLeg",
+      "BoarLeg"
+    ]
+  }
+}

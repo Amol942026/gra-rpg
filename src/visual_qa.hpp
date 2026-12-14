@@ -6,33 +6,37 @@ void saveTexture(RenderTexture2D target,const std::string& path) {
     if(!ExportImage(im,path.c_str()))TraceLog(LOG_ERROR,"Cannot save visual QA: %s",path.c_str());
     UnloadImage(im);
 }
-void prepareCanvas(float pixelsPerUnit) {
-    int width=std::max(1,int(std::floor(W*pixelsPerUnit)));
-    int height=std::max(1,int(std::ceil(double(width)*H/W)));
+void prepareDisplay(int width,int height){
+    displayLayout=DisplayLayout::fit(width,height);
+    width=displayLayout.width;height=displayLayout.height;
+    WorldW=displayLayout.logicalWidth-SidebarWidth;
+    WorldH=displayLayout.logicalHeight;
     if(!canvas.id||canvas.texture.width!=width||canvas.texture.height!=height){
         if(canvas.id)UnloadRenderTexture(canvas);
         canvas=LoadRenderTexture(width,height);
         SetTextureFilter(canvas.texture,TEXTURE_FILTER_POINT);
+        invalidatePausedWorld();
     }
-    renderScale=float(width)/W;
+    renderScale=displayLayout.zoom;
     typography.setScale(renderScale);
 }
-Rectangle presentationViewport{};
-Rectangle fitViewport(int width,int height,int contentWidth,int contentHeight){
-    return {std::floor((width-contentWidth)/2.f),std::floor((height-contentHeight)/2.f),float(contentWidth),float(contentHeight)};
+// Fixed-aspect captures explicitly request the design resolution.
+void prepareCanvas(float pixelsPerUnit) {
+    const int width=std::max(1,int(std::floor(W*pixelsPerUnit)));
+    prepareDisplay(width,int(std::ceil(double(width)*H/W)));
 }
+Rectangle presentationViewport{};
 Vector2 pointerToGame(Vector2 raw){
-    return {(raw.x-viewport.x)*W/viewport.width,(raw.y-viewport.y)*H/viewport.height};
+    return displayLayout.pointer(raw,viewport);
 }
 void refreshDisplayLayout(){
-    prepareCanvas(std::min(GetRenderWidth()/float(W),GetRenderHeight()/float(H)));
-    float dpiX=GetRenderWidth()/float(GetScreenWidth()),dpiY=GetRenderHeight()/float(GetScreenHeight());
-    // Presentation uses framebuffer pixels; mouse coordinates use window units.
-    // Keep them separate rather than applying the OS DPI scale to both again.
-    presentationViewport=fitViewport(GetRenderWidth(),GetRenderHeight(),canvas.texture.width,canvas.texture.height);
-    viewport={presentationViewport.x/dpiX,presentationViewport.y/dpiY,
-              presentationViewport.width/dpiX,presentationViewport.height/dpiY};
-    scale=viewport.width/W;
+    if(GetRenderWidth()<1||GetRenderHeight()<1||GetScreenWidth()<1||GetScreenHeight()<1)return;
+    prepareDisplay(GetRenderWidth(),GetRenderHeight());
+    // Presentation is one-to-one in framebuffer pixels. Input arrives in
+    // window coordinates, which can differ on a scaled Windows desktop.
+    presentationViewport={0,0,float(canvas.texture.width),float(canvas.texture.height)};
+    viewport={0,0,float(GetScreenWidth()),float(GetScreenHeight())};
+    scale=renderScale*viewport.width/canvas.texture.width;
     // raylib 5.5 installs an inverse DPI mouse scale during InitWindow on
     // Windows and retains it after resizing/fullscreen. Our viewport already
     // handles that conversion; read raw client coordinates, just as drawn.
@@ -68,8 +72,8 @@ Image presentedImage(){
     if(auto* pixels=sync_present::readback(width,height))return {pixels,width,height,1,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
     return {rlReadScreenPixels(GetRenderWidth(),GetRenderHeight()),GetRenderWidth(),GetRenderHeight(),1,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
 }
-// Native-resolution frozen world for allocation/character sheets only. The
-// normal moving world still draws directly to canvas; no resampling is used.
+// Character sheets reuse a frozen native frame. Only active exploration
+// can use a smaller world buffer, never the UI, labels, or dialogue.
 struct PausedWorldCache {RenderTexture2D art{};bool ready=false,fallingBodies=false;float time=-1;V player{};WorldLocation location=WorldLocation::Forest;int floor=-1;unsigned builds=0;} pausedWorldCache;
 void invalidatePausedWorld(){pausedWorldCache.ready=false;}
 void unloadPausedWorld(){if(pausedWorldCache.art.id)UnloadRenderTexture(pausedWorldCache.art);pausedWorldCache={};}
@@ -80,10 +84,19 @@ void prepareLiveWorld(){
  performance.end(RenderStage::Backdrop,true);
  world_shadows::prepare();performance.end(RenderStage::Shadows,true);
 }
+// Input arrives before the next render. Pick against the world scale the
+// player actually saw, even when the controller just scheduled a new step.
+float lastWorldScale=0;
+Camera2D panelCamera(){
+    const Vector2 offset=panelOrigin();
+    return {{offset.x*renderScale,offset.y*renderScale},{0,0},0,renderScale};
+}
 void renderScene() {
+    lastWorldScale=0;
     if(!welcome)hero_portrait::prepare();
     if(welcome){
-        BeginTextureMode(canvas);ClearBackground(Ink);BeginMode2D({{0,0},{0,0},0,renderScale});
+        PanelPointer pointer(mouse);
+        BeginTextureMode(canvas);ClearBackground(Ink);BeginMode2D(panelCamera());
         native_world::beginOpaqueFrame();
         menu_scene::draw(menuClock);drawGameMenu();if(developerMenuOpen)drawDeveloperUi();
         native_world::finishOpaqueBackground();
@@ -91,27 +104,38 @@ void renderScene() {
     }
     if(intro.chamber()){
         world_shadows::prepare(true);
-        BeginTextureMode(canvas);ClearBackground(Ink);BeginMode2D({{0,0},{0,0},0,renderScale});
+        PanelPointer pointer(mouse);
+        BeginTextureMode(canvas);ClearBackground(Ink);BeginMode2D(panelCamera());
         if(paused)native_world::beginOpaqueFrame();
         drawIntroChamber();drawGameMenu();drawDeveloperUi();if(paused)native_world::finishOpaqueBackground();EndMode2D();EndTextureMode();actor_art::finishShadowFrame();performance.end(RenderStage::Hud,true);return;
     }
     if(towerStory.chamber()){
         world_shadows::prepare(true);
-        BeginTextureMode(canvas);ClearBackground(Ink);BeginMode2D({{0,0},{0,0},0,renderScale});
+        PanelPointer pointer(mouse);
+        BeginTextureMode(canvas);ClearBackground(Ink);BeginMode2D(panelCamera());
         if(paused)native_world::beginOpaqueFrame();
         drawTowerChamber();drawGameMenu();drawDeveloperUi();if(paused)native_world::finishOpaqueBackground();EndMode2D();EndTextureMode();actor_art::finishShadowFrame();performance.end(RenderStage::Hud,true);return;
     }
     const bool freeze=(statsOpen||skillsOpen)&&!intro.active()&&!towerStory.active();
     const float nativeScale=renderScale;
-    // The live world normally uses native pixels for camera, actors, and
-    // shadow alignment. Keep the smaller buffer for comparison diagnostics.
-    const bool separateWorld=!game.inTower()&&!game.inVolcano()&&!freeze&&!nativeWorldRendering&&nativeScale>1.001f;
+    const int referenceWidth=freeze||nativeWorldRendering||intro.active()||towerStory.active()?0:
+        graphicsQuality.worldWidth(nativeScale,graphicsQuality.scaleStep);
+    const float worldScale=float(referenceWidth)/BaseWorldW;
+    bool separateWorld=referenceWidth>0;
     if(separateWorld){
-        constexpr float worldScale=.9f;constexpr int width=945,height=810;
+        const int width=int(std::ceil(WorldW*double(referenceWidth)/BaseWorldW));
+        const int height=int(std::ceil(WorldH*double(referenceWidth)/BaseWorldW));
         if(!worldCanvas.id||worldCanvas.texture.width!=width||worldCanvas.texture.height!=height){
-            if(worldCanvas.id)UnloadRenderTexture(worldCanvas);worldCanvas=LoadRenderTexture(width,height);SetTextureFilter(worldCanvas.texture,TEXTURE_FILTER_BILINEAR);
+            if(worldCanvas.id)UnloadRenderTexture(worldCanvas);
+            worldCanvas=LoadRenderTexture(width,height);
+            if(worldCanvas.id&&worldCanvas.texture.id)SetTextureFilter(worldCanvas.texture,TEXTURE_FILTER_BILINEAR);
+            else{
+                if(worldCanvas.id)UnloadRenderTexture(worldCanvas);
+                worldCanvas={};separateWorld=false;graphicsQuality.scaleStep=0;
+                graphicsQuality.settings.dynamic=false;
+            }
         }
-        renderScale=worldScale;
+        if(separateWorld)lastWorldScale=renderScale=worldScale;
     }
     if(freeze)hovered={};
     const bool fallingBodies=freeze&&game.allocationRequired&&std::any_of(game.enemies.begin(),game.enemies.end(),[](const Enemy& e){return e.dying();});
@@ -132,7 +156,7 @@ void renderScene() {
     performance.end(RenderStage::Picking);
     if(separateWorld){
         BeginTextureMode(worldCanvas);ClearBackground(Ink);BeginMode2D({{0,0},{0,0},0,renderScale});
-        native_world::beginOpaqueFrame();drawWorld();if(!paused)native_world::finishOpaqueBackground();actor_art::finishShadowFrame();
+        native_world::beginOpaqueFrame();drawWorld();native_world::finishOpaqueBackground();actor_art::finishShadowFrame();
         EndMode2D();EndTextureMode();renderScale=nativeScale;
     }
     BeginTextureMode(canvas);
@@ -140,26 +164,32 @@ void renderScene() {
     Camera2D camera{{0,0},{0,0},0,renderScale};
     BeginMode2D(camera);
     if(freeze){
-        DrawTexturePro(pausedWorldCache.art.texture,{0,0,float(pausedWorldCache.art.texture.width),-float(pausedWorldCache.art.texture.height)},{0,0,float(W),float(H)},{0,0},0,WHITE);
+        DrawTexturePro(pausedWorldCache.art.texture,{0,0,float(pausedWorldCache.art.texture.width),-float(pausedWorldCache.art.texture.height)},{0,0,canvas.texture.width/renderScale,canvas.texture.height/renderScale},{0,0},0,WHITE);
     }else if(separateWorld){
         rlSetBlendFactors(RL_ONE,RL_ZERO,RL_FUNC_ADD);BeginBlendMode(BLEND_CUSTOM);
-        DrawTexturePro(worldCanvas.texture,{0,0,float(worldCanvas.texture.width),-float(worldCanvas.texture.height)},{0,0,float(WorldW),float(H)},{0,0},0,WHITE);EndBlendMode();
+        const float usedHeight=WorldH*worldScale;
+        DrawTexturePro(worldCanvas.texture,{0,worldCanvas.texture.height-usedHeight,WorldW*worldScale,-usedHeight},
+                       {0,0,float(WorldW),float(WorldH)},{0,0},0,WHITE);EndBlendMode();
         if(paused)native_world::beginOpaqueFrame();
     }else{native_world::beginOpaqueFrame();drawWorld();if(!paused)native_world::finishOpaqueBackground();actor_art::finishShadowFrame();}
     performance.end(RenderStage::World,true);
     // Labels and the complete HUD always use the native final pixel scale.
     drawWorldLabels();
-    if(intro.active()){
-        drawUI();drawIntroArrival();drawGameMenu();drawDeveloperUi();if(paused)native_world::finishOpaqueBackground();EndMode2D();EndTextureMode();performance.end(RenderStage::Hud,true);return;
+    drawUI();
+    if(!intro.active()){
+        drawHoveredName();drawSkillHud();drawBowHud();drawWeaponWheel();tooltip();drawFieldSiteTooltip();drawQuickPicker();
     }
-    drawUI();drawHoveredName();drawSkillHud();drawBowHud();drawWeaponWheel();tooltip();drawFieldSiteTooltip();drawQuickPicker();
-    if(towerStory.active()){drawTowerStoryOverlay();drawGameMenu();drawDeveloperUi();if(paused)native_world::finishOpaqueBackground();EndMode2D();EndTextureMode();performance.end(RenderStage::Hud,true);return;}
-    if(dragging.place!=Place::None){Item* p=game.get(dragging);if(p)icon(*p,mouse.x,mouse.y,.95f,.9f);}
-    overlay();
-    drawProgression();drawTowerPanel();
-    drawAudioPanel();
-    drawGameMenu();drawDeveloperUi();
-    drawAttributeTooltip();
+    if(!intro.active()&&!towerStory.active()&&dragging.place!=Place::None){
+        Item* p=game.get(dragging);if(p)icon(*p,mouse.x,mouse.y,.95f,.9f);
+    }
+    if(centeredPanelOpen()){
+        EndMode2D();BeginMode2D(panelCamera());
+        PanelPointer pointer(mouse);
+        if(intro.active())drawIntroArrival();
+        else if(towerStory.active())drawTowerStoryOverlay();
+        else{overlay();drawProgression();drawTowerPanel();drawAudioPanel();}
+        drawGameMenu();drawDeveloperUi();drawAttributeTooltip();
+    }
     if(paused)native_world::finishOpaqueBackground();
     EndMode2D();EndTextureMode();performance.end(RenderStage::Hud,true);
 }

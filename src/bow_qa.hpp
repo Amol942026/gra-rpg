@@ -1,10 +1,10 @@
 #pragma once
-bool runBowQA(){
+bool runBowQA(const char* review=nullptr){
  fs::create_directories("qa-v23");std::ofstream report("qa-v23/bow-tests.txt");int checks=0,failures=0;
  auto check=[&](bool ok,const char* label){checks++;failures+=!ok;report<<(ok?"PASS: ":"FAIL: ")<<label<<'\n';report.flush();};
  auto reset=[](){game=Game{};game.props.clear();game.enemies.clear();game.forage.clear();game.player={15,15};game.messageTime=0;welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=weaponWheelOpen=false;dragging={};mouse={0,0};nearbyPage=0;};
  auto pointAt=[](Rectangle r){mouse={r.x+r.width/2,r.y+r.height/2};};
- auto sector=[](int i){float a=(-90+i*45)*DEG2RAD;return Vector2{WheelCenter.x+std::cos(a)*145,WheelCenter.y+std::sin(a)*145};};
+ auto sector=[](int i){float a=(-90+i*45)*DEG2RAD;return Vector2{wheelCenter().x+std::cos(a)*145,wheelCenter().y+std::sin(a)*145};};
  reset();refreshDisplayLayout();check(!audioSystem.available,"bow diagnostic never opens audio device");
  openWeaponWheel();check(weaponWheelOpen&&!gameplayInputAllowed()&&!worldPointerAllowed({600,450}),"wheel pauses gameplay and blocks world attacks and inspection");
  mouse=sector(1);renderScene();saveTexture(canvas,"qa-v23/weapon-wheel.png");clickWeaponWheel();
@@ -27,6 +27,23 @@ bool runBowQA(){
  game.attackCd=0;mouse={720,425};leftClickGameplay({});openWeaponWheel();
  check(!game.bowDrawing&&game.ammoCount()==19,"opening wheel cancels drawn shot without ammo loss");closeWeaponWheel();
  pointAt(bagRect(5));leftClickGameplay({});check(dragging.place==Place::Bag&&!game.bowDrawing,"LPM on ammunition starts inventory drag instead of drawing bow");finishDrag();
+ reset();game.selectWeapon(1);inventoryClicks.clear();bagPage=0;
+ check(inventory_icons::ammoAtlas.id!=0,"the three illustrated ammo cells are available in the running game");
+ for(int n=1;n<=SpecialAmmoCount;n++)game.bag[n+5]=item(AmmoTypes[n].kind,0,AmmoTypes[n].bundle);
+ for(int n=1;n<=SpecialAmmoCount;n++){
+  const auto& ammo=AmmoTypes[n];
+  pointAt(bagRect(n+5));clickWorldOrInventory(10.*n);finishDrag();
+  check(clickWorldOrInventory(10.*n+.1)&&game.activeAmmo().kind==ammo.kind&&game.ammoCount()==ammo.bundle,
+        "double click changes the actual quiver without consuming a stack");
+  check(game.displayedAttack()==game.damage()+ammo.bonus,"bow attack readout includes the active bonus");
+  if(n==2){renderScene();saveTexture(canvas,"qa-v23/arrow-stacks.png");}
+  game.attackCd=0;mouse={720,425};leftClickGameplay({});game.bowDrawTime=BowDrawDuration;
+  renderScene();saveTexture(canvas,"qa-v23/ammo-"+std::to_string(n)+".png");
+  check(releaseWorldBow()&&!game.arrows.empty()&&game.arrows.back().ammunition==ammo.kind&&
+        game.ammoCount()==ammo.bundle-1&&game.bagCount(Kind::Arrow)==20,
+        "world input spends exactly one selected arrow and preserves its art");
+  game.arrows.clear();game.bowReleaseTime=0;
+ }
  reset();game.selectWeapon(1);game.bag[5]={};mouse={720,425};leftClickGameplay({});
  check(!game.bowDrawing&&game.arrows.empty()&&game.ammoCount()==0,"empty quiver cannot fire through real LPM handler");
  renderScene();saveTexture(canvas,"qa-v23/empty-quiver.png");
@@ -147,6 +164,53 @@ bool runBowQA(){
     check(leavesFingers,"projectile starts with precisely the held nock, tip and feather orientation for all eight facings and draw strengths");
    }
   }
+ }
+ // Three parallel shots give each kind the same background, target and incoming angle.
+ reset();prepareCanvas(1.f);game.selectWeapon(1);
+ check(arrow_impact_art::atlas.id!=0,"the three impact motifs are loaded at startup");
+ const V center=game.player+V{5,5};
+ const Vector2 anchor=screen(center);
+ for(int i=0;i<3;i++){
+  const float offset=2.f*(i-1);
+  const V pos=center+V{offset,-offset};
+  game.enemies.push_back({81+i,BoarType,pos,pos,500,500});
+  game.enemies.back().patrolWait=3;
+  game.arrows.push_back({pos+V{3,3},{-12,-12},8,25});
+  game.arrows.back().ammunition=AmmoTypes[i+1].kind;
+ }
+ if(review)fs::create_directories(review);
+ bool exported=true,seen=false;
+ const double started=GetTime();
+ for(int tick=0;tick<66;tick++){
+  game.update(1.f/60,{},false);
+  if(review&&tick%2==0){
+   game.effects.clear(); // Caption-free review, preserving the actual recoil and impact renderer.
+   renderScene();
+   Image im=LoadImageFromTexture(canvas.texture);
+   if(!im.data){exported=false;break;}
+   ImageFlipVertical(&im);ImageCrop(&im,{anchor.x-240,anchor.y-124,480,166});
+   exported&=ExportImage(im,(fs::path(review)/TextFormat("hit-%03d.png",tick/2)).string().c_str());
+   UnloadImage(im);
+  }
+  if(tick!=29)continue; // Beyond the short material spray, while the enchantment is still visible.
+  seen=game.arrows.empty()&&game.combatImpacts.size()==3;
+  BeginTextureMode(canvas);ClearBackground(BLANK);drawImpactBursts();EndTextureMode();
+  Image im=LoadImageFromTexture(canvas.texture);
+  Color* pixels=im.data?LoadImageColors(im):nullptr;
+  for(int i=0;i<3;i++){
+   const Vector2 at=screen(game.enemies[i].home);
+   int visible=0;
+   if(pixels)for(int y=int(at.y)-110;y<int(at.y)+35;y++)for(int x=int(at.x)-76;x<int(at.x)+76;x++)
+    visible+=pixels[(im.height-y-1)*im.width+x].a>24;
+   check(visible>120,"the enchanted effect is visible on the struck enemy after the ordinary impact ends");
+  }
+  if(pixels)UnloadImageColors(pixels);
+  if(im.data)UnloadImage(im);
+ }
+ check(seen&&game.combatImpacts.empty(),"all three impact animations finish and are released");
+ if(review){
+  report<<"ArrowReviewSeconds "<<GetTime()-started<<'\n';
+  check(exported,"native gameplay captures saved");
  }
  reset();refreshDisplayLayout();report<<"Checks: "<<checks<<"; failures: "<<failures<<'\n';return failures==0;
 }

@@ -58,9 +58,31 @@ inline constexpr size_t Count=Forest.size()+Desert.size()+Volcano.size();
 inline size_t count(WorldLocation realm){return realm==WorldLocation::Forest?Forest.size():realm==WorldLocation::Desert?Desert.size():realm==WorldLocation::Volcano?Volcano.size():0;}
 inline const Hill& hill(WorldLocation realm,size_t index){return realm==WorldLocation::Forest?Forest[index]:realm==WorldLocation::Desert?Desert[index]:Volcano[index];}
 inline float smooth(float a,float b,float v){float t=std::clamp((v-a)/(b-a),0.f,1.f);return t*t*(3-2*t);}
-template<size_t N>inline float sample(const std::array<Hill,N>& hills,V p){
+// Authored hills do not move. Precompute candidate lists at compile time in
+// the same order as the original sum, including overlapping hills.
+template<const auto& Hills>struct HillGrid {
+ static constexpr int Step=12,Side=(MapSize+Step-1)/Step;
+ struct Cell {std::array<unsigned char,Hills.size()> ids{};size_t count=0;};
+ std::array<Cell,Side*Side> cells{};
+ static constexpr int index(float x){return std::clamp(int(x/Step),0,Side-1);}
+ constexpr HillGrid(){
+  static_assert(Hills.size()<=256);
+  for(size_t i=0;i<Hills.size();i++){
+   const auto& hill=Hills[i];
+   for(int y=index(hill.center.y-hill.radius.y);y<=index(hill.center.y+hill.radius.y);y++)
+    for(int x=index(hill.center.x-hill.radius.x);x<=index(hill.center.x+hill.radius.x);x++){
+     auto& cell=cells[y*Side+x];cell.ids[cell.count++]=static_cast<unsigned char>(i);
+    }
+  }
+ }
+ const Cell& at(V p)const{return cells[index(p.y)*Side+index(p.x)];}
+};
+template<const auto& Hills>inline float sample(V p){
+ static constexpr HillGrid<Hills> grid{};
+ const auto& cell=grid.at(p);
  float h=0;
- for(const auto& hill:hills){
+ for(size_t i=0;i<cell.count;i++){
+  const auto& hill=Hills[cell.ids[i]];
   V delta=p-hill.center;
   if(std::abs(delta.x)>=hill.radius.x||std::abs(delta.y)>=hill.radius.y)continue;
   float x=delta.x/hill.radius.x,y=delta.y/hill.radius.y,t=1-x*x-y*y;
@@ -70,10 +92,10 @@ template<size_t N>inline float sample(const std::array<Hill,N>& hills,V p){
 }
 inline float height(WorldLocation realm,V p){
  if(realm==WorldLocation::Ridge)return ridge::elevation(p);
- if(realm==WorldLocation::Forest)return sample(Forest,p);
- if(realm==WorldLocation::Desert)return sample(Desert,p);
+ if(realm==WorldLocation::Forest)return sample<Forest>(p);
+ if(realm==WorldLocation::Desert)return sample<Desert>(p);
  if(realm!=WorldLocation::Volcano)return 0;
- float h=sample(Volcano,p);if(h==0)return 0;
+ float h=sample<Volcano>(p);if(h==0)return 0;
  // Existing lava beds, crossings and shrine approaches stay level. Hills
  // blend into their banks instead of lifting the water or blocking a bridge.
  float shore=std::min(std::abs(p.x-lavaCenter(0,p.y)),std::abs(p.x-lavaCenter(1,p.y)));

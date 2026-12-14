@@ -14,10 +14,142 @@ void roundtrip(const saves::Snapshot& snapshot){auto bytes=saves::encode(snapsho
 #include "volcano_save_tests.hpp"
 #include "enemy_ability_save_tests.hpp"
 #include "marsh_campaign_tests.hpp"
+
+void dialogueSaveTests(){
+ saves::Snapshot expedition;
+ auto& g=expedition.game;
+ auto& talk=expedition.tower;
+ g.collectedFragments=4;g.dawnQuest=DawnQuest::AtTower;
+ g.bossDead=g.desertBossDead=g.volcanoBossDead=g.marshBossDead=true;
+ g.enterMageTower();g.player=MagePosition;
+ auto resume=[&](const auto& lines){
+  beginEldrinTalk(talk,g);
+  check(talk.dialogue().lines==lines.data(),"Eldrin recognizes this stage of the ridge expedition");
+  talk.line=lines.size()-1;talk.age=.87f;
+  auto restored=saves::decode(saves::encode(expedition));
+  check(restored.tower.line==talk.line&&restored.tower.dialogue().lines==lines.data()&&
+        restored.tower.visibleText()==talk.visibleText(),"the same speaker, hint and partial sentence survive a save");
+ };
+ resume(MarshCompletedTalk);
+ talk.nextLine();check(talk.chooseRidge(),"choose the first ridge trip after the briefing");
+ for(int i=0;i<12;i++)talk.update(.1f);
+ check(talk.takeDesertArrival()&&g.travelToRidge()&&talk.phase==TowerPhase::TravelIn,"the first ridge trip changes the world during the fade");
+ roundtrip(expedition);
+ g.player=ridge::Portal;check(g.useRidgePortal(),"return to Eldrin before solving the mirrors");g.player=MagePosition;
+ resume(RidgeStairsTalk);
+ g.ridgeLight.steps=true;resume(RidgeGateTalk);
+ g.ridgeLight.gate=true;g.ridgeLight.fork=1;resume(RidgeOwlTalk);
+ g.owlFreed=true;resume(RidgeShardPendingTalk);
+ g.collectedFragments=5;resume(RidgeCompletedTalk);
+ check(std::string(towerChronicleText(1,g)).find("Sowa")!=std::string::npos,"the completed chronicle records the last guardian");
+}
+
 int main(int argc,char** argv){
  if(argc<2||std::string(argv[1])!="--no-audio")return 3;
  try{
+  dialogueSaveTests();
   fs::path root=argc>2?fs::path(argv[2]):fs::path("dist")/("qa-save-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+  for(int mode=0;mode<3;++mode){
+   saves::Snapshot scene;auto& g=scene.game;
+   g.activateField(WorldLocation::Desert);
+   const V old=DesertOasis+V{3.56f,-2.61f},now=DesertOasis+Game::OasisPalmOffset;
+   auto palm=std::find_if(g.props.begin(),g.props.end(),[&](const Prop& p){return p.type==12&&distance(p.pos,now)<.01f;});
+   check(palm!=g.props.end(),"the new oasis grove leaves the northeast bank open");
+   palm->pos=old;
+   if(mode==1)g.activateField(WorldLocation::Forest);
+   if(mode==2)g.player=now;
+   auto loaded=saves::decode(saves::encode(scene));
+   auto& restored=loaded.game;
+   const auto& scenery=mode==1?restored.desertState.props:restored.props;
+   check(std::none_of(scenery.begin(),scenery.end(),[&](const Prop& p){return distance(p.pos,old)<.01f;}),
+         "both stored and active desert saves open the former palm bottleneck");
+   if(mode==2)check(distance(restored.player,now)<.001f&&restored.walkable(now),"migration leaves the traveller's occupied spot clear");
+   roundtrip(loaded);
+  }
+  {
+   saves::Snapshot scene;auto& g=scene.game;
+   g.activateField(WorldLocation::Swamp);
+   g.enemies={g.makeEnemy(122,BellKeeper,{88.24784088f,81.29808807f})};
+   g.player={86.55078125f,82.99514771f};
+   const V end{84.04055023f,85.50537872f},dir=normalized(end-g.player);
+   for(int f=0;f<=480;f++)g.update(1.f/60,distance(end,g.player)<.08f?V{}:dir,false);
+   check(!g.canSeePlayer(g.enemies[0])&&g.enemies[0].behavior==EnemyBehavior::Chase,
+         "the keeper has rounded the lake beyond sight of the hero");
+   auto loaded=saves::decode(saves::encode(scene));
+   auto& world=loaded.game;auto& e=world.enemies[0];
+   bool clear=true;
+   for(int i=0;i<2400&&e.windup==0;i++){
+    world.update(1.f/60,{},false);
+    clear&=e.behavior==EnemyBehavior::Chase&&world.enemyPositionClear(e.pos,e.radius()-.0002f,0);
+   }
+   check(clear&&e.windup>0&&world.canSeePlayer(e),"the keeper rebuilds the long way around after loading");
+  }
+  {
+   saves::Snapshot saved;
+   auto& g=saved.game;g.player={14.48f,42.88f};
+   g.enemies={g.makeEnemy(610,0,{9.15f,41})};
+   g.update(1.f/30,{},false);
+   const V lastSeen=g.player;
+   g.player={14.48f,41};
+   check(!g.canSeePlayer(g.enemies[0]),"a chest now hides the hero");
+   auto loaded=saves::decode(saves::encode(saved));
+   auto& world=loaded.game;
+   auto& e=world.enemies[0];
+   world.update(1.f/30,{},false);
+   check(e.behavior==EnemyBehavior::Chase&&distance(e.patrolGoal,lastSeen)<.001f&&e.patrolWait>0,
+         "loading preserves the last sighting while the target is behind cover");
+   for(int i=0;i<240&&e.windup==0;i++)world.update(1.f/30,{},false);
+   check(e.windup>0&&world.canSeePlayer(e),"the route is rebuilt after loading and the enemy regains sight");
+  }
+  {
+   saves::Snapshot saved;
+   auto& g=saved.game;g.activateField(WorldLocation::Desert);
+   const V chest=g.chests[2].pos;
+   g.player=chest+V{0,.7f};
+   auto* scorpion=g.findEnemy(1012);check(scorpion!=nullptr,"the oasis scorpion exists");
+   scorpion->home=scorpion->pos=chest+V{1,0};
+   auto loaded=saves::decode(saves::encode(saved));
+   auto& world=loaded.game;world.ensureEnemyFooting();
+   check(world.walkable(world.player)&&distance(world.player,g.player)<.4f&&world.chestReachable(2),
+         "reload clears the hero's feet without leaving the chest");
+   const auto& e=*world.findEnemy(1012);
+   check(distance(e.pos,chest)>=ChestRadius+e.radius()&&distance(e.home,chest)>=ChestRadius+e.radius(),
+         "restoring the field clears both the live scorpion and its old patrol anchor");
+   roundtrip(loaded);
+  }
+  {
+   saves::Snapshot crossing;
+   auto& g=crossing.game;
+   g.activateField(WorldLocation::Ridge);g.ridgeLight.steps=true;
+   const V across=normalized(ridge::BridgeB-ridge::BridgeA);
+   for(const auto& post:ridge::bridgePosts()){
+    const V at=post.center;
+    const V entry=post.x<768?ridge::BridgeA:ridge::BridgeB;
+    check(!g.walkable(at)&&g.walkable(entry),"solid rope post, open bridge entrance");
+    if(post.front()){
+     for(int i=0;i<=12;++i){
+      const float t=i/12.f;
+      check(!g.walkable(at+(post.base-at)*t)&&!g.walkable(post.base+(post.brace-post.base)*t),"full timber and diagonal brace block entry");
+     }
+    }
+    g.player=at;
+    const auto loaded=saves::decode(saves::encode(crossing));
+    check(loaded.game.walkable(loaded.game.player)&&distance(at,loaded.game.player)<1.1f,"recover an old position inside a rope post locally");
+    for(int dir=0;dir<8;++dir){
+     V outward{std::cos(dir*.78539816f),std::sin(dir*.78539816f)};
+     g.player=at+outward*1.1f;
+     if(!g.walkable(g.player))continue;
+     g.move(outward*(-1.1f));
+     check(g.walkable(g.player)&&distance(g.player,at)>=ridge::BridgePostRadius+HeroBodyRadius-.001f,"movement cannot enter a bridge support from any side");
+    }
+   }
+   for(float sign:{-1.f,1.f}){
+    const V start=sign>0?ridge::BridgeA:ridge::BridgeB,end=sign>0?ridge::BridgeB:ridge::BridgeA;
+    g.player=start-across*sign;
+    g.move(across*(sign*(distance(start,end)+2)));
+    check(distance(g.player,end+across*sign)<.10f,"both approaches and the full central lane stay open");
+   }
+  }
   marshCampaignTests();
   marshRootsTests();
   enemyAbilitySaveTests();
@@ -122,7 +254,7 @@ int main(int argc,char** argv){
   const auto importedBody=saves::decode(bodyHeader.bytes+previousBody.bytes);
   const auto* older=importedBody.game.findCorpse(body.id);
   check(older&&length(older->deathDirection)==0&&older->loot[0].kind==body.loot[0].kind,"old saves retain bodies and loot with a default resting side");
-  for(int k=int(Kind::SlimeBlade);k<ItemKindCount;k++){
+  for(int k=int(Kind::SlimeBlade);k<FirstSpecialArrow;k++){
    const Kind kind=Kind(k);const int slot=gearSlot(kind);
    auto extra=s;extra.game.bag[10]=item(kind,2);extra.game.equipment.at(slot)=item(kind,1);
    if(kind>=Kind::TrailFalchion)extra.game.chests[0].loot[0]=item(kind);
@@ -247,6 +379,91 @@ int main(int argc,char** argv){
   }
   auto envelope=[](saves::Snapshot snapshot,int version){saves::Archive payload(false,{},std::min(version,saves::CurrentVersion));payload(snapshot);saves::Archive file(false);std::string magic="EMBERFALL-SAVE";size_t size=payload.bytes.size();uint64_t hash=saves::checksum(payload.bytes);file(magic,version,size,hash);return file.bytes+payload.bytes;};
   {
+   saves::Snapshot previous;
+   auto& g=previous.game;
+   g.difficulty=Difficulty::Hard;g.chests[1].opened=true;g.chests[1].loot[0]={};
+   g.selectWeapon(1);g.beginBow({1,0});g.bowDrawTime=BowDrawDuration;
+   check(g.releaseBow()&&g.arrows.size()==1,"legacy shot in flight");
+   const auto old=saves::decode(envelope(previous,51));
+   check(old.game.difficulty==Difficulty::Hard&&old.game.selectedAmmo==Kind::Arrow&&
+         old.game.arrows.front().ammunition==Kind::Arrow&&old.game.arrows.front().damage==g.arrows.front().damage&&
+         old.game.chests[1].loot[AmmoChestSlot].empty()&&old.game.chests[1].loot[0].empty()&&old.game.rng==g.rng,
+         "v51 keeps an ordinary shot in flight and never restocks opened chests");
+   roundtrip(old);
+   for(int n=1;n<=SpecialAmmoCount;n++){
+    const auto& ammo=AmmoTypes[n];
+    saves::Snapshot active;
+    auto& run=active.game;
+    run.bag[10]=item(ammo.kind,0,ammo.bundle);run.chests[0].loot[AmmoChestSlot]=run.bag[10];
+    run.enemies.front().loot[8]=run.bag[10];
+    check(run.selectWeapon(1)&&run.selectAmmo(ammo.kind)&&run.beginBow({1,0}),"draw the selected ammunition before saving");
+    run.bowDrawTime=BowDrawDuration;
+    auto loaded=saves::decode(saves::encode(active));
+    check(loaded.game.selectedAmmo==ammo.kind&&loaded.game.releaseBow()&&loaded.game.arrows.front().ammunition==ammo.kind&&
+          loaded.game.ammoCount()==ammo.bundle-1,"a saved draw resumes with the correct stack and projectile");
+    roundtrip(loaded);
+    loaded.game.selectedAmmo=Kind::Health;
+    rejects([&]{saves::decode(envelope(loaded,52));},"a potion cannot become active ammo on load");
+    loaded.game.selectedAmmo=ammo.kind;loaded.game.arrows.front().ammunition=Kind::Ring;
+    rejects([&]{saves::decode(envelope(loaded,52));},"in-flight projectile must carry an ammunition kind");
+   }
+  }
+  {
+   saves::Snapshot prior;
+   prior.game.chests[0].opened=true;prior.game.chests[0].loot[0]={};
+   prior.game.enemies.front().hp/=2;
+   auto migrated=saves::decode(envelope(prior,50));
+   auto expectedRolls=prior.game.rng;
+   for(auto& chest:prior.game.chests){
+    const Item bonus=rollBonusAmmo(expectedRolls,Difficulty::Normal);
+    chest.loot[AmmoChestSlot]=chest.opened?Item{}:bonus;
+   }
+   check(migrated.game.difficulty==Difficulty::Normal&&saves::encode(migrated)==saves::encode(prior),
+         "v50 defaults to Normal without rerolling chests, healing enemies or advancing RNG");
+   auto invalidChoice=prior;invalidChoice.game.difficulty=Difficulty(3);
+   rejects([&]{saves::decode(envelope(invalidChoice,51));},"unknown difficulty in a checksummed save is rejected");
+   saves::Store expeditions{root/"difficulty",false};
+   for(Difficulty mode:{Difficulty::Easy,Difficulty::Normal,Difficulty::Hard}){
+    Game journey(377,mode);
+    journey.enemies.front().hp/=2;
+    const auto wounded=journey.enemies.front().hp;
+    journey.chests[0].opened=true;journey.chests[0].loot[1]={};
+    for(auto realm:FieldRealms)journey.activateField(realm);
+    journey.player=ridge::Arrival;
+    expeditions.save(int(mode),{journey,{},{},{}});
+    auto restored=expeditions.load(int(mode));
+    check(expeditions.inspect(int(mode)).difficulty==mode&&restored.game.difficulty==mode,"save metadata and restored game agree");
+    roundtrip(restored);
+    auto& game=restored.game;
+    check(game.chests[0].loot[1].empty()&&game.chests[0].opened&&game.rng==journey.rng,"difficulty preserves loot and random state");
+    for(auto realm:FieldRealms){
+     game.activateField(realm);
+     for(const auto& e:game.enemies)
+      check(e.maxHp==difficultyRules(mode).health(enemyInfo(e.type).health),"all five stored enemy populations retain scaled HP once");
+     if(realm==WorldLocation::Forest)check(game.enemies.front().hp==wounded,"loading does not heal a wounded opponent");
+    }
+    check(developerStart(game,0,false)&&game.difficulty==mode,"developer transfer retains campaign difficulty");
+    check(summonDeveloperEnemy(game,1)&&game.enemies.back().maxHp==difficultyRules(mode).health(enemyInfo(1).health),"developer summons use the same balance");
+    roundtrip({game,{},{},{}});
+    check(developerStart(game,0,true)&&game.difficulty==mode,"resetting the developer session retains the selected preset");
+   }
+  }
+  {
+   saves::Snapshot old;
+   old.game.chests[0].opened=true;old.game.chests[0].loot[0]={};
+   const auto upgraded=saves::decode(envelope(old,48));
+   check(upgraded.game.chests[0].loot[RegionalChestSlot].empty()&&upgraded.game.chests[0].loot[AmmoChestSlot].empty()&&upgraded.game.chests[0].loot[0].empty(),
+         "an opened chest gains nothing when upgrading a v48 save");
+   check(old.game.rng==upgraded.game.rng&&old.game.combatRng==upgraded.game.combatRng,"migration preserves random streams");
+   for(int i=1;i<TreasureCount;i++){
+    auto& chest=upgraded.game.chests[i];
+    check(regionalGear(chest.loot[RegionalChestSlot].kind)&&regionalRealm(chest.loot[RegionalChestSlot].kind)==regionIndex(chest.location),
+          "sealed chests gain the local fourth item");
+    for(int j=0;j<LegacyChestSlots;j++)check(chest.loot[j].kind==old.game.chests[i].loot[j].kind,"earlier rewards survive migration");
+   }
+   roundtrip(upgraded);
+  }
+  {
    saves::Snapshot older;
    const WorldLocation realms[]={WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp};
    const int types[]={7,8,16,PeatToad};
@@ -321,7 +538,7 @@ int main(int argc,char** argv){
          "loading a previous-format marsh keeps the existing chest's exact loot state");
    for(int id:{MarshFerryChestId,MarshMillChestId}){
     const auto* chest=field.findChest(id);
-    check(chest&&!chest->opened&&std::none_of(chest->loot.begin(),chest->loot.end(),[](const Item& value){return value.empty();}),
+    check(chest&&!chest->opened&&std::none_of(chest->loot.begin(),chest->loot.begin()+AmmoChestSlot,[](const Item& value){return value.empty();}),
           "both added marsh chests are stocked in previous-format saves");
     field.player=chest->pos+V{1.5f,0};
     check(field.openChest(id)&&field.quickTransfer({Place::Chest,0,id}),"added marsh treasure can be opened and collected");

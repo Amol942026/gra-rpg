@@ -1,6 +1,6 @@
 #pragma once
 // Included inside Game. Each lock, light setting and inhabitant survives a return to the tower.
-static void addHighlandBeasts(std::vector<Enemy>& residents,const std::vector<Prop>& scenery){
+void addHighlandBeasts(std::vector<Enemy>& residents,const std::vector<Prop>& scenery){
  struct Habitat { int type; V home; };
  static constexpr Habitat habitats[]={
   {FrostLynx,{31,108}},{ShardHedgehog,{39,100}},{FrostLynx,{49,85}},{ShardHedgehog,{56,78}},
@@ -24,7 +24,7 @@ static void addHighlandBeasts(std::vector<Enemy>& residents,const std::vector<Pr
   }
   if(!found)continue;
   const auto guardian=std::find_if(residents.begin(),residents.end(),[](const Enemy& e){return e.type==CopperOwl;});
-  residents.insert(guardian,{id,type,at,at,info.health,info.health});
+  residents.insert(guardian,makeEnemy(id,type,at));
  }
 }
 static void clearRidgeCrossings(std::vector<Prop>& scenery,const std::vector<Enemy>& residents){
@@ -55,8 +55,7 @@ void buildRidge(){
  props.push_back({ridge::SolarArch,RidgeGate,1.28f});
  props.push_back({ridge::Vault+V{1.8f,-2.8f},RidgeGate,.94f});
  auto resident=[&](V at,int type){
-  const auto& info=enemyInfo(type);
-  enemies.push_back({5000+int(enemies.size()),type,at,at,info.health,info.health});
+  enemies.push_back(makeEnemy(5000+int(enemies.size()),type,at));
  };
  resident({34,106},SlateIbex);resident({45.7f,89.8f},EclipseMoth);
  resident({52,82},SlateIbex);resident({55,80},SlateIbex);resident({72,62},EclipseMoth);
@@ -139,20 +138,72 @@ bool owlFlightLane(V from,V to)const{
  }
  return true;
 }
+// The funnel follows with inertia. Fast sidesteps can dodge it, and it
+// brakes as it reaches a stationary target instead of orbiting that target.
+void steerOwlStorm(Enemy& owl,float dt,bool dodge){
+ const V from=owl.owlTarget,toHero=player-from;
+ const bool clear=owlFlightLane(from,player);
+ const V desired=clear?normalized(toHero)*std::min(ridge::StormSpeed,length(toHero)*5.f):V{};
+ owl.owlStormVelocity=owl.owlStormVelocity+(desired-owl.owlStormVelocity)*(1-std::exp(-8.f*dt));
+ const V next=from+owl.owlStormVelocity*dt;
+ if(owlFlightLane(from,next))owl.owlTarget=next;
+ else owl.owlStormVelocity={};
+ owl.owlStormHit=std::max(0.f,owl.owlStormHit-dt);
+ if(clear&&!dodge&&owl.owlStormHit<.00001f&&distance(owl.owlTarget,player)<=ridge::StormRadius){
+  const V away=distance(owl.owlTarget,player)>.02f?player-owl.owlTarget:player-owl.pos;
+  takeMonsterDamage(incomingDamage(ridge::StormDamage,DamageType::Magic),player,.2f,away,DamageType::Magic);
+  owl.owlStormHit=ridge::StormHitInterval;
+ }
+}
 bool updateRidgeOwl(Enemy& owl,float dt,bool dodge,V velocity={}){
  using ridge::Flight;
- if(dead())return false;
+ if(dead()||!owl.alive)return false;
  auto phase=[&](Flight next){owl.owlFlight=next;owl.owlClock=0;};
  const V toward=player-owl.pos;const float range=length(toward);
  auto follow=[&](float speed,float standoff){
   if(range>standoff)owl.pos=owl.pos+normalized(toward)*std::min(speed*dt,range-standoff);
  };
+ if(ridge::stormPhase(owl.owlFlight)){
+  // Carry fractional frames across both boundaries of the damaging interval.
+  if(owl.owlFlight==Flight::StormRise){
+   owl.owlClock+=dt;
+   if(owl.owlClock<ridge::Lift)return true;
+   dt=owl.owlClock-ridge::Lift;
+   phase(Flight::Storm);
+   sound(Cue::OwlStorm,owl.pos);
+  }
+  if(owl.owlFlight==Flight::Storm){
+   const float active=std::clamp(ridge::StormDuration-owl.owlClock,0.f,dt);
+   if(active>0)steerOwlStorm(owl,active,dodge);
+   // One overlapping gust per second. Use the existing clock so a save or a
+   // change in frame rate cannot replay the initial cry or duplicate gusts.
+   const int gust=int(owl.owlClock+.0001f)+1;
+   if(gust<ridge::StormDuration&&owl.owlClock+active+.0001f>=gust)sound(Cue::OwlVortex,owl.owlTarget);
+   owl.owlClock+=dt;
+   if(owl.owlClock+.0001f<ridge::StormDuration)return true;
+   dt=std::max(0.f,owl.owlClock-ridge::StormDuration);
+   phase(Flight::Settle);
+   owl.owlStormCd=ridge::StormCooldown;
+   owl.owlStormHit=0;
+  }
+  owl.owlClock+=dt;
+  if(owl.owlClock>=ridge::duration(Flight::Settle)){
+   phase(Flight::Watch);owl.owlCooldown=ridge::OwlCooldown;owl.owlStormVelocity={};
+  }
+  return true;
+ }
+ const bool engaged=range<=(owl.behavior==EnemyBehavior::Chase?ridge::OwlLeash:ridge::OwlSight)&&owlFlightLane(owl.pos,player);
+ if(engaged)owl.owlStormCd=std::max(0.f,owl.owlStormCd-dt);
  if(owl.owlFlight==Flight::Watch){
   owl.owlCooldown=std::max(0.f,owl.owlCooldown-dt);
   if(owl.flash>0)return true;
   if(owl.owlWhistled&&owl.owlCooldown>ridge::OwlCooldown-ridge::OwlRecovery)return true;
-  if(range>(owl.behavior==EnemyBehavior::Chase?ridge::OwlLeash:ridge::OwlSight)||!owlFlightLane(owl.pos,player))return false;
+  if(!engaged)return false;
   owl.behavior=EnemyBehavior::Chase;owl.patrolGoalActive=false;faceEnemyTowards(owl,toward);
+  if(owl.owlStormCd<=0&&range<=ridge::OwlSight){
+   owl.owlFrom=owl.owlTarget=owl.pos;owl.owlWhistled=false;
+   phase(Flight::StormRise);return true;
+  }
   if(owl.owlCooldown>0||range>ridge::OwlStrikeRange){follow(ridge::OwlCruiseSpeed,1.65f);return true;}
   owl.owlFrom=owl.pos;owl.owlTarget=player;owl.owlWhistled=false;phase(Flight::Rise);return true;
  }
@@ -197,7 +248,7 @@ bool updateRidgeOwl(Enemy& owl,float dt,bool dodge,V velocity={}){
    // Sample the travelled segment as well as its endpoints on a slow frame.
    for(int k=0;k<=4;k++)if(ridge::segment(previous+(owl.pos-previous)*(k*.25f),lamp,end)<.85f){
     if(distance(owl.pos,lamp)<1.9f)owl.pos=lamp+normalized(end-lamp)*2.f;
-    sound(Cue::StoneHit,owl.pos);phase(Flight::Exposed);return true;
+    sound(Cue::OwlStagger,owl.pos);phase(Flight::Exposed);return true;
    }
   }
  }

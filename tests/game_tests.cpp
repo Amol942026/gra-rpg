@@ -7,6 +7,7 @@ int checks=0;
 void check(bool b,const char* label){checks++;if(!b){std::cerr<<"FAIL: "<<label<<"\n";std::exit(1);}}
 int total(const Game&g){int n=0;for(auto&i:g.bag)if(!i.empty())n+=i.count;for(auto&i:g.equipment)if(!i.empty())n+=i.count;for(auto&i:g.ground)if(!i.value.empty())n+=i.value.count;for(auto&e:g.enemies)for(auto&i:e.loot)if(!i.empty())n+=i.count;return n;}
 #include "roll_tests.hpp"
+#include "owl_storm_tests.hpp"
 #include "audio_events_tests.hpp"
 #include "spell_learning_tests.hpp"
 #include "world_expansion_tests.hpp"
@@ -15,9 +16,11 @@ int total(const Game&g){int n=0;for(auto&i:g.bag)if(!i.empty())n+=i.count;for(au
 #include "progression_tests.hpp"
 #include "corpse_tests.hpp"
 #include "patrol_tests.hpp"
+#include "pursuit_tests.hpp"
 #include "forest_loot_tests.hpp"
 #include "mushroom_tests.hpp"
 #include "bow_tests.hpp"
+#include "ammunition_tests.hpp"
 #include "power_attack_tests.hpp"
 #include "spear_tests.hpp"
 #include "intro_tests.hpp"
@@ -49,12 +52,14 @@ int total(const Game&g){int n=0;for(auto&i:g.bag)if(!i.empty())n+=i.count;for(au
 #include "guardian_gait_tests.hpp"
 #include "expanded_loot_tests.hpp"
 #include "performance_collision_tests.hpp"
+#include "field_collision_tests.hpp"
 #include "boar_charge_tests.hpp"
 #include "volcano_tests.hpp"
 #include "dialogue_context_tests.hpp"
 #include "enemy_ability_tests.hpp"
 #include "enemy_death_tests.hpp"
 #include "realm_balance_tests.hpp"
+#include "difficulty_tests.hpp"
 int main(int argc,char** argv){
  std::ofstream balanceReport;
  for(int i=1;i<argc;i++)if(std::string(argv[i])=="--balance-report"&&i+1<argc){
@@ -62,16 +67,21 @@ int main(int argc,char** argv){
  }
  auto* results=balanceReport.is_open()?&balanceReport:nullptr;
  realmBalanceTests(results);
+ realmBalanceTests(results,Difficulty::Easy);
+ realmBalanceTests(results,Difficulty::Hard);
+ difficultyTests(results);
  forestLootTests(results);
  if(results)balanceReport.close();
  spellLearningTests();
  enemyAbilityTests();
+ owlStormTests();
  enemyDeathTests();
  dialogueContextTests();
  volcanoTests();
  boarChargeTests();
  cinderhornChargeTests();
  performanceCollisionTests();
+ fieldCollisionTests();
  expandedLootTests();
  guardianGaitTests();
  guardianBoulderTests();
@@ -103,9 +113,11 @@ int main(int argc,char** argv){
  introTests();
  corpseTests();
  patrolTests();
+ pursuitTests();
  forestExpansionTests();
  mushroomTests();
  bowTests();
+ ammunitionTests();
  Game g;check(g.ground.empty(),"new game starts without any ground items");g.player={8,19}; // Local inventory fixture, independent of world arrival.
  g.addGround(item(Kind::Sword,1),{7.2f,18.2f});g.addGround(item(Kind::Health,0,2),{8.2f,18.1f});g.addGround(item(Kind::Helmet),{9,18.7f});
  int n=total(g);int id=g.ground[0].id;

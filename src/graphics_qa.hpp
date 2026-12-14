@@ -3915,7 +3915,7 @@ bool runGraphicsQA(const char* marshReview=nullptr){
    if(slot<0)continue;
    count++;
    if(shape==Kind::Axe)intact&=actor_art::hero_weapon_art::axeFaces[i].count==8;
-   if(shape==Kind::Spear)intact&=actor_art::hero_weapon_art::spearFaces[i-FirstSpear].count==5;
+   if(shape==Kind::Spear)intact&=actor_art::hero_weapon_art::spearFaces[i].count==5;
    if(shape==Kind::Sword||shape==Kind::Dagger)intact&=actor_art::hero_weapon_art::bladeFaces[i].count==7;
    const int x=slot%columns*tile,y=slot/columns*tile;
    std::vector<unsigned char> mask;
@@ -3931,7 +3931,7 @@ bool runGraphicsQA(const char* marshReview=nullptr){
    seen.push_back(std::move(mask));
   }
   report<<"Shared weapon silhouettes: "<<count<<'\n';
-  check(texture.id&&count==47&&intact,"every weapon uses its distinct, complete shared silhouette in the inventory and on the hero");
+  check(texture.id&&count==WeaponKindCount&&intact,"every weapon uses its distinct, complete shared silhouette in the inventory and on the hero");
   ExportImage(atlas,"qa-v21/weapon-icons.png");UnloadImage(atlas);
   report<<"Weapon icon render and export: "<<GetTime()-started<<" s\n";
  }
@@ -4127,16 +4127,18 @@ bool runGraphicsQA(const char* marshReview=nullptr){
   saveTexture(sheet,"qa-v21/open-helmets.png");UnloadRenderTexture(sheet);
   Image iconAtlas=LoadImageFromTexture(inventory_icons::gearAtlas.texture);
   if(iconAtlas.data){
+   ImageFlipVertical(&iconAtlas);
    const auto* colors=static_cast<const Color*>(iconAtlas.data);
    constexpr int cell=inventory_icons::Cell;
-   for(int x0=0;x0<iconAtlas.width;x0+=cell){
+   for(int index=0;index<inventory_icons::GearCells;index++){
+    int x0=index%inventory_icons::GearColumns*cell,y0=index/inventory_icons::GearColumns*cell;
     int painted=0,edge=0;
     for(int y=0;y<cell;y++)for(int x=0;x<cell;x++){
-     const int alpha=colors[y*iconAtlas.width+x0+x].a;
+     const int alpha=colors[(y0+y)*iconAtlas.width+x0+x].a;
      painted+=alpha>30;
      edge+=alpha>0&&(x<4||y<4||x>=cell-4||y>=cell-4);
     }
-    check(painted>90&&edge==0,"a shared helmet or shield icon has complete art and transparent padding");
+    check(painted>90&&edge==0,"a shared gear icon has complete art and transparent padding");
    }
    UnloadImage(iconAtlas);
   }

@@ -1,0 +1,674 @@
+{
+  "schema": 1,
+  "provenance": {
+    "model": "Stable Audio 3.0 Small SFX",
+    "license": "Stability AI Community License",
+    "terms": "https://kb.stability.ai/knowledge-base/stable-audio-commerical-and-usage-licensing",
+    "render": "ComfyUI 0.44.2",
+    "template": "tools/media/presets/stable_audio_3_small_sfx_api.json",
+    "edit": "tools/media/interaction_sfx.py, Audacity 3.7.9",
+    "master": "b7ff2e34b4bc35fe39611df12c4e6d6bff415bcc766a9b4fd52846e396d58f46"
+  },
+  "cues": {
+    "ChestOpen": "chest-open",
+    "FountainHealth": "fountain-health",
+    "FountainMana": "fountain-mana",
+    "TowerRenewal": "tower-renewal",
+    "StairsUp": "stairs-up",
+    "StairsDown": "stairs-down",
+    "MerchantBuy": "merchant-buy",
+    "MerchantSell": "merchant-sell",
+    "TeleportCast": "teleport-cast",
+    "PauseHover": "pause-hover"
+  },
+  "format": "stereo WAV PCM16 48000 Hz",
+  "sources": {
+    "air": {
+      "seed": 872910,
+      "prompt": "Isolated close-miked sound effect. Short airy reverse wind suction with a resonant low thoomp and a clean airy tail, fantasy teleport. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "24fbf98e6af6bce3764d7b6102330763c4622cfbb1f6157d8074682f920c9c3d",
+      "frames": 71332
+    },
+    "bead": {
+      "seed": 873096,
+      "prompt": "Isolated close-miked sound effect. One very gentle tick like a small piece of brass touching a wooden bead. Subtle tactile menu selection sound. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "5f7d31661135bbd807c94d70da26107876db785a3a3ea76a08160d1b8f8b44d1",
+      "frames": 53499
+    },
+    "boot": {
+      "seed": 871980,
+      "prompt": "Isolated close-miked sound effect. A single boot footstep on a stone step, short dry leather heel click and a muted weighty thud in a stone stairwell. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "9b5ad6ba5ad90c3b3410de586a22a9addc7964a4d5cf7173a35a611b640a0249",
+      "frames": 53499
+    },
+    "bubbles": {
+      "seed": 871701,
+      "prompt": "Isolated close-miked sound effect. A small clear water spring bubbles and gurgles out of a stone basin in a brief lively rush, trailing drops. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "eac90731e9ba1ebf85b6ca8974d4c0d65557c45362c30a874d569289a7a66e20",
+      "frames": 89165
+    },
+    "chime": {
+      "seed": 1944570,
+      "prompt": "One strike of a mellow bronze bell, deep warm harmonic resonance in a quiet room. A single isolated, clean sound effect. Silent background.",
+      "sha256": "a9d85009fa316d3d52afc013b8f5d077c4dadd39ced09849895f2cc3b431e099",
+      "frames": 115915
+    },
+    "cloth": {
+      "seed": 872259,
+      "prompt": "Isolated close-miked sound effect. Short soft swish of a wool coat moving with a leather pack and a faint buckle clink. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "4ab42b75230ecdf1bcba8b6f1b5a42bb7d5eb504007dfb8fa0f6f6d048b3fea6",
+      "frames": 53499
+    },
+    "coin": {
+      "seed": 872352,
+      "prompt": "Isolated close-miked sound effect. One small gold coin falling onto a wooden counter, a clear metal tink, a tiny bounce then silence. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "479e912a84f9039b2a32672ac315e6646f582301e5d5b05d5a09a75c4ffcf9b9",
+      "frames": 53499
+    },
+    "drop": {
+      "seed": 873189,
+      "prompt": "Isolated close-miked sound effect. A single clear droplet of water falls in a quiet pool, delicate plip and faint natural resonance. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "663c8e8b9203075bb188459448a9d97cda8058ab3c88332c5a7d4ead4328e4b5",
+      "frames": 53499
+    },
+    "glass": {
+      "seed": 1944117,
+      "prompt": "One resonant tap on the side of a crystal glass bowl full of water, a clear ringing note with a long delicate decay, close recording. A single isolated, clean sound effect. Silent background.",
+      "sha256": "eb9d0e383ce0753dcb49f8a720850f4680741f2994d49c8f7a1dc4aa6019d6b7",
+      "frames": 80249
+    },
+    "heel": {
+      "seed": 872073,
+      "prompt": "Isolated close-miked sound effect. A single firm footfall on a stone tile with a leather boot sole scuff, hollow stone stairwell echo. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "0fdbbad9d6597e016a129c950efaed3852f157a25cd11cd5f3527cbdfa3d1527",
+      "frames": 53499
+    },
+    "hinge": {
+      "seed": 1945476,
+      "prompt": "Old wooden door slowly creaking open. Isolated squeak of an old rusty hinge. Deep resonant wood creak. A single isolated, clean sound effect. Silent background.",
+      "sha256": "1d89e4867d513495618958fb38c82158f3f2b7783375d739f42d85aab5db38f6",
+      "frames": 80249
+    },
+    "latch": {
+      "seed": 871329,
+      "prompt": "Isolated close-miked sound effect. The iron latch on a heavy wooden coffer snaps open with a chunky metallic clack and brief little rattle. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "2ba6ab99a9ac55dc40b1ee3e45cae0d0ad4472ac4121927339fc8351fb47add1",
+      "frames": 53499
+    },
+    "leather": {
+      "seed": 872631,
+      "prompt": "Isolated close-miked sound effect. A leather purse is placed on a wooden table with a soft thud and leathery creak. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "1304dc2b7758268d1972d9a5bedba21341a15e949bbe5842a7066e1c15bbdf48",
+      "frames": 53499
+    },
+    "lid": {
+      "seed": 871422,
+      "prompt": "Isolated close-miked sound effect. An old oak chest lid is pushed open on creaky metal hinges, a short rich wood squeak followed by a hollow knock. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "9eddcf78d146f4397790140ab5c6d864cd3d5599d50dcae0a11d8461174f26be",
+      "frames": 80249
+    },
+    "magic": {
+      "seed": 872817,
+      "prompt": "Isolated close-miked sound effect. A wizard casts a spell. A pulsing, ethereal glassy magical shimmer expands into an airy sparkling echo. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "782fc31b40e53237f7b9c693f7d223a525256c4366f0d0fad4eb59692253725f",
+      "frames": 89165
+    },
+    "purse": {
+      "seed": 872445,
+      "prompt": "Isolated close-miked sound effect. A handful of gold coins jingles into a soft leather purse, brief rich rattling and then a muffled thump. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "ea91de3e4b2d2079f2367e94c6e75410e23ee395d066c128964aa63779dcaeed",
+      "frames": 62416
+    },
+    "rift": {
+      "seed": 872724,
+      "prompt": "Isolated close-miked sound effect. A single magical teleport portal opening, a swelling spiraling reverse wind whoosh accelerating upwards to a sudden bright release. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "3230f245efbae3a76bfd660c4a1e9278ff30285a52406ceec6a8e0958efed4a7",
+      "frames": 71332
+    },
+    "silver": {
+      "seed": 1943664,
+      "prompt": "A US silver dollar spun and dropped flat onto a solid oak table, rich metallic ding, clear bright ringing tone and a wooden tap. A single isolated, clean sound effect. Silent background.",
+      "sha256": "15dc772824d1f5589768d40e9ccd12caf993909434273604c8e1581de04c6183",
+      "frames": 80249
+    },
+    "spring": {
+      "seed": 871608,
+      "prompt": "Isolated close-miked sound effect. A hand scoops fresh water from a stone spring, one distinct liquid splash and rippling trickling droplets. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "61fe686fd77950b6b716c1fac9eb5be3258e3fb71d9af8d3831548e010e4cc16",
+      "frames": 89165
+    },
+    "stair": {
+      "seed": 872166,
+      "prompt": "Isolated close-miked sound effect. Boots walking up a few hard stone steps in a castle stairwell, quick crisp footfalls with a very short room echo. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "8eea5a5db994c907650b9b446b870febdac46c5d78f0dddf69b56d3adb15708f",
+      "frames": 106998
+    },
+    "stoneboot": {
+      "seed": 1945929,
+      "prompt": "A measured leather shoe footstep on a stone floor. A loud dry tap with a scrape of the sole in a hallway. A single isolated, clean sound effect. Silent background.",
+      "sha256": "2b71cb10b4cfffb8797b42248074e55be3a1de6c9d67119fd4ac6c8a7ee75893",
+      "frames": 62416
+    },
+    "tick": {
+      "seed": 873003,
+      "prompt": "Isolated close-miked sound effect. A single subtle soft wooden interface click, like a small carved wood key under the fingertip. Rounded dry tick. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "fb2533a8faf3b110d4c2d58b904a706baab54a08f782abbbae610c6036b2979c",
+      "frames": 53499
+    },
+    "waters": {
+      "seed": 1945023,
+      "prompt": "Close up running water from an ancient stone spout falling into a full basin with a rippling splash. A single isolated, clean sound effect. Silent background.",
+      "sha256": "33805b3783d492c0e83e54d8f00346f0ba246610d51cd5307fefe22ad34ac06e",
+      "frames": 106998
+    },
+    "wood": {
+      "seed": 871515,
+      "prompt": "Isolated close-miked sound effect. One heavy hollow wooden clunk of a carved wooden box lid hitting its stop, warm woody thump with a tiny brass rattle. Immediate onset, clean quiet background, no music, no speech.",
+      "sha256": "d9e267f1453b36a4bc55f47a512112b3b2e7c66f3a5c199c17bba419c6f892b8",
+      "frames": 53499
+    }
+  },
+  "files": {
+    "chest-open.wav": {
+      "frames": 48480,
+      "LUFS": -18.41,
+      "dBTP": -4.01,
+      "peak": 20254,
+      "rms": 0.077354,
+      "onset_ms": 5.79,
+      "sha256": "3896947e68b87960d1d26b80298cccbb34d5a280054c8cdeeb3f25ab6c74d7a0",
+      "pcm_sha256": "02a0111be74bd8947ed45a660b6feee0ee80795d690d6d913bb535253bc8641d",
+      "sources": [
+        "hinge",
+        "latch",
+        "lid",
+        "silver",
+        "wood"
+      ]
+    },
+    "chest-open-v2.wav": {
+      "frames": 48480,
+      "LUFS": -18.41,
+      "dBTP": -4.28,
+      "peak": 19879,
+      "rms": 0.078125,
+      "onset_ms": 6.06,
+      "sha256": "382a8bb9a38f939f9e778d2ec423f584ddecfc99d3c0f719c7ae11b2d48ab6cd",
+      "pcm_sha256": "52073c5d4e3d51f21fbd10fcc16680f4370dd96cc15575b84554c933cbbc06c8",
+      "sources": [
+        "hinge",
+        "latch",
+        "lid",
+        "silver",
+        "wood"
+      ]
+    },
+    "chest-open-v3.wav": {
+      "frames": 48480,
+      "LUFS": -18.41,
+      "dBTP": -3.84,
+      "peak": 20464,
+      "rms": 0.077124,
+      "onset_ms": 5.56,
+      "sha256": "4bba089a4a656f864eacc2de8c3144f0a0c9f6b20de074acfefb5e4d4b8b9b91",
+      "pcm_sha256": "e57c13fe14c244a326d02f835a2c4a519c8393d29f4929d8b632c05eb725ef09",
+      "sources": [
+        "hinge",
+        "latch",
+        "lid",
+        "silver",
+        "wood"
+      ]
+    },
+    "fountain-health.wav": {
+      "frames": 61440,
+      "LUFS": -17.88,
+      "dBTP": -7.05,
+      "peak": 14470,
+      "rms": 0.081334,
+      "onset_ms": 10.35,
+      "sha256": "174abf87a213305e10d38af4c29d55565454b214304ea6a918fed1090f3197bc",
+      "pcm_sha256": "0b22321886037d6ba79a127938d6a27a9f270bde85ce31383783f4bc4f9d6ee6",
+      "sources": [
+        "bubbles",
+        "chime",
+        "drop",
+        "glass",
+        "spring",
+        "waters"
+      ]
+    },
+    "fountain-health-v2.wav": {
+      "frames": 61440,
+      "LUFS": -17.9,
+      "dBTP": -6.89,
+      "peak": 14807,
+      "rms": 0.080666,
+      "onset_ms": 10.83,
+      "sha256": "32434cea088b39e7386831b3f30ed0cb629897ae3d827cfeb82df4c57a1e356d",
+      "pcm_sha256": "4edf5d95220598ba1d2c57b0126c86e69750bea46af89e90cd567c03caa4062f",
+      "sources": [
+        "bubbles",
+        "chime",
+        "drop",
+        "glass",
+        "spring",
+        "waters"
+      ]
+    },
+    "fountain-health-v3.wav": {
+      "frames": 61440,
+      "LUFS": -17.9,
+      "dBTP": -6.59,
+      "peak": 15330,
+      "rms": 0.081402,
+      "onset_ms": 9.94,
+      "sha256": "9a342f53ff24fb2dee1750e6d4d9b1fc5baace7805d8de891fe258e4ef06b169",
+      "pcm_sha256": "0ed89c533a838e296c1209b774bf767a19f332778e794173e6718fc863bdafa6",
+      "sources": [
+        "bubbles",
+        "chime",
+        "drop",
+        "glass",
+        "spring",
+        "waters"
+      ]
+    },
+    "fountain-mana.wav": {
+      "frames": 61440,
+      "LUFS": -17.89,
+      "dBTP": -6.27,
+      "peak": 15898,
+      "rms": 0.078923,
+      "onset_ms": 8.58,
+      "sha256": "9d4a9618499d91e6c42d03c5eb057f3e702bfc386abab1436cb7a425a500f6a0",
+      "pcm_sha256": "fbd43273942b81b38c6998b39b20aaa8b926e74e3b6ca8b77ee6fa92ec2cd22e",
+      "sources": [
+        "bubbles",
+        "chime",
+        "drop",
+        "glass",
+        "spring",
+        "waters"
+      ]
+    },
+    "fountain-mana-v2.wav": {
+      "frames": 61440,
+      "LUFS": -17.9,
+      "dBTP": -6.46,
+      "peak": 15446,
+      "rms": 0.077239,
+      "onset_ms": 8.98,
+      "sha256": "553487962a7f0afec2d9406be3b6e5191517a033086a28aed8fb7bc1fae3db97",
+      "pcm_sha256": "0c572174be77dad3d900eebc7e86ba9184a76f492f0d22badf1282d47ada9c24",
+      "sources": [
+        "bubbles",
+        "chime",
+        "drop",
+        "glass",
+        "spring",
+        "waters"
+      ]
+    },
+    "fountain-mana-v3.wav": {
+      "frames": 61440,
+      "LUFS": -17.89,
+      "dBTP": -5.94,
+      "peak": 16496,
+      "rms": 0.079219,
+      "onset_ms": 8.31,
+      "sha256": "acbe8d30d1527c2e719f0ca434ff159909aef6bad211da437726933d7d6670e5",
+      "pcm_sha256": "d9ad3262aaaca9ddd314c3f9fc2d2c5cba7d1eb713630ce9fb5d2e79124c0a7d",
+      "sources": [
+        "bubbles",
+        "chime",
+        "drop",
+        "glass",
+        "spring",
+        "waters"
+      ]
+    },
+    "tower-renewal.wav": {
+      "frames": 73440,
+      "LUFS": -17.89,
+      "dBTP": -6.39,
+      "peak": 15665,
+      "rms": 0.07707,
+      "onset_ms": 10.35,
+      "sha256": "745f7e8e903c44b20f2066ecfcc23520bfc4368f60ddceb94da11124f9a55900",
+      "pcm_sha256": "fe33d3c03e17b792fb9f0306e7f23b0c6cfd49719f8ada70231cd3e9ef535bca",
+      "sources": [
+        "bubbles",
+        "chime",
+        "drop",
+        "glass",
+        "spring",
+        "waters"
+      ]
+    },
+    "tower-renewal-v2.wav": {
+      "frames": 73440,
+      "LUFS": -17.9,
+      "dBTP": -6.5,
+      "peak": 15502,
+      "rms": 0.075488,
+      "onset_ms": 10.75,
+      "sha256": "9ca36164ad474c2212bc45844d2575004bf46e8f833ef3d2915277a8ac81a4db",
+      "pcm_sha256": "ec1d3807843b7eee2da4f4a9dbdcbe80d7fce7c2aff8a6cf36360aaf1c1fc3c2",
+      "sources": [
+        "bubbles",
+        "chime",
+        "drop",
+        "glass",
+        "spring",
+        "waters"
+      ]
+    },
+    "tower-renewal-v3.wav": {
+      "frames": 73440,
+      "LUFS": -17.9,
+      "dBTP": -6.87,
+      "peak": 14841,
+      "rms": 0.077059,
+      "onset_ms": 9.88,
+      "sha256": "e398180755ad46f6d93b097f4bec67499f98086eec72af798ee047b5945c3cd7",
+      "pcm_sha256": "dc8df6ca4e532b21c115a5a47644e8145261c7f6855bc1b998a3379db998d015",
+      "sources": [
+        "bubbles",
+        "chime",
+        "drop",
+        "glass",
+        "spring",
+        "waters"
+      ]
+    },
+    "stairs-up.wav": {
+      "frames": 42720,
+      "LUFS": -20.1,
+      "dBTP": -3.19,
+      "peak": 22669,
+      "rms": 0.074258,
+      "onset_ms": 0.25,
+      "sha256": "966ad1e418483d6e00891db45d29ff93ab51df1e008492f89c43e47cc2e88b6e",
+      "pcm_sha256": "7efa49b847f811e8d99d566e5566604f1a11b2176bfd95c34c0c23d1266b4f5f",
+      "sources": [
+        "boot",
+        "cloth",
+        "heel",
+        "stair",
+        "stoneboot"
+      ]
+    },
+    "stairs-up-v2.wav": {
+      "frames": 42720,
+      "LUFS": -19.85,
+      "dBTP": -3.2,
+      "peak": 22668,
+      "rms": 0.074816,
+      "onset_ms": 0.61,
+      "sha256": "bfa5688c6603783c61b8cc7b92383580ef6f8febea9399743ec544f8f943fbdc",
+      "pcm_sha256": "09bc3d3d63b313bb4d2ed2ad445ab3a66e07f473a07143e09d26a57358180dc5",
+      "sources": [
+        "boot",
+        "cloth",
+        "heel",
+        "stair",
+        "stoneboot"
+      ]
+    },
+    "stairs-up-v3.wav": {
+      "frames": 42720,
+      "LUFS": -19.92,
+      "dBTP": -3.2,
+      "peak": 22668,
+      "rms": 0.071055,
+      "onset_ms": 0.26,
+      "sha256": "f2dc674de6d1e462a482939720350fbedf3741a8d45eab32a50d9faea73ea0b8",
+      "pcm_sha256": "e336767e3ae0afb4221ca8f9343c0b114156a67b70f020c69b47c70035802d8d",
+      "sources": [
+        "boot",
+        "cloth",
+        "heel",
+        "stair",
+        "stoneboot"
+      ]
+    },
+    "stairs-down.wav": {
+      "frames": 41760,
+      "LUFS": -19.41,
+      "dBTP": -3.38,
+      "peak": 22206,
+      "rms": 0.072712,
+      "onset_ms": 0.28,
+      "sha256": "5628ef9d9fbc765c4ecaaefe22c899c41650db857e0ecdb5e8fa952553b2ccd4",
+      "pcm_sha256": "1425f3dfd6947201425dfc8cd5639d1c06d2dcff339a435a98ff7199926ef9e3",
+      "sources": [
+        "boot",
+        "cloth",
+        "heel",
+        "stair",
+        "stoneboot"
+      ]
+    },
+    "stairs-down-v2.wav": {
+      "frames": 41760,
+      "LUFS": -19.38,
+      "dBTP": -3.98,
+      "peak": 20724,
+      "rms": 0.071681,
+      "onset_ms": 0.57,
+      "sha256": "674cee91cba1866d1340eeecb402b357997ebad5fa8ad8442f36300d429162ac",
+      "pcm_sha256": "cf691cf3afe5b958c602d74fcaaa36046e4132ab977ddddd3ab10228af9a71ce",
+      "sources": [
+        "boot",
+        "cloth",
+        "heel",
+        "stair",
+        "stoneboot"
+      ]
+    },
+    "stairs-down-v3.wav": {
+      "frames": 41760,
+      "LUFS": -19.43,
+      "dBTP": -3.66,
+      "peak": 21499,
+      "rms": 0.069908,
+      "onset_ms": 0.26,
+      "sha256": "17d926143aced70a1df54054e2490ed348369722fe7ce245a03ef4d5fcc7ffba",
+      "pcm_sha256": "d700ce9dec611c0b5d00329d5dfa167d4d16083a595c6358676576c6e4fb16e2",
+      "sources": [
+        "boot",
+        "cloth",
+        "heel",
+        "stair",
+        "stoneboot"
+      ]
+    },
+    "merchant-buy.wav": {
+      "frames": 30240,
+      "LUFS": -19.88,
+      "dBTP": -4.13,
+      "peak": 20157,
+      "rms": 0.060081,
+      "onset_ms": 3.66,
+      "sha256": "fe1bd13e2ce7f9fa29659fa4b96c372fc9ef412bc8bba106591aad827430c800",
+      "pcm_sha256": "fae14a41aecabf4ff96710fe31c493cbe854864006465ce6c868a6ffc73081ad",
+      "sources": [
+        "coin",
+        "leather",
+        "silver"
+      ]
+    },
+    "merchant-buy-v2.wav": {
+      "frames": 30240,
+      "LUFS": -19.9,
+      "dBTP": -4.39,
+      "peak": 19747,
+      "rms": 0.060229,
+      "onset_ms": 3.82,
+      "sha256": "fa4e5fe4167478637c8da79beead9f5e0e9c62c8379f72f68afa4efca76a3059",
+      "pcm_sha256": "eef9711300cbd60f7d5ca00efc164e9943ed63d433d460ab8007a3c25a7ef4c1",
+      "sources": [
+        "coin",
+        "leather",
+        "silver"
+      ]
+    },
+    "merchant-buy-v3.wav": {
+      "frames": 30240,
+      "LUFS": -19.89,
+      "dBTP": -3.66,
+      "peak": 21450,
+      "rms": 0.061933,
+      "onset_ms": 3.53,
+      "sha256": "52f230cc03bede321e0809119c6efc6f113c5d0a3fd248846173bcdeea91c3d5",
+      "pcm_sha256": "82238b32dbacb2b544980655f5324458c3d95fe55dd568d02e9604402ce5a70c",
+      "sources": [
+        "coin",
+        "leather",
+        "silver"
+      ]
+    },
+    "merchant-sell.wav": {
+      "frames": 34560,
+      "LUFS": -19.89,
+      "dBTP": -6.12,
+      "peak": 16143,
+      "rms": 0.051339,
+      "onset_ms": 7.33,
+      "sha256": "44054be5c8cb9345207798533611b04d412194cc1708a0ca35249cb113d5a7ce",
+      "pcm_sha256": "207c6879573b515659e2557dff0a5c8acd2bdb6ae3e48059f6fcee7b268d3b21",
+      "sources": [
+        "coin",
+        "leather",
+        "purse",
+        "silver"
+      ]
+    },
+    "merchant-sell-v2.wav": {
+      "frames": 34560,
+      "LUFS": -19.87,
+      "dBTP": -5.96,
+      "peak": 16442,
+      "rms": 0.052156,
+      "onset_ms": 7.67,
+      "sha256": "630f498ddc25c5174d2d26c1964b8496a186507746ad981a69b403dd7b4f5b8f",
+      "pcm_sha256": "c05d1024827b5a161963b419ed9f185a17946c34eb9ca3124eaf8fd4f04945b3",
+      "sources": [
+        "coin",
+        "leather",
+        "purse",
+        "silver"
+      ]
+    },
+    "merchant-sell-v3.wav": {
+      "frames": 34560,
+      "LUFS": -19.91,
+      "dBTP": -5.9,
+      "peak": 16537,
+      "rms": 0.051145,
+      "onset_ms": 7.04,
+      "sha256": "3cb99872347d2aa9edf5288f640b226f2d53e5f04aa17d6d27b0202e49a3d8f9",
+      "pcm_sha256": "c4811876a1243c0823e5915ad30f5cf99514a1122c456da0e852e07aea562134",
+      "sources": [
+        "coin",
+        "leather",
+        "purse",
+        "silver"
+      ]
+    },
+    "teleport-cast.wav": {
+      "frames": 47040,
+      "LUFS": -18.39,
+      "dBTP": -9.37,
+      "peak": 11105,
+      "rms": 0.07482,
+      "onset_ms": 5.68,
+      "sha256": "27cb552382074e5c613721e785b12c07bbd045836d71898a02bb83625cfd2c8e",
+      "pcm_sha256": "0c91ee202522a303527750a3410e191f52c784debabc41fedac6c06d04016f24",
+      "sources": [
+        "air",
+        "glass",
+        "magic",
+        "rift"
+      ]
+    },
+    "teleport-cast-v2.wav": {
+      "frames": 47040,
+      "LUFS": -18.38,
+      "dBTP": -9.55,
+      "peak": 10913,
+      "rms": 0.07589,
+      "onset_ms": 5.94,
+      "sha256": "93b49d4a27ee041d1fe4d415426e3c8731253e47985ecc12c6cab3adc1296c69",
+      "pcm_sha256": "cce754c0f4aaac80fda8c7d47ef55be6d242c3178c84627c5381434a9f5e67d3",
+      "sources": [
+        "air",
+        "glass",
+        "magic",
+        "rift"
+      ]
+    },
+    "teleport-cast-v3.wav": {
+      "frames": 47040,
+      "LUFS": -18.39,
+      "dBTP": -9.63,
+      "peak": 10798,
+      "rms": 0.074383,
+      "onset_ms": 5.46,
+      "sha256": "018639a11dd2206e07f78c5ecfe010aafedbc16ddba209af220f4e176fce9654",
+      "pcm_sha256": "b412bb8d5431d42f9f719a8f69d7ce41beeefe61f2f636f52ac5765b5835e892",
+      "sources": [
+        "air",
+        "glass",
+        "magic",
+        "rift"
+      ]
+    },
+    "pause-hover.wav": {
+      "frames": 6000,
+      "LUFS": -27.85,
+      "dBTP": -10.06,
+      "peak": 10185,
+      "rms": 0.041684,
+      "onset_ms": 0.94,
+      "sha256": "c32f096d582e072e94a03d50bd8d6ef52dd184280761f7f1e8140c479219d055",
+      "pcm_sha256": "c51cf5b158fc76ffa94f091005e82097548aa7d40e8fde37abed6ee516b6c0e8",
+      "sources": [
+        "bead",
+        "tick",
+        "wood"
+      ]
+    },
+    "pause-hover-v2.wav": {
+      "frames": 6000,
+      "LUFS": -27.95,
+      "dBTP": -10.21,
+      "peak": 10067,
+      "rms": 0.042242,
+      "onset_ms": 0.96,
+      "sha256": "3a6e88d6a3a1c41ca8863534b3a3901f7e99513cbff2315c173c0924d9fa98cc",
+      "pcm_sha256": "f119f67e04ba30061b6e3676bce22217994c7e947d15840d33589255d3959399",
+      "sources": [
+        "bead",
+        "tick",
+        "wood"
+      ]
+    },
+    "pause-hover-v3.wav": {
+      "frames": 6000,
+      "LUFS": -27.85,
+      "dBTP": -9.66,
+      "peak": 10662,
+      "rms": 0.041271,
+      "onset_ms": 1.15,
+      "sha256": "1aac682ea68c77caddd1433483096903ac86a0faad3b002fc883eafacdebb2cf",
+      "pcm_sha256": "0487c77981e4c4be2b4ab7ab15e115dbb2fa79592fcad41975033ac0fe9ec4b5",
+      "sources": [
+        "bead",
+        "tick",
+        "wood"
+      ]
+    }
+  }
+}

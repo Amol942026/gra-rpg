@@ -149,8 +149,9 @@ inline void drawSpray(){
  if(!atlas.id)return;
  const Vector2 origin=screenFlat({0,0});
  for(const auto& vent:vents){
+  if(int(vent.seed%100)>=graphicsQuality.detail().particlePercent)continue;
   const Vector2 base=launchPoint(vent,origin);
-  if(base.x<-56||base.x>WorldW+56||base.y<-45||base.y>H+149)continue;
+  if(base.x<-56||base.x>WorldW+56||base.y<-45||base.y>WorldH+149)continue;
   const Spray spray=sample(vent,game.time);
   drawSurfaceSplash(vent,base,sampleSplash(spray.age*vent.seconds));
   if(spray.opacity<.009f)continue;

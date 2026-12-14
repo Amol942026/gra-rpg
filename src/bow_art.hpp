@@ -44,7 +44,7 @@ inline void draw(const Arrow& shot,bool shadow){
  rig.setSmoothSurfaces();
  auto local=[](hero_motion::Vec v){return actor_art::P3{v.x,v.y,v.z};};
  const auto shaft=local(arrow.axis),nock=local(arrow.nock);
- actor_art::hero_weapon_art::arrow(rig,nock,shaft,local(arrow.across),rgb(174,187,184),arrow.exposed);
+ actor_art::hero_weapon_art::arrow(rig,nock,shaft,local(arrow.across),rgb(174,187,184),arrow.exposed,shot.ammunition);
  if(shadow){rig.drawShadow();return;}
  const auto tip=rig.project(nock+shaft*hero_quiver::ArrowLength),tail=rig.project(nock);
  const float pixels=std::max(.001f,std::hypot(tip.x-tail.x,tip.y-tail.y));

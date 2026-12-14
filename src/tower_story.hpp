@@ -3,107 +3,185 @@
 
 namespace ember {
 inline constexpr std::array<StoryLine,8> TowerReturnDialogue={{
-    {false,"Eldrinie, Kamienny Strażnik padł. Mam pierwszą część Serca Świtu. Nawet pod kamiennym pyłem nie przestaje świecić."},
-    {true,"Dobrze się spisałeś, Wędrowcze. Wysłałem cię przeciw mocy starszej od tej wieży, a jednak wróciłeś. Odzyskaliśmy pierwszą z pięciu części."},
-    {false,"Następnym razem uprzedź mnie, jak daleko sięga kamienna pięść."},
-    {true,"Zapamiętam. Zachowaj odłamek przy sobie. Runy wieży ukazują tylko jego odbicie; prawdziwe Serce złożymy, gdy odzyskasz całą piątkę."},
-    {false,"A Pieczęć? Mamy jeszcze czas?"},
-    {true,"Moje zaklęcia wciąż ją podtrzymują. Pozostały cztery części. Następnej strzeże Żywa Wydma w Morzu Piasków."},
-    {false,"Więc najpierw odpocznę, potem pomówimy o drodze przez piaski."},
-    {true,"Wieża jest twoim schronieniem. Źródło odnowi twoje siły, a Miron na trzecim piętrze uzupełni zapasy. Mogę też nauczyć cię władać ogniem, mrozem i burzą. Każda lekcja wymaga złota na runy i odczynniki. Wróć, gdy będziesz gotowy."}
+    {false,"Mam pierwszy odłamek. Mogłeś mnie uprzedzić, Eldrinie, jak daleko sięga pięść Kamiennego Strażnika."},
+    {true,"Daj no, obejrzę cię. Spod tego pyłu ledwie cię poznaję."},
+    {false,"Pył jest ze Strażnika. Ze mną wszystko dobrze. Tylko… skoro mam odłamek w dłoni, to co tam lśni nad runami?"},
+    {true,"Jego odbicie. Ten prawdziwy zatrzymaj przy sobie. Kiedy zbierzesz wszystkie pięć, złożymy tu Serce Świtu."},
+    {false,"To dokąd teraz?"},
+    {true,"Na pustynię. Najpierw obmyj się w źródle. Odzyskasz siły. Po zapasy zajrzyj do Mirona na trzecim piętrze."},
+    {false,"Wiesz, co by mi się przydało bardziej niż zapasy? Ta sztuczka z ogniem, której nigdy nie chciałeś mi pokazać."},
+    {true,"Sztuczka? Oj, długa będzie ta lekcja. Nauczę cię też władać mrozem i burzą. Przygotuj tylko złoto na runy i odczynniki."}
 }};
 inline constexpr std::array<StoryLine,5> TowerTalkDialogue={{
-    {true,"Pierwsza część jest w twoich rękach. Kolejny szlak wiedzie przez Morze Piasków."},
-    {false,"Co powinienem wiedzieć o strażniku pustyni?"},
-    {true,"Żywa Wydma przybiera kształt olbrzyma i więzi intruzów w piasku. Szukaj jej na południowym wschodzie. To ona strzeże drugiej części."},
-    {false,"Będę uważał pod nogi. Otworzysz mi drogę?"},
-    {true,"Gdy wybierzesz podróż. Przy miejscu przybycia czeka Brama Eldrina — wrócisz nią do wieży, kiedy zechcesz odpocząć lub uzupełnić zapasy."}
+    {true,"Umiesz czytać tropy w lesie. A jak sobie radzisz na piasku?"},
+    {false,"Zależy, co tropię."},
+    {true,"Żywą Wydmę. Strzeże drugiego odłamka na południowym wschodzie Morza Piasków. Czasem przybiera postać olbrzyma."},
+    {false,"A kiedy zniknie mi z oczu?"},
+    {true,"Wtedy pewnie masz ją pod stopami. Potrafi uwięzić człowieka w piasku. Tam, gdzie cię przeniosę, zostawię otwartą bramę do wieży."}
 }};
+inline constexpr std::array<StoryLine,5> DesertRevisitTalk={{
+    {true,"No i jak się czyta tropy na pustyni?"},
+    {false,"Tuż za bramą miałem ich ze sto. Po pierwszym podmuchu ani jednego."},
+    {true,"Zostaw tropy. Od Bramy Piasków idź na południowy wschód, do Tronu Żywej Wydmy."},
+    {false,"A jeśli i ten tron zacznie się ruszać?"},
+    {true,"Wtedy będziesz wiedział, że dobrze trafiłeś."}
+}};
+
 inline constexpr std::array<StoryLine,6> DesertReturnDialogue={{
-    {false,"Żywa Wydma rozsypała się, Eldrinie. W piasku znalazłem drugą część. Jej blask rozpoznał odłamek z Kniei."},
-    {true,"Dwie z pięciu części znów są razem. Dobrze się spisałeś. Strzeż obu — do odnowienia Pieczęci będziemy potrzebowali całego Serca."},
-    {false,"Czuję jeszcze piasek w zbroi. Mam nadzieję, że nie każesz mi zaraz wracać na pustynię."},
-    {true,"Trzeciej części szukaj w Kalderze Popiołu, krainie Varkhora, zwanego Sercem Kaldery. Bazaltowe mosty prowadzą tam nad lawą."},
-    {false,"Zanim wyruszę, odpocznę i sprawdzę ekwipunek. Na piaskach przekonałem się, ile od tego zależy."},
-    {true,"Słusznie. Skorzystaj ze źródła i zapasów Mirona. Gdy wrócisz, otworzę przejście do Kaldery. Droga do oazy również pozostaje otwarta."}
+    {false,"Kiedy Żywa Wydma się rozsypała, odłamek z Kniei zaczął drżeć. Im bliżej byłem drugiego, tym mocniej. O, teraz też to czuć."},
+    {true,"Przyłóż je do ucha. Słyszysz? Tyle razy czytałem o tym w kronikach… Aż do dziś nie wiedziałem, jak to brzmi."},
+    {false,"Słyszę. A gdyby ci kiedyś zabrakło piasku do klepsydry, zajrzyj do moich butów."},
+    {true,"Zostaw je przy kominku. Niech odpoczną, bo zaraz poniosą cię do Varkhora. Zwą go Sercem Kaldery. To on ma trzeci odłamek."},
+    {false,"To tam, gdzie podobno rzeki płoną?"},
+    {true,"Tak. W Kalderze Popiołu zamiast wody płynie lawa. Ale są tam jeszcze mosty. Odpocznij, a potem powiem ci, którędy iść."}
 }};
 inline constexpr std::array<StoryLine,3> DesertCompletedTalk={{
-    {true,"Odłamek Żywej Wydmy jest już bezpieczny. Jej straż nad drugą częścią dobiegła końca."},
-    {false,"W Morzu Piasków zostały jeszcze miejsca, które chciałbym zbadać."},
-    {true,"Otworzę ci przejście. Brama Eldrina przy miejscu przybycia sprowadzi cię z powrotem do wieży."}
-}};
-inline constexpr std::array<StoryLine,4> VolcanoReturnDialogue={{
-    {false,"Varkhor padł. Mam trzecią część Serca Świtu. Jej światło przetrwało nawet żar Kaldery."},
-    {true,"Dokonałeś wielkiej rzeczy, Wędrowcze. Odzyskaliśmy trzy części; wciąż brakuje dwóch. Zachowaj je razem — ich moc będzie potrzebna do odnowienia Pieczęci."},
-    {false,"Kiedy wyjąłem odłamek z popiołu, usłyszałem dzwon. W kuźni nie było już nic, co mogłoby wydać taki dźwięk."},
-    {true,"Znam ten ton. Na Mokradłach Cichych Dzwonów woda porwała niegdyś całą osadę. Jej dzwon wciąż odpowiada Sercu. Odpocznij. Gdy wrócisz, otworzę ci drogę."}
+    {true,"Znowu spoglądasz w stronę pustyni. Przecież odłamek Wydmy już masz."},
+    {false,"Owszem. Ale za oazą został jeszcze kawałek szlaku, na którym nie postawiłem stopy."},
+    {true,"Domyślałem się, że nie dasz mu spokoju. Mogę cię tam przenieść. Przejście do wieży zostawię otwarte."}
 }};
 inline constexpr std::array<StoryLine,3> VolcanoTalkDialogue={{
-    {true,"Droga do Kaldery Popiołu jest otwarta. Varkhor, Serce Kaldery, strzeże tam trzeciej części artefaktu."},
-    {false,"Jak dotrzeć do niego, nie kończąc w rzece lawy?"},
-    {true,"Trzymaj się bazaltowych mostów. Szukaj Varkhora na północnym wschodzie i schodź z miejsc, gdzie ziemia zapowiada erupcję. Brama przy miejscu przybycia pozwoli ci wrócić."}
+    {true,"Od Bramy Popiołu idź na północny wschód. Tam, za rzekami lawy, Varkhor strzeże trzeciego odłamka."},
+    {false,"I jak mam się przedostać na drugi brzeg?"},
+    {true,"Po bazaltowych mostach. Pod samym tronem Varkhora uważaj na ziemię. Gdy pod stopami rozżarzy się szczelina, uskocz, zanim buchnie ogień."}
+}};
+inline constexpr std::array<StoryLine,3> VolcanoRevisitTalk={{
+    {true,"Co tak zgrzyta pod twoimi butami?"},
+    {false,"Szkło. Widziałem, jak w jednej chwili stopił się piasek. Jak ja mam tamtędy dotrzeć do Varkhora?"},
+    {true,"Zostań na bazaltowych mostach, póki się da. Na północnym wschodzie, u stóp jego tronu, wypatruj pęknięć. Gdy zaczynają świecić, uskocz."}
+}};
+
+inline constexpr std::array<StoryLine,4> VolcanoReturnDialogue={{
+    {false,"Varkhor rozsypał się w popiół. Został po nim ten odłamek. I jeszcze coś, czego za nic nie rozumiem."},
+    {true,"Pokaż. Trzy odłamki, trzy głosy… Co cię tak zaniepokoiło?"},
+    {false,"Usłyszałem dzwon. Tak głośny, że aż poczułem go w zębach. A wokół, jak okiem sięgnąć, tylko popiół i lawa."},
+    {true,"Ten dzwon zwoływał niegdyś ludzi z całej osady. Woda zabrała ich domy, a on wciąż bije. Czwarty odłamek wzywa nas na Mokradła Cichych Dzwonów."}
 }};
 inline constexpr std::array<StoryLine,3> VolcanoCompletedTalk={{
-    {true,"Na mokradłach szukaj domów na palach. Za ostatnim domem grobla skręca ku dzwonnicy. Tam Dzwonnik Topieli nosi czwartą część pod spiżowym kloszem."},
-    {false,"Skoro dzwon odpowiada odłamkom, Dzwonnik usłyszy, jak nadchodzę. Po czym poznam, że szykuje się do ciosu?"},
-    {true,"Patrz na wodę. Nim uderzy serce dzwonu, kręgi zacisną się u jego stóp. Przeprawię cię na groblę. Przy niej zostawię bramę powrotną."}
+    {true,"Na Mokradłach Cichych Dzwonów trzymaj się grobli. Za zatopioną osadą stoi dzwonnica. Dzwonnik Topieli nosi odłamek pod kloszem dzwonu."},
+    {false,"Jak się zbliżyć do Dzwonnika, zanim ogłuchnę?"},
+    {true,"Wypatruj kręgów na wodzie. Uskocz, nim fala cię dosięgnie. A gdy uniesie obie ręce, ruszaj się. Korzenie zacisną się tam, gdzie stałeś."}
 }};
-inline constexpr std::array<StoryLine,3> DesertShardPendingTalk={{
-    {true,"Żywa Wydma padła, lecz jej odłamek nie wrócił z tobą. Samo zwycięstwo nad strażnikiem nie wystarczy — potrzebujemy części Serca."},
-    {false,"Została wśród jej szczątków. Wrócę po nią przez bramę."},
-    {true,"Otworzę drogę do Morza Piasków. Przejście do Kaldery także jest dostępne, ale nie zapomnij o odłamku pozostawionym na pustyni."}
-}};
-inline constexpr std::array<StoryLine,3> VolcanoShardPendingTalk={{
-    {true,"Varkhor już ci nie zagrozi, lecz trzecia część nadal spoczywa przy jego szczątkach. Nie zostawiaj jej w Kalderze."},
-    {false,"Potrzebowałem oddechu po walce. Wrócę i zabiorę odłamek."},
-    {true,"Brama jest gotowa. Przygotuj się w wieży, a potem wybierz powrót do Kaldery Popiołu."}
-}};
-inline constexpr std::array<StoryLine,4> VolcanoReturnMissingDesertDialogue={{
-    {false,"Varkhor pokonany, Eldrinie. Przyniosłem część Serca, której strzegł w Kalderze."},
-    {true,"Dobrze się spisałeś. Pamiętaj jednak o odłamku Żywej Wydmy — został na pustyni. Nie mamy jeszcze trzech części."},
-    {false,"Wrócę do jej szczątków. Nie po to przemierzyłem te krainy, żeby zostawić tam część Serca."},
-    {true,"Otworzę ci przejście do Morza Piasków. Zabierz odłamek; każda z pięciu części jest potrzebna do odnowienia Pieczęci."}
-}};
-inline constexpr std::array<StoryLine,3> VolcanoMissingDesertTalk={{
-    {true,"Odłamek Varkhora jest już z tobą. Część Żywej Wydmy nadal jednak czeka pośród jej szczątków w Morzu Piasków."},
-    {false,"Muszę wrócić na pustynię i domknąć tę wyprawę."},
-    {true,"Wybierz przejście do Morza Piasków. Brama przy miejscu przybycia znów sprowadzi cię do wieży."}
+inline constexpr std::array<StoryLine,3> MarshRevisitTalk={{
+    {true,"Nawet tutaj czuję zapach tataraku. Daleko zaprowadziła cię grobla?"},
+    {false,"Zgubiłem ją we mgle. Dźwięk dzwonu niesie się po wodzie ze wszystkich stron. Którędy iść?"},
+    {true,"Od Przystani Przewoźnika idź przez Zatopioną Osadę. Za domami zobaczysz Dzwonnicę Topieli."}
 }};
 
 inline constexpr std::array<StoryLine,5> MarshReturnDialogue={{
- {false,"Dzwonnik padł. Gdy wyjąłem odłamek spod klosza, po wodzie przeszła ostatnia fala. Potem usłyszałem już tylko żaby."},
- {true,"Przez tyle lat pełnił straż pośród pustych domów. Dobrze, że wreszcie może zamilknąć. Połóż czwartą część przy pozostałych, Wędrowcze."},
- {false,"Cztery głosy brzmią razem. Wciąż brakuje jednego. Słyszysz, skąd odpowiada?"},
- {true,"Spójrz z balkonu. Pierwsze słońce pada właśnie na grań. Tam, nad chmurami… widziałeś ten błysk?"},
- {false,"Przez chwilę. Jakby ktoś daleko otworzył okiennicę."}
+    {false,"Dzwonnik padł. Wyjąłem odłamek spod klosza i po wodzie przeszła jeszcze jedna fala. A potem… żaby."},
+    {true,"Po tylu latach jeszcze je tam słychać?"},
+    {false,"Cały staw. Jedna głośniejsza od drugiej. A tu taka cisza… Cztery odłamki i żaden się nie odzywa."},
+    {true,"Spójrz w górę, ponad chmury. Widzisz ten błysk na Grani Zaćmienia? Tak astronomowie z dawnego obserwatorium odpowiadali na nasze sygnały."},
+    {false,"Widziałem! Jakby ktoś na chwilę otworzył okiennicę. A myślałem, że tam od lat nie ma żywej duszy."}
 }};
-inline constexpr std::array<StoryLine,2> MarshShardPendingTalk={{
- {false,"Dzwonnik umilkł, lecz nie zabrałem odłamka. Został wśród jego łańcuchów."},
- {true,"Otworzę ci drogę na groblę. Wróć pod dzwonnicę i przynieś część Serca, zanim skryje ją woda."}
+inline constexpr std::array<StoryLine,4> MarshCompletedTalk={{
+    {false,"Eldrinie, kto nam odpowiedział z Grani Zaćmienia?"},
+    {true,"Miedziana Sowa, ostatnia strażniczka. Włada nią cień. Zwab ją w promień zwierciadła, kiedy zanurkuje. Na chwilę straci siły."},
+    {false,"A jak się dostać do obserwatorium? Z tej odległości widzę tylko śnieg."},
+    {true,"Za schroniskiem znajdziesz pierwsze zwierciadło. Skieruj blask na oblodzone schody. Drugim, na tarasie, otworzysz bramę obserwatorium."}
 }};
-inline constexpr std::array<StoryLine,2> MarshCompletedTalk={{
- {false,"Czy runy pokazały ci drogę do ostatniej części?"},
- {true,"Na Grani Zaćmienia odpowiedziało zwierciadło astronomów. Od schroniska idź po schodach do kopuły. Jeśli zastaniesz lód, poszukaj korby pod lustrem."}
+inline constexpr std::array<StoryLine,2> RidgeStairsTalk={{
+    {false,"Na Grani Zaćmienia nawet kamienie są pod lodem. Jak dawni astronomowie wchodzili po tych schodach?"},
+    {true,"Czekali na słońce. Obróć zwierciadło u stóp Schodów Astronomów. Odrobina światła wystarczy, żeby lód puścił."}
 }};
+inline constexpr std::array<StoryLine,2> RidgeGateTalk={{
+    {false,"Schody już odmarzły. Jak astronomowie otwierali bramę obserwatorium?"},
+    {true,"Kluczem też było światło. Z Tarasu Zwierciadeł skieruj promień na bramę. Możesz nim otworzyć również boczne przejście do skarbca."}
+}};
+inline constexpr std::array<StoryLine,2> RidgeOwlTalk={{
+    {false,"Brama otwarta. Została Sowa. Jak mam jej dosięgnąć, kiedy wzbije się tak wysoko?"},
+    {true,"Gdy przyzywa wicher, sięgniesz jej tylko z łuku. A kiedy zanurkuje, zwab ją w promień zwierciadła przy kopule."}
+}};
+
 inline constexpr std::array<StoryLine,4> RidgeReturnDialogue={{
- {false,"Sowa złożyła skrzydła, Eldrinie. Spomiędzy miedzianych piór wypadło to. Z grani widziałem światło w twoim oknie."},
- {true,"Paliło się przez całą noc. Podejdź do run, Wędrowcze. Ułóż pięć części tak, jak widziałeś je w odbiciu."},
- {false,"Słyszysz? Teraz brzmią jednym głosem. A te czerwone szczeliny nad doliną… gasną."},
- {true,"Pieczęć Popiołu znów oddziela nas od Otchłani. Zostaw światło w oknie. Dziś ktoś jeszcze może szukać drogi do domu."}
+    {false,"Cień opuścił Sowę. Rozłożyła skrzydło, a pod nim leżał ostatni odłamek. Wiesz, co jeszcze widziałem z grani? Światło w twoim oknie."},
+    {true,"Dałem ci słowo. A ty dotrzymałeś swojego. Połóż odłamki na runach, tak jak układają się ich odbicia."},
+    {false,"Teraz już słyszę. Wszystkie brzmią jak jeden głos. Eldrinie, spójrz na dolinę! Te czerwone szczeliny… gasną."},
+    {true,"Serce Świtu jest całe. Pieczęć Popiołu znów oddziela nas od Otchłani. A lampy jeszcze nie gaśmy. Może ktoś szuka drogi do domu."}
 }};
-inline constexpr std::array<StoryLine,2> RidgeCompletedTalk={{{false,"Na grani wciąż siedzi Sowa. Chciałbym zobaczyć ją jeszcze raz."},{true,"Wskaż mi drogę, Wędrowcze. Zwierciadła pamiętają twój blask."}}};
+inline constexpr std::array<StoryLine,2> RidgeCompletedTalk={{
+    {false,"Słyszysz, Eldrinie? Wilki wyją. Daleko, w głębi Kniei. Wreszcie wróciły do siebie."},
+    {true,"Dawno nie słyszałem równie dobrej nowiny. Usiądź, jeśli masz chwilę. A jeśli już cię nosi, bramy wciąż są otwarte."}
+}};
+
+inline constexpr std::array<StoryLine,3> DesertShardPendingTalk={{
+    {true,"Wydma się rozsypała, a nad runami wciąż widzę tylko blask z Kniei. Co z drugim odłamkiem?"},
+    {false,"Został w piasku, tam, gdzie padła. Wrócę po niego."},
+    {true,"Otworzę ci drogę do Morza Piasków. Przejście do Kaldery też już stoi otworem. Pamiętaj tylko, gdzie szukać szczątków Wydmy."}
+}};
+inline constexpr std::array<StoryLine,3> VolcanoShardPendingTalk={{
+    {true,"Znad tronu Varkhora nie bije już żar, ale w popiele wciąż coś się tli. Widziałeś to?"},
+    {false,"Po walce ledwie widziałem własne dłonie. Myślisz, że to odłamek?"},
+    {true,"Tak. Odpocznij chwilę przy źródle, a potem wróć do Kaldery. Przeszukaj prochy Varkhora."}
+}};
+inline constexpr std::array<StoryLine,3> DesertAndVolcanoPendingTalk={{
+    {true,"Wydma i Varkhor pokonani, a na runach wciąż widzę tylko blask z Kniei. Gdzie pozostałe dwa odłamki?"},
+    {false,"Zostały tam, gdzie padli strażnicy. Po który wrócić najpierw?"},
+    {true,"Po ten z Morza Piasków. Przeszukaj szczątki Żywej Wydmy, a potem popioły Varkhora w Kalderze."}
+}};
+inline constexpr std::array<StoryLine,6> DesertReturnAfterVarkhorDialogue={{
+    {false,"Tym razem przetrząsnąłem każdy skrawek piasku. Mam odłamek Żywej Wydmy."},
+    {true,"Przyłóż go do tego z Kniei. Słyszysz, jak sobie odpowiadają?"},
+    {false,"Tak. Podobny dźwięk słyszałem w Kalderze, kiedy rozsypał się Varkhor."},
+    {true,"Więc wiesz już, gdzie szukać trzeciego odłamka."},
+    {false,"A ja myślałem, że po prostu dzwoni mi w uszach."},
+    {true,"Słuch masz dobry. Wróć pod tron w Kalderze i przeszukaj prochy Varkhora. Usłyszysz wszystkie trzy głosy."}
+}};
+inline constexpr std::array<StoryLine,4> VolcanoReturnMissingDesertDialogue={{
+    {false,"Varkhor padł. Oto jego odłamek. Kiedy wyjąłem go z popiołu, usłyszałem bicie dzwonu."},
+    {true,"A ja widzę nad runami dwa światła. Z Kniei i z Kaldery. Odłamek Żywej Wydmy wciąż leży w piasku."},
+    {false,"Wrócę po niego. A ten dzwon?"},
+    {true,"To Dzwonnik Topieli. Strzeże czwartego odłamka na Mokradłach Cichych Dzwonów. Mogę cię tam przenieść, ale najpierw zajrzałbym na pustynię."}
+}};
+inline constexpr std::array<StoryLine,3> VolcanoMissingDesertTalk={{
+    {true,"Słyszysz, jak dzwon woła z mokradeł? A mnie wciąż martwi ta ciemna runa. Brakuje nam odłamka z pustyni."},
+    {false,"Pamiętam, gdzie rozsypała się Żywa Wydma. Znajdę go."},
+    {true,"Mogę cię przenieść do Bramy Piasków. Gdy znajdziesz odłamek wśród szczątków Wydmy, wróć przez moje przejście."}
+}};
+
+inline constexpr std::array<StoryLine,2> MarshShardPendingTalk={{
+    {false,"Dzwonnik już nikogo nie zatrzyma na grobli. Tylko jak mam teraz odnaleźć odłamek, skoro dzwon umilkł?"},
+    {true,"Wróć pod Dzwonnicę Topieli. Znajdź wśród szczątków dzwon i zajrzyj pod klosz. Tam go ukryto."}
+}};
+inline constexpr std::array<StoryLine,2> DesertAndMarshPendingTalk={{
+    {false,"Dzwonnik umilkł. A na runach wciąż widzę tylko odłamki z Kniei i Kaldery."},
+    {true,"Wróć po odłamek Żywej Wydmy na pustynię. Drugi znajdziesz pod kloszem przy szczątkach Dzwonnika na mokradłach."}
+}};
+inline constexpr std::array<StoryLine,5> MarshReturnMissingDesertDialogue={{
+    {false,"Dzwonnik padł. Pod kloszem znalazłem ten odłamek. Dlaczego na runach wciąż tyle ciemnych miejsc?"},
+    {true,"Masz trzy części. Z Kniei, z Kaldery i z mokradeł. Jedna wciąż leży w piasku przy szczątkach Wydmy. Chodź na balkon."},
+    {false,"A ostatnia? Zdołasz ją odnaleźć bez tej z pustyni?"},
+    {true,"Spójrz na Grań Zaćmienia. Tam, nad chmurami! Zwierciadło astronomów właśnie odpowiedziało."},
+    {false,"Widziałem. Najpierw więc wrócę po odłamek Wydmy. Potem na grań."}
+}};
+inline constexpr std::array<StoryLine,2> MarshMissingDesertTalk={{
+    {false,"Widzisz jeszcze ten błysk nad granią? Możesz mnie tam przenieść?"},
+    {true,"Widzę, ale brakuje mi światła z Morza Piasków. Przynieś odłamek ze szczątków Żywej Wydmy, a otworzę ci drogę na Grań Zaćmienia."}
+}};
+inline constexpr std::array<StoryLine,2> RidgeShardPendingTalk={{
+    {false,"Sowa jest wolna. Widziałem, jak cień z niej uchodzi. A jednak nad runami wciąż brakuje jednego światła."},
+    {true,"Wróć pod kopułę. Podejdź do Sowy i zajrzyj pod skrzydło. Tam czeka na ciebie ostatni odłamek."}
+}};
+
 struct StoryDialogueView {const StoryLine* lines;size_t size;};
 template<size_t N>constexpr StoryDialogueView storyDialogue(const std::array<StoryLine,N>& lines){return {lines.data(),N};}
 
 enum class TowerPhase {Finished,FadeOut,Opening,Dialogue,Closing,Reveal,Choice,TravelOut,TravelIn};
+// Wskazówki wynikają z przebytych tras i ustawienia zwierciadeł w zapisanym świecie.
+enum class TowerVisit {First,Repeat,Stairs,Gate,Owl,Shard};
 struct TowerSequence {
+    TowerVisit visit=TowerVisit::First;
     TowerPhase phase=TowerPhase::Finished;
     size_t line=0;float age=0,time=0;
     bool returning=false,revealed=false,arrivalPending=false,completionPending=false,offerDesert=false,desertArrivalPending=false;int fragments=1;bool offerVolcano=false,travelVolcano=false,offerMarsh=false,travelMarsh=false,missingMarshShard=false;
     static constexpr float FadeTime=.9f,OpeningTime=1.4f,ClosingTime=.45f,RevealTime=.7f;
     void enter(TowerPhase next){phase=next;age=0;revealed=false;}
     bool missingDesertShard=false,missingVolcanoShard=false,offerRidge=false,travelRidge=false;
-    void beginReturn(int parts=1,bool missingDesert=false){*this={};fragments=parts;missingDesertShard=missingDesert;returning=true;enter(TowerPhase::FadeOut);}
+    void beginReturn(int parts=1,bool missingDesert=false,bool missingVolcano=false){
+        *this={};fragments=parts;missingDesertShard=missingDesert;missingVolcanoShard=missingVolcano;
+        returning=true;enter(TowerPhase::FadeOut);
+    }
     void beginTalk(bool offer=false,int parts=1,bool volcano=false,bool missingDesert=false,bool missingVolcano=false,bool marsh=false,bool missingMarsh=false,bool ridgeAvailable=false){*this={};offerRidge=ridgeAvailable;offerMarsh=marsh;missingMarshShard=missingMarsh;offerDesert=offer;offerVolcano=volcano;fragments=parts;missingDesertShard=missingDesert;missingVolcanoShard=missingVolcano;enter(TowerPhase::Dialogue);}
     bool chooseRidge(){if(phase!=TowerPhase::Choice||!offerRidge)return false;travelRidge=true;enter(TowerPhase::TravelOut);return true;}
     bool chooseMarsh(){if(phase!=TowerPhase::Choice||!offerMarsh)return false;travelMarsh=true;enter(TowerPhase::TravelOut);return true;}
@@ -113,15 +191,36 @@ struct TowerSequence {
     bool active()const{return phase!=TowerPhase::Finished;}
     bool chamber()const{return returning&&(phase==TowerPhase::Opening||phase==TowerPhase::Dialogue||phase==TowerPhase::Closing);}
     StoryDialogueView dialogue()const{
-        if(returning){if(fragments>=5)return storyDialogue(RidgeReturnDialogue);if(fragments>=4)return storyDialogue(MarshReturnDialogue);if(fragments>=3)return missingDesertShard?storyDialogue(VolcanoReturnMissingDesertDialogue):storyDialogue(VolcanoReturnDialogue);return fragments>=2?storyDialogue(DesertReturnDialogue):storyDialogue(TowerReturnDialogue);}
+        // Numer ostatniego strażnika nie zawsze odpowiada liczbie zebranych odłamków.
+        if(returning){
+            if(fragments>=5)return storyDialogue(RidgeReturnDialogue);
+            if(fragments==4)return missingDesertShard?storyDialogue(MarshReturnMissingDesertDialogue):storyDialogue(MarshReturnDialogue);
+            if(fragments==3)return missingDesertShard?storyDialogue(VolcanoReturnMissingDesertDialogue):storyDialogue(VolcanoReturnDialogue);
+            if(fragments==2)return missingVolcanoShard?storyDialogue(DesertReturnAfterVarkhorDialogue):storyDialogue(DesertReturnDialogue);
+            return storyDialogue(TowerReturnDialogue);
+        }
         if(fragments>=5)return storyDialogue(RidgeCompletedTalk);
+        if(missingDesertShard){
+            if(missingMarshShard)return storyDialogue(DesertAndMarshPendingTalk);
+            if(missingVolcanoShard)return storyDialogue(DesertAndVolcanoPendingTalk);
+            if(fragments==4)return storyDialogue(MarshMissingDesertTalk);
+            return fragments==3?storyDialogue(VolcanoMissingDesertTalk):storyDialogue(DesertShardPendingTalk);
+        }
         if(missingMarshShard)return storyDialogue(MarshShardPendingTalk);
-        if(fragments>=4)return storyDialogue(MarshCompletedTalk);
-        if(missingDesertShard)return fragments>=3?storyDialogue(VolcanoMissingDesertTalk):storyDialogue(DesertShardPendingTalk);
         if(missingVolcanoShard)return storyDialogue(VolcanoShardPendingTalk);
-        if(fragments>=3)return storyDialogue(VolcanoCompletedTalk);
-        if(offerVolcano)return storyDialogue(VolcanoTalkDialogue);
-        return fragments>=2?storyDialogue(DesertCompletedTalk):storyDialogue(TowerTalkDialogue);
+        if(fragments==4){
+            switch(visit){
+                case TowerVisit::Shard:return storyDialogue(RidgeShardPendingTalk);
+                case TowerVisit::Owl:return storyDialogue(RidgeOwlTalk);
+                case TowerVisit::Gate:return storyDialogue(RidgeGateTalk);
+                case TowerVisit::Stairs:return storyDialogue(RidgeStairsTalk);
+                default:return storyDialogue(MarshCompletedTalk);
+            }
+        }
+        if(fragments==3)return visit==TowerVisit::Repeat?storyDialogue(MarshRevisitTalk):storyDialogue(VolcanoCompletedTalk);
+        if(offerVolcano)return visit==TowerVisit::Repeat?storyDialogue(VolcanoRevisitTalk):storyDialogue(VolcanoTalkDialogue);
+        if(fragments==2)return storyDialogue(DesertCompletedTalk);
+        return visit==TowerVisit::Repeat?storyDialogue(DesertRevisitTalk):storyDialogue(TowerTalkDialogue);
     }
     size_t lineCount()const{return dialogue().size;}
     const StoryLine& current()const{return dialogue().lines[line];}

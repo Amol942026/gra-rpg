@@ -99,10 +99,10 @@ inline bool runDialoguePortraitQA(const char* review){
 
  towerStory={};game.towerFloor=MerchantFloor;game.player=MerchantPosition+V{-1,0};
  check(nearestTowerInteraction()&&towerPanelOpen&&merchantGreetingAge==0,"opening Miron's shop starts its greeting in the existing trade panel");
- merchantGreetingAge=selectPeak(MerchantGreeting);
+ merchantGreetingAge=selectPeak(mironGreeting(game));
  speaking=grab();
  if(exportReview)check(save(ImageCopy(speaking),{98,110,1244,102},out/"Miron-powitanie.png"),"export Miron from the actual shop");
- merchantGreetingAge=story_speech::duration(MerchantGreeting);
+ merchantGreetingAge=story_speech::duration(mironGreeting(game));
  check(compare(speaking,grab(),merchantPortraitFrame(),Speaker::Miron),"Miron's greeting moves the lips and leaves the rest of the portrait fixed");
  closeTowerPanel();clearStoryMenus();intro={};towerStory={};game=Game{};
  prepareCanvas(oldScale);

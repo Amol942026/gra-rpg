@@ -2,6 +2,16 @@
 
 Walka i wyposażenie mają pięć stopni progresji. W lesie, na pustyni, w Kalderze, na Mokradłach i na Grani Zaćmienia rosną wytrzymałość przeciwników, siła ich ciosów oraz szansa na rzadszy sprzęt. W obrębie krainy szanse zależą od statystyk danego gatunku. Bossowie mają osobne pule nagród. [Szanse dla każdego przeciwnika](LOOT.md).
 
+## Grafika i płynność
+
+Domyślnie gra korzysta z najwyższej jakości **Ultra** i pełnej rozdzielczości świata (100%). Dynamiczna rozdzielczość jest wyłączona. Własne ustawienia wybierzesz w **Opcje → Grafika** w menu głównym lub po naciśnięciu **Esc**. Gra zapamięta je przy kolejnych uruchomieniach.
+
+Jeśli wybierzesz jakość **Automatyczną**, gra zacznie od ustawienia wysokiego i dostosuje szczegóły w trakcie rozgrywki. Gra celuje w czas klatki odpowiadający 60 FPS, z uwzględnieniem częstotliwości monitora. Obniża jakość po utrzymującym się przeciążeniu i przywraca ją dopiero po kilku sekundach zapasu wydajności.
+
+Możesz też wybrać stałą jakość **Niską**, **Średnią**, **Wysoką** albo **Ultra**. Ustawienie wpływa na cienie, animację roślinności, wodę, mgłę i pogodę. Zasady walki, szybkość przeciwników i szanse na łup są takie same na wszystkich ustawieniach grafiki.
+
+**Dynamiczna rozdzielczość świata** działa niezależnie od wybranej jakości. Kiedy brakuje wydajności, pozwala zmniejszyć liczbę renderowanych pikseli świata. Skala może zejść do około 68% na każdej osi, z zachowaniem minimum 700 × 600 pikseli na obsługiwanych ekranach. Menu, HUD, napisy i etykiety zachowują natywną ostrość. Gra przechowuje wybór w `%LOCALAPPDATA%\Emberfall\graphics.cfg`, osobno od zapisów wyprawy.
+
 ## Grań Zaćmienia
 
 Po zdobyciu czwartego odłamka porozmawiaj z Eldrinem w wieży. Szlak prowadzi od Zasypanego Schroniska przez Schody Astronomów i Most nad Chmurami do obserwatorium. Przy zwierciadle użyj **E**. Na Tarasie Zwierciadeł **E** kieruje wiązkę na bramę, a **Shift+E** na boczny Skarbiec Kartografów. Oba przejścia można otworzyć podczas jednej wyprawy.
@@ -48,12 +58,18 @@ dobudowane tereny. Zapis v12 dodaje je do istniejącej wyprawy, zachowując
 pokonanych wrogów, łup i postępy. Odczyt v1–v11 pozostaje dostępny.
 Szczegóły i podgląd: [rozbudowa trzech krain](art/world-expansion/README.md).
 
-Aktualizacja audio 08.11.2026: cztery autorskie utwory LMMS dla lasu, pustyni,
-Kaldery i wieży Eldrina, z płynnymi przejściami. 33 efekty Csound w trzech
-wariantach obejmują walkę, obrażenia obu stron, skrzynie, broń/ekwipunek,
-zbieranie przedmiotów i turlanie. Obróbkę wykonano w Audacity. Osobną głośność
-muzyki i efektów ustawisz w Opcjach, także po naciśnięciu ESC.
-Źródła i odbiór: [nowa oprawa dźwiękowa](art/audio/suite-20261108/README.md).
+Każdy z 33 rodzajów przeciwników ma własne odgłosy ataku, trafienia,
+śmierci i upadku. Osobne dźwięki sygnalizują 16 umiejętności specjalnych.
+Na przykład u Dzwonnika Topieli można rozróżnić bicie dzwonu i zaciskanie
+się korzeni, a u Kamiennego Strażnika słychać osobno wyrzut i upadek głazu.
+
+Każda kraina ma własny zapętlony utwór. W Wielkiej Kniei gra „Pod konarami”,
+na Morzu Piasków „Ślad karawany”, a w Kalderze Popiołu „Serce kuźni”.
+Na Mokradłach Cichych Dzwonów słychać „Zatopioną dzwonnicę”, a na Grani
+Zaćmienia „Światło zaćmienia”. Wieża Eldrina zachowuje swój motyw.
+Muzyka płynnie zmienia się przy przejściu między krainami. Głośność muzyki
+i efektów ustawisz osobno w Opcjach, także po naciśnięciu ESC.
+[Partytury krain](tools/media/realm_scores.py) i [źródła starszych nagrań](art/audio/suite-20261108/README.md).
 
 Aktualizacja 08.11.2026: po dwa silne gatunki pustyni i Kaldery mają własne
 zdolności. Kobra piaskowa rzuca **Jadowity wachlarz**, skarabeusz miedziany
@@ -129,11 +145,15 @@ Menu startowe przedstawia **leśną Bramę Świtu**, narysowaną warstwowo w Kri
 
 ## Menu i zapis wyprawy — 22.10.2026
 
-Gra zaczyna się w menu **Nowa gra / Wczytaj grę / Opcje / Twórcy / Wyjdź z gry**. Nowa gra rozpoczyna pełny prolog Eldrina. **Escape** zatrzymuje rozgrywkę i otwiera **Zapisz grę / Wczytaj grę / Opcje / Wyjdź z gry**; przycisk **Wróć do gry** lub ponowne Escape wznawia wyprawę. Menu działa także podczas prologu i rozmów. Pomijanie rozmowy pozostaje dostępne przez jej widoczny przycisk.
+**Nowa gra** otwiera wybór poziomu trudności. Kliknij kartę albo użyj strzałek i zatwierdź Enterem, aby rozpocząć prolog Eldrina. Domyślnie zaznaczony jest **Normalny**. **Łatwy** osłabia przeciwników i zwiększa szansę na rzadszy ekwipunek. **Trudny** wzmacnia przeciwników oraz ich umiejętności i zmniejsza szansę na rzadszy sprzęt. W każdej kolejnej krainie rośnie siła wrogów. [Szczegóły balansu i łupów](LOOT.md)
+
+Poziom trudności pozostaje przypisany do wyprawy. Sprawdzisz go w menu pauzy oraz przy zapisach. Starsze zapisy korzystają z poziomu normalnego.
+
+W menu głównym znajdziesz także wczytywanie gry, opcje, informacje o twórcach i tryb deweloperski. **Escape** zatrzymuje rozgrywkę i otwiera **Zapisz grę / Wczytaj grę / Opcje / Wyjdź z gry**; przycisk **Wróć do gry** lub ponowne Escape wznawia wyprawę. Menu działa także podczas prologu i rozmów. Pomijanie rozmowy pozostaje dostępne przez jej widoczny przycisk.
 
 **F5** otwiera od razu wybór slotu zapisu. Możesz zapisać wyprawę w dowolnym miejscu, także w trakcie walki. Jeśli masz zapis z dawnego punktu kontrolnego, znajdziesz go pod pozycją **Zapis ze starszej wersji** w menu wczytywania.
 
-Są **trzy ręczne sloty** z datą, poziomem i lokacją. Zapisy znajdują się w **`%LOCALAPPDATA%\Emberfall\saves`**, wspólnie dla kolejnych rozpakowań gry. Zachowują postać, ekwipunek, złoto, przydzielone i niewydane punkty, zadania, oba światy, potwory i ich łup, grzyby, skrzynie, piętra i pieczęcie wieży, aktywne efekty oraz dokładny moment rozmowy. Niezatwierdzone wybory punktów trzeba wybrać ponownie; nie są przydzielane automatycznie. Nadpisanie slotu i wczytanie podczas gry wymagają zatwierdzenia. Opcja **Wyjdź z gry** w pauzie pozwala wrócić do menu głównego lub zamknąć grę. Obie opcje ostrzegają o utracie niezapisanego postępu.
+Są **trzy ręczne sloty** z datą, poziomem postaci, trudnością i lokacją. Zapisy znajdują się w **`%LOCALAPPDATA%\Emberfall\saves`**, wspólnie dla kolejnych rozpakowań gry. Zachowują postać, ekwipunek, złoto, przydzielone i niewydane punkty, zadania, oba światy, potwory i ich łup, grzyby, skrzynie, piętra i pieczęcie wieży, aktywne efekty oraz dokładny moment rozmowy. Niezatwierdzone wybory punktów trzeba wybrać ponownie; nie są przydzielane automatycznie. Nadpisanie slotu i wczytanie podczas gry wymagają zatwierdzenia. Opcja **Wyjdź z gry** w pauzie pozwala wrócić do menu głównego lub zamknąć grę. Obie opcje ostrzegają o utracie niezapisanego postępu.
 
 Pliki `.efs` mają wersjonowany format i kontrolę integralności. Zapis używa pliku tymczasowego i atomowej podmiany. Poprzedni poprawny zapis pozostaje w `.bak`; jeśli główny plik jest uszkodzony, wczytywana jest kopia i pojawia się informacja. Po odczycie gra pozostaje w pauzie do wybrania **Wróć do gry**. Uszkodzony odczyt nie podmienia bieżącej wyprawy.
 
@@ -165,7 +185,7 @@ Podczas biegu miecz spoczywa w skórzanej pochwie przy lewym biodrze. Ręce prac
 
 ## Wersja 0.45 — ostrzejszy obraz podczas ruchu
 
-HUD, napisy i etykiety są rysowane w natywnej rozdzielczości ekranu. Przy większym pełnym ekranie las i pustynia używają bufora sceny 945 × 810 px, powiększanego filtrem biliniowym; na ekranie 1920 × 1080 ogranicza to liczbę pikseli świata o około 44%. Jest to świadomy kompromis ostrości scenerii na rzecz płynności na zintegrowanym Radeonie. Parametr `--native-world` przywraca pełną rozdzielczość świata. Wieża, prolog i ekran menu zachowują dotychczasowy przebieg renderowania. Pozycje kamery, obiektów i ich cieni korzystają ze wspólnej siatki pikseli danego bufora. Gotowy obraz jest kopiowany bez ponownego nakładania przezroczystości. Ruch postaci i tempo animacji pozostają obliczane w pełnej precyzji. Wyniki i testy: [optymalizacja 28.10.2026](art/performance/20261028/README.md).
+W wersji 0.45 testowano bufor 945 × 810 dla lasu i pustyni. [Wyniki ówczesnych testów](art/performance/20261028/README.md). Obecnie skala świata zmienia się zgodnie z ustawieniami w **Opcje → Grafika**. Parametr `--native-world` wymusza pełną rozdzielczość podczas diagnostyki.
 
 Usunięto tylko ciemne tło obrażeń krytycznych. Napis **KRYTYK!** i duża złota liczba zachowują wygląd, pozycję i animację.
 
@@ -316,7 +336,7 @@ Naciśnij **F3** albo kliknij **Tryb deweloperski** w menu głównym. Wybór dzi
 
 Każdy start odnawia HP i manę oraz usuwa stary naciąg, unik, pociski, efekty i otwarte menu łupu. Bohater pojawia się w najbliższym bezpiecznym miejscu, poza przeszkodami i ciałami żywych przeciwników. Wieża jest w sesji testowej odblokowana bez walki z bossem; powrót do lasu z zachowaną postacią zachowuje również postęp zadania. **Nowa sesja przy bossie** pozwala ponownie testować zabicie Strażnika, łup i powrót do Eldrina.
 
-Każda sesja DEV ustawia **poziom 100**, odblokowuje wszystkie umiejętności oraz czary i uzupełnia zdrowie oraz manę. Standardowa postać DEV ma **920 HP i 510 many**, z zachowaniem wyższych wartości wynikających z jej atrybutów. Postać DEV jest odporna na obrażenia. Trafienia nadal mogą ją odrzucić lub przewrócić. Start i przeniesienie uzupełniają plecak do **100 strzał, 50 mikstur zdrowia i 50 mikstur many**. Zużycie działa podczas walki. Plecak DEV uzupełnia brakujące rodzaje broni, pancerzy i pozostałego wyposażenia z aktualnego katalogu gry. Strzałki pod plecakiem przełączają strony po 25 pól. Zapisy w menu pauzy podczas sesji DEV korzystają z osobnych slotów.
+Każda sesja DEV ustawia **poziom 100**, odblokowuje wszystkie umiejętności oraz czary i uzupełnia zdrowie oraz manę. Standardowa postać DEV ma **920 HP i 510 many**, z zachowaniem wyższych wartości wynikających z jej atrybutów. Postać DEV jest odporna na obrażenia. Trafienia nadal mogą ją odrzucić lub przewrócić. Start, przeniesienie postaci i wczytanie zapisu DEV uzupełniają zapasy do 100 zwykłych strzał, po 50 cierniowych, księżycowych i feniksa oraz po 50 mikstur zdrowia i many. Zużycie działa podczas walki. Plecak DEV uzupełnia brakujące rodzaje broni, pancerzy i pozostałego wyposażenia z aktualnego katalogu gry. Strzałki pod plecakiem przełączają strony po 25 pól. Zapisy w menu pauzy podczas sesji DEV korzystają z osobnych slotów.
 
 W aktywnej sesji DEV kliknij **Przyzywanie bestii** pod minimapą, a następnie nazwę przeciwnika. Listę można też otworzyć przez **F3 → Przyzwij potwora**. Każde kliknięcie tworzy na wolnym terenie kolejnego wrogiego przeciwnika. Po wybraniu **Wróć do walki** przeciwnicy atakują bohatera. Trafienia wywołują reakcję postaci i komunikat „TRAFIENIE”. Ochrona DEV zachowuje punkty życia. Lista zawiera wszystkie typy z katalogu gry, także bossów. Przyzwani bossowie zachowują swoje ataki, a ich pokonanie nie zalicza starć fabularnych. Przyzywanie działa we wszystkich trzech krainach walki.
 
@@ -411,7 +431,9 @@ Po wybraniu łuku **przytrzymaj LPM na świecie**. Bohater wyjmie prawą dłoni�
 
 Z włócznią **LPM na świecie** rozpoczyna dwuręczne pchnięcie w stronę kursora. Grot ma większy zasięg od miecza i zatrzymuje się na pierwszym celu lub przeszkodzie. Każda z pięciu włóczni ma osobną animację pchnięcia oraz własne odgłosy ruchu i kontaktu. Źródła i szanse zdobycia opisuje [tabela łupów](LOOT.md).
 
-Na początku jest **20 strzał w plecaku**. Każdy wypuszczony strzał zużywa jedną sztukę. Strzały łączą się w stosy do 99, a łuk korzysta ze wszystkich stosów w plecaku. Brak amunicji blokuje strzał. Użycie menu, zmiana broni, unik, utrata aktywności okna oraz puszczenie LPM nad HUD przerywają celowanie bez zużycia strzały. Kliknięcia ekwipunku zachowują przeciąganie i nie rozpoczynają strzału.
+Na początku masz **20 zwykłych strzał**. W każdej krainie z przeciwników i skrzyń możesz zdobyć też strzały cierniowe (+4 do obrażeń), księżycowe (+8) i feniksa (+14). **Kliknij dwukrotnie stos w plecaku**, żeby wybrać rodzaj amunicji. [Szanse na łup](LOOT.md#strzały-do-łuku) zależą od poziomu trudności.
+
+Strzały tego samego rodzaju łączą się w stosy do 99 sztuk. Każdy strzał zużywa jedną sztukę. Po wyczerpaniu wybranego rodzaju bohater sięga po zwykłe strzały, a jeśli ich zabraknie, po najsłabsze z dostępnych. Brak amunicji blokuje strzał. Użycie menu, zmiana broni, unik, utrata aktywności okna oraz puszczenie LPM nad HUD przerywają celowanie bez zużycia strzały. Kliknięcia ekwipunku zachowują przeciąganie i nie rozpoczynają strzału.
 
 Naciąg rośnie do maksimum przez **1,4 s**. Zasięg wynosi **2–12 pól**, prędkość strzały **12–20 pól/s**, a bazowe obrażenia początkowego łuku **22–34**, przed obroną przeciwnika i dodatkami z Siły lub biżuterii. Początkowy miecz zadaje 14. Strzała trafia pierwszy napotkany żywy cel; drzewa, inne przeszkody i krawędź mapy ją zatrzymują. Nie przebija celów i nie zadaje obrażeń obszarowych. Trafienie jest fizyczne i uwzględnia obronę. Zabójstwa zachowują ciała z łupem, doświadczenie i pauzę przy awansie. Odnowienie strzału wynosi 0,38 s.
 
@@ -471,7 +493,7 @@ Testy podczas prac nad kodem uruchamia się z **`--no-audio`**, bez inicjowania 
 
 ## Wersja 0.15 — dopasowanie pełnego ekranu i płynniejszy wiatr
 
-Naprawiono ucinanie prawej i dolnej części ekranu przy powiększeniu interfejsu w ustawieniach Windows. Cały obraz gry jest dopasowany do dostępnej rozdzielczości, także przy 1920 × 1080 i skali systemowej 125%. Obraz zachowuje proporcje; ewentualne pasy po bokach lub u góry i dołu mieszczą cały HUD bez rozciągania. F11 oraz przycisk w HUD nadal przełączają między oknem i pełnym ekranem, a mysz wskazuje właściwe pola ekwipunku. F12 zapisuje teraz faktycznie wyświetlaną klatkę wraz z dopasowaniem do okna.
+Gra wypełnia ekran i zachowuje proporcje postaci, otoczenia oraz interfejsu. Szersze monitory pokazują więcej świata po bokach, a wyższe u góry i u dołu. Ekwipunek pozostaje przy prawej krawędzi. Pełny ekran przełączysz klawiszem **F11** lub w opcjach. **F12** zapisuje wyświetlaną klatkę.
 
 Drzewa mają łagodniejszy rytm podmuchów, dokładniejsze uginanie i płynny ruch także o ułamki piksela. Woda ma gładkie, delikatnie zanikające fale; ich krawędzie są wygładzane bez rozmywania napisów HUD. Przejścia jasności i ruch fal są spokojniejsze. Pauza nadal zatrzymuje animacje świata.
 
@@ -578,7 +600,7 @@ Bohater, szlam, wilk, szkielet i strażnik mają po osiem kierunków: E, SE, S, 
 
 ## Uruchomienie
 
-Kliknij dwukrotnie **Uruchom.bat** w Eksploratorze Windows albo uruchom **dist/Emberfall.exe**. Gra zaczyna się menu głównym. Nowa gra uruchamia prolog; Enter, Spacja lub LPM przyspieszają dialog, przycisk POMIŃ go pomija, a Escape otwiera menu pauzy. Folder `assets` musi pozostać obok pliku EXE. Cały folder `dist` jest przenośną wersją gry.
+Kliknij dwukrotnie **Uruchom.bat** w Eksploratorze Windows albo uruchom **dist/Emberfall.exe**. Gra zaczyna się menu głównym. Po wybraniu poziomu trudności w nowej grze rozpoczyna się prolog. Enter, Spacja lub LPM przyspieszają dialog, przycisk POMIŃ go pomija, a Escape otwiera menu pauzy. Folder `assets` musi pozostać obok pliku EXE. Cały folder `dist` jest przenośną wersją gry.
 
 `build.ps1` buduje jeden plik `dist/Emberfall.exe`. W menu głównym wybierz **Nowa gra** albo **Wczytaj grę**, aby zagrać w zwykłą wyprawę. Przycisk **Tryb deweloperski** i skrót **F3** otwierają wybór sesji testowej w tym samym programie.
 

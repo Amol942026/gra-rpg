@@ -1,5 +1,6 @@
 #pragma once
 #include "items.hpp"
+#include "difficulty.hpp"
 #include "entity_info.hpp"
 #include <array>
 #include <cmath>
@@ -13,9 +14,34 @@ struct DropRule {
  Kind kind=Kind::None;int minCount=1,maxCount=1,tier=0;
  constexpr DropRule(Kind k=Kind::None,int lo=1,int hi=1,int t=0):kind(k),minCount(lo),maxCount(hi),tier(t){}
 };
-using LootTable=std::array<DropRule,CorpseLootSize>;
+inline constexpr std::array FieldRealms{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,
+                                         WorldLocation::Swamp,WorldLocation::Ridge};
+inline constexpr const char* RegionNames[]={"Wielka Knieja","Morze Piasków","Kaldera Popiołu",
+                                           "Mokradła Cichych Dzwonów","Grań Zaćmienia"};
+inline constexpr int regionIndex(WorldLocation realm){
+ for(int i=0;i<int(FieldRealms.size());++i)if(FieldRealms[i]==realm)return i;
+ return -1;
+}
+// The catalogue of possible drops is larger than the fixed-size saved corpse.
+constexpr int RegionalTypesPerEnemy=4;
+constexpr int SpecialAmmoCount=int(AmmoTypes.size())-1;
+constexpr int LootTableSize=CorpseLootSize+RegionalTypesPerEnemy*SetsPerRealm+SpecialAmmoCount;
+// One additional bundle at most. Use basis points so even 1% responds to difficulty.
+inline constexpr int ammoOdds(const AmmoType& ammo,Difficulty difficulty){
+ return difficultyRules(difficulty).rareChance(100*rarityDropChance(ammo.rarity));
+}
+inline Item rollBonusAmmo(std::mt19937& rng,Difficulty difficulty){
+ int roll=std::uniform_int_distribution<int>(1,10000)(rng);
+ for(int i=SpecialAmmoCount;i>0;--i){
+  const auto& ammo=AmmoTypes[i];
+  roll-=ammoOdds(ammo,difficulty);
+  if(roll<=0)return item(ammo.kind,0,ammo.bundle);
+ }
+ return {};
+}
+using LootTable=std::array<DropRule,LootTableSize>;
 inline const LootTable& enemyLootTable(int type){
- static constexpr LootTable tables[]={
+ static constexpr std::array<DropRule,CorpseLootSize> species[]={
   {{{Kind::Gold,4,15,0},{Kind::SlimeGel,1,3,0},{Kind::Health},{Kind::Crystal,1,2,0},{Kind::Amulet},{Kind::GelAmulet},{Kind::SlimeBlade},{Kind::SlimeCowl},{Kind::SlimeRing},{Kind::EchoRing}}},
   {{{Kind::Gold,4,15,0},{Kind::WolfFang,1,2,0},{Kind::WolfFur,1,2,0},{Kind::Health},{Kind::WolfKnife},{Kind::WolfCloak},{Kind::MoonBow},{Kind::WolfHood},{Kind::WolfBoots},{Kind::WolfHeartAmulet},{Kind::BirchBow}}},
   {{{Kind::Gold,4,15,0},{Kind::BoneShard,1,3,0},{Kind::Dagger},{Kind::Mana},{Kind::BoneHelmet},{Kind::CryptSword},{Kind::BoneShield},{Kind::BoneArmor},{Kind::GraveBow},{Kind::BriarSword},{Kind::RivetedGreathelm},{Kind::EchoRing}}},
@@ -50,7 +76,59 @@ inline const LootTable& enemyLootTable(int type){
   {{{Kind::Gold,34,60},{Kind::Crystal,1,2},{Kind::Health},{Kind::Boots},{Kind::BriarSpear},{Kind::BasaltSpear},{Kind::MoonBow},{Kind::WolfCloak},{Kind::SunDagger},{Kind::EchoRing},{Kind::NightSilkCloak},{Kind::DawnSpear}}},
   {{{Kind::Gold,37,66},{Kind::Crystal,2,4},{Kind::RuneStone},{Kind::Mana},{Kind::Spear},{Kind::OasisSpear},{Kind::BasaltSpear},{Kind::RivetedGreathelm},{Kind::IronwoodRoundshield},{Kind::GlassDagger},{Kind::SunwardCuirass},{Kind::OathAxe}}},
  };
- static_assert(sizeof(tables)/sizeof(tables[0])==EnemyTypeCount);
+ static constexpr Kind types[][RegionalTypesPerEnemy]={
+  {Kind::Dagger,Kind::Amulet,Kind::Boots,Kind::Ring}, // Szlam
+  {Kind::Dagger,Kind::Bow,Kind::Cloak,Kind::Boots}, // Wilk
+  {Kind::Sword,Kind::Helmet,Kind::Shield,Kind::Armor}, // Szkielet
+  {Kind::Axe,Kind::Sword,Kind::Shield,Kind::Armor}, // Strażnik
+  {Kind::Axe,Kind::Armor,Kind::Spear,Kind::Helmet}, // Dzik
+  {Kind::Bow,Kind::Dagger,Kind::Boots,Kind::Ring}, // Pająk
+  {Kind::Sword,Kind::Axe,Kind::Cloak,Kind::Bow}, // Rozbójnik
+  {Kind::Spear,Kind::Shield,Kind::Amulet,Kind::Armor}, // Drzewiec
+  {Kind::Spear,Kind::Dagger,Kind::Axe,Kind::Shield}, // Skorpion
+  {Kind::Helmet,Kind::Armor,Kind::Shield,Kind::Axe}, // Skarabeusz
+  {Kind::Dagger,Kind::Boots,Kind::Cloak,Kind::Amulet}, // Kobra
+  {Kind::Sword,Kind::Bow,Kind::Helmet,Kind::Cloak}, // Wydma
+  {Kind::Helmet,Kind::Shield,Kind::Boots,Kind::Armor}, // Pełzacz
+  {Kind::Boots,Kind::Dagger,Kind::Spear,Kind::Ring}, // Salamandra
+  {Kind::Dagger,Kind::Cloak,Kind::Bow,Kind::Amulet}, // Chochlik
+  {Kind::Amulet,Kind::Ring,Kind::Cloak,Kind::Helmet}, // Upiór
+  {Kind::Sword,Kind::Shield,Kind::Armor,Kind::Spear}, // Wojownik
+  {Kind::Bow,Kind::Axe,Kind::Spear,Kind::Boots}, // Drak
+  {Kind::Axe,Kind::Sword,Kind::Armor,Kind::Ring}, // Varkhor
+  {Kind::Ring,Kind::Amulet,Kind::Cloak,Kind::Spear}, // Zarodnik
+  {Kind::Bow,Kind::Ring,Kind::Sword,Kind::Amulet}, // Oko
+  {Kind::Axe,Kind::Armor,Kind::Helmet,Kind::Sword}, // Rogacz
+  {Kind::Sword,Kind::Boots,Kind::Bow,Kind::Spear}, // Szakal
+  {Kind::Sword,Kind::Armor,Kind::Cloak,Kind::Ring}, // Żniwiarz
+  {Kind::Spear,Kind::Shield,Kind::Boots,Kind::Armor}, // Ropucha
+  {Kind::Dagger,Kind::Sword,Kind::Ring,Kind::Axe}, // Pijawka
+  {Kind::Bow,Kind::Helmet,Kind::Cloak,Kind::Amulet}, // Błędnik
+  {Kind::Amulet,Kind::Axe,Kind::Armor,Kind::Helmet}, // Dzwonnik
+  {Kind::Boots,Kind::Axe,Kind::Spear,Kind::Helmet}, // Koziorożec
+  {Kind::Cloak,Kind::Ring,Kind::Amulet,Kind::Bow}, // Ćma
+  {Kind::Bow,Kind::Helmet,Kind::Amulet,Kind::Cloak}, // Sowa
+  {Kind::Sword,Kind::Dagger,Kind::Cloak,Kind::Boots}, // Ryś
+  {Kind::Shield,Kind::Armor,Kind::Spear,Kind::Dagger}, // Jeż
+ };
+ static_assert(std::size(species)==EnemyTypeCount&&std::size(types)==EnemyTypeCount);
+ static const auto tables=[]{
+  std::array<LootTable,EnemyTypeCount> result{};
+  for(int t=0;t<EnemyTypeCount;++t){
+   auto next=std::copy(species[t].begin(),species[t].end(),result[t].begin());
+   for(int i=1;i<=SpecialAmmoCount;++i){
+    const auto& ammo=AmmoTypes[i];
+    *next++=DropRule(ammo.kind,ammo.bundle,ammo.bundle);
+   }
+   const int realm=regionIndex(enemyInfo(t).realm);
+   if(realm<0)continue;
+   for(Kind shape:types[t]){
+    const auto index=std::find(RegionalTypes.begin(),RegionalTypes.end(),shape)-RegionalTypes.begin();
+    for(int grade=enemyBoss(t)?1:0;grade<SetsPerRealm;++grade)*next++=DropRule(regionalKind(realm,grade,int(index)));
+   }
+  }
+  return result;
+ }();
  return tables[std::clamp(type,0,EnemyTypeCount-1)];
 }
 inline bool rollDrop(int percent,std::mt19937& rng){return percent>=100||(percent>0&&std::uniform_int_distribution<int>(1,10000)(rng)<=percent*100);}
@@ -104,20 +182,37 @@ inline const EquipmentOdds& equipmentOdds(int type){
  }();
  return byType[std::clamp(type,0,EnemyTypeCount-1)];
 }
-inline const DropRule* rollEquipment(int type,std::mt19937& rng){
- const auto rarity=equipmentOdds(type).rarityFor(std::uniform_int_distribution<int>(0,9999)(rng));
+inline EquipmentOdds equipmentOdds(int type,Difficulty difficulty){
+ auto odds=equipmentOdds(type);
+ if(difficulty==Difficulty::Normal)return odds;
+ auto& tiers=odds.atLeast;
+ const int rare=tiers[1];
+ // On a boss every equipment drop is rare or better. Preserve the proportions
+ // between grades even at the Owl's 99% base chance, without saturating at 100%.
+ const int adjusted=std::min(difficultyRules(difficulty).rareChance(rare),(10000+rare)/2);
+ // Round down the smaller thresholds in basis points. Nearest rounding would
+ // tie the wolf and forest spider at 0.18% on Hard.
+ for(int i=2;i<4;i++)tiers[i]=tiers[i]*adjusted/rare;
+ tiers[1]=adjusted;
+ if(enemyBoss(type))tiers[0]=adjusted;
+ return odds;
+}
+inline const DropRule* rollEquipment(int type,std::mt19937& rng,bool local=true,Difficulty difficulty=Difficulty::Normal){
+ const auto rarity=equipmentOdds(type,difficulty).rarityFor(std::uniform_int_distribution<int>(0,9999)(rng));
  if(!rarity)return nullptr;
- std::array<const DropRule*,CorpseLootSize> candidates;
+ std::array<const DropRule*,LootTableSize> candidates;
  int count=0;
  for(const auto& rule:enemyLootTable(type))
-  if(gearSlot(rule.kind)>=0&&itemRarity(rule.kind)==*rarity)candidates[count++]=&rule;
+  if((local||!regionalGear(rule.kind))&&gearSlot(rule.kind)>=0&&itemRarity(rule.kind)==*rarity)candidates[count++]=&rule;
  return count?candidates[std::uniform_int_distribution<int>(0,count-1)(rng)]:nullptr;
 }
-inline std::array<Item,CorpseLootSize> rollEnemyLoot(int type,std::mt19937& rng){
+inline std::array<Item,CorpseLootSize> rollEnemyLoot(int type,std::mt19937& rng,WorldLocation location,Difficulty difficulty=Difficulty::Normal){
  std::array<Item,CorpseLootSize> result{};int slot=0;const auto& table=enemyLootTable(type);
- const auto* equipment=rollEquipment(type,rng);
+ // Summons can be defeated away from their home realm. Never import its exclusive loot.
+ const auto* equipment=rollEquipment(type,rng,enemyInfo(type).realm==location,difficulty);
  const bool quest=std::any_of(table.begin(),table.end(),[](const DropRule& rule){return rule.kind==Kind::DawnShard;});
  for(const auto& rule:table){
+  if(specialArrow(rule.kind))continue;
   if(gearSlot(rule.kind)>=0){if(&rule!=equipment)continue;}
   else if(!rollDrop(supplyDropChance(rule.kind),rng))continue;
   Item value=item(rule.kind,rule.tier,std::uniform_int_distribution<int>(rule.minCount,rule.maxCount)(rng));
@@ -125,17 +220,23 @@ inline std::array<Item,CorpseLootSize> rollEnemyLoot(int type,std::mt19937& rng)
   if(quest&&slot==QuestLootSlot)slot++;
   result[slot++]=value;
  }
+ if(quest&&slot==QuestLootSlot)slot++;
+ if(slot<CorpseLootSize)result[slot]=rollBonusAmmo(rng,difficulty);
  return result;
 }
-inline double lootChance(int type,Item value){
+inline std::array<Item,CorpseLootSize> rollEnemyLoot(int type,std::mt19937& rng){
+ return rollEnemyLoot(type,rng,enemyInfo(type).realm);
+}
+inline double lootChance(int type,Item value,Difficulty difficulty=Difficulty::Normal){
  if(value.kind==Kind::None)return 0;
  const auto& table=enemyLootTable(type);
  const auto match=std::find_if(table.begin(),table.end(),[&](const DropRule& r){return r.kind==value.kind&&r.tier==value.tier;});
  if(match==table.end())return 0;
+ if(specialArrow(value.kind))return ammoOdds(ammoType(value.kind),difficulty)/100.0;
  if(gearSlot(value.kind)<0)return supplyDropChance(value.kind);
  const Rarity rarity=itemRarity(value.kind);
  const auto count=std::count_if(table.begin(),table.end(),[&](const DropRule& r){return gearSlot(r.kind)>=0&&itemRarity(r.kind)==rarity;});
- return equipmentOdds(type).exact(rarity)/(100.0*count);
+ return equipmentOdds(type,difficulty).exact(rarity)/(100.0*count);
 }
 inline std::string lootHint(int type){std::string text="Łup: ";int count=0;for(const auto& r:enemyLootTable(type))if(material(r.kind)){if(count++)text+=" · ";text+=itemShortName(r.kind);text+=" "+std::to_string(supplyDropChance(r.kind))+"%";if(count==2)break;}return text;}
 }

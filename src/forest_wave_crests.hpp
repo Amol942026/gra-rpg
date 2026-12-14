@@ -6,7 +6,9 @@ namespace forest_wave_crests {
 inline Shader material{};
 inline int timeLocation=-1;
 inline constexpr int CellWidth=326,CellHeight=158,Margin=270,MaxSegments=30;
-inline constexpr int MaxVisible=((WorldW+2*Margin)/CellWidth+2)*((H+2*Margin)/CellHeight+2);
+// Reserve up to 32:9 horizontally or 4:3 vertically, with a bound for
+// exotic display walls as well. Crest collection never allocates per frame.
+inline constexpr int MaxVisible=((H*32/9-SidebarWidth+2*Margin)/CellWidth+2)*((W*3/4+2*Margin)/CellHeight+2);
 
 struct Crest {
     V center{},tangent{},normal{};
@@ -91,7 +93,7 @@ inline float shoreFade(V p){
 inline Visible collect(Vector2 origin,float time){
     Visible result;
     const int x0=int(std::floor((-origin.x-Margin)/CellWidth)),x1=int(std::floor((WorldW-origin.x+Margin)/CellWidth));
-    const int y0=int(std::floor((-origin.y-Margin)/CellHeight)),y1=int(std::floor((H-origin.y+Margin)/CellHeight));
+    const int y0=int(std::floor((-origin.y-Margin)/CellHeight)),y1=int(std::floor((WorldH-origin.y+Margin)/CellHeight));
     for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
         const unsigned seed=Game::hash(x+43,y-107);
         auto unit=[&](int shift){return float((seed>>shift)&255)/255.f;};
@@ -118,7 +120,8 @@ inline Visible collect(Vector2 origin,float time){
         const V center=anchor+V{origin.x,origin.y};
         const float reachX=std::abs(tangent.x)*span+std::abs(normal.x)*depth+28;
         const float reachY=std::abs(tangent.y)*span+std::abs(normal.y)*depth+28;
-        if(center.x<-reachX||center.x>WorldW+reachX||center.y<-reachY||center.y>H+reachY+height)continue;
+        if(center.x<-reachX||center.x>WorldW+reachX||center.y<-reachY||center.y>WorldH+reachY+height)continue;
+        if(result.count==MaxVisible)return result;
         Crest& crest=result.crests[result.count++];
         crest={center,tangent,normal,span,height*envelope*shoal,depth,
                envelope*shoal,float(seed%255)*.87f,smooth(.29f,.85f,phase)};

@@ -20,7 +20,7 @@ void forestExpansionTests(){
         int cell=queue[head];V p=point(cell);
         for(V delta:{V{1,0},V{-1,0},V{0,1},V{0,-1}}){
             V q=p+delta;if(!forest.walkable(q))continue;int next=int(q.y)*MapSize+int(q.x);
-            if(parent[next]>=0||!forest.clearEnemySegment(p,q,.05f))continue;
+            if(parent[next]>=0||!forest.clearEnemySegment(p,q,HeroBodyRadius))continue;
             parent[next]=cell;queue.push_back(next);
         }
     }

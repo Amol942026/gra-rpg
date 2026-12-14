@@ -1,6 +1,6 @@
 #pragma once
 
-void realmBalanceTests(std::ostream* report){
+void realmBalanceTests(std::ostream* report,Difficulty mode=Difficulty::Normal){
  const WorldLocation realms[]={WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp,WorldLocation::Ridge};
  const int levels[]={1,4,8,12,16};
  // Builds spend the five points per level and carry gear available before entering their realm.
@@ -10,7 +10,8 @@ void realmBalanceTests(std::ostream* report){
  std::array<bool,EnemyTypeCount> seen{};
  std::array<double,3> previousMax{},previousBoss{};
  std::array<int,4> previousLoot{},previousBossLoot{};
- Game field;
+ Game field(12593,mode);
+ const auto rules=difficultyRules(mode);
  for(int region=0;region<int(std::size(realms));++region){
   field.activateField(realms[region]);
   std::array<double,3> regionMax{};
@@ -18,7 +19,7 @@ void realmBalanceTests(std::ostream* report){
   for(const Enemy& native:field.enemies){
    const int type=native.type;
    const auto& info=enemyInfo(type);
-   check(info.realm==realms[region]&&native.hp==info.health&&native.maxHp==info.health,"every native spawn gets the intended realm and full balanced HP");
+   check(info.realm==realms[region]&&native.hp==rules.health(info.health)&&native.maxHp==native.hp,"every native spawn gets the intended realm and full balanced HP");
    if(seen[type])continue;
    seen[type]=true;
    Game duel=field;
@@ -36,10 +37,10 @@ void realmBalanceTests(std::ostream* report){
     Game probe=duel;
     auto& e=probe.enemies.front();e.hp=e.maxHp=100;
     probe.hit(e,40,hit);
-    return info.health*40.0/(100-e.hp);
+    return native.maxHp*40.0/(100-e.hp);
    };
-   const std::array<double,3> resistance{effectiveHealth(DamageType::Physical),effectiveHealth(DamageType::Magic),double(info.attack)};
-   const auto& odds=equipmentOdds(type);
+   const std::array<double,3> resistance{effectiveHealth(DamageType::Physical),effectiveHealth(DamageType::Magic),double(info.attack)*rules.damagePercent/100.0};
+   const auto odds=equipmentOdds(type,mode);
    const bool boss=enemyBoss(type);
    for(int i=0;i<3;i++){
     check(resistance[i]>(boss?previousBoss:previousMax)[i],"both effective HP pools and attack advance between realms for a fixed hero");
@@ -50,7 +51,7 @@ void realmBalanceTests(std::ostream* report){
     if(boss)previousBossLoot[i]=odds.atLeast[i];else regionLoot[i]=std::max(regionLoot[i],odds.atLeast[i]);
    }
    for(int other=0;other<EnemyTypeCount;other++)if(enemyInfo(other).realm==info.realm&&!enemyBoss(other)&&(boss||encounterRating(other)<encounterRating(type)))
-    for(int r=0;r<4;r++)check(equipmentOdds(other).atLeast[r]<odds.atLeast[r],"each harder native opponent has better quality odds");
+    for(int r=0;r<4;r++)check(equipmentOdds(other,mode).atLeast[r]<odds.atLeast[r],"each harder native opponent has better quality odds");
    foe.windup=.001f;foe.abilityCd=foe.boulderCd=foe.boarChargeCd=foe.eruptionCd=20;
    // Measure the talon strike away from the beam that interrupts the approach.
    if(type==CopperOwl)duel.ridgeLight.arena=2;
@@ -64,8 +65,9 @@ void realmBalanceTests(std::ostream* report){
    auto& target=physical.enemies.front();
    if(type==CopperOwl){target.owlFlight=ridge::Flight::Exposed;target.owlClock=.32f;}
    while(target.alive&&strikes<150){physical.hit(target,float(physical.damage()));++strikes;}
-   check(!target.alive&&strikes>=(boss?8:2)&&strikes<=(boss?32:12),"leveled melee builds have bounded ordinary and boss fights");
-   if(report)*report<<"fight\t"<<region<<'\t'<<type<<'\t'<<info.name<<'\t'<<int(boss)<<'\t'<<info.health<<'\t'<<info.attack<<'\t'<<info.defense<<'\t'<<info.magicDefense<<'\t'<<levels[region]<<'\t'<<physical.damage()<<'\t'<<strikes<<'\t'<<received<<'\t'<<survives<<'\t'<<resistance[0]<<'\t'<<resistance[1]<<'\t'<<encounterRating(type)<<'\n';
+   const int upperBound=mode==Difficulty::Hard?(boss?40:16):(boss?32:12);
+   check(!target.alive&&strikes>=(boss?8:2)&&strikes<=upperBound,"leveled melee builds have bounded ordinary and boss fights");
+   if(report)*report<<(mode==Difficulty::Easy?"fight-easy\t":mode==Difficulty::Hard?"fight-hard\t":"fight\t")<<region<<'\t'<<type<<'\t'<<info.name<<'\t'<<int(boss)<<'\t'<<native.maxHp<<'\t'<<resistance[2]<<'\t'<<field.enemyDefense(native,DamageType::Physical)<<'\t'<<field.enemyDefense(native,DamageType::Magic)<<'\t'<<levels[region]<<'\t'<<physical.damage()<<'\t'<<strikes<<'\t'<<received<<'\t'<<survives<<'\t'<<resistance[0]<<'\t'<<resistance[1]<<'\t'<<encounterRating(type)<<'\n';
   }
   previousMax=regionMax;previousLoot=regionLoot;
  }

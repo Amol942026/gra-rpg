@@ -24,7 +24,7 @@ bool runIntroQA(){
     int purple=0,lit=0;Color* pixels=LoadImageColors(mage);
     for(int y=0;y<mage.height;y++)for(int x=0;x<mage.width;x++){
         Color p=pixels[y*mage.width+x];lit+=int(p.r)+p.g+p.b>18;
-        float logicalX=(x-presentationViewport.x)/renderScale,logicalY=(y-presentationViewport.y)/renderScale;
+        float logicalX=(x-presentationViewport.x)/renderScale-panelOrigin().x,logicalY=(y-presentationViewport.y)/renderScale-panelOrigin().y;
         if(logicalX>840&&logicalX<1030&&logicalY>210&&logicalY<525)purple+=p.b>p.g*1.3f&&p.r>p.g*1.1f&&p.b>45;
     }
     check(lit>mage.width*mage.height*.65&&purple>1200,"destination shows the observatory and a visible purple-robed mage rather than a black frame");

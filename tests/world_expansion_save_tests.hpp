@@ -55,6 +55,22 @@ void verifyAndAlignWorldExpansion(saves::Snapshot& original,const saves::Snapsho
  a.chests[ForestCircleChestId].pos=b.chests[ForestCircleChestId].pos;
 }
 void worldExpansionSaveTests(){
+ // V25 and V26 have eight chests with only the original three slots.
+ // Verify the bonus explicitly before the byte comparison of everything else.
+ auto alignLocalTreasure=[](saves::Snapshot& before,const saves::Snapshot& after){
+  auto local=before.game.rng;
+  for(int n=0;n<TreasureCount;n++){
+   const auto bonus=rollBonusAmmo(local,before.game.difficulty);
+   before.game.chests[n].loot[AmmoChestSlot]=before.game.chests[n].opened?Item{}:bonus;
+  }
+  for(int n=0;n<MarshFerryChestId;n++){
+   const auto& chest=after.game.chests[n];
+   const auto bonus=chest.loot[RegionalChestSlot];
+   check(chest.opened?bonus.empty():(regionalGear(bonus.kind)&&regionalRealm(bonus.kind)==regionIndex(chest.location)),
+         "the new slot respects old opened flags and location");
+   before.game.chests[n].loot[RegionalChestSlot]=bonus;
+  }
+ };
  check(saves::CurrentVersion>=12,"expanded realms retain version 12 fields and an explicit one-time migration revision");
  for(bool active:{true,false}){
   saves::Snapshot before;auto& forest=before.game;
@@ -79,6 +95,7 @@ void worldExpansionSaveTests(){
   check(scenery.size()>=originalProps.size()&&std::equal(originalProps.begin(),originalProps.end(),scenery.begin(),same),
         "v25 forest keeps the authored columns and decorations in place");
   originalProps=scenery;
+  alignLocalTreasure(before,migrated);
   check(saves::encode(before)==saves::encode(migrated),"forest layout migration leaves all non-scenery state byte-identical");
   roundtrip(migrated);
  }
@@ -109,6 +126,7 @@ void worldExpansionSaveTests(){
   }),"v26 desert keeps saved hero, enemies, patrol destinations and dropped items clear");
   auto& originalProps=active?game.props:game.desertState.props;
   originalProps=scenery;
+  alignLocalTreasure(before,migrated);
   check(saves::encode(before)==saves::encode(migrated),"desert scenery migration leaves all other state byte-identical");
   roundtrip(migrated);
  }

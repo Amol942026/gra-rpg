@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\interakcje-1797165469566\\pack.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\interakcje",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\interakcje\\interakcje.json",
+      "sha256": "1399ed6002ec12f554eb103c0a7a5ed18258feab586a6fcd258a46a7198915be",
+      "bytes": 23741,
+      "role": "audio-catalog"
+    }
+  ],
+  "provenance": {
+    "model": "Stable Audio 3.0 Small SFX",
+    "license": "Stability AI Community License",
+    "terms": "https://kb.stability.ai/knowledge-base/stable-audio-commerical-and-usage-licensing",
+    "render": "ComfyUI 0.44.2",
+    "template": "tools/media/presets/stable_audio_3_small_sfx_api.json",
+    "edit": "tools/media/interaction_sfx.py, Audacity 3.7.9",
+    "master": "b7ff2e34b4bc35fe39611df12c4e6d6bff415bcc766a9b4fd52846e396d58f46"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

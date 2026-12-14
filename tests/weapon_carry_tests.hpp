@@ -131,7 +131,7 @@ inline void weaponCarryTests(){
    }
   }
  }
- check(weapons==47,"clearance covers the complete current weapon catalogue");
+ check(weapons==WeaponKindCount&&WeaponKindCount==122,"clearance covers the complete current weapon catalogue");
  for(Kind kind:{Kind::Axe,Kind::Dagger}){
   const bool axe=kind==Kind::Axe;
   const int frames=axe?AxeAttackFrames:DaggerAttackFrames;
@@ -159,13 +159,13 @@ inline void weaponCarryTests(){
    }
   }
  }
- for(int id=FirstSpear;id<FirstSpear+SpearCount;id++){
+ for(int id=FirstSpear;id<ItemKindCount;id++)if(spearVariant(Kind(id))){
   const auto profile=weapon_profiles::spear(Kind(id));
   const float previous=34.3f+25.5f+profile.point[3].y*profile.length;
   check(std::abs(profile.tipOffset()-weapon_profiles::SpearHeel-previous*1.15f)<.001f,
         "each spear measures exactly 15 percent longer from heel to tip");
  }
- for(int id=FirstSpear;id<FirstSpear+SpearCount;id++)for(int frame=0;frame<=SpearFrames;frame++)for(float stride:{-1.f,0.f,1.f}){
+ for(int id=FirstSpear;id<ItemKindCount;id++)if(spearVariant(Kind(id)))for(int frame=0;frame<=SpearFrames;frame++)for(float stride:{-1.f,0.f,1.f}){
   auto pose=evaluate(.25f,1,0,0);
   const float slide=spear_motion::apply(pose,Kind(id),frame/float(SpearFrames),1,stride);
   const Vec rear=pose.world[data::HandR].p,front=pose.world[data::HandL].p;

@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\knieja-wlos-1797190490960\\paint.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\knieja-futro-kosci",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\knieja-futro-kosci\\okrywa.png",
+      "sha256": "dccc9b40793b4198b33ac080d4665a597bfe44a0d13b343d0cfd3a54c25d2181",
+      "bytes": 888491,
+      "role": "forest-animal-coats-and-skeleton"
+    }
+  ],
+  "provenance": {
+    "original": "OpenAI imagegen",
+    "master": "424efc7883dfa4972357bc0e83a73d302049e3f128c4a983f8ffac789b04fd25",
+    "refinement": "ComfyUI RealESRGAN_x2plus / Krita",
+    "recipe": "tools/media/forest_coats.cpp",
+    "sources": "art/creatures/knieja-futro-kosci/provenance.json"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

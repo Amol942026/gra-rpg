@@ -48,7 +48,7 @@ void addRegionalEnemies(WorldLocation realm,std::vector<Enemy>& inhabitants,
    }
    continue;
   }
-  inhabitants.push_back({id,type,position,position,info.health,info.health});
+  inhabitants.push_back(makeEnemy(id,type,position));
   inhabitants.back().patrolWait=.5f+.24f*slot;
  }
 }
@@ -99,7 +99,7 @@ void addDesertReinforcements(std::vector<Enemy>& inhabitants,const std::vector<P
     home=p;
    }
    if(best==-1e6f)continue;
-   inhabitants.push_back({id,type,home,home,info.health,info.health});
+   inhabitants.push_back(makeEnemy(id,type,home));
    inhabitants.back().patrolWait=.55f+.17f*sector+.29f*slot;
   }
  }

@@ -51,7 +51,7 @@ inline void draw(const Enemy& e,Vector2 anchor){
  }
  if(e.type==StoneGuardianType)guardianSmoke(e,anchor);
  const float contact=enemy_death::groundContact(e.type);
- if(e.deathElapsed<enemy_death::groundContactTime(e.type))return;
+ if(e.deathElapsed<e.contactTime())return;
  const float age=std::clamp((e.deathProgress()-contact)/(1-contact),0.f,1.f);
  const auto paint=material(e.type);
  const float alpha=(.65f+.35f*age)*(1-age)*(1-age);

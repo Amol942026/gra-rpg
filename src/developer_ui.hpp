@@ -24,7 +24,7 @@ const auto DeveloperSummonTypes=[]{
 std::string developerSummonNotice;
 bool developerSummonSucceeded=false;
 Rectangle developerSummonTab(){return {974,142,222,36};}
-constexpr Rectangle developerSummonHudRect(){
+Rectangle developerSummonHudRect(){
  const Rectangle map=minimapRect();
  return {map.x,map.y+map.height+9,map.width,34};
 }
@@ -150,7 +150,7 @@ void drawDeveloperSummonMenu(){
 }
 void drawDeveloperUi(){
  if(!developerMenuOpen)return;
- rect(0,0,W,H,rgb(6,12,18,224));panel({140,100,1160,681},rgb(21,30,36));line(180,122,1210,122,Gold);
+ shadeScreen(rgb(6,12,18,224));panel({140,100,1160,681},rgb(21,30,36));line(180,122,1210,122,Gold);
  center(developerSummonMenu?"PRZYZYWANIE POTWORÓW":"TRYB DEWELOPERSKI",720,143,30,Text,true);
  panel(developerCloseButton(),inside(developerCloseButton())?Card:Panel);center("X",1250,123,18,Gold);
  if(game.developerSession&&!welcome){

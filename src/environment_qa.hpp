@@ -76,12 +76,12 @@ bool runEnvironmentQA(){
     check(dragging.place==Place::None&&audioDragging<0,"display transition cancels item and volume drags");
     check(welcome&&paused,"display transition preserves open menu and pause state");
     float logicalWidth=viewport.width,logicalHeight=viewport.height;
-    check(std::abs(logicalWidth/logicalHeight-W/float(H))<.002f&&logicalWidth<=GetScreenWidth()&&logicalHeight<=GetScreenHeight(),"fullscreen viewport preserves aspect ratio within the monitor");
+    check(logicalWidth==GetScreenWidth()&&logicalHeight==GetScreenHeight()&&canvas.texture.width==GetRenderWidth()&&canvas.texture.height==GetRenderHeight(),"fullscreen fills the entire monitor");
     bool bagMapping=true;
     for(int i=0;i<BagSize;i++){
         Rectangle r=bagRect(i);Vector2 p{r.x+r.width/2,r.y+r.height/2};
-        Vector2 native{viewport.x+p.x*viewport.width/W,viewport.y+p.y*viewport.height/H};
-        mouse={(native.x-viewport.x)*W/viewport.width,(native.y-viewport.y)*H/viewport.height};
+        Vector2 native{viewport.x+p.x*renderScale*viewport.width/GetRenderWidth(),viewport.y+p.y*renderScale*viewport.height/GetRenderHeight()};
+        mouse=pointerToGame(native);
         Slot hit=hoverSlot();bagMapping&=hit.place==Place::Bag&&hit.index==i;
     }
     check(bagMapping,"all 25 inventory cells map correctly in fullscreen");

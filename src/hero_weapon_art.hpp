@@ -17,6 +17,11 @@ inline P3 cross(P3 a,P3 b){
     return {a.f*b.z-a.z*b.f,a.z*b.r-a.r*b.z,a.r*b.f-a.f*b.r};
 }
 inline int bladeMaterial(Kind kind){
+    if(regionalGear(kind)){
+        constexpr int cells[]{3,0,2, 3,4,5, 6,8,7, 0,4,1, 2,0,9};
+        static_assert(std::size(cells)*SetWidth==RegionalGearCount);
+        return hero_paint::RealmWeaponFirstCell+cells[regionalSet(kind)];
+    }
     if(realmWeapon(kind))return hero_paint::RealmWeaponFirstCell+int(kind)-FirstRealmWeapon;
     switch(kind){
         case Kind::BasaltCleaver:case Kind::GlassDagger:case Kind::FlintDagger:return hero_paint::Obsidian;
@@ -46,9 +51,9 @@ inline const auto axeFaces=[](){
     return result;
 }();
 inline const auto spearFaces=[](){
-    std::array<equipment_shape::Triangles<7>,SpearCount> result{};
-    for(int i=0;i<SpearCount;i++)
-        result[i]=equipment_shape::triangulate(weapon_profiles::spear(Kind(FirstSpear+i)).point);
+    std::array<equipment_shape::Triangles<7>,ItemKindCount> result{};
+    for(int i=1;i<ItemKindCount;i++)if(spearVariant(Kind(i)))
+        result[i]=equipment_shape::triangulate(weapon_profiles::spear(Kind(i)).point);
     return result;
 }();
 inline std::array<equipment_shape::Point,9> bladeContour(Kind kind,const weapon_profiles::Blade& p,float bend){
@@ -142,9 +147,9 @@ inline void spear(Rig& rig,P3 rear,Basis frame,float slide,const Finish& finish,
         const P3 band=shaft+axis*at;
         strip(rig,band-axis*.7f,band+axis*.7f,across,normal*.82f,profile.shaft*1.31f,profile.shaft*1.31f,0,1,finish.trim,-1);
     }
-    const int cell=hero_paint::SpearFirstCell+int(kind)-FirstSpear;
+    const int cell=hero_paint::SpearFirstCell+int(spearModel(kind))-FirstSpear;
     const P3 width=across*profile.halfWidth,length=axis*profile.bladeLength();
-    bevel(rig,profile.point,spearFaces[int(kind)-FirstSpear],socket,width,length,normal*.68f,cell,finish,false);
+    bevel(rig,profile.point,spearFaces[int(kind)],socket,width,length,normal*.68f,cell,finish,false);
     if(kind!=Kind::Spear)for(float side:{-1.f,1.f}){
         const P3 center=socket+normal*(side*.77f);
         const P3 inlay=length*(kind==Kind::BasaltSpear?.72f:.62f)+across*(kind==Kind::BriarSpear?.59f:.28f);
@@ -192,25 +197,50 @@ inline void quiver(Rig& rig,Color leather,Color trim){
 
 // The same shaft, fletching and metal point pass from quiver to fingers to
 // string. Only the portion above the quiver mouth is submitted while stored.
-inline void arrow(Rig& rig,P3 nock,P3 direction,P3 across,Color metal,float exposed){
+inline void arrow(Rig& rig,P3 nock,P3 direction,P3 across,Color metal,float exposed,Kind ammo=Kind::Arrow){
     const auto frame=basis(direction,across);
     constexpr float length=hero_quiver::ArrowLength,head=length-4.5f;
     if(exposed<=0)return;
     const auto along=[&](float distance){return nock+frame.axis*distance;};
-    rig.beam(nock,along(std::min(exposed,head)),1.08f,1.08f,rgb(169,126,77));
+    const bool enchanted=specialArrow(ammo);
+    const Color plume=ammo==Kind::ThornArrow?rgb(119,193,68):ammo==Kind::MoonArrow?rgb(202,235,255):rgb(255,104,34);
+    const Color accent=ammo==Kind::MoonArrow?rgb(97,219,255):rgb(255,199,76);
+    rig.beam(nock,along(std::min(exposed,head)),1.08f,1.08f,enchanted?accent:rgb(169,126,77));
     const P3 fins[]={frame.across,frame.across*-.5f+frame.normal*.866f,frame.across*-.5f-frame.normal*.866f};
     for(int i=0;i<3&&exposed>1.1f;i++){
         const P3 vane=fins[i];
         const float a=1.1f,b=3.4f,c=8.6f;
         const float end=std::min(exposed,c),crest=std::min(end,b);
-        const float height=2.45f*(crest-a)/(b-a);
-        const float endHeight=end<=b?height:2.45f*(c-end)/(c-b);
+        const float span=enchanted?3.15f:2.45f;
+        const float height=span*(crest-a)/(b-a);
+        const float endHeight=end<=b?height:span*(c-end)/(c-b);
         const P3 v0=along(a),v1=along(crest)+vane*height,v2=along(end)+vane*endHeight,v3=along(end);
-        const Color feather=i==1?rgb(194,153,92):Text;
+        const Color feather=enchanted?(i==1?accent:plume):(i==1?rgb(194,153,92):Text);
         rig.face(v0,v1,v2,v3,feather);rig.face(v3,v2,v1,v0,feather,.88f);
     }
     if(exposed<=head)return;
     const float f=std::clamp((exposed-head)/(length-head),0.f,1.f);
+    // The illustrated motifs remain attached to the same pose from pickup through flight.
+    if(enchanted){
+        for(float side:{-1.f,1.f}){
+            auto p=[&](float x,float y){return along(head+(x-4.5f)*f)+frame.across*(side*y*f);};
+            auto panel=[&](P3 a,P3 b,P3 c,P3 d,Color tint){
+                rig.face(a,b,c,d,tint);rig.face(d,c,b,a,tint,.93f);
+            };
+            if(ammo==Kind::ThornArrow){
+                panel(p(-3,0),p(0,3.8f),p(2,2),p(4.5f,0),plume);
+                panel(p(-2,0),p(-3.5f,3.3f),p(0,2),p(0,0),rgb(61,131,64));
+            }else if(ammo==Kind::MoonArrow){
+                panel(p(-2,0),p(-.5f,3.8f),p(1,3.2f),p(0,0),plume);
+                panel(p(-.5f,3.8f),p(2,4.7f),p(4.5f,3.4f),p(1,3.2f),plume);
+            }else{
+                panel(p(-2,0),p(-1,4),p(4.5f,5.6f),p(1,0),plume);
+                panel(p(-3,0),p(-2,3),p(1,5.4f),p(-1,0),accent);
+            }
+            panel(p(-3,0),p(.5f,1.2f),p(2,.8f),p(4.5f,0),accent);
+        }
+        return;
+    }
     const P3 ring[]={frame.across*1.65f,frame.normal*.85f,frame.across*-1.65f,frame.normal*-.85f};
     for(int i=0;i<4;i++){
         const int j=(i+1)%4;
@@ -238,7 +268,7 @@ inline void bow(Rig& rig,P3 grip,P3 axis,P3 forward,P3 string,const Finish& fini
     };
     const P3 bottom=limb(0),top=limb(1);
     P3 previous=bottom;
-    const int limbCell=realmWeapon(kind)?bladeMaterial(kind):kind==Kind::GraveBow?hero_paint::Ivory:hero_paint::Wood;
+    const int limbCell=regionalGear(kind)||realmWeapon(kind)?bladeMaterial(kind):kind==Kind::GraveBow?hero_paint::Ivory:hero_paint::Wood;
     for(int part=1;part<=16;part++){
         const float t=part/16.f,from=(part-1)/16.f;
         P3 next=limb(t);

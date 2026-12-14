@@ -140,13 +140,15 @@ inline void prop(const Prop& value){
  if(!tree_wind::moves(value.type)){sprite(texture,{base.x-90*size,base.y-propFootRow(value.type)*size,180*size,230*size},base);return;}
  // Use the exact same connected wind strips as the crown artwork.
  const auto& wind=tree_wind::samples(value,game.time);
- for(int y=0;y<230;y+=5){
-  float top=base.y+(y-208)*size,bottom=top+5*size;
+ const int step=graphicsQuality.detail().plantStep;
+ for(int y=0;y<230;y+=step){
+  const int end=std::min(y+step,230);
+  float top=base.y+(y-208)*size,bottom=base.y+(end-208)*size;
   float left0=base.x+(-90+(tree_wind::cached?wind.bends[y/5]:treeBend(value,float(y),game.time)))*size;
-  float left1=base.x+(-90+(tree_wind::cached?wind.bends[y/5+1]:treeBend(value,float(y+5),game.time)))*size;
+  float left1=base.x+(-90+(tree_wind::cached?wind.bends[end/5]:treeBend(value,float(end),game.time)))*size;
   std::array<Vector2,4> p={projected({left0,top},base.y),projected({left1,bottom},base.y),
       projected({left1+180*size,bottom},base.y),projected({left0+180*size,top},base.y)};
-  quad(texture,p,{{{0,1-y/230.f},{0,1-(y+5)/230.f},{1,1-(y+5)/230.f},{1,1-y/230.f}}});
+  quad(texture,p,{{{0,1-y/230.f},{0,1-end/230.f},{1,1-end/230.f},{1,1-y/230.f}}});
  }
 }
 template<class Draw>inline void billboard(float anchorY,Draw draw){
@@ -183,7 +185,7 @@ inline void furniture(int type,Vector2 base,float time,int floor){
 inline void arrow(const Arrow& shot){
  arrow_art::draw(shot,true);
 }
-inline bool near(Vector2 p,float extent=240){return p.x>-extent&&p.x<WorldW+extent&&p.y>-extent*.5f&&p.y<H+extent*.6f;}
+inline bool near(Vector2 p,float extent=240){return p.x>-extent&&p.x<WorldW+extent&&p.y>-extent*.5f&&p.y<WorldH+extent*.6f;}
 inline void beginMaskBlend(){
  // Treat overlapping faces and casters as a coverage union, including during a fade.
  rlSetBlendFactors(RL_ONE,RL_ONE,RL_MAX);
@@ -401,14 +403,15 @@ inline void calderaCorpseShadow(const Enemy& e,Vector2 p){
 inline void prepare(bool chamber=false){
  tree_wind::beginFrame();
  init();ready=false;chamberFrame=chamber;visibleCasters=0;preparedActors=0;
- // A half-size mask saves fill and blur work. Its origin advances only on
- // whole mask pixels; the final quad compensates the remaining native pixel.
- // This keeps static shadow coverage invariant while the camera scrolls.
- maskScale=chamber?.8f:renderScale*.5f;maskOffset={};
- int width=int(std::ceil((chamber?W:WorldW)*double(maskScale)-.001)),height=int(std::ceil(H*double(maskScale)-.001));
+ // Snap the mask origin to the chosen grid so it cannot shimmer when the
+ // camera moves by one native pixel. The composite restores the remainder.
+ const float divisor=float(graphicsQuality.detail().shadowDivisor);
+ maskScale=chamber?.8f:renderScale/divisor;maskOffset={};
+ int width=int(std::ceil((chamber?W:WorldW)*double(maskScale)-.001)),height=int(std::ceil((chamber?H:WorldH)*double(maskScale)-.001));
  if(!chamber){
-  Vector2 camera=cameraPixels();float x=std::fmod(camera.x,2.f),y=std::fmod(camera.y,2.f);if(x<0)x+=2;if(y<0)y+=2;
-  maskOffset={(x+2)/renderScale,(y+2)/renderScale};width+=2;height+=2;
+  const auto camera=cameraPixels();
+  auto snap=[&](float v){return (v-std::floor(v/divisor)*divisor+divisor)/renderScale;};
+  maskOffset={snap(camera.x),snap(camera.y)};width+=2;height+=2;
  }
  const bool raised=!chamber&&!game.inTower()&&!game.inMarsh()&&!game.inRidge();
  if(raised){maskOffset.y+=terrain_height::MaxPixels;height+=int(std::ceil(terrain_height::MaxPixels*maskScale*2));}
@@ -434,11 +437,13 @@ inline void prepare(bool chamber=false){
   for(int dir:{1,-1})if(game.stairPresent(dir)){shadow_geometry::draw(tower_stairs::groundShadows[tower_stairs::index(dir)],screen(towerStairBase(dir)));visibleCasters++;}
   if(game.towerFloor==0)mage(screen(MagePosition),1,game.time,towerStory.phase==TowerPhase::TravelOut?storyEase(towerStory.age/.9f):0);
  }else{
+  const WorldView view;
   for(const auto& p:game.props){
+   if(!view.prop(p,true))continue;
    Vector2 q=screen(p.pos);
    // Projected bounds include the crown, ground pivot and maximum wind bend.
    const float size=propArtSize(p);
-   if(q.x>-260*size&&q.x<WorldW+115*size&&q.y>-70*size&&q.y<H+12*size)prop(p);
+   if(q.x>-260*size&&q.x<WorldW+115*size&&q.y>-70*size&&q.y<WorldH+12*size)prop(p);
   }
   if(game.inMarsh())for(const auto& chest:game.chests)if(chest.location==game.location){
    Vector2 at=screen(chest.pos);if(!near(at,120))continue;
@@ -456,15 +461,33 @@ inline void prepare(bool chamber=false){
         {{{u,v},{u,1},{u+1.f/3,1},{u+1.f/3,v}}});visibleCasters++;
   }
   for(const auto& e:game.enemies){
+   if(!view.actor(e))continue;
    Vector2 p=screen(e.pos);
    if(!e.alive)p=corpseDrawPoint(e,p);
+   const bool simple=graphicsQuality.detail().contactShadows&&e.alive&&!enemyBoss(e.type);
+   if(simple){
+    if(!near(p,210))continue;
+    const float r=std::clamp(e.radius()*51.f,13.f,45.f);
+    contactShadow(p,{-r,-r*.42f,2*r,r*.88f},.84f);
+    if(marshEnemy(e.type)||regionalEnemy(e.type)||ridgeResident(e.type)||e.type>=VolcanoFirstType){
+     ++visibleCasters;continue;
+    }
+   }
    if(!e.alive&&!e.corpseGrounded()&&e.type<LegacyEnemyTypeCount){
     if(near(p,270)){legacyCorpseShadow(e,p);visibleCasters++;}
     continue;
    }
    if(e.type==CopperOwl){
-    if(near(p,245)&&e.corpseGrounded()){
-     billboard(p.y,[&]{ridge_art::owlActor(e,p.x,p.y,BLANK,nullptr,true);});visibleCasters++;
+    if(near(p,245)&&!e.alive){
+     // Grow the projected mask during the final descent alongside the
+     // contact shadow, instead of switching on a full silhouette at impact.
+     const auto state=ridge_art::owlState(e);
+     const auto ink=Fade(WHITE,enemy_death::window(state.ground,.60f,1.f));
+     if(ink.a){
+      const auto drawing=ridge_art::owlDrawing(state);
+      billboard(p.y,[&]{ridge_art::paintOwl(drawing,p.x,p.y-drawing.anchorY,1,ink);});
+      visibleCasters++;
+     }
     }
     continue;
    }
@@ -486,10 +509,10 @@ inline void prepare(bool chamber=false){
    if(e.alive){
     float half=enemyBoss(e.type)?150:90,height=enemyInfo(e.type).visualHeight;
     bool casts=p.x>-(half+shadow_math::LightX*height)&&p.x<WorldW+half
-           &&p.y>-(half*.55f+shadow_math::LightY*height)&&p.y<H+half*.55f;
-    bool body=p.x>-140&&p.x<WorldW+140&&p.y>-20&&p.y<H+160;
+           &&p.y>-(half*.55f+shadow_math::LightY*height)&&p.y<WorldH+half*.55f;
+    bool body=p.x>-140&&p.x<WorldW+140&&p.y>-20&&p.y<WorldH+160;
     if(!casts&&!body)continue;
-    actor_art::shadowCasting=casts;actor_art::shadowCacheKey=100+e.id;
+    actor_art::shadowCasting=casts&&!simple;actor_art::shadowCacheKey=100+e.id;
     actor_art::drawEnemy(e,p.x,p.y);
     actor_art::shadowCacheKey=-1;actor_art::shadowCasting=true;
    }else if(e.type>=VolcanoFirstType){
@@ -497,7 +520,7 @@ inline void prepare(bool chamber=false){
    }else{
     const auto& shadow=fallen_art::spriteFor(e).ground;
     const auto& tex=shadow.art.texture;
-    if(p.x+tex.width*.5f-shadow.origin.x<0||p.x-shadow.origin.x>WorldW||p.y+tex.height*.5f-shadow.origin.y<0||p.y-shadow.origin.y>H)continue;
+    if(p.x+tex.width*.5f-shadow.origin.x<0||p.x-shadow.origin.x>WorldW||p.y+tex.height*.5f-shadow.origin.y<0||p.y-shadow.origin.y>WorldH)continue;
     shadow_geometry::draw(shadow,p);
    }
    // Directional cutouts merge their layers with a dedicated coverage shader.
@@ -516,7 +539,7 @@ inline void prepare(bool chamber=false){
   }
   if(!game.dead()||int(game.time*5)%2==0)player(screen(game.player));
   if(game.sandTrapped()){Vector2 p=screen(game.player);billboard(p.y,[&]{sand_prison::drawMound(p,false);sand_prison::drawMound(p,true);});}
-  for(const auto& item:game.forage)if(!item.value.empty()&&near(screen(item.pos),40)&&(dragging.place!=Place::Forage||dragging.index!=item.id)){
+  for(const auto& item:game.forage)if(!item.value.empty()&&view.nearPoint(item.pos,45,45,45)&&near(screen(item.pos),40)&&(dragging.place!=Place::Forage||dragging.index!=item.id)){
    Vector2 p=screen(item.pos);billboard(p.y,[&]{icon(item.value,p.x,p.y-12,.68f);});visibleCasters++;
   }
  }
@@ -535,7 +558,7 @@ inline void soften(){
  }
  BeginTextureMode(softMask);
  // Preserve the previous physical penumbra width at every display scale.
- float texel[]={1.f/((chamberFrame?W:WorldW)*.8f),1.f/(H*.8f)};
+ float texel[]={1.f/((chamberFrame?W:WorldW)*.8f),1.f/((chamberFrame?H:WorldH)*.8f)};
  float strength=chamberFrame?.32f:game.inDesert()?.34f:game.inTower()?.30f:.32f;
  float ink[]={.025f,.04f,.05f};
  SetShaderValue(softShader,uniforms.texel,texel,SHADER_UNIFORM_VEC2);

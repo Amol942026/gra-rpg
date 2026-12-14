@@ -33,7 +33,7 @@ bool prepareEnemyAbility(Enemy& e,float dt,bool visible,float range){
  if(roots){e.keeperRootsTarget=player;e.keeperRootsCd=MarshRoots.cooldown;}
  else e.abilityCd=spec.cooldown;
  e.abilityAge=0;e.abilityMask=0;e.abilityCasts++;e.behavior=EnemyBehavior::Chase;e.patrolGoalActive=false;e.patrolBlocked=0;e.recoil={};
- faceEnemyAbility(e);sound(enemyAttackCue(e.type),e.pos);return true;
+ faceEnemyAbility(e);return true;
 }
 void enemyAbilityDamage(float amount,DamageType type,V at,bool wasRolling,float rollAge,float impactTime,V away={}){
  if(dead())return;
@@ -49,7 +49,7 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
   e.abilityMask=1;
   const V at=point(spec.windup).second;
   const float impact=std::clamp(spec.windup-before,0.f,dt);
-  sound(Cue::WoodAttack,e.keeperRootsTarget);
+  sound(Cue::KeeperRoots,e.keeperRootsTarget);
   if(!dead()&&!heroImmobilized()&&distance(at,e.keeperRootsTarget)<=MarshRootsRadius){
    if(wasRolling&&rollAge+impact<RollProtection){
     sound(Cue::Dodge,at);effects.push_back({at,"UNIK",.65f,3});
@@ -62,6 +62,7 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
  if(kind==EnemyAbility::ShardVolley&&!e.abilityMask&&after>=spec.windup&&before<spec.windup+spec.active){
   const float a=std::max(before,spec.windup),b=std::min(after,spec.windup+spec.active);
   const auto [rootA,heroA]=point(a);const auto [rootB,heroB]=point(b);
+  if(before<spec.windup)sound(Cue::ShardVolley,rootA);
   const float speed=(ShardReach-ShardOrigin)/spec.active;
   const float radiusA=ShardOrigin+(a-spec.windup)*speed,radiusB=ShardOrigin+(b-spec.windup)*speed;
   float earliest=2;
@@ -79,6 +80,7 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
  if(kind==EnemyAbility::LunarPollen&&!e.abilityMask&&after+.000001f>=spec.windup){
   e.abilityMask=1;
   const auto [origin,hero]=point(spec.windup);
+  sound(Cue::LunarPollen,origin);
   for(auto patch:PollenPatches){
    V center=origin+e.abilityDirection*patch.ahead;
    if(distance(hero,center)<=patch.radius&&clearEnemySegment(origin,hero,.04f)){
@@ -112,7 +114,7 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
   const float growth=copperWaveRadius((b-spec.windup)/spec.active)-radius;
   float t=expandingWaveContact(heroA-centerA,(heroB-heroA)-(centerB-centerA),radius,growth,.16f+HeroBodyRadius);
   if(t<=1){V at=heroA+(heroB-heroA)*t,origin=centerA+(centerB-centerA)*t;if(clearEnemySegment(origin,at,.04f)){e.abilityMask|=1;enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,at,wasRolling,rollAge,(a-before)+(b-a)*t,at-origin);}}
-  if(before<spec.windup)sound(Cue::CopperWave,e.pos);
+  if(before<spec.windup)sound(e.type==BellKeeper?Cue::KeeperToll:Cue::CopperWave,e.pos);
  }
  e.abilityAge=after;
  if(e.abilityAge>=spec.duration())e.endAbility();

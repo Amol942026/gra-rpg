@@ -38,7 +38,7 @@ inline bool belongsToLanding(V pos,float size,const BoatLanding& site){
  return std::abs(size-site.size)<.001f&&distance(pos,site.pos)<=BoatSearchRadius;
 }
 // Signed shore distance in tiles. The raised causeways cut dry passages across the meres.
-inline float shore(V p){
+inline float naturalShore(V p){
  float best=20;
  for(const auto& pool:Pools){const V d=p-pool.center;if(std::abs(d.x)>pool.extent.x+6||std::abs(d.y)>pool.extent.y+6)continue;
   float x=d.x/pool.extent.x,y=d.y/pool.extent.y;
@@ -46,6 +46,22 @@ inline float shore(V p){
  if(best>6)return best;
  best+=.60f*std::sin(p.x*.56f+p.y*.19f)+.42f*std::sin(p.y*.72f);
  return std::max(best,2.25f-road(p));
+}
+inline float shore(V p){
+ float best=naturalShore(p);
+ // Raised peat at the two pinched banks. The water mask, minimap and
+ // collision checks all use this contour, including the ends of the banks.
+ auto bank=[&](V a,V b,float width){
+  const V v=b-a,d=p-a;
+  const float u=std::clamp((v.x*d.x+v.y*d.y)/(v.x*v.x+v.y*v.y),0.f,1.f);
+  best=std::max(best,width-length(d-v*u));
+ };
+ if(p.x>69&&p.x<81&&p.y>34&&p.y<46)bank({73.5f,38.2f},{76.7f,41.6f},1.26f);
+ if(p.x>21&&p.x<33&&p.y>117&&p.y<133){
+  bank({27.8f,121.3f},{27.8f,126.8f},1.34f);
+  bank({27.8f,126.8f},{24.4f,127.8f},1.24f);
+ }
+ return best;
 }
 inline bool deep(V p,float radius=0){return shore(p)<-.55f+radius;}
 inline bool mooringAt(const BoatLanding& site,float along,V& pivot){

@@ -101,7 +101,7 @@ inline void draw(){
  rlSetTexture(textured?rock.id:rlGetTextureIdDefault());rlBegin(RL_QUADS);
  for(const auto& face:faces){
   const auto& box=face.bounds;
-  if(box.x+origin.x>WorldW||box.x+box.width+origin.x<0||box.y+origin.y>H||box.y+box.height+origin.y<0)continue;
+  if(box.x+origin.x>WorldW||box.x+box.width+origin.x<0||box.y+origin.y>WorldH||box.y+box.height+origin.y<0)continue;
   for(const auto& point:face.points){
    const auto tint=point.tint;
    if(textured)rlColor4ub(tint.r,tint.g,tint.b,tint.a);

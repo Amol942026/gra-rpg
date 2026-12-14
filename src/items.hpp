@@ -9,7 +9,12 @@ enum class Kind { None,Sword,Axe,Helmet,Armor,Shield,Boots,Ring,Health,Mana,Crys
  AshBrigandine,CinderhornMail,ObsidianPlate,RiftCarapace,
  BriarSword,SporeDagger,OathAxe,ReedBow,MirageSword,SunDagger,AshHookAxe,CinderBow,EmberSword,RiftBow,
  Spear,BriarSpear,OasisSpear,BasaltSpear,DawnSpear,
- IronwoodRoundshield,SunwheelShield,ObsidianRoundshield,RivetedGreathelm,SunwardHelm,AshenVisor,Count };
+ IronwoodRoundshield,SunwheelShield,ObsidianRoundshield,RivetedGreathelm,SunwardHelm,AshenVisor,
+#define REGIONAL_ITEM(id,shape,rarity,power,name,description) id,
+#include "regional_gear.inc"
+#undef REGIONAL_ITEM
+ ThornArrow,MoonArrow,PhoenixArrow,
+ Count };
 constexpr int ItemKindCount=int(Kind::Count);
 constexpr int FirstAdditionalArmor=int(Kind::BanditJack);
 constexpr int FirstRealmWeapon=int(Kind::BriarSword);
@@ -18,11 +23,24 @@ constexpr int FirstProtectiveGear=int(Kind::IronwoodRoundshield);
 constexpr int AdditionalArmorCount=FirstRealmWeapon-FirstAdditionalArmor;
 constexpr int RealmWeaponCount=FirstSpear-FirstRealmWeapon;
 constexpr int SpearCount=FirstProtectiveGear-FirstSpear;
-constexpr int ProtectiveGearCount=ItemKindCount-FirstProtectiveGear;
+constexpr int FirstRegionalGear=int(Kind::AlderSword);
+constexpr int ProtectiveGearCount=FirstRegionalGear-FirstProtectiveGear;
+constexpr int FirstSpecialArrow=int(Kind::ThornArrow);
+constexpr int RegionalGearCount=FirstSpecialArrow-FirstRegionalGear;
+inline constexpr std::array RegionalTypes{Kind::Sword,Kind::Axe,Kind::Dagger,Kind::Bow,Kind::Spear,Kind::Helmet,
+                                          Kind::Shield,Kind::Armor,Kind::Cloak,Kind::Boots,Kind::Ring,Kind::Amulet};
+constexpr int SetWidth=int(RegionalTypes.size()),SetsPerRealm=3,ItemsPerRealm=SetWidth*SetsPerRealm;
+static_assert(FirstRegionalGear==140&&RegionalGearCount==5*ItemsPerRealm);
+inline constexpr bool regionalGear(Kind k){return k>=Kind::AlderSword&&k<Kind::ThornArrow;}
+inline constexpr int regionalSet(Kind k){return (int(k)-FirstRegionalGear)/SetWidth;}
+inline constexpr int regionalRealm(Kind k){return regionalSet(k)/SetsPerRealm;}
+inline constexpr int regionalGrade(Kind k){return regionalSet(k)%SetsPerRealm;}
+inline constexpr Kind regionalKind(int region,int grade,int type){
+ return Kind(FirstRegionalGear+region*ItemsPerRealm+grade*SetWidth+type);
+}
 inline constexpr bool additionalArmor(Kind kind){return kind>=Kind::BanditJack&&kind<Kind::BriarSword;}
 inline constexpr bool realmWeapon(Kind kind){return kind>=Kind::BriarSword&&kind<Kind::Spear;}
-inline constexpr bool spearVariant(Kind kind){return kind>=Kind::Spear&&kind<Kind::IronwoodRoundshield;}
-inline constexpr bool protectiveGear(Kind kind){return kind>=Kind::IronwoodRoundshield&&kind<Kind::Count;}
+inline constexpr bool protectiveGear(Kind kind){return kind>=Kind::IronwoodRoundshield&&kind<Kind::AlderSword;}
 inline constexpr std::array<Kind,7> OpenHelmetKinds{Kind::Helmet,Kind::BoneHelmet,Kind::GuardianHelmet,
  Kind::ScarabHelmet,Kind::BoarHelm,Kind::BarkHelm,Kind::DuneHelmet};
 inline constexpr bool openHelmetKind(Kind kind){
@@ -37,8 +55,26 @@ inline constexpr int potionSlotFor(Kind kind){
  return -1;
 }
 enum class Rarity { Common, Rare, VeryRare, ExtremelyRare };
+struct AmmoType {
+ Kind kind;
+ const char* name;
+ const char* label;
+ Rarity rarity;
+ int bonus,bundle;
+};
+inline constexpr std::array<AmmoType,4> AmmoTypes{{
+ {Kind::Arrow,"Strzały","ZWYKŁE",Rarity::Common,0,0},
+ {Kind::ThornArrow,"Strzały cierniowe","CIERNIOWE",Rarity::Rare,4,5},
+ {Kind::MoonArrow,"Strzały księżycowe","KSIĘŻYCOWE",Rarity::VeryRare,8,3},
+ {Kind::PhoenixArrow,"Strzały feniksa","FENIKSA",Rarity::ExtremelyRare,14,2},
+}};
+inline constexpr bool specialArrow(Kind k){return k>=Kind::ThornArrow&&k<Kind::Count;}
+inline constexpr bool isAmmo(Kind k){return k==Kind::Arrow||specialArrow(k);}
+inline constexpr int ammoIndex(Kind k){return specialArrow(k)?1+int(k)-FirstSpecialArrow:0;}
+inline constexpr const AmmoType& ammoType(Kind k){return AmmoTypes[ammoIndex(k)];}
+static_assert(ItemKindCount-FirstSpecialArrow==int(AmmoTypes.size())-1);
 struct GearDefinition { const char* name; Kind shape; Rarity rarity; int basePower; const char* description; };
-inline constexpr std::array<GearDefinition,105> BeastGear{{
+inline constexpr std::array<GearDefinition,105+RegionalGearCount> BeastGear{{
  {"Sztylet wilczego kła",Kind::Dagger,Rarity::Rare,12,"Ostrze oprawione w srebrzysty wilczy kieł."},
  {"Płaszcz tropiciela",Kind::Cloak,Rarity::Rare,7,"Ciepły płaszcz z futra leśnych wilków."},
  {"Łuk księżycowego łowcy",Kind::Bow,Rarity::VeryRare,19,"Łuk z jasnego drewna i wilczej cięciwy."},
@@ -144,12 +180,35 @@ inline constexpr std::array<GearDefinition,105> BeastGear{{
  {"Hełm nitowanej straży",Kind::Helmet,Rarity::Rare,7,"Nitowana stal osłania głowę i twarz dawnego strażnika."},
  {"Przyłbica słonecznej warty",Kind::Helmet,Rarity::VeryRare,11,"Mosiężna przyłbica z wąską szczeliną do patrzenia."},
  {"Hełm popielnej kuźni",Kind::Helmet,Rarity::ExtremelyRare,15,"Ciemna przyłbica z okuciami kutymi w ogniu Kaldery."},
+#define REGIONAL_ITEM(id,shape,rarity,power,name,description) {name,Kind::shape,Rarity::rarity,power,description},
+#include "regional_gear.inc"
+#undef REGIONAL_ITEM
 }};
-static_assert(BeastGear.size()==ItemKindCount-int(Kind::WolfKnife));
-inline constexpr bool beastGear(Kind k){return k>=Kind::WolfKnife&&k<Kind::Count;}
+static_assert(BeastGear.size()==FirstSpecialArrow-int(Kind::WolfKnife));
+inline constexpr bool beastGear(Kind k){return k>=Kind::WolfKnife&&k<Kind::ThornArrow;}
 inline constexpr int EquipmentKindCount=11+int(BeastGear.size());
-inline constexpr Kind archetype(Kind k){return beastGear(k)?BeastGear[int(k)-int(Kind::WolfKnife)].shape:k;}
+inline constexpr Kind archetype(Kind k){return beastGear(k)?BeastGear[int(k)-int(Kind::WolfKnife)].shape:specialArrow(k)?Kind::Arrow:k;}
+inline constexpr bool spearVariant(Kind kind){return archetype(kind)==Kind::Spear;}
+// Regional spears retain their own blade profile and use one of the five
+// existing grips, thrust animations and paired sound cues.
+inline constexpr Kind spearModel(Kind k){
+ if(!regionalGear(k))return k;
+ constexpr Kind families[]{Kind::Spear,Kind::BriarSpear,Kind::BriarSpear,
+  Kind::Spear,Kind::OasisSpear,Kind::OasisSpear, Kind::Spear,Kind::BasaltSpear,Kind::BasaltSpear,
+  Kind::BriarSpear,Kind::OasisSpear,Kind::BriarSpear, Kind::BasaltSpear,Kind::Spear,Kind::DawnSpear};
+ static_assert(std::size(families)*SetWidth==RegionalGearCount);
+ return families[regionalSet(k)];
+}
+inline constexpr int WeaponKindCount=[]{
+ int count=0;
+ for(int k=1;k<ItemKindCount;++k){
+  auto shape=archetype(Kind(k));
+  count+=shape==Kind::Sword||shape==Kind::Axe||shape==Kind::Dagger||shape==Kind::Bow||shape==Kind::Spear;
+ }
+ return count;
+}();
 inline constexpr Rarity itemRarity(Kind k){
+ if(isAmmo(k))return ammoType(k).rarity;
  if(beastGear(k))return BeastGear[int(k)-int(Kind::WolfKnife)].rarity;
  switch(k){
  case Kind::DawnShard:return Rarity::ExtremelyRare;
@@ -159,6 +218,13 @@ inline constexpr Rarity itemRarity(Kind k){
  default:return Rarity::Common;
  }
 }
+static_assert([]{
+ for(int i=0;i<RegionalGearCount;++i){
+  auto k=Kind(FirstRegionalGear+i);
+  if(archetype(k)!=RegionalTypes[i%SetWidth]||int(itemRarity(k))!=regionalGrade(k))return false;
+ }
+ return true;
+}(),"Regional items must keep the same type order and rarity in every set");
 inline constexpr const char* rarityName(Rarity r){switch(r){case Rarity::Common:return "Pospolity";case Rarity::Rare:return "Rzadki";case Rarity::VeryRare:return "Bardzo rzadki";case Rarity::ExtremelyRare:return "Niezwykle rzadki";}return "";}
 inline constexpr int rarityDropChance(Rarity r){switch(r){case Rarity::Common:return 60;case Rarity::Rare:return 15;case Rarity::VeryRare:return 4;case Rarity::ExtremelyRare:return 1;}return 0;}
 
@@ -167,10 +233,11 @@ inline Item item(Kind k,int tier=0,int count=1){return{k,tier,count};}
 inline bool material(Kind k){return (k>=Kind::WolfFang&&k<=Kind::RuneStone)||(k>=Kind::ScorpionSting&&k<=Kind::SandEssence);}
 inline int gearSlot(Kind k){switch(archetype(k)){case Kind::Sword:case Kind::Axe:case Kind::Dagger:case Kind::Bow:case Kind::Spear:return 0;case Kind::Helmet:return 1;case Kind::Shield:return 2;case Kind::Armor:case Kind::Cloak:return 3;case Kind::Boots:return 4;case Kind::Ring:case Kind::Amulet:return 5;default:return -1;}}
 inline int supplyDropChance(Kind k){return k==Kind::None||gearSlot(k)>=0?0:k==Kind::DawnShard?100:rarityDropChance(itemRarity(k));}
-inline bool stackable(Kind k){return k==Kind::Arrow||k==Kind::Mushroom||material(k)||k==Kind::Health||k==Kind::Mana||k==Kind::Crystal||k==Kind::Gold;}
+inline bool stackable(Kind k){return isAmmo(k)||k==Kind::Mushroom||material(k)||k==Kind::Health||k==Kind::Mana||k==Kind::Crystal||k==Kind::Gold;}
 inline std::string itemName(Item i){
  static constexpr const char* names[]={"","Miecz wędrowca","Topór strażnika","Żelazny hełm","Zbroja zwiadowcy","Tarcza dębowa","Buty podróżnika","Pierścień żaru","Mikstura zdrowia","Mikstura many","Odłamek echa","Złote monety",
  "Kieł wilka","Sierść wilka","Kieł dzika","Skóra dzika","Pajęcza nić","Woreczek jadu","Fragment kości","Śluz szlama","Prastara kora","Esencja kniei","Odznaka rozbójnika","Kamień runiczny","Sztylet łowcy","Płaszcz z wilczej skóry","Bursztynowy amulet","Borowik","Łuk podróżnika","Strzały","Część Serca Świtu","Żądło skorpiona","Pancerz skarabeusza","Łuska kobry","Esencja piasku"};
+ if(isAmmo(i.kind))return ammoType(i.kind).name;
  if(beastGear(i.kind))return BeastGear[int(i.kind)-int(Kind::WolfKnife)].name;
  int k=int(i.kind);return k>=0&&k<ItemKindCount?names[k]:"Nieznany przedmiot";
 }

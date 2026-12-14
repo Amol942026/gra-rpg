@@ -6,7 +6,7 @@ RenderTexture2D terrain{};Texture2D minimap{};
 inline const auto& ovalCircle(){static const auto circle=[](){std::array<Vector2,128> points{};for(int i=0;i<128;i++)points[i]={std::cos(i*2*PI/128),std::sin(i*2*PI/128)};return points;}();return circle;}
 void duneFootDust(const DuneDust& dust){
  const Vector2 origin=screen(dust.center());
- if(origin.x<-70||origin.x>WorldW+70||origin.y<-70||origin.y>H+70)return;
+ if(origin.x<-70||origin.x>WorldW+70||origin.y<-70||origin.y>WorldH+70)return;
  constexpr Color sand[]={{248,219,155,255},{143,91,52,255},{225,166,98,255},{255,230,174,255}};
  const float age=dust.age(),opening=1-(1-age)*(1-age);
  const float lift=4*age*(1-age);

@@ -1,4 +1,3 @@
-#define EMBERFALL_PLAYER_BUILD 1
 #define main emberfallApplicationMain
 #include "../src/main.cpp"
 #include <iostream>
@@ -56,8 +55,14 @@ int main(int argc,char** argv){
   check(changed>100&&alphaChanged==0,"paint changes each weapon type without losing opaque pixels");
   UnloadImageColors(p);UnloadImageColors(q);UnloadImage(painted);UnloadImage(flat);
  }
- constexpr int bowCount=13,bowRows=(bowCount+1)/2;
- RenderTexture2D bows=LoadRenderTexture(8*180,bowRows*195);
+ constexpr int bowCount=[]{
+  int n=0;
+  for(int id=1;id<ItemKindCount;id++)if(archetype(Kind(id))==Kind::Bow)++n;
+  return n;
+ }();
+ constexpr int bowRows=(bowCount+1)/2;
+ constexpr float bowHeight=std::min(195,2048/bowRows),bowWidth=bowHeight*180.f/195.f;
+ RenderTexture2D bows=LoadRenderTexture(int(8*bowWidth)+1,int(bowRows*bowHeight));
  BeginTextureMode(bows);ClearBackground(Ink);EndTextureMode();
  int bowRow=0;
  for(int k=1;k<ItemKindCount;k++)if(archetype(Kind(k))==Kind::Bow){
@@ -65,7 +70,7 @@ int main(int argc,char** argv){
   for(float charge:{0.f,.45f,1.f,1.f}){
    draw(Kind(k),column==3?5:1,.25f,false,-1,0,0,Kind::None,Kind::None,charge);
    BeginTextureMode(bows);
-   DrawTexturePro(sample.texture,{0,0,360,-390},{(column+4*(bowRow/bowRows))*180.f,(bowRow%bowRows)*195.f,180,195},{0,0},0,WHITE);
+   DrawTexturePro(sample.texture,{0,0,360,-390},{(column+4*(bowRow/bowRows))*bowWidth,(bowRow%bowRows)*bowHeight,bowWidth,bowHeight},{0,0},0,WHITE);
    EndTextureMode();column++;
   }
   bowRow++;
@@ -146,13 +151,23 @@ int main(int argc,char** argv){
   }
  }
  save(newWeapons,root/"new-weapons.png");UnloadRenderTexture(newWeapons);
- for(Kind kind:{Kind::Sword,Kind::Axe,Kind::Dagger,Kind::Spear,Kind::Bow}){
+ for(int id=1;id<ItemKindCount;id++){
+  const Kind kind=Kind(id);
+  if(gearSlot(kind)!=0||(!regionalGear(kind)&&kind!=archetype(kind)))continue;
   game=Game{};game.player={27,26};game.enemies.clear();game.props.clear();game.forage.clear();
   clearTransientUi();invalidatePausedWorld();intro={};towerStory={};welcome=paused=false;
   game.equipment[0]=item(kind);game.messageTime=0;
   const Vector2 target=screen(game.player+V{2,-2});
   mouse={target.x,target.y-34};leftClickGameplay({});
-  const auto style=powerStyle(kind);
+  const auto style=powerStyle(archetype(kind));
+  if(style==PowerStyle::Bow){
+   // The bow fetches and nocks its arrow before charging begins.
+   for(int f=0;f<int(std::lround(60*BowNockDuration));++f){
+    check(game.bowDrawing&&game.powerWindupProgress()<0&&game.arrows.empty(),"nocking precedes the charge meter");
+    game.update(1.f/60,{},false);
+   }
+   check(game.bowNockProgress()==1&&game.powerHoldFraction()<.00001f,"the meter starts when the arrow reaches the string");
+  }
   int previousFrame=0;
   Color emptyRight=BLANK;
   for(int frame:{0,8,16,35}){
@@ -161,6 +176,7 @@ int main(int argc,char** argv){
    check(std::abs(game.powerWindupProgress()-std::min(1.f,frame/(60*PowerHoldTime)))<.001f,
          "world charge meter follows the held attack clock");
    check(game.swing==0&&game.arrows.empty(),"the charge pose does not attack before release");
+   if(regionalGear(kind))continue;
    renderScene();save(canvas,root/TextFormat("charge-%d-%02d.png",int(style),frame));
    Image meter=LoadImageFromTexture(canvas.texture);ImageFlipVertical(&meter);
    const Rectangle bar=power_fx::chargeBarRect(style,screen(game.player));
@@ -174,6 +190,7 @@ int main(int argc,char** argv){
   check(game.powerHoldFraction()==1&&releaseWorldAttack()&&game.activePowerVisual()==style,
         "actual mouse handlers commit the charged weapon on release");
   check(game.powerWindupProgress()<0,"releasing hides the world charge meter");
+  if(regionalGear(kind))continue;
   const auto& profile=powerAttack(style);
   const float rate=powerAttackRate(style);
   const int effectFrame=int(profile.contact*60/rate)+4;
@@ -243,6 +260,7 @@ int main(int argc,char** argv){
   }
   save(sheet,root/TextFormat("stow-%02d.png",stage));UnloadRenderTexture(sheet);
  }
+ check(weapons==WeaponKindCount,"coverage includes all regional weapons");
  check(clipped==0,"all weapons stay inside the rendered frame");
  std::ofstream report(root/"render-verification.json");report<<"{\"status\":\""<<(failures?"FAIL":"PASS")<<"\",\"checks\":"<<checks<<",\"failures\":"<<failures<<",\"weapons\":"<<weapons<<",\"rendered_poses\":"<<rendered<<",\"clipped_pixels\":"<<clipped<<",\"audio\":false,\"window_hidden\":true}\n";
  UnloadRenderTexture(sample);hero_paint::unload();audioSystem.shutdown();sync_present::shutdown();CloseWindow();

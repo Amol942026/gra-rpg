@@ -3,7 +3,6 @@ bool merchantBuying=true;int merchantOffer=0,merchantPage=0,merchantQuantity=1;
 Slot merchantSale{};Item merchantSaleSnapshot{};std::string merchantNotice;
 constexpr int MerchantRows=6;
 InventoryClicks merchantClicks;
-inline constexpr char MerchantGreeting[]="Witaj. Potrzebujesz zapasów na dalszą drogę?";
 float merchantGreetingAge=0;
 Rectangle merchantPortraitFrame(){return {124,119,70,70};}
 Rectangle merchantCloseRect(){return {1273,128,42,36};}
@@ -90,13 +89,14 @@ void drawMerchantSlot(Slot source,Rectangle r,const char* emptyLabel=""){
 }
 void drawMerchantPanel(){
  syncMerchantSelection();
- rect(0,0,W,H,rgb(5,12,16,220));panel({98,110,1244,666},rgb(19,29,31));
+ shadeScreen(rgb(5,12,16,220));panel({98,110,1244,666},rgb(19,29,31));
  rect(99,111,5,664,Gold);line(130,198,1310,198,Line);
- const float greetingEnd=story_speech::duration(MerchantGreeting);
+ const char* greeting=mironGreeting(game);
+ const float greetingEnd=story_speech::duration(greeting);
  dialogue_portraits::draw(dialogue_portraits::Speaker::Miron,merchantPortraitFrame(),Gold,
-                          dialogue_portraits::pose(MerchantGreeting,merchantGreetingAge,merchantGreetingAge>=greetingEnd));
+                          dialogue_portraits::pose(greeting,merchantGreetingAge,merchantGreetingAge>=greetingEnd));
  txt("Miron",207,129,30,Text,true);txt("HANDLARZ WIEŻY",208,169,14,Gold);
- txt(story_speech::visible(MerchantGreeting,merchantGreetingAge),399,150,18,Text);
+ txt(story_speech::visible(greeting,merchantGreetingAge),399,150,18,Text);
  icon(item(Kind::Gold),1032,156,.65f);merchantTextFit(TextFormat("ZŁOTO  %lld",static_cast<long long>(game.goldBalance())),1061,149,198,20,Gold);
  panel(merchantCloseRect(),inside(merchantCloseRect())?Card:Panel);center("X",1294,135,19,Gold);
  txt("KUP OD MIRONA",138,219,17,Gold);txt("SPRZEDAJ Z PLECAKA LUB EKWIPUNKU",737,219,17,Gold);

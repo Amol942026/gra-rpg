@@ -32,7 +32,7 @@ inline int bindingFrame(float remaining){
  return frameAt(RiseFrames,HoldFrames,(elapsed-MarshRoots.active)/(MarshRootsHold-MarshRoots.active));
 }
 inline void strands(Vector2 at,int frame,bool front){
- if(!atlas.id||frame<=0||frame>=Frames-1||at.x<-Cell||at.x>WorldW+Cell||at.y<-Cell||at.y>H+Cell)return;
+ if(!atlas.id||frame<=0||frame>=Frames-1||at.x<-Cell||at.x>WorldW+Cell||at.y<-Cell||at.y>WorldH+Cell)return;
  const int cell=frame+(front?Frames:0);
  const Rectangle source{float(cell%Columns*Cell),float(cell/Columns*Cell),Cell,Cell};
  DrawTexturePro(atlas,source,{at.x,at.y,Cell,Cell},FootAnchor,0.f,WHITE);

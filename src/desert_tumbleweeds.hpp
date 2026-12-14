@@ -176,10 +176,10 @@ inline void prepareVisible(){
   const V p=pose.position;
   const float x=origin.x+(p.x-p.y)*40;
   const float flatY=origin.y+(p.x+p.y)*20;
-  if(x<-54||x>WorldW+54||flatY<-16||flatY>H+terrain_height::MaxPixels+70)continue;
+  if(x<-54||x>WorldW+54||flatY<-16||flatY>WorldH+terrain_height::MaxPixels+70)continue;
   const float elevation=game.elevation(p);
   const float y=flatY-elevation*terrain_height::PixelsPerUnit;
-  if(y<-16||y>H+70)continue;
+  if(y<-16||y>WorldH+70)continue;
   visible.push_back({{x,y},pose,p.x+p.y+elevation*.8f,
                      route.diameter/tumbleweed_contact::Diameter,route.variant});
  }

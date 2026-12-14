@@ -30,7 +30,7 @@ bool audioInput() {
 
 void drawAudioPanel() {
     if(!audioOpen)return;
-    rect(0,0,W,H,rgb(6,15,18,218));panel({440,276,560,376},Panel);
+    shadeScreen(rgb(6,15,18,218));panel({440,276,560,376},Panel);
     line(468,295,972,295,Gold);center("DŹWIĘKI RUIN",720,317,28,Text,true);
     center(audioSystem.available?"Dopasuj muzykę i odgłosy wyprawy.":"Brak dostępnego urządzenia dźwiękowego.",720,361,16,Muted);
     for(int i=0;i<2;i++){

@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\audio\\muzyka-krain-20261212-234821\\import.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\piec-krain",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\piec-krain\\music.json",
+      "sha256": "d92912438d89d208ded339abbe92caeade7749862eb1efb5163562032b3c1396",
+      "bytes": 3045,
+      "role": "music_catalog"
+    }
+  ],
+  "provenance": {
+    "music": "Emberfall • oryginalne kompozycje i synteza instrumentalna LMMS 1.2.2 i Csound 6.18.1",
+    "details": "Stable Audio 3.0 Small SFX w lokalnym ComfyUI. Akcenty bez cudzych próbek muzycznych.",
+    "production": "Audacity 3.7.9 i FFmpeg, stereo 48 kHz, Vorbis q5",
+    "source": "tools/media/realm_scores.py, tools/media/realm_orchestra.orc"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

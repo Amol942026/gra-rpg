@@ -12,4 +12,10 @@ void audioSaveTests(){
  for(auto cue:{Cue::FireballCast,Cue::FireballImpact,Cue::TeleportArrival,Cue::BowDraw})s.game.sound(cue,s.game.player);
  roundtrip(s);auto updated=saves::decode(saves::encode(s));
  check(saves::CurrentVersion>=14&&int(Cue::HeavySwing)==40&&updated.game.sounds.size()==14&&updated.game.sounds.back().cue==Cue::BowDraw,"new fire, portal and bow events retain all previous cue IDs");
+ for(auto cue:{Cue::BellKeeperDying,Cue::KeeperRoots,Cue::OwlVortex,Cue::WraithBurst})s.game.sound(cue,s.game.player);
+ roundtrip(s);auto voices=saves::decode(saves::encode(s)).game.sounds;
+ check(int(Cue::OwlRelease)==163&&voices.size()==18&&voices.back().cue==Cue::WraithBurst,"enemy sounds append to the existing save file cue table");
+ for(int i=int(Cue::FountainHealth);i<int(Cue::Count);i++)s.game.sound(Cue(i),s.game.player);
+ roundtrip(s);voices=saves::decode(saves::encode(s)).game.sounds;
+ check(int(Cue::WraithBurst)==222&&voices.size()==27&&voices.back().cue==Cue::PauseHover,"new interaction cues preserve old IDs and survive serialization");
 }

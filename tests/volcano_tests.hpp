@@ -79,7 +79,18 @@ void volcanoTests(){
  auto reachable=[&](V target,float range){for(int cell:queue)if(distance({(cell%N)*.5f,(cell/N)*.5f},target)<=range)return true;return false;};
  check(queue.size()>9000,"large connected walkable third level");check(reachable(VolcanoBossHome,1.7f),"actual bridges lead from arrival to the boss arena");
  for(const auto& e:g.enemies)check(reachable(e.home,1.6f),"all encounters are reachable from the safe arrival");
- int chestCount=0;for(const auto& c:g.chests)if(c.location==WorldLocation::Volcano){chestCount++;check(reachable(c.pos,ChestUseRange),"both new chests have reachable approaches");for(auto i:c.loot)check(!i.empty()&&gearSlot(i.kind)>=0&&(itemRarity(i.kind)==Rarity::Common||itemRarity(i.kind)==Rarity::Rare),"volcanic chest yields ordinary or rare equipment");}
+ int chestCount=0;
+ for(const auto& c:g.chests)if(c.location==WorldLocation::Volcano){
+  chestCount++;check(reachable(c.pos,ChestUseRange),"both new chests have reachable approaches");
+  for(int n=0;n<LegacyChestSlots;n++){
+   const Item i=c.loot[n];
+   check(!i.empty()&&gearSlot(i.kind)>=0&&(itemRarity(i.kind)==Rarity::Common||itemRarity(i.kind)==Rarity::Rare),
+         "the first three volcanic chest slots yield ordinary or rare equipment");
+  }
+  const auto local=c.loot[RegionalChestSlot],ammo=c.loot[AmmoChestSlot];
+  check(regionalGear(local.kind)&&regionalRealm(local.kind)==regionIndex(c.location),"the fourth slot is Caldera gear");
+  check(ammo.empty()||(specialArrow(ammo.kind)&&ammo.count==ammoType(ammo.kind).bundle),"the optional fifth slot holds ammunition");
+ }
  check(chestCount==2,"exactly two third-realm treasure chests");
  for(int id=0;id<2;id++){
   check(reachable(VolcanoFountains[id],FountainUseRange),"both third-realm shrines are reachable");g.player=VolcanoFountains[id]+V{1.6f,0};g.hp=20;g.mana=9;

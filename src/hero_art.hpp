@@ -124,7 +124,7 @@ inline void travelPauldron(Rig& rig,P3 shoulder,float side,Color shell,Color lin
 inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
                       bool helmet,bool shield,Kind weapon,bool flash,bool rolling,bool striking,
                       float strikeProgress,float bowDraw,int quiverArrows,float run,bool empowered,const AnimationState& state,float rollProgress,const HeroAppearance& appearance,float knockdown=-1,float fallR=0,float fallF=-1,
-                      PowerStyle power=PowerStyle::Count,float powerAge=0,float windup=-1,HeroReaction reaction={},float bowRelease=-1,float bowPreparation=1.f){
+                      PowerStyle power=PowerStyle::Count,float powerAge=0,float windup=-1,HeroReaction reaction={},float bowRelease=-1,float bowPreparation=1.f,Kind ammunition=Kind::Arrow){
     rig.reserve(1800);
     rig.setSmoothSurfaces();
     const auto& held=appearance[0];const auto& headwear=appearance[1];const auto& ward=appearance[2];
@@ -133,10 +133,11 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
     const bool travelCoat=!armor.present()||(!appearance.explicitGear&&armor.value.kind==Kind::Armor);
     const bool robe=armor.value.kind==Kind::SandRobe||armor.value.kind==Kind::WebRobe;
     const bool plated=armor.shape==Kind::Armor&&!travelCoat&&!robe;
-    const bool realmArmor=additionalArmor(armor.value.kind);
+    const Kind armorCut=gearCut(armor.value.kind);
+    const bool realmArmor=additionalArmor(armorCut);
     const bool trailMantle=travelCoat||armor.value.kind==Kind::Armor;
     const bool cape=trailMantle||armor.shape==Kind::Cloak;
-    const int material=armorMaterial(armor.value.kind);
+    const int material=armorMaterial(armorCut);
     const bool hide=material==hero_paint::Hide,bone=material==hero_paint::Bone,scales=material==hero_paint::Scales;
     const Color skin=flash?Text:rgb(202,158,121),skinLight=flash?Text:rgb(227,186,148);
     const Color metal=plated?paint(armor.paint.primary):paint(0x657f79);
@@ -144,7 +145,7 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
     const Color mantle=trailMantle?paint(0x387172):armor.present()?paint(armor.paint.primary):cloth,clothLight=shade(cloth,1.25f);
     const Color trim=armor.present()?paint(armor.paint.trim):paint(0xa49370);
     const hero_armor_variants::Finish realmFinish{metal,cloth,trim,paint(armor.paint.accent),
-        !realmArmor||flash?-1:hero_paint::NewArmorFirstCell+int(armor.value.kind)-FirstAdditionalArmor};
+        !realmArmor||flash?-1:hero_paint::NewArmorFirstCell+int(armorCut)-FirstAdditionalArmor};
     const Color weaponTrim=held.present()?paint(held.paint.trim):Gold;
     const Color weaponGrip=held.present()?paint(held.paint.secondary):paint(0x60452e);
     const auto weaponFinish=hero_weapon_art::finish(held,flash);
@@ -211,7 +212,7 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
     }
     weapon_stow::Mount extra{};
     const float backDepth=cape?12.3f:realmArmor?
-        hero_armor_variants::cuts[int(armor.value.kind)-FirstAdditionalArmor].depth*.5f+1.4f:plated?11.85f:10.5f;
+        hero_armor_variants::cuts[int(armorCut)-FirstAdditionalArmor].depth*.5f+1.4f:plated?11.85f:10.5f;
     if(extraStow&&stowPhase>0)extra=weapon_stow::apply(pose,natural,weapon,stowPhase,spearSlide,backDepth);
     float exposedBlade=weapon==Kind::Sword?sword_stow::visibleFraction(stow):extra.daggerVisible;
     if(archer&&!rolling&&knockdown<0)hero_bow::apply(pose,bowShot,brace);
@@ -256,6 +257,7 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
         float length=trailMantle?32.f:45.f;
         float hem=trailMantle?std::sin(u*2*PI)*2.4f+std::abs(2*u-1)*4.f:
             edge<=.45f?-1.6f+edge*(3.7f/.45f):2.1f*(1-(edge-.45f)/.55f);
+        if(regionalGear(armor.value.kind))hem=regionalHem(regionalRealm(armor.value.kind),u);
         float back=-10-down*(3+run*9)-fold-clothMotion.capeLift*.50f*tip;
         if(weapon==Kind::Axe||spearing){
             const float contact=hero_motion::ease((stowPhase-.52f)/.2f);
@@ -277,6 +279,8 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
             if(!flash)rig.decal(p,q,r,s,trailMantle?7:material,a,top,b,bottom,shade(mantle,light),true);
         }
         for(int i=0;i<18;i++)rig.tapered(capePoint(i/18.f,1),capePoint((i+1)/18.f,1),.85f,.85f,trim);
+        if(regionalGear(armor.value.kind)&&regionalGrade(armor.value.kind)>0)
+            for(int i=0;i<12;i++)rig.tapered(capePoint(i/12.f,.90f),capePoint((i+1)/12.f,.90f),.65f,.65f,trim);
         for(float side:{0.f,1.f})for(int i=0;i<8;i++)rig.tapered(capePoint(side,i/8.f),capePoint(side,(i+1)/8.f),.85f,.85f,shade(mantle,1.3f));
     }
     for(int side=0;side<2;side++){
@@ -336,7 +340,7 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
     rig.rounded({0,0,31+lift},{24,17,15},cloth);
     rig.setBone(hero_motion::data::Spine);
     if(realmArmor){
-        hero_armor_variants::torso(rig,armor.value.kind,realmFinish);
+        hero_armor_variants::torso(rig,armorCut,realmFinish);
     }else if(travelCoat){
         rig.rounded({0,0,46},{25,17,27},cloth);
         panel({0,8.6f,46},23,25,3,12.5f,14,clothLight);
@@ -436,7 +440,7 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
         for(int i=0;i<arrows.count;i++){
             const auto nock=hero_quiver::storedNock(i,arrows.inHand,bowRelease);
             hero_weapon_art::arrow(rig,world(nock),world(shaft),world(hero_quiver::featherAcross(shaft)),paint(0xaebbb8),
-                                   hero_quiver::exposedLength(nock,mouth,shaft));
+                                   hero_quiver::exposedLength(nock,mouth,shaft),ammunition);
         }
     }
     if(weapon==Kind::Sword){
@@ -474,7 +478,7 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
             travelPauldron(rig,shoulder,side,paint(0x995d36),leather,trim,6,flash);
         }
         if(realmArmor){
-            hero_armor_variants::shoulder(rig,armor.value.kind,shoulder,side,realmFinish);
+            hero_armor_variants::shoulder(rig,armorCut,shoulder,side,realmFinish);
         }else if(plated&&armor.value.kind==Kind::Armor){
             travelPauldron(rig,shoulder,side,metal,shade(metal,.76f),paint(0xbd9460),material,flash);
             if(armor.value.tier>=2)hero_armor_variants::legacyCrest(rig,armor.value.kind,shoulder+P3{side*.7f,0,1.8f},side,realmFinish);
@@ -523,7 +527,7 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
             hero_weapon_art::bow(rig,grip,axis,forward,string,weaponFinish,held.value.kind,bowDraw<0?-1.f:tension);
             if(arrows.inHand){
                 const auto arrow=hero_quiver::carried(pose,bowShot.arrowAxis,bowShot.arrowGripOffset,bowPreparation);
-                hero_weapon_art::arrow(rig,world(arrow.nock),world(arrow.axis),world(arrow.across),paint(0xaebbb8),arrow.exposed);
+                hero_weapon_art::arrow(rig,world(arrow.nock),world(arrow.axis),world(arrow.across),paint(0xaebbb8),arrow.exposed,ammunition);
             }
         }
         if(side>0&&spearing){

@@ -19,54 +19,20 @@ inline wolf_motion::Key sample(const wolf_motion::Key (&track)[N],float phase){
             mix(a.clearance,b.clearance,t),mix(a.weight,b.weight,t),mix(a.sway,b.sway,t)};
 }
 
-struct Rib {float forward,height,width,depth;};
+inline constexpr int Hair=creature_paint::WolfLeg, Bib=creature_paint::WolfRuff;
 inline void coat(Rig& rig,float hip,float chest,float weight,float sway,bool flash){
-    constexpr int Edges=16;
-    static const auto ring=[]{
-        std::array<P3,Edges> circle{};
-        for(int i=0;i<Edges;i++){
-            const float angle=i*2*PI/Edges;
-            circle[i]={std::sin(angle),0,std::cos(angle)};
-        }
-        return circle;
-    }();
-    const std::array<Rib,9> silhouette{{
+    const std::array<pelts::Section,9> silhouette{{
         {-27,hip+.3f,0,0},{-22,hip+.6f,7.8f,7.9f},{-13,hip+.65f,10.2f,10.3f},
         {-5,(hip+chest)*.5f+2.2f,8.7f,8.1f},{4,chest-.65f,10.8f,11.3f},
         {13,chest+.2f,11.7f,12.6f},{20,chest+3.8f,10.1f,11.9f},
         {25,chest+7.1f,7.8f,9.1f},{30,chest+7.8f,0,0}
     }};
-    const auto point=[&](const Rib& rib,int index){
-        const P3 a=ring[index];
-        return P3{a.r*rib.width+sway,rib.forward+weight,rib.height+a.z*rib.depth};
-    };
-    const auto tint=[&](int section,int index){
-        if(flash)return Text;
-        const P3 n=ring[index];
-        const float side=1-std::abs(n.z);
-        const Color base=ColorLerp(Coat,Umber,.25f*side);
-        const float flank=std::clamp((.12f-n.z)*.91f,0.f,1.f);
-        const Color pelage=ColorLerp(base,section>=6?Silver:shade(Silver,.86f),flank);
-        const Color back=ColorLerp(pelage,Charcoal,std::max(0.f,n.z)*.38f);
-        return shade(back,rig.surfaceLight(n));
-    };
-    for(int row=0;row<int(silhouette.size())-1;row++)for(int edge=0;edge<Edges;edge++){
-        const int next=(edge+1)%Edges;
-        const auto& tail=silhouette[row];
-        const auto& head=silhouette[row+1];
-        const P3 a=point(tail,edge),b=point(tail,next),c=point(head,next),d=point(head,edge);
-        rig.surfaceQuad(a,b,c,d,tint(row,edge),tint(row,next),tint(row+1,next),tint(row+1,edge));
-        if(!flash){
-            const int tile=ring[edge].z+ring[next].z<-.30f?13:1;
-            const float light=.63f*rig.surfaceLight((ring[edge]+ring[next])*.5f);
-            rig.materialQuad(a,b,c,d,tile,edge/float(Edges),row/8.f,(edge+1)/float(Edges),(row+1)/8.f,shade(WHITE,light));
-        }
-    }
+    pelts::draw(rig,silhouette,sway,weight,flash,creature_paint::WolfPelt,Coat);
     // Long guard hairs run back from the withers and melt into the ruff.
     for(float side:{-1.f,1.f})for(int i=0;i<4;i++){
         const P3 base{side*(6.8f+i*.72f)+sway,22.f+weight-i*2.6f,chest+12.9f-i*1.9f};
         const P3 point=base+P3{side*(1.05f+i*.35f),-5.3f-i*.45f,-2.9f};
-        rig.spike(base,point,3.6f,3.4f,flash?Text:shade(i<2?Coat:Umber,.91f+i*.04f));
+        rig.spike(base,point,1.42f,1.18f,flash?Text:shade(Coat,.81f+i*.085f));
     }
 }
 
@@ -89,13 +55,13 @@ inline void limbs(Rig& rig,const AnimationState& state,float walk,float hip,floa
                   float weight,const wolf_motion::Key& action,bool flash){
     const Color muscle=flash?Text:shade(Coat,.90f);
     const Color paws=flash?Text:shade(Charcoal,.96f);
-    const int material=flash?-1:1;
+    const int material=flash?-1:Hair;
     for(bool front:{false,true})for(bool right:{false,true}){
         const auto [root,joint,wrist,paw,pitch]=legPose(state,walk,hip,chest,weight,action,front,right);
         // Keep the elbow and wrist in the paw's fore-aft plane. The long
         // forearm reads as one continuous silhouette below the coat.
         rig.tapered(root,joint,front?7.7f:10.7f,front?8.5f:11.8f,muscle,front?.66f:.52f,material);
-        rig.rounded(joint,{front?4.9f:5.45f,5.3f,5.6f},muscle,flash?-1:101,false,-1,true);
+        rig.rounded(joint,{front?4.9f:5.45f,5.3f,5.6f},muscle,flash?-1:100+Hair,false,-1,true);
         rig.tapered(joint,wrist,front?4.8f:5.1f,front?5.2f:5.5f,shade(muscle,.88f),.69f,material);
         rig.rounded(wrist,{3.45f,3.7f,3.5f},shade(muscle,.85f));
         rig.tapered(wrist,paw,3.4f,3.8f,shade(muscle,.85f),1.06f,material);
@@ -116,10 +82,10 @@ inline void face(Rig& rig,P3 pivot,float pitch,float mouth,float ears,bool flash
     const auto p=[&](float x,float y,float z){return pivot+P3{x,c*y-s*z,s*y+c*z};};
     const auto tone=[flash](Color color){return flash?Text:color;};
     const Color tip=tone(Charcoal),under=tone(Silver),fur=tone(Coat);
-    surface(rig,p(0,-.8f,0),{15.6f,16.5f,15.8f},Coat,1,flash);
-    surface(rig,p(0,2.8f,-3.9f),{15.8f,13.6f,9.3f},Silver,13,flash);
-    rig.tapered(p(0,4.2f,-1.2f),p(0,16.3f,-4.7f),11.8f,10.0f,under,.57f,flash?-1:13);
-    rig.tapered(p(0,5.3f,1.9f),p(0,14.8f,-2.8f),7.1f,4.f,fur,.68f,flash?-1:1);
+    surface(rig,p(0,-.8f,0),{15.6f,16.5f,15.8f},Coat,Hair,flash);
+    surface(rig,p(0,2.8f,-3.9f),{15.8f,13.6f,9.3f},Silver,Bib,flash);
+    rig.tapered(p(0,4.2f,-1.2f),p(0,16.3f,-4.7f),11.8f,10.0f,under,.57f,flash?-1:Bib);
+    rig.tapered(p(0,5.3f,1.9f),p(0,14.8f,-2.8f),7.1f,4.f,fur,.68f,flash?-1:Hair);
     rig.rounded(p(0,16.95f,-3.0f),{6.2f,4.0f,4.2f},shade(tip,.52f));
     rig.rounded(p(-.95f,18.1f,-2.25f),{1.9f,1.45f,1.3f},shade(tip,1.22f));
 
@@ -128,12 +94,12 @@ inline void face(Rig& rig,P3 pivot,float pitch,float mouth,float ears,bool flash
         const float f=y-4.f,h=z+5.2f;
         return p(x,4.f+std::cos(open)*f+std::sin(open)*h,-5.2f-std::sin(open)*f+std::cos(open)*h);
     };
-    rig.tapered(jaw(0,4,-5.5f),jaw(0,15.7f,-6.3f),8.3f,4.1f,under,.68f,flash?-1:13);
+    rig.tapered(jaw(0,4,-5.5f),jaw(0,15.7f,-6.3f),8.3f,4.1f,under,.68f,flash?-1:Bib);
     rig.tapered(jaw(0,6,-4.55f),jaw(0,15.3f,-5.25f),7.6f,1.25f,shade(tip,.53f),.66f);
     if(mouth>8.f)rig.rounded(jaw(0,11,-4.1f),{5.f,6.9f,1.55f},tone(rgb(125,69,63)));
 
     for(float side:{-1.f,1.f}){
-        surface(rig,p(side*5.9f,-1.5f,-.9f),{6.7f,13.9f,8.5f},Silver,13,flash);
+        surface(rig,p(side*5.9f,-1.5f,-.9f),{6.7f,13.9f,8.5f},Silver,Bib,flash);
         const P3 ear=p(side*5.5f,-4.6f,4.2f);
         const P3 end=p(side*(6.2f-ears*.055f),-4.5f+ears*.26f,15.5f+ears*.18f);
         rig.spike(ear,end,7.1f,5.8f,shade(tip,1.16f));
@@ -190,10 +156,10 @@ inline void draw(Rig& rig,const AnimationState& state,float walk,float phase,boo
     coat(rig,look.hip,look.chest,look.weight,look.sway,flash);
     face(rig,look.head,look.pitch,look.jaw,look.ears,flash);
     const Color fur=flash?Text:Charcoal;
-    const int paint=flash?-1:1;
+    const int paint=flash?-1:Hair;
     rig.tapered(look.root,look.curve,6.65f,7.55f,shade(fur,1.18f),1.11f,paint);
     rig.tapered(look.curve,look.brush,7.38f,8.4f,shade(fur,1.12f),.88f,paint);
-    rig.rounded(look.brush,{6.5f,7.8f,6.4f},shade(fur,1.06f),flash?-1:101,false,-1,true);
+    rig.rounded(look.brush,{6.5f,7.8f,6.4f},shade(fur,1.06f),flash?-1:100+Hair,false,-1,true);
     rig.tapered(look.brush,look.end,6.5f,7.35f,fur,.29f,paint);
     rig.spike(look.end,look.tailTip,2.5f,2.5f,fur);
 }

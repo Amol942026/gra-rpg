@@ -3,11 +3,20 @@ void treasureTests(){
  int common=0,rare=0;std::array<bool,EquipSize> slots{};bool varied=false;
  constexpr std::array realms{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp};
  std::array<std::array<bool,ItemKindCount>,realms.size()> weaponsByRealm{};
+ std::array<bool,ItemKindCount> regional{};
  auto original=makeTreasure(0);
  for(unsigned seed=0;seed<1000;seed++){
   auto chests=makeTreasure(seed),same=makeTreasure(seed);int forest=0,desert=0,volcano=0,swamp=0;
   for(int c=0;c<TreasureCount;c++){
    const auto& chest=chests[c];forest+=chest.location==WorldLocation::Forest;desert+=chest.location==WorldLocation::Desert;volcano+=chest.location==WorldLocation::Volcano;swamp+=chest.location==WorldLocation::Swamp;
+   const auto bonus=chest.loot[RegionalChestSlot];
+   check(regionalGear(bonus.kind)&&regionalRealm(bonus.kind)==regionIndex(chest.location)&&
+         bonus.count==1&&same[c].loot[RegionalChestSlot].kind==bonus.kind,"the seeded fourth item comes from the chest's own realm");
+   const auto arrows=chest.loot[AmmoChestSlot];
+   check((arrows.empty()||(specialArrow(arrows.kind)&&arrows.count==ammoType(arrows.kind).bundle))&&
+         same[c].loot[AmmoChestSlot].kind==arrows.kind,"a stable fifth slot only contains an optional arrow bundle");
+   regional[int(bonus.kind)]=true;
+   for(int i=0;i<LegacyChestSlots;i++)check(!regionalGear(chest.loot[i].kind),"legacy rolls remain independent");
    if(chest.location==WorldLocation::Ridge){
     check(c==RidgeVaultChest&&!chest.opened&&chest.loot[0].kind==same[c].loot[0].kind&&
           (chest.loot[0].kind==Kind::DawnBow||chest.loot[0].kind==Kind::DawnSpear)&&
@@ -18,7 +27,7 @@ void treasureTests(){
    const auto realm=std::find(realms.begin(),realms.end(),chest.location);
    check(realm!=realms.end(),"treasure belongs to a field realm");
    check(chest.id==c&&!chest.opened,"stable chest IDs start closed");
-   for(int i=0;i<ChestLootSize;i++){
+   for(int i=0;i<LegacyChestSlots;i++){
     Item value=chest.loot[i];auto rarity=itemRarity(value);
     check(!value.empty()&&value.count==1&&gearSlot(value.kind)>=0,"every chest guarantees three pieces of equipment");
     check(rarity==Rarity::Common||rarity==Rarity::Rare,"chests never drop very rare gear, materials or quest items");
@@ -31,7 +40,8 @@ void treasureTests(){
   }
   check(forest==2&&desert==2&&volcano==2&&swamp==4,"the marsh has four chests and each other field has two");
  }
- check(varied&&rare>RidgeVaultChest*ChestLootSize*225&&rare<RidgeVaultChest*ChestLootSize*275&&common+rare==RidgeVaultChest*ChestLootSize*1000,"new seeds vary treasure and maintain the 75/25 rarity roll");
+ for(int i=FirstRegionalGear;i<FirstSpecialArrow;i++)check(regional[i],"every regional item drops from local treasure");
+ check(varied&&rare>RidgeVaultChest*LegacyChestSlots*225&&rare<RidgeVaultChest*LegacyChestSlots*275&&common+rare==RidgeVaultChest*LegacyChestSlots*1000,"new seeds vary treasure and maintain the 75/25 rarity roll");
  for(bool seen:slots)check(seen,"treasure can supply every equipment slot");
  for(const auto& realm:weaponsByRealm)for(int id=int(Kind::TrailFalchion);id<=int(Kind::AshBow);id++)
   check(realm[id],"all ten weapons can roll in each realm's treasure pool");
@@ -67,6 +77,14 @@ void treasureTests(){
    c=g.findChest(layout.id);check(c&&c->opened&&c->loot[0].empty()&&c->loot[1].kind==loot[1].kind,"travel preserves opened state and remaining treasure");
    g.player=c->pos+V{1.5f,0};g.openChest(c->id);g.bag[11]={};g.bag[12]={};
    check(g.transfer({Place::Chest,1,c->id},{Place::Bag,11})&&g.transfer({Place::Chest,2,c->id},{Place::Bag,12}),"all remaining treasure can be collected");
+   g.bag[13]={};
+   check(g.transfer({Place::Chest,LegacyChestSlots,c->id},{Place::Bag,13})&&g.bag[13].kind==loot[RegionalChestSlot].kind,
+         "the regional slot remains accessible after travel");
+   if(!loot[AmmoChestSlot].empty()){
+    g.bag[14]={};
+    check(g.transfer({Place::Chest,AmmoChestSlot,c->id},{Place::Bag,14})&&g.bag[14].kind==loot[AmmoChestSlot].kind,
+          "the optional ammunition stack can be taken from the fifth chest cell");
+   }
    g.closeCorpse();g.openChest(c->id);bool empty=true;for(auto value:c->loot)empty&=value.empty();
    check(empty,"empty chest stays empty after reopening");
   }

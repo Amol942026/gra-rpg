@@ -1,0 +1,9 @@
+{
+  "inputs": ["C:/AI2D/audio/emberfall-suite-20261108/forest-middle-cycle.wav"],
+  "trim": {"start": 2, "end": 10},
+  "fade_in": 0.02,
+  "fade_out": 0.4,
+  "normalize_db": -3,
+  "output": "C:/AI2D/audio/edited/fragment-kniei.wav",
+  "project": "C:/AI2D/audio/edited/fragment-kniei.aup3"
+}

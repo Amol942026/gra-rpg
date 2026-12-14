@@ -5,22 +5,34 @@ void expandedLootTests(){
  static_assert(int(Kind::BanditJack)==109&&AdditionalArmorCount==10);
  static_assert(int(Kind::BriarSword)==119&&RealmWeaponCount==10);
  static_assert(int(Kind::Spear)==129&&int(Kind::DawnSpear)==133&&FirstProtectiveGear==134);
- check(ItemKindCount==140&&EquipmentKindCount==116,"catalogue adds six pieces of protective gear with stable earlier IDs");
+ static_assert(FirstRegionalGear==140&&ProtectiveGearCount==6);
+ check(ItemKindCount==323&&FirstSpecialArrow==320&&EquipmentKindCount==296,"three pieces of each of twelve types per realm with unchanged previous IDs");
+ for(int type=0;type<EnemyTypeCount;type++){
+  const auto home=enemyInfo(type).realm;
+  for(const auto& rule:enemyLootTable(type))if(regionalGear(rule.kind))
+   check(regionalRealm(rule.kind)==regionIndex(home),"each species only awards its native regional gear");
+  std::mt19937 rng(761+type);
+  for(auto realm:FieldRealms)if(realm!=home)
+   for(int trial=0;trial<500;trial++)for(auto value:rollEnemyLoot(type,rng,realm))
+    if(!value.empty())check(!regionalGear(value.kind),"foreign summons never transfer regional loot");
+ }
+ for(auto offer:MerchantOffers)check(!regionalGear(offer.kind),"regional drops are absent from the merchant catalogue");
  for(int type=0;type<LegacyEnemyTypeCount;type++){
   for(int n=0;n<3;n++){
    const auto original=Kind(int(Kind::SlimeBlade)+3*type+n);
    check(lootChance(type,item(original))>0,"each original expansion item still drops from its native beast");
   }
  }
- for(int k=int(Kind::SlimeBlade);k<ItemKindCount;k++){
+ for(int k=int(Kind::SlimeBlade);k<FirstSpecialArrow;k++){
   Kind kind=Kind(k);int owner=-1;for(int type=0;type<EnemyTypeCount;type++)for(const auto& rule:enemyLootTable(type))if(rule.kind==kind)owner=type;
   check(owner>=0,"new item has a real source beast");unsigned seed=0;bool found=false;
   for(;seed<20000&&!found;seed++){std::mt19937 rng(seed);auto loot=rollEnemyLoot(owner,rng);for(const auto& value:loot)found|=value.kind==kind;}
   check(found,"new item is attainable through its source creature");
-  Game g=emptyArena();g.level=20;g.rng.seed(seed-1);V p=g.player+V{.5f,0};g.enemies.push_back({910,owner,p,p,1,enemyInfo(owner).health});g.hit(g.enemies.back(),10000);
+  Game g=emptyArena();g.location=enemyInfo(owner).realm;g.level=20;g.rng.seed(seed-1);V p=g.player+V{.5f,0};g.enemies.push_back({910,owner,p,p,1,enemyInfo(owner).health});g.hit(g.enemies.back(),10000);
   auto& corpse=g.enemies.back();int slot=-1;for(int n=0;n<CorpseLootSize;n++)if(corpse.loot[n].kind==kind)slot=n;
   check(!corpse.alive&&slot>=0,"actual enemy death generates the selected new gear");auto before=corpse.loot;
   while(corpse.dying())g.advanceEnemyDeaths(.05f);
+  if(owner==CopperOwl)g.player=corpse.pos+V{.5f,0}; // The owl can land several tiles away.
   check(g.openCorpse(910),"new gear is reachable through real corpse looting");g.closeCorpse();g.openCorpse(910);
   bool same=true;for(int n=0;n<CorpseLootSize;n++)same&=before[n].kind==corpse.loot[n].kind&&before[n].count==corpse.loot[n].count;
   check(same,"reopening a corpse cannot reroll new equipment");

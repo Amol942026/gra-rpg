@@ -17,13 +17,13 @@ void forestLootTests(std::ostream* report=nullptr){
  std::mt19937 endpoints(24);for(int i=0;i<100;i++)check(!rollDrop(0,endpoints)&&rollDrop(100,endpoints),"0 percent never drops and 100 percent always drops");
  constexpr int trials=100000;
  for(int type=0;type<EnemyTypeCount;type++){
-  std::mt19937 rng(4567+type);std::array<int,CorpseLootSize> occurrences{};int wolfBoth=0;bool valid=true;
+  std::mt19937 rng(4567+type);std::array<int,LootTableSize> occurrences{};int wolfBoth=0;bool valid=true;
   const auto& table=enemyLootTable(type);
   std::array<int,4> atLeast{};
   for(int n=0;n<trials;n++){
    auto loot=rollEnemyLoot(type,rng);bool fang=false,fur=false;int gear=0;
    for(const auto& value:loot)if(!value.empty()){
-    int match=-1;for(int j=0;j<CorpseLootSize;j++)if(value.kind==table[j].kind&&value.tier==table[j].tier)match=j;
+    int match=-1;for(int j=0;j<LootTableSize;j++)if(value.kind==table[j].kind&&value.tier==table[j].tier)match=j;
     if(match<0){valid=false;continue;}occurrences[match]++;const auto& rule=table[match];valid&=value.count>=rule.minCount&&value.count<=rule.maxCount;
     fang|=value.kind==Kind::WolfFang;fur|=value.kind==Kind::WolfFur;
     if(gearSlot(value.kind)>=0){++gear;for(int r=0;r<=int(itemRarity(value));++r)++atLeast[r];}
@@ -31,7 +31,7 @@ void forestLootTests(std::ostream* report=nullptr){
    wolfBoth+=fang&&fur;valid&=gear<=1;
   }
   check(valid,"all rolled loot belongs to its own species table with valid tier and quantity");
-  for(int j=0;j<CorpseLootSize;j++){
+  for(int j=0;j<LootTableSize;j++){
    double chance=lootChance(type,item(table[j].kind,table[j].tier))/100.0,observed=occurrences[j]/double(trials);
    double tolerance=5*std::sqrt(chance*(1-chance)/trials)+1.0/trials;
    check(std::abs(observed-chance)<tolerance,"100000 seeded kills reproduce each species item probability");

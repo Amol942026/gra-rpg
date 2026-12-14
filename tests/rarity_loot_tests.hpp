@@ -19,7 +19,7 @@ void rarityLootTests(){
    check(rule.minCount>0&&rule.minCount<=rule.maxCount,"all loot quantity ranges are valid");
   }
  }
- for(int k=int(Kind::WolfKnife);k<ItemKindCount;k++){
+ for(int k=int(Kind::WolfKnife);k<FirstSpecialArrow;k++){
   Kind kind=static_cast<Kind>(k);Game g=emptyArena();g.bag[10]=item(kind);int slot=gearSlot(kind);slots[slot]=true;
   check(reachable[k],"every new thematic item can drop from an existing beast or boss");
   check(!gearDescription(kind).empty(),"every new item has its own thematic description");

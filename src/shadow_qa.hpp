@@ -5,7 +5,9 @@ bool runShadowQA(){
  Game saved=game;auto oldIntro=intro;auto oldStory=towerStory;bool oldWelcome=welcome;welcome=false;intro={};towerStory={};
  refreshDisplayLayout();world_shadows::init();check(!audioSystem.available,"shadow QA never opens the audio device");
  check(IsShaderValid(world_shadows::maskShader)&&IsShaderValid(world_shadows::softShader),"silhouette and soft-edge shaders are valid");
- constexpr int Width=640,Height=260;
+ // Room for the wide snow refuge, its footing and full light projection.
+ constexpr int Width=800,Height=300;
+ int speciesUnderTest=-1,headingUnderTest=-1,propUnderTest=-1;
  RenderTexture2D sample=LoadRenderTexture(Width,Height);
  auto begin=[&]{
   actor_art::beginShadowFrame();BeginTextureMode(sample);ClearBackground(BLANK);
@@ -19,6 +21,7 @@ bool runShadowQA(){
  auto valid=[&](Image im){
   Color* pixels=LoadImageColors(im);int solid=0,clipped=0;float cx=0,cy=0;bool opacity=true;
   for(int y=0;y<im.height;y++)for(int x=0;x<im.width;x++){const auto& c=pixels[y*im.width+x];if(c.a>200){solid++;cx+=x;cy+=y;clipped+=x<2||y<2||x>=im.width-2||y>=im.height-2;opacity&=c.a==255&&c.r==255&&c.g==255;}}
+  if(solid<=65||clipped)report<<"Actor "<<speciesUnderTest<<" direction "<<headingUnderTest<<" prop "<<propUnderTest<<" solid "<<solid<<" clipped "<<clipped<<'\n';
   check(solid>65&&clipped==0,"projected silhouette is present and is not clipped");
   check(opacity,"overlapping mesh faces produce a single opaque mask without dark seams");
   UnloadImageColors(pixels);return std::array<float,3>{float(solid),cx/std::max(1,solid),cy/std::max(1,solid)};
@@ -114,10 +117,15 @@ bool runShadowQA(){
   check(stable,"keeper shadow ground height remains continuous when its projected feet cross");
  }
  for(int species=0;species<=EnemyTypeCount;species++)for(int d=0;d<8;d++){
+  speciesUnderTest=species;headingUnderTest=d;
   AnimationState state;state.direction=Direction(d);state.moving=true;state.phase=.17f;
   auto cast=[&]{
    auto draw=[&]{actor_art::draw(species,135,85,1,state,0,species==0,species==0);};
-   if(regionalEnemy(species-1)||marshEnemy(species-1))world_shadows::billboard(85,draw);
+   // The ridge uses projected sprite meshes, like the marsh. Submitting
+   // these meshes upright would put their heads above the test buffer.
+   const int type=species-1;
+   if(regionalEnemy(type)||marshEnemy(type)||ridgeResident(type)||type==CopperOwl)
+    world_shadows::billboard(85,draw);
    else draw();
   };
   begin();shadow_geometry::beginBatch();cast();shadow_geometry::flushBatch(world_shadows::maskShader);Image im=end();valid(im);
@@ -140,7 +148,8 @@ bool runShadowQA(){
  Image bow=actorImage(Kind::Bow,.17f,-1,-1,.9f);check(differs(idle,bow)>70,"bow and quiver are included in the shadow");UnloadImage(bow);UnloadImage(idle);actor_art::finishShadowFrame();
  game=Game(47);game.props.clear();game.enemies.clear();game.forage.clear();game.ground.clear();game.player={25,25};
  for(int type=0;type<PropTypeCount;type++){
-  Prop prop{toWorld({propArtScale(type)>1?185.f:120.f,85}),type,1};
+  speciesUnderTest=headingUnderTest=-1;propUnderTest=type;
+  Prop prop{toWorld({type==RidgeRefuge?280.f:propArtScale(type)>1?185.f:120.f,85}),type,1};
   begin();world_shadows::prop(prop);Image im=end();valid(im);
   Image source{};
   if(type==13&&volcano_art::gateFrame().id)source=LoadImageFromTexture(volcano_art::gateFrame());
@@ -155,10 +164,13 @@ bool runShadowQA(){
   for(int y=4;y<source.height-4;y+=11)for(int x=4;x<source.width-4;x+=11)if(art[y*source.width+x].a>240){
    float sy=(y+.5f)*230/source.height,sx=(x+.5f)*180/source.width;
    Vector2 base=screen(prop.pos);float bend=tree_wind::moves(type)?treeShift(prop,sy,game.time):0;
-   Vector2 q=world_shadows::projected({base.x+(sx-90+bend)*size,base.y+(sy-208)*size},base.y);
-   if(type>=MarshPropStart&&type<RidgePropStart){
-    auto point=marsh_footprints::castPoint(marsh_footprints::profiles[type-MarshPropStart],sx,sy);
-    q={base.x+(point.x-90)*size,base.y+(point.y-208)*size};
+   const float foot=propFootRow(type);
+   Vector2 q=world_shadows::projected({base.x+(sx-90+bend)*size,base.y+(sy-foot)*size},base.y);
+   const int support=ridge_art::supportIndex(type);
+   if(support>=0||(type>=MarshPropStart&&type<RidgePropStart)){
+    const auto& profile=support>=0?ridge_art::supports[support]:marsh_footprints::profiles[type-MarshPropStart];
+    auto point=marsh_footprints::castPoint(profile,sx,sy);
+    q={base.x+(point.x-90)*size,base.y+(point.y-foot)*size};
    }
    if(type==caldera_tree_fit::Type)q=caldera_tree_fit::mount(prop,base).castPoint(sx,sy);
    bool found=false;
@@ -166,6 +178,7 @@ bool runShadowQA(){
    for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)found|=shadow[(int(q.y)+dy)*Width+int(q.x)+dx].a>150;
    compared++;matched+=found;
   }
+  if(compared<=8||matched<compared*.98f)report<<"Prop "<<type<<" matched "<<matched<<" of "<<compared<<'\n';
   check(compared>8&&matched>=compared*.98f,"object shadow follows the actual alpha silhouette and matching wind deformation");
   UnloadImageColors(art);UnloadImageColors(shadow);UnloadImage(source);UnloadImage(im);
  }

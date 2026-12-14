@@ -1,0 +1,28 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\sprites\\trafienia-strzal-1797205194167\\manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\arrow-impacts",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\arrow-impacts\\impact.png",
+      "sha256": "63e6118f07ee0d969e7220e39706bb25e199ecd63a1f2d370de87c867bbc4487",
+      "bytes": 150538,
+      "role": "Three in-game impact layers: bramble, crescent, phoenix wing. RGBA 3 x 256px."
+    }
+  ],
+  "provenance": {
+    "art": "Original Emberfall VFX, GPT Image, Krita 5.3.4.1 pivot alignment, ComfyUI RGBA Lanczos and layer splitting, Blender 5.3 local MCP 2D VSE",
+    "license": "Original project artwork, no third-party art",
+    "source": "C:\\AI2D\\sprites\\trafienia-strzal-1797205194167\\sunburst.png",
+    "source_sha256": "b4f4e0790142df3ab8c25d4ddba68b7f285ffd995ef812bf39620ef09a87acef",
+    "master": "C:\\AI2D\\sprites\\trafienia-strzal-1797205194167\\trafienia.kra",
+    "workflow": "C:\\AI2D\\sprites\\trafienia-strzal-1797205194167\\workflow-hud-api.json",
+    "layers": "C:\\AI2D\\sprites\\trafienia-strzal-1797205194167\\workflow-layers.json",
+    "animation": "C:\\AI2D\\animations\\trafienia-strzal-1797205194167\\motion-3\\Trafienia.blend",
+    "generator": "tools/media/arrow_impact_blender.py",
+    "motion_sha256": "81d6a34d8a1bd8436b4ab9a3bbfd8fa101118cd96c01802b542b09142b10823f",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\trafienia-strzal-1797205194167\\prompt.txt"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

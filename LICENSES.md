@@ -1,5 +1,7 @@
 # Zależności i zasoby
 
+- „Skarby pięciu krain” obejmują 15 ilustracji amuletów wykonanych dla Emberfall wbudowanym generatorem GPT Image i przygotowanych w Kricie. Plik `assets/media/skarby-krain/import-receipt.json` zawiera pochodzenie i sumę kontrolną atlasu. Pozostałe ikony powstają w silniku gry z własnych wzorów, palet i dotychczasowych materiałów bohatera.
+
 - Grafikę Grani Zaćmienia, atlas Miedzianej Sowy oraz dźwięk nalotu przygotowano dla Emberfall z użyciem Sunburst, lokalnego ComfyUI, Krity, Blendera i Audacity. Pochodzenie, role i sumy kontrolne grafiki przechowuje `assets/media/gran-zacmienia/import-receipt.json`.
 
 - Kierunkowe sylwetki Miedzianej Sowy, pokrywy skrzydeł, lotki i szpony stanowią autorskie zasoby Emberfall przygotowane w Sunburst, ComfyUI i Kricie. Lot, szybowanie i ruchy bojowe pochodzą z dziesięciu akcji Blendera. [Pochodzenie atlasów Sowy](assets/media/miedziana-sowa/import-receipt.json)
@@ -75,8 +77,34 @@
   zmontowane lokalnie w Csound/Audacity. Licencje: `assets/licenses/audio-foley-CC0.txt`.
   Można rozprowadzać z grą. Mastery i wagi pozostają poza paczką gracza.
 
-- Muzyka `assets/audio/` pochodzi z oryginalnych kompozycji LMMS Emberfall.
-  Aktualny zestaw zawiera 50 efektów w trzech wariantach i obróbkę Audacity.
+- Dźwięki skrzyń, źródeł, schodów, handlu, otwarcia portalu i menu pauzy
+  powstały lokalnie w ComfyUI z użyciem Stable Audio 3.0 Small SFX.
+  Montaż i obróbkę wykonano w FFmpeg i Audacity 3.7.9.
+  [Katalog efektów](assets/media/interakcje/interakcje.json) zawiera źródła,
+  parametry modelu, odsyłacz do licencji i sumy kontrolne 30 nagrań.
+  Dla trzech plików `chest-open` są to aktualne dane.
+
+- Krzyki śmierci Leśnego rozbójnika, Szklanego żniwiarza i Obsydianowego wojownika
+  pochodzą z nagrań [Male Grunt/Yelling sounds autorstwa HaelDB](https://opengameart.org/content/male-gruntyelling-sounds)
+  na licencji [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+  Wybrano dziewięć ujęć, przycięto je, dopasowano barwę i poziom głosu.
+  Wydech, szkło i rezonans metalu wygenerowano lokalnie w ComfyUI
+  z użyciem Stable Audio 3.0 Small SFX. [Katalog krzyków](assets/media/ludzkie-glosy-smierci/voices.json)
+  zawiera aktualne źródła i sumy kontrolne tych dziewięciu plików.
+
+- 59 dodatkowych efektów przeciwników w `assets/audio/` powstało lokalnie
+  z użyciem Stable Audio 3.0 Small SFX w ComfyUI, Csound i Audacity.
+  [Katalog nagrań](assets/media/glosy-przeciwnikow/voices.json) zawiera
+  źródła i sumy kontrolne trzech wariantów każdego efektu.
+  [Opis modelu i licencja](art/pipeline/ASSET_PIPELINE.md#stable-audio-30-small-sfx-przez-comfyui-mcp).
+
+- Pięć nowych utworów w `assets/audio/` to oryginalne kompozycje Emberfall
+  wykonane w LMMS i Csound, z obróbką w Audacity i FFmpeg. Pojedyncze
+  akcenty rytmiczne i odgłosy tła powstały lokalnie w ComfyUI z użyciem
+  Stable Audio 3.0 Small SFX. Informacje o modelu i odsyłacz do licencji
+  zawiera [opis potoku](art/pipeline/ASSET_PIPELINE.md#stable-audio-30-small-sfx-przez-comfyui-mcp).
+  W grze są gotowe nagrania. Motyw wieży pochodzi z pierwotnej suity LMMS.
+  Starszy zestaw zawierał 50 efektów w trzech wariantach z obróbką w Audacity.
   28 efektów walki wykorzystuje nagrania **CC0 1.0**: Kenney (Impact Sounds,
   RPG Audio), artisticdude (Swishes Sound Pack), Darsycho (Monster snarls),
   przycięte, filtrowane i łączone w Csound. Pełne źródła, autorzy i licencja:

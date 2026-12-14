@@ -7,8 +7,8 @@ constexpr int Width=192,Height=128,Density=2,OriginX=96,OriginY=80;
 constexpr int RestWidth=256,RestHeight=176;
 inline constexpr Vector2 RestOrigin{128,112};
 constexpr int Directions=8,ThumbnailDensity=2,ThumbnailColumns=18;
-constexpr int ThumbnailWidth=(int(lootRect(0).width)-2)*ThumbnailDensity;
-constexpr int ThumbnailHeight=(int(lootRect(0).height)-2)*ThumbnailDensity;
+constexpr int ThumbnailWidth=(LootWidth-2)*ThumbnailDensity;
+constexpr int ThumbnailHeight=(LootHeight-2)*ThumbnailDensity;
 inline std::array<RenderTexture2D,2> thumbnails{};
 inline void unloadThumbnails(){for(auto& page:thumbnails)if(page.id){UnloadRenderTexture(page);page={};}}
 inline void initThumbnails();
@@ -187,9 +187,13 @@ inline bool animatedLegacyCorpse(const Enemy& e,float x,float y,float progress,C
 }
 
 inline Vector2 corpseDrawPoint(const Enemy& e,Vector2 anchor){
- if(e.type==CopperOwl)return anchor;
+ // The freed guardian already travels to the roost in world space.
+ if(e.type==CopperOwl&&!summonedEnemyId(e.id))return anchor;
  const V impulse=normalized({(e.deathDirection.x-e.deathDirection.y)*2,e.deathDirection.x+e.deathDirection.y});
- const float travel=e.corpseGrounded()?1.f:enemy_death::window(e.deathProgress(),.03f,enemy_death::groundContact(e.type));
+ // The lamp settles before its thin tendrils finish unfurling. A subpixel
+ // drift after that point can make entire tips blink against the ground.
+ const float stop=enemy_death::groundContact(e.type)*(e.type==MarshLight?.91f:1.f);
+ const float travel=e.corpseGrounded()?1.f:enemy_death::window(e.deathProgress(),.03f,stop);
  const float slide=(enemyBoss(e.type)?9.f:7.f)*travel;
  return {anchor.x+impulse.x*slide,anchor.y+impulse.y*slide};
 }
@@ -224,9 +228,9 @@ inline bool regionalCorpse(const Enemy& e,float x,float y,Color outline,const Ve
 }
 
 inline bool corpseArt(const Enemy& e,float x,float y,Color outline=BLANK,const Vector2* probe=nullptr){
- if(e.type==CopperOwl)return ridge_art::owlActor(e,x,y,outline,probe,false);
  if(ridgeResident(e.type)){const auto p=corpseDrawPoint(e,fractionalActorAnchor(e.pos,{x,y}));return ridge_residents::draw(e,p.x,p.y,outline,probe,false);}
  const auto p=corpseDrawPoint(e,{x,y});x=p.x;y=p.y;
+ if(e.type==CopperOwl)return ridge_art::owlActor(e,x,y,outline,probe,false);
  if(e.corpseGrounded())return restingCorpseArt(e,x,y,outline,probe);
  const float progress=e.deathProgress();
  if(marshEnemy(e.type))return marsh_art::actor(e,x,y,outline,probe,false,1,marsh_art::fallPhase(e));

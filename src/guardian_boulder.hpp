@@ -62,7 +62,7 @@ bool updateGuardianThrow(Enemy& e,float dt,bool visible,float distanceToPlayer){
     auto socket=boulderHand(e,BoulderWindup/(BoulderWindup+BoulderRecovery));
     float flight=std::max(BoulderMinFlight,distance(socket.ground,e.boulderTarget)/BoulderSpeed);
     boulders.push_back({socket.ground,e.boulderTarget,socket.ground,0,flight,socket.height,socket.height,BoulderDamage,e.id});
-    e.boulderThrows++;sound(enemyAttackCue(e.type),e.pos);
+    e.boulderThrows++;sound(Cue::GuardianThrow,e.pos);
    }
   }
   return true;
@@ -87,9 +87,11 @@ void updateBoulders(float dt,V playerBefore,bool wasRolling=false,float rollElap
    const bool blocked=block<=1;V impact=blocked?b.pos+delta*block:b.target;float impactTime=elapsed*(blocked?block:1);
    float amount=b.damage;V incoming=end-b.origin;bool dodged=wasRolling&&rollElapsed+impactTime<RollProtection;
    boulders.erase(boulders.begin()+i);
-   if(boulderImpacts.size()<MaxBoulderImpacts)boulderImpacts.push_back({impact});sound(Cue::StoneHit,impact);
+   if(boulderImpacts.size()<MaxBoulderImpacts)boulderImpacts.push_back({impact});sound(Cue::GuardianCrash,impact);
    // Interpolate the actual hero movement at landing, independent of FPS.
    V heroAtImpact=playerBefore+(player-playerBefore)*std::clamp(impactTime/dt,0.f,1.f);
+   // Sliding around a corner can put the chord between two legal poses inside it.
+   if(!walkable(heroAtImpact))heroAtImpact=player;
    float proximity=distance(heroAtImpact,impact);
    if(!blocked&&!dead()&&proximity<=BoulderKnockbackRadius&&clearEnemySegment(impact,heroAtImpact,0)){
     if(dodged){sound(Cue::Dodge,player);effects.push_back({player,"UNIK",.65f,3});}

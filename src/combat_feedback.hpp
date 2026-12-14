@@ -98,17 +98,43 @@ void drawArmorImpact(Vector2 p,float heading,float age,DamageType type){
   }
  }
 }
+void drawOwlGlint(Vector2 p,float age){
+ const float light=1.f-enemy_death::window(age,.14f,.62f);
+ if(light<=0)return;
+ const Color core=Fade(rgb(255,251,226),light);
+ if(ridge_art::glow.id)ridge_art::radiance(p,36,32,Fade(rgb(255,180,69),.76f*light));
+ diamond(p.x,p.y,11*light,1.6f,core);
+ diamond(p.x,p.y,1.6f,8*light,core);
+ DrawCircleV(p,3.f*light,core);
+}
 void drawImpactBursts(){
  for(const auto& impact:game.combatImpacts){
-  Vector2 p=screen(impact.pos);p.y-=impact.height;
+  Vector2 p=screen(impact.pos);
   const Vector2 tip=screen(impact.pos+impact.direction);
-  const float heading=std::atan2(tip.y-p.y-impact.height,tip.x-p.x);
+  const float heading=std::atan2(tip.y-p.y,tip.x-p.x);
+  p.y-=impact.height;
+  if(impact.owlId>=0){
+   const auto bird=std::find_if(game.enemies.begin(),game.enemies.end(),[&](const Enemy& e){
+    return e.id==impact.owlId&&e.type==CopperOwl;
+   });
+   if(bird==game.enemies.end())continue;
+   const auto pose=ridge_art::owlDrawing(ridge_art::owlState(*bird));
+   const auto base=screen(bird->pos);
+   p={base.x+pose.breast.x,base.y-pose.anchorY+pose.breast.y};
+  }
+  // The enchantment has its own tail. Keep the original material burst at its original speed.
+  const bool enchanted=specialArrow(impact.ammunition);
+  const float duration=impact.material==ImpactMaterial::Armor&&impact.owlId<0&&!enchanted?
+                       hero_impact::data::Duration:EnemyImpactLife;
+  const float elapsed=(enchanted?EnchantedImpactLife:duration)-impact.life;
+  if(enchanted)arrow_impact_art::draw(impact,p,heading,std::clamp(elapsed/EnchantedImpactLife,0.f,1.f));
+  if(elapsed>=duration)continue;
+  const float age=std::clamp(elapsed/duration,0.f,1.f);
   if(impact.material==ImpactMaterial::Armor){
-   const float age=std::clamp(1-impact.life/hero_impact::data::Duration,0.f,1.f);
+   if(impact.owlId>=0&&impact.type==DamageType::Physical)drawOwlGlint(p,age);
    drawArmorImpact(p,heading,age,impact.type);
    continue;
   }
-  const float age=std::clamp(1-impact.life/EnemyImpactLife,0.f,1.f);
   const float fade=(1-age)*(1-age),scale=impact.critical?1.24f:1.f;
   const Color edge=impact.type==DamageType::Magic?rgb(156,213,255):rgb(255,172,75);
   const Color core=impact.type==DamageType::Magic?rgb(220,248,255):rgb(255,241,199);

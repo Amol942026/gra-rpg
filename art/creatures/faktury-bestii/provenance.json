@@ -1,0 +1,558 @@
+{
+  "imagegen": {
+    "source": "pigment.png",
+    "sha256": "1050cde7477922441b80504b86a30330434146408ad1341a792409c205a0301f",
+    "prompt": "prompt.txt"
+  },
+  "comfyui": {
+    "model": "RealESRGAN_x2plus.pth",
+    "workflow": "comfy.json",
+    "output_sha256": "835572ab93c1d1ef9757dc12fad1e3328651ef84e30fa2cff14e78b0e73f98d6"
+  },
+  "krita": {
+    "version": "5.3.4.1 (git bd6e8d0)",
+    "layers": [
+      {
+        "name": "Podmalówka · 16 materiałów",
+        "opacity": 1,
+        "blending_mode": "normal"
+      },
+      {
+        "name": "Wzmocnienie reliefu",
+        "opacity": 0.2196,
+        "blending_mode": "soft_light"
+      }
+    ],
+    "project": "Materialy-bestii.kra",
+    "sha256": "bd9aad51b82b34fd06b0fe8f6cdbf09a7dd2c41f7f8620823b3a024236274bf8",
+    "export": "Materialy-bestii.png",
+    "export_sha256": "e4055072607798d0aca5f3d10e022a9fd8d36614b002f026c61de2a6c470e946"
+  },
+  "bake": {
+    "source": "tools/media/beast_surfaces.cpp",
+    "sha256": "fa947194b41ec4a57ba82775067e8dd6241ad87bfd44398215b69b628631c98f",
+    "inputs": "inputs.txt"
+  },
+  "assets": [
+    {
+      "input": "assets/desert/jackal-blender/jackal-00.png",
+      "input_sha256": "21f7d797bcf6a7fa726bdf466109da8feb59ad38b24ac011ba71020b8202bbad",
+      "path": "assets/desert/jackal-blender/jackal-00.png",
+      "sha256": "e1e918eb7f42ecaf8f5119f67cc6ce5adf3ad5927c255aefb0a14ab019d52d4b",
+      "size": [
+        1696,
+        1952
+      ]
+    },
+    {
+      "input": "assets/desert/jackal-blender/jackal-01.png",
+      "input_sha256": "6bf9bf217ec0418c1c6499fc6a0cf255554f5a1c8ea702cf7791f2977f7b252a",
+      "path": "assets/desert/jackal-blender/jackal-01.png",
+      "sha256": "78fe5abae4addecc6923a6598df94783cce49af9408e7354cc94a4b6412cc47b",
+      "size": [
+        1696,
+        1952
+      ]
+    },
+    {
+      "input": "assets/desert/jackal-blender/jackal-02.png",
+      "input_sha256": "c9f34a0e059a40d9b8675d4727a9bd6a3cb1477d459453d362559cca31933f02",
+      "path": "assets/desert/jackal-blender/jackal-02.png",
+      "sha256": "f6ba7656b40faef40ef35c7da02d4e3287a1b15c4963f3037ce3a112eab470c7",
+      "size": [
+        1696,
+        1952
+      ]
+    },
+    {
+      "input": "assets/desert/jackal-blender/jackal-03.png",
+      "input_sha256": "ae82acc8d30ec3a3645f540e86f5237c216c5ab2c1db02c908393c9f17192094",
+      "path": "assets/desert/jackal-blender/jackal-03.png",
+      "sha256": "0bb852135c2cbc9be1a5b96f0bc65754bc3a539332d64bc489b05046f8276af3",
+      "size": [
+        1696,
+        1952
+      ]
+    },
+    {
+      "input": "assets/desert/jackal-blender/jackal-04.png",
+      "input_sha256": "2bf395182f28a6fd31e76d7a548da817cb2c804444e0523e84b1df0c7faf3789",
+      "path": "assets/desert/jackal-blender/jackal-04.png",
+      "sha256": "08816b2cfae14ed1d828cdd5bda15b819477dc1cefb65cc26439576cb07288f9",
+      "size": [
+        1696,
+        1952
+      ]
+    },
+    {
+      "input": "assets/desert/jackal-blender/jackal-05.png",
+      "input_sha256": "e78a7272cf5796ff15df48ec70c4608f62d8551082cde9f574877cd4e13e7b16",
+      "path": "assets/desert/jackal-blender/jackal-05.png",
+      "sha256": "c6b78f4a0665eb1492989ba7d12d225a7197269e7d4f8dd1683f9537dce4c2f4",
+      "size": [
+        1696,
+        1952
+      ]
+    },
+    {
+      "input": "assets/desert/jackal-blender/jackal-06.png",
+      "input_sha256": "2dabd53c62c089be7eab8f1aa6bb04ade7990f0bb5263d4638771a14f9383237",
+      "path": "assets/desert/jackal-blender/jackal-06.png",
+      "sha256": "9b82f7721b7407aafb722e358698fe1cd6c23e6c5ae3b668a07944936cdb03c0",
+      "size": [
+        1696,
+        1952
+      ]
+    },
+    {
+      "input": "assets/desert/jackal-blender/jackal-07.png",
+      "input_sha256": "cc946ff331fb6ed2dcb96898d4cc694a00e80fd31b7d209ed60c9d40f6b35cb1",
+      "path": "assets/desert/jackal-blender/jackal-07.png",
+      "sha256": "f2f325103c2316febf8ef62179eec605c28cbf72bcde2bdff307cd618f3bdf8e",
+      "size": [
+        1696,
+        1952
+      ]
+    },
+    {
+      "input": "assets/desert/jackal-blender/jackal-08.png",
+      "input_sha256": "bf331089fc0534d7ecaa1e601c2bd08592f73a71bae71f2be7e67f0dc0d9cb86",
+      "path": "assets/desert/jackal-blender/jackal-08.png",
+      "sha256": "8d9dda9e9bfd9fb59e103b1d5193272134468f5cb950d50d6416479fccbff4c6",
+      "size": [
+        1696,
+        1952
+      ]
+    },
+    {
+      "input": "assets/desert/jackal-blender/jackal-09.png",
+      "input_sha256": "d89bf01201d28fce73f488844001e191b8de32fc89ab348bdf04005c18ca08a6",
+      "path": "assets/desert/jackal-blender/jackal-09.png",
+      "sha256": "2df8d4dedf2cf09c22cf2e5cf06539198f08efae6d3f45bbc5735d7ab79996d3",
+      "size": [
+        1696,
+        1952
+      ]
+    },
+    {
+      "input": "assets/desert/jackal-blender/jackal-10.png",
+      "input_sha256": "7db7697c611a0b7bc225a3e10e75c1c9452412993bc7cc1c2ec6568882a104ee",
+      "path": "assets/desert/jackal-blender/jackal-10.png",
+      "sha256": "03c8b10f63934aa82a5ce8458de8272e72b2cde22adf962240229f936018db8e",
+      "size": [
+        1696,
+        1952
+      ]
+    },
+    {
+      "input": "assets/desert/jackal-blender/jackal-11.png",
+      "input_sha256": "3dc61bda0fc70f64005bbcae7cd3aa9e220a817e8e72b6640fa0d9ccf675ebb9",
+      "path": "assets/desert/jackal-blender/jackal-11.png",
+      "sha256": "7da848cfc67a70fe30596b852b5e709e0889222b1591ee785592003512c1749c",
+      "size": [
+        1696,
+        1952
+      ]
+    },
+    {
+      "input": "assets/desert/reaper-turn/parts-0.png",
+      "input_sha256": "58e92af8e9f175737d189241a6a231c25f5329bddb8ecf59911aec1c80198154",
+      "path": "assets/desert/reaper-turn/parts-0.png",
+      "sha256": "9c25b77380fddea0ec3494f661d9ff97964b80f93f69953a9dfe073ebb6d84b2",
+      "size": [
+        2048,
+        342
+      ]
+    },
+    {
+      "input": "assets/desert/reaper-turn/turn-ink.png",
+      "input_sha256": "562b2421d5b4bed45bbae85584a62989778eb209acc43684c9cca975cd291fa6",
+      "path": "assets/desert/reaper-turn/turn-ink.png",
+      "sha256": "9ecd8c8fe28135a5e77a623ae03f02f8e6816cefeedc1d18387a12a19c7277ff",
+      "size": [
+        2048,
+        342
+      ]
+    },
+    {
+      "input": "assets/sprites/creature-paints.png",
+      "input_sha256": "d4c136925c48f81dbeca8df058ea6e0af11dffd10de8b8e42306f6943f9a33a8",
+      "path": "assets/media/faktury-bestii/skory.png",
+      "sha256": "acfa883c9970792ef8271b434fc440d8a8b73e7108fa2e9c69cda9391b04cfe8",
+      "size": [
+        1024,
+        1280
+      ]
+    },
+    {
+      "input": "assets/media/gran-rys-jez/rys-i-jez.png",
+      "input_sha256": "e38dab016fea9f7fe66491c2dceef8f03ff346ca25098bfd79a3bf28d048971c",
+      "path": "assets/media/gran-rys-jez/rys-i-jez.png",
+      "sha256": "d388175a83182eb57a7c06a83b9ad01e7d2c28958ec24615b1187f4c4b7f3cee",
+      "size": [
+        1024,
+        1280
+      ]
+    },
+    {
+      "input": "assets/media/gran-stale-czesci/ridge-paint.png",
+      "input_sha256": "5fdc1373b1e3ba707d5ac22d4b84c98fccbe8053b46c10ccbcbe986c1b571f94",
+      "path": "assets/media/gran-stale-czesci/ridge-paint.png",
+      "sha256": "0541ca5c1aed2ae3b68451e31509fab6888e1348fd5a610fadd11a5c524f652a",
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    {
+      "input": "assets/media/miedziana-sowa/obrot.png",
+      "input_sha256": "a882ac687ae5cd4856ce4937767973bd6c744c1e0f0dbdfae6fec67b1cb058b6",
+      "path": "assets/media/miedziana-sowa/obrot.png",
+      "sha256": "ff11d92b9a30dbb55cc1bea5ddb04704ffd8cb2af6cb18d76a4f678ca80856a5",
+      "size": [
+        1008,
+        1568
+      ]
+    },
+    {
+      "input": "assets/media/miedziana-sowa/stawy.png",
+      "input_sha256": "e61473671af3431e2468eee64cb2f0707525cb336dac99834d4d02502a97ae0f",
+      "path": "assets/media/miedziana-sowa/stawy.png",
+      "sha256": "be40d54b1f8821f942f1b9e621217009390ae5ab4950d99f6fa7041b13d4e038",
+      "size": [
+        1152,
+        704
+      ]
+    },
+    {
+      "input": "assets/media/mokradla-obrot/keeper-arm-skin.png",
+      "input_sha256": "927b87d32504e39cb3b1cf297d8b801f6fd3e7405ae820206c0fb7920312f858",
+      "path": "assets/media/mokradla-obrot/keeper-arm-skin.png",
+      "sha256": "0643a198b4f659a74646462f516f7b90118984c88a2d309482229ba562d1af41",
+      "size": [
+        1664,
+        1872
+      ]
+    },
+    {
+      "input": "assets/media/mokradla-obrot/keeper-bell-turn.png",
+      "input_sha256": "5f95f075ccc365e0303d7ce8630f83a0273e92d68bf1a2ecdbf8e41183ce4fe8",
+      "path": "assets/media/mokradla-obrot/keeper-bell-turn.png",
+      "sha256": "573a1b6ad4be34752ffb14b8c9cf35ed681fa6184609cdaeaf7370412c3b81a6",
+      "size": [
+        1728,
+        1848
+      ]
+    },
+    {
+      "input": "assets/media/mokradla-obrot/keeper-feet.png",
+      "input_sha256": "be0a92a7c49432b0a9661294fcd27c7b36936d2fb7ee3ff9975bb5b925501dfc",
+      "path": "assets/media/mokradla-obrot/keeper-feet.png",
+      "sha256": "831579795e24e0855c962c378b5b76b264890dd62d5b04b64418ebd9010e8f98",
+      "size": [
+        640,
+        896
+      ]
+    },
+    {
+      "input": "assets/media/mokradla-obrot/keeper-shoulder-grass.png",
+      "input_sha256": "a9b79fcbd6c5c15587d7323ebb4f479cb53fba9b510b5cb7a43bc2d85a90eac8",
+      "path": "assets/media/mokradla-obrot/keeper-shoulder-grass.png",
+      "sha256": "3119ccc592f1fa03754284434a70a5ea4d766fb871149a03a5a2279b13e5083a",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    {
+      "input": "assets/media/mokradla-obrot/keeper-sleeves.png",
+      "input_sha256": "0fbb331082da244c37fa90c62a459b4a2d8ec1ec4d7e5cb7465bd3953385fe35",
+      "path": "assets/media/mokradla-obrot/keeper-sleeves.png",
+      "sha256": "74b0ed1a6df8b25affd0eb3aa3b937448f0eb99a08d866a34e970da1c1fdd06a",
+      "size": [
+        832,
+        1664
+      ]
+    },
+    {
+      "input": "assets/media/mokradla-obrot/leech-parts.png",
+      "input_sha256": "9fbb9a11a778eb345c427e3253a924c36dfc2118518f7f7e5824fb47192fabbb",
+      "path": "assets/media/mokradla-obrot/leech-parts.png",
+      "sha256": "c16d6d8dec3d0aa68d2422d82b087e326f35264b56e2794d6221a5267c9f237c",
+      "size": [
+        611,
+        141
+      ]
+    },
+    {
+      "input": "assets/media/mokradla-obrot/toad-chest-0-0.png",
+      "input_sha256": "a598c63647ae03558566d0db3dca7f77837d83acd71abefa72d1968161595676",
+      "path": "assets/media/mokradla-obrot/toad-chest-0-0.png",
+      "sha256": "d5b634a27b4c23419eff664b6bf92e35f68568ba5bcd84411631aefcccccec38",
+      "size": [
+        2047,
+        1302
+      ]
+    },
+    {
+      "input": "assets/media/mokradla-obrot/toad-front-dorsal.png",
+      "input_sha256": "0ab8455e069edce1f3ee73593f861e3ef2f949637ff4f387cfec1479f559db81",
+      "path": "assets/media/mokradla-obrot/toad-front-dorsal.png",
+      "sha256": "a9eb829a5347e7d8b5043aca8222f06d16b68287bead3ad22aa83a8fdd1f76c4",
+      "size": [
+        240,
+        96
+      ]
+    },
+    {
+      "input": "assets/media/mokradla-obrot/toad-hind-dorsal.png",
+      "input_sha256": "0d72d83c5ba18f75783c4b5028bc080bfc498466faf35558cb4a029e292da733",
+      "path": "assets/media/mokradla-obrot/toad-hind-dorsal.png",
+      "sha256": "23254e6d77a0ffb684d69328f6ea183bf3f7c5be15c23876441cf0d7cda5857d",
+      "size": [
+        240,
+        96
+      ]
+    },
+    {
+      "input": "assets/media/mokradla-obrot/views-2-0.png",
+      "input_sha256": "c1365f53b265286b08c60677dc0d6c554d345da302320b88664fb35d59d93fcd",
+      "path": "assets/media/mokradla-obrot/views-2-0.png",
+      "sha256": "fedc9657903fdd0b449b92346fb824926938683f7291c77e9b717960f1b139c4",
+      "size": [
+        2044,
+        1978
+      ]
+    },
+    {
+      "input": "assets/media/mokradla-obrot/views-3-0.png",
+      "input_sha256": "da88f6bb897c05299f71d4430c333557ecef8b9090b5f8fe240081e9bd2d73f3",
+      "path": "assets/media/mokradla-obrot/views-3-0.png",
+      "sha256": "3f7212482d53bdb8b9302db7aabd2d0db2856c83f0baabc61c9f894069f1033d",
+      "size": [
+        2047,
+        2048
+      ]
+    },
+    {
+      "input": "assets/media/mokradla-obrot/views-3-1.png",
+      "input_sha256": "8591d532b82a24d6208f030d6eaccac2c109fddc94f5d59010d1ceaad6af6a52",
+      "path": "assets/media/mokradla-obrot/views-3-1.png",
+      "sha256": "d500099685b329e502f8dae9e395d4427101d7d938dcad5a178dcbed78dea89c",
+      "size": [
+        2046,
+        640
+      ]
+    },
+    {
+      "input": "assets/media/mokradla-obrot/walk-2-0.png",
+      "input_sha256": "7bab8e0bdc14a14607e8373038f16235fa747f75633ef43e9f1d218ff72df057",
+      "path": "assets/media/mokradla-obrot/walk-2-0.png",
+      "sha256": "5be1794fd5cd90a86e9f56f7db1156f01a94f658d7d9b9944ae7d9da88a3bdc7",
+      "size": [
+        2048,
+        2040
+      ]
+    },
+    {
+      "input": "assets/media/mokradla-obrot/walk-2-1.png",
+      "input_sha256": "6c50f8826852a3765f1e2ffbc6d402953665a5efbea6df50aebe436daf9552e2",
+      "path": "assets/media/mokradla-obrot/walk-2-1.png",
+      "sha256": "94197290e6899d282b6ed142e4d853471a0b1104496e12773f65b451546c7b7f",
+      "size": [
+        2048,
+        1975
+      ]
+    },
+    {
+      "input": "assets/media/mokradla-obrot/walk-2-2.png",
+      "input_sha256": "7f77d232f9375f3d1c7df29b50395d1d0aba55cbb88ca4871d6c5d5341c70f37",
+      "path": "assets/media/mokradla-obrot/walk-2-2.png",
+      "sha256": "dd42d48ad706e1db5748443b02321c0af53be124830a7ac32500bbf731042abc",
+      "size": [
+        2042,
+        2017
+      ]
+    },
+    {
+      "input": "assets/sprites/cobra-parts.png",
+      "input_sha256": "0c5761ba0593a5752633f82389b793d4aba9d2126d31037f38e26e3ce292e853",
+      "path": "assets/sprites/cobra-parts.png",
+      "sha256": "d6dc12acc092e3dc3a06110eefc6a711be4e984b22798a36d246e76126a96d15",
+      "size": [
+        512,
+        512
+      ]
+    },
+    {
+      "input": "assets/sprites/cobra-skin.png",
+      "input_sha256": "314424a7eea3dee3de267cdb60d1cf4182504ba97e0e2676946f6f78d1a1cd42",
+      "path": "assets/sprites/cobra-skin.png",
+      "sha256": "fbb99ef7ce4d01671d79e7439aa95c5a5599f9c8c3277f8187f444e77dd28e46",
+      "size": [
+        512,
+        512
+      ]
+    },
+    {
+      "input": "assets/sprites/region-enemies/dune-eye-fall.png",
+      "input_sha256": "c135c63f1ed4f2833e31729bd908b394db6cad3a7dc0e62af541e6c6c0136a81",
+      "path": "assets/sprites/region-enemies/dune-eye-fall.png",
+      "sha256": "dddf6a0b3e0fe959e4002760c9e920acea1155261169b3e0a24e91a06150e015",
+      "size": [
+        1184,
+        592
+      ]
+    },
+    {
+      "input": "assets/sprites/region-enemies/dune-eye.png",
+      "input_sha256": "517010a50e3e23e2f9d7194f5634d02a10ad92079c9a1c61069dcb812cee1866",
+      "path": "assets/sprites/region-enemies/dune-eye.png",
+      "sha256": "bd5a5f081ad2b76183ea892ae16d8719eb682d560ba100e8ace946922c75daea",
+      "size": [
+        1184,
+        888
+      ]
+    },
+    {
+      "input": "assets/sprites/region-enemies/sporekin-back.png",
+      "input_sha256": "c494aa17db69338d1348173496b6e85213ad76a26877b0c0874bd1bb2f04945b",
+      "path": "assets/sprites/region-enemies/sporekin-back.png",
+      "sha256": "29cb8d5557c2586d89fb1226b1a40653c9801fb7422db9c45c4787c08055a23f",
+      "size": [
+        1184,
+        888
+      ]
+    },
+    {
+      "input": "assets/sprites/region-enemies/sporekin-fall-back.png",
+      "input_sha256": "272d1909bc857d85885e2762f920e6603d6ba418d075f75a3a794c4d3267b71b",
+      "path": "assets/sprites/region-enemies/sporekin-fall-back.png",
+      "sha256": "13a96f3b86625371cff8bde4eb29170dfb37c19ea45e30f4f71065d385fd7c2c",
+      "size": [
+        1184,
+        296
+      ]
+    },
+    {
+      "input": "assets/sprites/region-enemies/sporekin-fall-front.png",
+      "input_sha256": "43b3921300776d02ee10d216b83cdb1ac5770aa07207c0510374d45b34e733ba",
+      "path": "assets/sprites/region-enemies/sporekin-fall-front.png",
+      "sha256": "c41f43f6c948ba8a223f5ecba0af403457742e68bfda8551cbf92407571124eb",
+      "size": [
+        1184,
+        296
+      ]
+    },
+    {
+      "input": "assets/sprites/region-enemies/sporekin.png",
+      "input_sha256": "b98abd5f8370edc39409f51f1ef3741a5c599ccf4695561e6f056acd390a1b4c",
+      "path": "assets/sprites/region-enemies/sporekin.png",
+      "sha256": "e36d4432d1000a05134b1ddba40ec5aeabe0000eef3e3904d4c9b5bc43cfaf3a",
+      "size": [
+        1184,
+        888
+      ]
+    },
+    {
+      "input": "assets/volcano/ash-wraith-puppet.png",
+      "input_sha256": "7098ce58671dc5eef41a8a6def404925925ad412865de0d16280b99789ab5558",
+      "path": "assets/volcano/ash-wraith-puppet.png",
+      "sha256": "69a76fba7cca4caf02dd97e3204c5690be03572e1ffd59aafc5005eba5b33643",
+      "size": [
+        480,
+        640
+      ]
+    },
+    {
+      "input": "assets/volcano/cinderhorn-materials.png",
+      "input_sha256": "7e482913ae84d46b88b8bf7664b37f4987394778923b3606288277cec793c84a",
+      "path": "assets/volcano/cinderhorn-materials.png",
+      "sha256": "49b2c00000c7d65db560cf2a5e658ad4690bd8fbef2e2f0168b65f4cfdc146f3",
+      "size": [
+        1024,
+        512
+      ]
+    },
+    {
+      "input": "assets/volcano/ember-drake-hd.png",
+      "input_sha256": "2321e82a357c332b6b0786c506fb2a2cfe7435c182d2e77f408f432d75121c4f",
+      "path": "assets/volcano/ember-drake-hd.png",
+      "sha256": "8bcbb19070e7e86c7956fbf901e574f892a0436cf6a0b6745e2193ae54d6f241",
+      "size": [
+        2048,
+        1024
+      ]
+    },
+    {
+      "input": "assets/volcano/fire-imp-core.png",
+      "input_sha256": "14d6481ba0aeeb8741ecbfa4dc323278e0d0adf02805b6fceb4308bfde833f0c",
+      "path": "assets/volcano/fire-imp-core.png",
+      "sha256": "5b4688d7b6f37cda2aaa67292f7933f1d9d34467a3632bbc611e7d1e0cb1c6bd",
+      "size": [
+        2016,
+        1740
+      ]
+    },
+    {
+      "input": "assets/volcano/fire-imp-puppet.png",
+      "input_sha256": "98152c66d87b2a2316a19ec7d50648926e7bb7b68ea2c8fac9ed39177e080451",
+      "path": "assets/volcano/fire-imp-puppet.png",
+      "sha256": "1079a1ff0d167a2a75123110abfd0bd94617d6e8f882305faae979034ce890cc",
+      "size": [
+        480,
+        640
+      ]
+    },
+    {
+      "input": "assets/volcano/lava-salamander-materials.png",
+      "input_sha256": "d741dffee0a3e5d5a71669ab6c586737997cd43e4d0dd58335a861ca12d8740a",
+      "path": "assets/volcano/lava-salamander-materials.png",
+      "sha256": "75e42cab5171025b7d04e1ff2813a0127cbe02cd98c36ddab45eab9f48e7cd01",
+      "size": [
+        1536,
+        768
+      ]
+    },
+    {
+      "input": "assets/volcano/obsidian-sentinel.png",
+      "input_sha256": "6b091903550c9e7228f25886da82d6e37232d17bb9e7be6997cf8c3487549b36",
+      "path": "assets/volcano/obsidian-sentinel.png",
+      "sha256": "35812622747b24718462d90fc109c869506a063416df05e382ccaa66965f9d80",
+      "size": [
+        1280,
+        960
+      ]
+    },
+    {
+      "input": "assets/volcano/quadruped-anatomy.png",
+      "input_sha256": "0c5b6e2ea28b874f63e8fbe5095e76b0bb579744172fe71379bb2cdd11e01476",
+      "path": "assets/volcano/quadruped-anatomy.png",
+      "sha256": "f8d7cb00cc66b4e4e29b615306db2f599f0bdd56e15ea3499b830481abe99a4e",
+      "size": [
+        1024,
+        512
+      ]
+    },
+    {
+      "input": "assets/volcano/sentinel-turn/parts-0.png",
+      "input_sha256": "e22e8ea863d022b19efdaa3182d2d9f07035cd34bf40ab781d2ef128ddc4076c",
+      "path": "assets/volcano/sentinel-turn/parts-0.png",
+      "sha256": "0de21ba87d9058a67d5003ee8643917aac37a478cfb8ef8e18a452e2df275a01",
+      "size": [
+        1536,
+        394
+      ]
+    },
+    {
+      "input": "assets/volcano/varkhor.png",
+      "input_sha256": "9299cb81941d1fbb5e6bd94dd8d98a54a91bef84ebda67daaf931fb47207cd98",
+      "path": "assets/volcano/varkhor.png",
+      "sha256": "0aea2d214bb67387c131958b725725beb443dbe3f05556cd6944dffbfc07c9a5",
+      "size": [
+        2048,
+        1536
+      ]
+    }
+  ]
+}

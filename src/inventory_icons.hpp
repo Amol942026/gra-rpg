@@ -5,7 +5,8 @@
 // Preloaded 2D item illustrations. Each atlas follows stable Kind ordering;
 // the equipment cells stay fixed as the remaining item art is introduced.
 namespace inventory_icons {
-inline Texture2D atlas{},lootAtlas{};
+inline Texture2D atlas{},lootAtlas{},ammoAtlas{};
+inline constexpr int AmmoCell=192;
 inline RenderTexture2D weaponAtlas{},gearAtlas{};
 inline constexpr int WeaponCell=96,WeaponColumns=8;
 inline const auto weaponCells=[](){
@@ -19,11 +20,18 @@ inline int weaponCell(ember::Kind kind){
     return id>=0&&id<ember::ItemKindCount?weaponCells[id]:-1;
 }
 inline constexpr int Cell=128,Columns=12,Width=Columns*Cell;
-inline constexpr int LegacyEquipmentCount=ember::EquipmentKindCount-ember::ProtectiveGearCount;
+inline constexpr int LegacyEquipmentCount=ember::EquipmentKindCount-ember::ProtectiveGearCount-ember::RegionalGearCount;
 inline constexpr int Height=(LegacyEquipmentCount+Columns-1)/Columns*Cell;
-inline constexpr int GearWidth=Cell*(ember::ProtectiveGearCount+ember::OpenHelmetKinds.size());
-static_assert(GearWidth<=2048);
+inline constexpr int GearColumns=ember::ProtectiveGearCount+ember::OpenHelmetKinds.size();
+inline constexpr int RegionalWeapons=5,RegionalWear=ember::SetWidth-RegionalWeapons;
+inline constexpr int GearCells=GearColumns+RegionalWear*ember::RegionalGearCount/ember::SetWidth;
+inline constexpr int GearWidth=Cell*GearColumns,GearHeight=Cell*((GearCells+GearColumns-1)/GearColumns);
+static_assert(GearWidth<=2048&&GearHeight<=2048&&WeaponCell*((ember::WeaponKindCount+WeaponColumns-1)/WeaponColumns)<=2048);
 inline constexpr int gearCell(ember::Kind kind){
+    if(ember::regionalGear(kind)){
+        const int offset=(int(kind)-ember::FirstRegionalGear)%ember::SetWidth-RegionalWeapons;
+        return offset<0?-1:GearColumns+ember::regionalSet(kind)*RegionalWear+offset;
+    }
     if(ember::protectiveGear(kind))return int(kind)-ember::FirstProtectiveGear;
     for(size_t i=0;i<ember::OpenHelmetKinds.size();i++)
         if(ember::OpenHelmetKinds[i]==kind)return ember::ProtectiveGearCount+int(i);
@@ -38,7 +46,7 @@ inline const auto cells=[](){
 inline int cell(ember::Kind kind){int id=int(kind);return id>=0&&id<ember::ItemKindCount?cells[id]:-1;}
 inline const auto lootCells=[](){
     std::array<int,ember::ItemKindCount> result{};result.fill(-1);int cell=0;
-    for(int kind=1;kind<ember::ItemKindCount;kind++)if(ember::gearSlot(ember::Kind(kind))<0)result[kind]=cell++;
+    for(int kind=1;kind<ember::FirstSpecialArrow;kind++)if(ember::gearSlot(ember::Kind(kind))<0)result[kind]=cell++;
     return result;
 }();
 inline int lootCell(ember::Kind kind){int id=int(kind);return id>=0&&id<ember::ItemKindCount?lootCells[id]:-1;}
@@ -51,13 +59,22 @@ inline void loadAtlas(Texture2D& texture,const char* path,int width,int height){
 inline void load(){
     loadAtlas(atlas,"assets/sprites/equipment-icons.png",Width,Height);
     loadAtlas(lootAtlas,"assets/sprites/loot-icons.png",LootWidth,LootHeight);
+    loadAtlas(ammoAtlas,"assets/media/enchanted-arrows/arrows.png",AmmoCell*(int(ember::AmmoTypes.size())-1),AmmoCell);
+    if(ammoAtlas.id){GenTextureMipmaps(&ammoAtlas);SetTextureFilter(ammoAtlas,TEXTURE_FILTER_TRILINEAR);}
 }
 inline bool draw(ember::Item value,float x,float y,float scale,float alpha){
     if(value.empty())return false;
+    if(ember::specialArrow(value.kind)){
+        if(!ammoAtlas.id)return false;
+        const float side=52*scale;
+        const Rectangle source={float(ember::ammoIndex(value.kind)-1)*AmmoCell,0,AmmoCell,AmmoCell};
+        DrawTexturePro(ammoAtlas,source,{x,y,side,side},{side*.5f,side*.5f},30,Fade(WHITE,alpha));
+        return true;
+    }
     const int gear=gearCell(value.kind);
     if(gear>=0){
         if(!gearAtlas.id)return false;
-        const Rectangle source{float(gear*Cell),0,float(Cell),-float(Cell)};
+        const Rectangle source{float(gear%GearColumns*Cell),float(GearHeight-(gear/GearColumns+1)*Cell),float(Cell),-float(Cell)};
         DrawTexturePro(gearAtlas.texture,source,{x-24*scale,y-24*scale,48*scale,48*scale},{},0,Fade(WHITE,alpha));
         return true;
     }
@@ -69,6 +86,7 @@ inline bool draw(ember::Item value,float x,float y,float scale,float alpha){
         DrawTexturePro(texture,source,{x-24*scale,y-24*scale,48*scale,48*scale},{},0,Fade(WHITE,alpha));
         return true;
     }
+    if(ember::regionalGear(value.kind))return false;
     int index=cell(value.kind),columns=Columns;Texture2D texture=atlas;
     if(index<0){index=lootCell(value.kind);columns=LootColumns;texture=lootAtlas;}
     if(!texture.id||index<0)return false;
@@ -79,8 +97,9 @@ inline bool draw(ember::Item value,float x,float y,float scale,float alpha){
 inline void unload(){
     if(atlas.id)UnloadTexture(atlas);
     if(lootAtlas.id)UnloadTexture(lootAtlas);
+    if(ammoAtlas.id)UnloadTexture(ammoAtlas);
     if(weaponAtlas.id)UnloadRenderTexture(weaponAtlas);
     if(gearAtlas.id)UnloadRenderTexture(gearAtlas);
-    atlas={};lootAtlas={};weaponAtlas={};gearAtlas={};
+    atlas={};lootAtlas={};ammoAtlas={};weaponAtlas={};gearAtlas={};
 }
 }

@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\audio\\ludzkie-glosy-20261213-0115\\pack.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\ludzkie-glosy-smierci",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\ludzkie-glosy-smierci\\voices.json",
+      "sha256": "ddcca9029add612a5029c9fefb9aea0a76c1e624b8ea9b0e447fa468af31f8af",
+      "bytes": 12229,
+      "role": "enemy_death_catalog"
+    }
+  ],
+  "provenance": {
+    "voice": "https://opengameart.org/content/male-gruntyelling-sounds",
+    "license": "CC0-1.0",
+    "foley": "Stable Audio 3.0 Small SFX via ComfyUI",
+    "mix": "tools/media/human_death_voices.py"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

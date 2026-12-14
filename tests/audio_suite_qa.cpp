@@ -66,15 +66,49 @@ int main(int argc,char** argv){
  auto check=[&](bool b,const std::string& label){checks++;failures+=!b;log<<(b?"PASS ":"FAIL ")<<label<<'\n';log.flush();};
  AudioSystem audio;audio.init(true,false);ember::Game world;
  check(!IsAudioDeviceReady(),"real raylib hardware output stays closed");
- check(audio.loadedEffects==AudioSystem::CueCount&&audio.loadedVariations==AudioSystem::CueCount*3&&audio.loadedScores==4,"real AudioSystem preloads every effect, variation and regional score through the offline sink");
- check(offline::loads==AudioSystem::CueCount*3&&offline::voices.size()==size_t(AudioSystem::CueCount*6)&&offline::scores.size()==4,"source and alias ownership is bounded");
+ check(audio.loadedEffects==AudioSystem::CueCount&&audio.loadedVariations==AudioSystem::CueCount*3&&audio.loadedScores==AudioSystem::ScoreCount,"real AudioSystem preloads every effect, variation and regional score through the offline sink");
+ check(offline::loads==AudioSystem::CueCount*3&&offline::voices.size()==size_t(AudioSystem::CueCount*6)&&offline::scores.size()==AudioSystem::ScoreCount,"source and alias ownership is bounded");
  check(audio.musicEnabled()&&audio.effectsEnabled()&&audio.musicVolume==.85f&&audio.effectsVolume==.95f&&offline::masterGain==.9f,"fresh defaults enable both channels with louder music, effects and master gain");
  for(auto* v:offline::voices)if(!v->alias){
   Wave w=v->wave;check(w.channels==2&&w.sampleRate==48000&&w.sampleSize==16&&w.frameCount>4000,"raylib fully decodes each PCM16 stereo effect");
   auto* samples=static_cast<short*>(w.data);int peak=0;for(unsigned i=0;i<w.frameCount*2;i++)peak=std::max(peak,std::abs(int(samples[i])));
   check(peak>100&&peak<32000,"decoded effect is non-silent with headroom");
  }
- for(auto* s:offline::scores)check(s->wave.channels==2&&s->wave.sampleRate==48000&&s->wave.frameCount>48000*80,"raylib decodes every actual Vorbis track and complete musical phrase");
+ for(auto* s:offline::scores){
+  Wave m=s->wave;
+  bool decoded=m.channels==2&&m.sampleRate==48000&&m.sampleSize==16&&m.frameCount>48000*80;
+  check(decoded,"raylib decodes every actual Vorbis track and complete musical phrase");
+  if(!decoded)continue;
+  const auto* pcm=static_cast<const short*>(m.data);
+  int jump=0,firstPeak=0,lastPeak=0;
+  for(unsigned c=0;c<2;c++)jump=std::max(jump,std::abs(int(pcm[c])-pcm[(m.frameCount-1)*2+c]));
+  for(unsigned j=0;j<9600;j++){
+   firstPeak=std::max(firstPeak,std::abs(int(pcm[j])));
+   lastPeak=std::max(lastPeak,std::abs(int(pcm[m.frameCount*2-1-j])));
+  }
+  check(jump<600&&firstPeak>50&&lastPeak>50,"decoded loop joins without silence or an abrupt sample jump");
+ }
+ // Compare decoded audio, not filenames or WAV metadata. Capture the name
+ // table the real game uses, so the review can be repeated after asset swaps.
+ std::array<bool,AudioSystem::CueCount> enemyClip{};
+ std::vector<Wave> unique;
+ {
+  using namespace ember;
+  std::ofstream out(root/"enemy-cues.tsv");
+  out<<"type\tname\tattack\thit\tdying\tfall\n";
+  for(int type=0;type<EnemyTypeCount;type++){
+   out<<type<<'\t'<<enemyInfo(type).name;
+   for(Cue c:{enemyAttackCue(type),enemyHitCue(type),enemyDyingCue(type),enemyFallCue(type)}){
+    enemyClip[int(c)]=true;out<<'\t'<<AudioSystem::Names[int(c)];
+   }
+   out<<'\n';
+  }
+  for(Cue c:{Cue::VenomCast,Cue::CopperWave,Cue::ObsidianCleave,Cue::FireBreath,Cue::CinderhornCharge,
+             Cue::BoarRush,Cue::GuardianThrow,Cue::GuardianCrash,Cue::DunePrison,Cue::VarkhorEruption,
+             Cue::VarkhorFissure,Cue::KeeperToll,Cue::KeeperRoots,Cue::IbexRush,Cue::LynxPounce,
+             Cue::LunarPollen,Cue::ShardVolley,Cue::OwlStorm,Cue::OwlVortex,Cue::OwlStagger,Cue::ImpBurst,
+             Cue::WraithBurst})enemyClip[int(c)]=true;
+ }
  for(int cue=0;cue<AudioSystem::CueCount;cue++){
   std::vector<offline::Voice*> selected;
   for(int v=0;v<3;v++){for(auto* p:offline::voices)p->playing=false;offline::clock+=.2;int before=offline::plays;audio.play(static_cast<ember::Cue>(cue));
@@ -82,11 +116,44 @@ int main(int argc,char** argv){
    for(auto* p:offline::voices)if(p->playing)selected.push_back(p);
   }
   check(selected.size()==3&&selected[0]!=selected[1]&&selected[1]!=selected[2],"successive events select three authored variants / "+std::string(AudioSystem::Names[cue]));
+  if(enemyClip[cue]||cue==int(ember::Cue::ChestOpen)||cue>=int(ember::Cue::FountainHealth))for(auto* selectedVoice:selected){
+   const Wave sample=selectedVoice->wave;
+   auto equalPCM=[&](Wave prev){
+    auto* a=static_cast<short*>(sample.data);auto* b=static_cast<short*>(prev.data);
+    return sample.frameCount==prev.frameCount&&std::equal(a,a+sample.frameCount*2,b);
+   };
+   check(std::none_of(unique.begin(),unique.end(),equalPCM),"distinct enemy or interaction PCM / "+std::string(AudioSystem::Names[cue]));
+   unique.push_back(sample);
+  }
  }
- for(auto realm:{ember::WorldLocation::Desert,ember::WorldLocation::Volcano,ember::WorldLocation::MageTower,ember::WorldLocation::Forest}){
+ {
+  audio.stopEffects();offline::clock+=1;
+  world.enemies.push_back({987,ember::CopperOwl,world.player,world.player,100,100});
+  auto& owl=world.enemies.back();owl.owlFlight=ember::ridge::Flight::Storm;
+  world.sound(ember::Cue::OwlStorm,world.player);
+  world.sound(ember::Cue::OwlVortex,world.player);
+  audio.update(.05f,world,false,true);
+  auto playing=[](){return std::count_if(offline::voices.begin(),offline::voices.end(),[](auto* v){return v->playing;});};
+  check(playing()==2,"the call and moving funnel can overlap");
+  owl.alive=false;audio.update(.05f,world,false,true);
+  check(playing()==0,"defeating the caster cuts both storm voices");
+  world.enemies.pop_back();
+ }
+ using Location=ember::WorldLocation;
+ const std::pair<Location,const char*> itinerary[]={
+  {Location::Desert,"desert"},{Location::Volcano,"volcano"},{Location::Swamp,"marsh"},
+  {Location::Ridge,"ridge"},{Location::MageTower,"tower"},{Location::Forest,"echoes-of-the-ruins"}
+ };
+ for(auto [realm,name]:itinerary){
   world.location=realm;int desired=AudioSystem::scoreFor(world);int before=offline::loads;
-  for(int frame=0;frame<100;frame++){offline::clock+=.05;audio.update(.05f,world,false,true);}
-  bool quiet=true;for(int i=0;i<4;i++)if(i!=desired)quiet&=offline::scores[i]->volume<.001f&&!offline::scores[i]->playing;
+  check(std::string(AudioSystem::ScoreNames[desired])==name,"regional theme / "+std::string(name));
+  offline::clock+=.05;audio.update(.05f,world,false,true);
+  check(offline::scores[desired]->volume>0&&offline::scores[desired]->volume<audio.musicVolume&&
+        std::count_if(offline::scores.begin(),offline::scores.end(),[](auto* s){return s->playing&&s->volume>0;})==2,
+        "both scores play during the crossfade / "+std::string(name));
+  for(int frame=1;frame<100;frame++){offline::clock+=.05;audio.update(.05f,world,false,true);}
+  check(audio.music.looping,"continuous loop / "+std::string(name));
+  bool quiet=true;for(int i=0;i<AudioSystem::ScoreCount;i++)if(i!=desired)quiet&=offline::scores[i]->volume<.001f&&!offline::scores[i]->playing;
   check(offline::score(audio.music)==offline::scores[desired]&&offline::scores[desired]->playing&&offline::scores[desired]->volume>.4f&&quiet,"region selects its score, fades in and stops the previous score");
   check(offline::loads==before,"realm transition does no sound-file I/O");
  }
@@ -140,8 +207,27 @@ int main(int argc,char** argv){
  check(audio.playedEffects==played+1&&world.sounds.empty(),"paid lesson confirmation can sound in its menu while combat cues remain blocked");
  audio.toggleEffects();offline::clock+=2;played=audio.playedEffects;world.sound(ember::Cue::SpellLearn,world.player);audio.update(.05f,world,true,true);
  check(audio.playedEffects==played&&world.sounds.empty(),"muted lesson confirmations are discarded instead of replayed after closing the menu");audio.toggleEffects();
+ {
+  using ember::Cue;
+  if(!audio.effectsEnabled())audio.toggleEffects();
+  auto emit=[&](bool focused,bool cinematic,bool shop,int expected){
+   offline::clock+=1;int before=audio.playedEffects;
+   for(auto c:{Cue::MerchantBuy,Cue::MerchantSell,Cue::TeleportCast,Cue::TeleportArrival,Cue::Swing,Cue::Pickup})world.sound(c,world.player);
+   audio.update(.05f,world,true,focused,cinematic,shop);
+   check(audio.playedEffects==before+expected&&world.sounds.empty(),"only the active overlay can play its actions, all other events are drained");
+  };
+  emit(true,false,true,2);emit(true,true,false,2);emit(true,false,false,0);
+  emit(false,true,false,0);emit(false,false,true,0);emit(true,false,false,0);
+  offline::clock+=1;const int before=audio.playedEffects;
+  audio.play(Cue::PauseHover);offline::clock+=.012;audio.play(Cue::PauseHover);
+  check(audio.playedEffects==before+1,"a rapid mouse sweep cannot stack hover ticks");
+  offline::clock+=.09;audio.play(Cue::PauseHover);
+  check(audio.playedEffects==before+2,"the next distinct hover can tick while the game is paused");
+  audio.toggleEffects();emit(true,false,true,0);emit(true,true,false,0);
+  audio.play(Cue::PauseHover);check(audio.playedEffects==before+2,"effects mute covers paused UI as well");
+ }
  AudioSystem disabled;int starts=offline::starts;disabled.init(false,false);world.sound(ember::Cue::Roll,world.player);disabled.update(.05f,world,false,true);disabled.shutdown();check(offline::starts==starts&&!disabled.available&&world.sounds.empty(),"no-audio mode skips the output sink and all preloading");
  audio.shutdown();check(!IsAudioDeviceReady()&&!offline::device&&offline::voices.empty()&&offline::scores.empty(),"shutdown releases all sources and aliases once with real hardware still closed");
- std::ofstream out(root/"summary.json");out<<"{\"status\":\""<<(failures?"FAIL":"PASS")<<"\",\"checks\":"<<checks<<",\"failures\":"<<failures<<",\"effects\":"<<AudioSystem::CueCount<<",\"variants\":"<<AudioSystem::CueCount*3<<",\"music_tracks\":4,\"real_raylib_decode\":true,\"transport\":\"offline in-memory sink\",\"window_created\":false,\"audio_device_opened\":false,\"audio_played\":false}";
+ std::ofstream out(root/"summary.json");out<<"{\"status\":\""<<(failures?"FAIL":"PASS")<<"\",\"checks\":"<<checks<<",\"failures\":"<<failures<<",\"effects\":"<<AudioSystem::CueCount<<",\"variants\":"<<AudioSystem::CueCount*3<<",\"music_tracks\":"<<audio.loadedScores<<",\"real_raylib_decode\":true,\"transport\":\"offline in-memory sink\",\"window_created\":false,\"audio_device_opened\":false,\"audio_played\":false}";
  std::cout<<"Offline audio integration: "<<checks<<" checks, "<<failures<<" failures\n";return failures?2:0;
 }

@@ -58,7 +58,7 @@ void drawMapNameplate(const MapNameplate& label){
  if(!label.hint.empty())drawLine(label.hint,4+label.size+6,14,label.hintColor,false,true);
 }
 void drawWorldLabels(){
- clip(0,0,WorldW,H);
+ clip(0,0,WorldW,WorldH);
  forEachMapNameplate([](const MapNameplate& label){drawMapNameplate(label);});
  drawImpactBursts();
  drawCombatEffects();

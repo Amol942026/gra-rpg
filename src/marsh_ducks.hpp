@@ -77,10 +77,10 @@ inline void draw(){
  std::array<Visible,Population> visible;int count=0;
  for(int i=0;i<int(std::size(Lanes));++i){
   const auto center=project(Lanes[i].center,origin);
-  if(center.x<-205||center.x>WorldW+205||center.y<-115||center.y>H+115)continue;
+  if(center.x<-205||center.x>WorldW+205||center.y<-115||center.y>WorldH+115)continue;
   for(int j=0;j<Lanes[i].count;++j){
    auto bird=sample(i,j,game.time);auto at=project(bird.position,origin);
-   if(at.x>=-40&&at.x<=WorldW+40&&at.y>=-30&&at.y<=H+30)visible[count++]={bird,at};
+   if(at.x>=-40&&at.x<=WorldW+40&&at.y>=-30&&at.y<=WorldH+30)visible[count++]={bird,at};
   }
  }
  if(!count)return;

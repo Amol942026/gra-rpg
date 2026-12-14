@@ -306,6 +306,34 @@ LUFS, zachowuje liczbę próbek, łagodzi szew i sprawdza ponownie zdekodowany O
 FFmpeg z Krity ma loudnorm; libvorbis do zapisu OGG jest w FFmpeg Synfiga.
 Program sprawdza enkoder przed rozpoczęciem pracy.
 
+### Partytury krain i połączenie z Audacity
+
+Skrypty połączenia i przykład receptury są w [tools/media/audacity](../../tools/media/audacity/README-Audacity.md).
+Na komputerze z CodexAudio ich aktywna kopia jest w C:\AI2D\audio\scripts.
+Użyj Pythona z profilu bieżącego użytkownika. Samo sprawdzenie urządzeń
+i wersji programów muzycznych nie wymaga narzędzi do grafiki.
+
+    $py = "$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe"
+    & $py tools\media\media_pipeline.py --no-audio doctor --audio-only
+    & $py C:\AI2D\audio\scripts\audacity_control.py --no-audio
+
+Partytury pięciu krain są w tools/media/realm_scores.py, a instrumenty
+w tools/media/realm_orchestra.orc. Źródłem ustawień syntezatorów jest
+forest.mmp z suity z 08.11.2026. Przygotuj nowy katalog roboczy z plikami
+forest-detail.wav, desert-detail.wav, volcano-detail.wav, marsh-detail.wav
+i ridge-detail.wav. W katalogu źródłowym sesji zachowaj także grafy i ziarna
+Stable Audio. Użyj nowych ścieżek do raportów i projektów.
+
+    & $py tools\media\realm_scores.py --no-audio $katalogRoboczy
+    & $py tools\media\realm_scores.py --no-audio --finish $katalogRaportow $katalogRoboczy
+
+Pierwszy etap zapisuje cykliczne partie LMMS i Csound z pogłosem poprzedniego
+obiegu. Drugi obrabia WAV w Audacity, zachowuje projekt i mierzy gotowy Vorbis.
+Po przerwaniu sprawdź stan okien i zapisanych plików. Nie powtarzaj importu
+lub efektu, jeśli operacja już się wykonała. Nazwy docelowe muzyki odczytuje
+game_import.py z tabeli ScoreNames. Katalog nagrań w assets/media/piec-krain
+zawiera sumy SHA-256 plików OGG umieszczonych w assets/audio.
+
 ### Ograniczenie Audacity 3.7.9 i bezpieczny tryb
 
 Przy zamykaniu niektórych przyciętych projektów program potrafi zakończyć

@@ -97,7 +97,7 @@ void main(){
  outsideGroundShader=LoadShaderFromMemory(nullptr,fragment.c_str());
  groundOriginLocation=GetShaderLocation(outsideGroundShader,"worldOrigin");
  groundTransitionLocation=GetShaderLocation(outsideGroundShader,"transition");
- Vector2 dimensions{float(WorldW),float(H)};SetShaderValue(outsideGroundShader,GetShaderLocation(outsideGroundShader,"viewSize"),&dimensions,SHADER_UNIFORM_VEC2);
+ Vector2 dimensions{float(WorldW),float(WorldH)};SetShaderValue(outsideGroundShader,GetShaderLocation(outsideGroundShader,"viewSize"),&dimensions,SHADER_UNIFORM_VEC2);
  const float worldSize=MapSize;
  SetShaderValue(outsideGroundShader,GetShaderLocation(outsideGroundShader,"worldSize"),&worldSize,SHADER_UNIFORM_FLOAT);
  SetShaderValue(outsideGroundShader,GetShaderLocation(outsideGroundShader,"painted"),&painted,SHADER_UNIFORM_INT);
@@ -110,7 +110,7 @@ void drawOutsideGround(bool transition=false){
  BeginShaderMode(outsideGroundShader);
  SetShaderValue(outsideGroundShader,groundOriginLocation,&world,SHADER_UNIFORM_VEC2);
  SetShaderValue(outsideGroundShader,groundTransitionLocation,&mode,SHADER_UNIFORM_INT);
- DrawTexturePro(outsideSand,{0,0,float(outsideSand.width),float(outsideSand.height)},{0,0,WorldW,H},{0,0},0,WHITE);
+ DrawTexturePro(outsideSand,{0,0,float(outsideSand.width),float(outsideSand.height)},{0,0,WorldW,WorldH},{0,0},0,WHITE);
  EndShaderMode();
 }
 void drawFoothills(){
@@ -118,7 +118,7 @@ void drawFoothills(){
   const Vector2 p=screenFlat(range.pos);
   const float width=MountainWidth*range.size,height=MountainHeight*range.height;
   const Rectangle dest={p.x-width*.5f,p.y-MountainFoot*range.height,width,height};
-  if(dest.x+dest.width<0||dest.x>WorldW||dest.y+dest.height<0||dest.y>H)continue;
+  if(dest.x+dest.width<0||dest.x>WorldW||dest.y+dest.height<0||dest.y>WorldH)continue;
   const Texture2D texture=mountainArt[range.variant].texture;
   DrawTexturePro(texture,{0,0,float(texture.width),-float(texture.height)},dest,{},0,rgb(247,238,224));
  }
@@ -289,7 +289,7 @@ void unloadScenery(){
 }
 struct WorldBounds{float minX,maxX,minY,maxY;};
 WorldBounds visibleBounds(float margin){
- auto a=toWorld({0,0}),b=toWorld({WorldW,0}),c=toWorld({0,H}),d=toWorld({WorldW,H});
+ auto a=toWorld({0,0}),b=toWorld({WorldW,0}),c=toWorld({0,WorldH}),d=toWorld({WorldW,WorldH});
  return {std::min({a.x,b.x,c.x,d.x})-margin,std::max({a.x,b.x,c.x,d.x})+margin,std::min({a.y,b.y,c.y,d.y})-margin,std::max({a.y,b.y,c.y,d.y})+margin};
 }
 void drawBackdrop(bool mountains=true,bool paintDistance=true,bool foreground=true){
@@ -313,7 +313,7 @@ void drawBackdrop(bool mountains=true,bool paintDistance=true,bool foreground=tr
   const float rise=size*(.58f+.42f*terrain_height::smooth(1,12,distanceToMap));
   const Vector2 p=screenFlat(pos);
   const Rectangle dest{p.x-MountainWidth*.5f*size,p.y-MountainFoot*rise,MountainWidth*size,MountainHeight*rise};
-  if(dest.x+dest.width<0||dest.x>WorldW||dest.y+dest.height<0||dest.y>H)continue;
+  if(dest.x+dest.width<0||dest.x>WorldW||dest.y+dest.height<0||dest.y>WorldH)continue;
   const auto& tex=mountainArt[(seed>>13)%mountainArt.size()].texture;
   Color tint=distanceToMap>15?rgb(217,213,203):distanceToMap>7?rgb(238,229,211):WHITE;
   DrawTexturePro(tex,{0,0,float(tex.width),-float(tex.height)},dest,{},0,tint);
@@ -328,14 +328,14 @@ void drawBackdrop(bool mountains=true,bool paintDistance=true,bool foreground=tr
 // can reuse it while the near rocks are drawn above the moving sand.
 void renderBackdrop(float pixelsPerUnit){
  const float resolution=pixelsPerUnit;
- const int width=std::max(1,int(std::ceil(WorldW*resolution))),height=std::max(1,int(std::ceil(H*resolution)));
+ const int width=std::max(1,int(std::ceil(WorldW*resolution))),height=std::max(1,int(std::ceil(WorldH*resolution)));
  const Vector2 camera=screenFlat({0,0});
  if(optimizeBackdrop&&backdropReady&&backdropScale==resolution&&backdropCamera.x==camera.x&&backdropCamera.y==camera.y)return;
  backdropCamera=camera;backdropScale=resolution;backdropReady=true;backdropBuilds++;
  // Opaque interior terrain completely covers the distant background. Keep
  // a generous tile inset so filtered map edges and shores still render it.
  bool covered=optimizeBackdrop;
- for(Vector2 corner:{Vector2{0,0},Vector2{WorldW,0},Vector2{0,H},Vector2{WorldW,H}}){V p=toWorld(corner);covered&=p.x>1.75f&&p.y>1.75f&&p.x<MapSize-2.75f&&p.y<MapSize-2.75f;}
+ for(Vector2 corner:{Vector2{0,0},Vector2{WorldW,0},Vector2{0,WorldH},Vector2{WorldW,WorldH}}){V p=toWorld(corner);covered&=p.x>1.75f&&p.y>1.75f&&p.x<MapSize-2.75f&&p.y<MapSize-2.75f;}
  backdropDrawn=!covered;
  if(backdropDrawn){
   if(!mountainBackdrop.id||mountainBackdrop.texture.width!=width||mountainBackdrop.texture.height!=height){
@@ -351,7 +351,7 @@ void drawCachedBackdrop(){
  if(!backdropDrawn)return;
  if(!mountainBackdrop.id){drawBackdrop(true,true,foothillOriginLocation<0);return;}
  const auto tex=mountainBackdrop.texture;
- DrawTexturePro(tex,{0,tex.height-H*backdropScale,WorldW*backdropScale,-H*backdropScale},{0,0,WorldW,H},{},0,WHITE);
+ DrawTexturePro(tex,{0,tex.height-WorldH*backdropScale,WorldW*backdropScale,-WorldH*backdropScale},{0,0,WorldW,WorldH},{},0,WHITE);
 }
 float gust(float time){return .53f+.22f*std::sin(time*.43f)+.14f*std::sin(time*.19f+1.7f)+.10f*std::sin(time*.83f+.6f);}
 void drawSandWind(){
@@ -366,7 +366,7 @@ void drawSandWind(){
   float lifetime=7+(seed%51)*.1f,phase=ageClock/lifetime+(seed%997)/997.f,age=phase-std::floor(phase);V pos=origin+flow*((age-.5f)*9);
   if(pos.x<.5f||pos.y<.5f||pos.x>MapSize-1.5f||pos.y>MapSize-1.5f||desertWater(pos,.3f))continue;Vector2 p=screen(pos);
   float length=135+(seed%109),thickness=24+((seed>>10)%24),wave=ageClock*.72f+seed%31,alpha=std::sin(age*PI);alpha=alpha*alpha*(.13f+.28f*gust(ageClock));
-  if(p.x<-length||p.x>WorldW+length||p.y<-50||p.y>H+50)continue;
+  if(p.x<-length||p.x>WorldW+length||p.y<-50||p.y>WorldH+50)continue;
   rlCheckRenderBatchLimit(40);rlSetTexture(sandPlume.id);rlBegin(RL_QUADS);Color color=Fade(WHITE,alpha);rlColor4ub(color.r,color.g,color.b,color.a);
   for(int i=0;i<10;i++){float a=i/10.f,b=(i+1)/10.f;auto point=[&](float u,float v){return Vector2{p.x+(u-.5f)*length,p.y+(u-.5f)*length*.15f+std::sin(u*PI*2+wave)*thickness*.16f+(v-.5f)*thickness};};
    for(auto uv:{Vector2{a,0},Vector2{a,1},Vector2{b,1},Vector2{b,0}}){Vector2 q=point(uv.x,uv.y);rlTexCoord2f(uv.x,uv.y);rlVertex2f(q.x,q.y);}
@@ -378,7 +378,7 @@ void drawSandWind(){
   unsigned seed=Game::hash(x+708,y+41);if(seed%3==0)continue;V origin{x*grainSpacing+(seed%101)*.012f,y*grainSpacing+((seed>>8)%101)*.012f};
   float lifetime=2.3f+(seed%19)*.1f,phase=ageClock/lifetime+(seed%983)/983.f,age=phase-std::floor(phase);V pos=origin+flow*((age-.5f)*4);
   if(pos.x<.5f||pos.y<.5f||pos.x>MapSize-1.5f||pos.y>MapSize-1.5f||desertWater(pos,.12f))continue;Vector2 p=screen(pos);p.y-=std::abs(std::sin(age*PI*3))*(1+seed%5);
-  if(p.x<0||p.x>WorldW||p.y<0||p.y>H)continue;float opacity=std::sin(age*PI)*(.18f+gust(ageClock)*.40f),size=.65f+(seed%4)*.18f;Color color=Fade(seed%2?rgb(249,220,173):rgb(180,130,76),opacity);
+  if(p.x<0||p.x>WorldW||p.y<0||p.y>WorldH)continue;float opacity=std::sin(age*PI)*(.18f+gust(ageClock)*.40f),size=.65f+(seed%4)*.18f;Color color=Fade(seed%2?rgb(249,220,173):rgb(180,130,76),opacity);
   poly({{p.x-size,p.y-.4f},{p.x-size*.6f,p.y+.6f},{p.x+size*1.1f,p.y+.4f},{p.x+size*.8f,p.y-.5f}},color);
  }
  native_world::endBlendMode();

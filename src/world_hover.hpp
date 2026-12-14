@@ -14,7 +14,33 @@ void initHoverArt(){
 }
 void unloadHoverArt(){for(auto texture:propOutlines)if(texture.id)UnloadTexture(texture);}
 
-std::vector<DrawObject> worldDrawOrder(bool includeAmbient=false) {
+// Reject distant objects before evaluating terrain height, animation, sorting
+// or hit masks. The flat envelope includes the full relief and pixel snapping.
+// Shadows keep a wider envelope than the drawing and mouse passes.
+struct WorldView {
+    Vector2 origin=screenFlat({0,0});
+    float left=0,right=WorldW,top=0,bottom=WorldH;
+    float rise=game.inRidge()?300.f:terrain_height::MaxPixels;
+    explicit WorldView(const Vector2* pointer=nullptr){
+        if(pointer){left=right=pointer->x;top=bottom=pointer->y;}
+    }
+    bool nearPoint(V at,float half,float above,float below)const{
+        const float x=origin.x+(at.x-at.y)*40;
+        if(x<left-half-3||x>right+half+3)return false;
+        const float y=origin.y+(at.x+at.y)*20;
+        return y>=top-below-60&&y<=bottom+above+rise+3;
+    }
+    bool prop(const Prop& p,bool shadows=false)const{
+        const float s=std::max(1.f,propArtSize(p));
+        return nearPoint(p.pos,(shadows?265.f:135.f)*s,235*s,85*s);
+    }
+    bool actor(const Enemy& e)const{
+        // Include grounded remains, airborne bosses, smoke and long casts.
+        const float margin=enemyBoss(e.type)||!e.alive?360.f:275.f;
+        return nearPoint(e.pos,margin,margin,margin);
+    }
+};
+std::vector<DrawObject> worldDrawOrder(bool includeAmbient=false,const Vector2* pointer=nullptr) {
     std::vector<DrawObject> objects;
     if(game.inTower()){
         for(int i=0;i<int(towerFurnishings(game.towerFloor).size());i++){V p=towerFurnishings(game.towerFloor)[i].pos;objects.push_back({p.x+p.y,7,i});}
@@ -23,10 +49,12 @@ std::vector<DrawObject> worldDrawOrder(bool includeAmbient=false) {
         if(game.stairPresent(-1))objects.push_back({TowerStairDown.x+TowerStairDown.y,8,-1});objects.push_back({game.player.x+game.player.y,2,0});
         std::stable_sort(objects.begin(),objects.end(),[](const auto& a,const auto& b){return a.depth<b.depth;});return objects;
     }
-    objects.reserve(game.props.size()+game.enemies.size()+1+game.duneDust.size()+game.boulderImpacts.size()*guardian_break::Pieces);
-    for(int i=0;i<int(game.props.size());i++)objects.push_back({game.props[i].pos.x+game.props[i].pos.y,0,i});
+    const WorldView view(pointer);
+    objects.reserve((pointer?16:128)+game.duneDust.size()+game.boulderImpacts.size()*guardian_break::Pieces);
+    for(int i=0;i<int(game.props.size());i++)if(view.prop(game.props[i]))objects.push_back({game.props[i].pos.x+game.props[i].pos.y,0,i});
     for(int i=0;i<int(game.enemies.size());i++){
         const auto& enemy=game.enemies[i];
+        if(!view.actor(enemy))continue;
         const float depth=enemy.alive?(enemy.owlOverhead()?.20f:0.f):-.03f;
         objects.push_back({enemy.pos.x+enemy.pos.y+depth,enemy.alive?1:4,i});
     }
@@ -64,6 +92,7 @@ std::vector<DrawObject> worldDrawOrder(bool includeAmbient=false) {
     }
     if(includeAmbient){
         ridge_art::appendPorchWalls(objects);
+        ridge_art::appendBridgePosts(objects);
         forest_squirrels::appendVisible(objects);
         desert_tumbleweeds::appendVisible(objects);
         marsh_pond_life::appendVisible(objects);
@@ -74,14 +103,14 @@ std::vector<DrawObject> worldDrawOrder(bool includeAmbient=false) {
 
 bool worldPointerAllowed(Vector2 p) {
     if(developerMenuOpen||towerPanelOpen||intro.active()||towerStory.active()||game.storyBlocked()||weaponWheelOpen||welcome||help||paused||audioOpen||statsOpen||skillsOpen||spellBookOpen||quickPickerSlot>=0||game.allocationRequired||game.dead())return false;
-    if(!CheckCollisionPointRec(p,{0,116,WorldW,678}))return false;
+    if(!CheckCollisionPointRec(p,{0,116,WorldW,WorldH-222.f}))return false;
     if(archetype(game.equipment[0].kind)==Kind::Bow&&CheckCollisionPointRec(p,{195,112,515,36}))return false;
     if(CheckCollisionPointRec(p,minimapRect()))return false; // minimap
     if(developerSummonHudHit(p))return false;
     if(CheckCollisionPointRec(p,journalRect()))return false;
     if(game.messageTime>0){
         float width=std::min(760.f,textWidth(game.message,13)+32);
-        if(CheckCollisionPointRec(p,{WorldW/2.f-width/2,744,width,29}))return false;
+        if(CheckCollisionPointRec(p,{WorldW/2.f-width/2,WorldH-156.f,width,29}))return false;
     }
     return true;
 }
@@ -168,7 +197,7 @@ WorldHover pickWorld(Vector2 point) {
     hit.tileValid=hit.tile.x>=0&&hit.tile.x<MapSize&&hit.tile.y>=0&&hit.tile.y<MapSize;
     if(game.inTower())hit.tileValid=game.walkable(hit.tile);
     // Reverse of the actual drawing order: never select an enemy through a tree.
-    auto objects=worldDrawOrder();
+    auto objects=worldDrawOrder(false,&point);
     for(auto it=objects.rbegin();it!=objects.rend();++it){
         if(it->type==10||it->type==11||it->type==16||it->type==MarshRootPatchDrawType)continue; // Effects do not obstruct inspection.
         if(it->type==3||it->type==5||it->type==14||it->type==15)continue; // Projectiles do not obstruct mouse inspection.
@@ -266,7 +295,7 @@ void drawHoveredName() {
         name=propInfo(game.props[hovered.index].type).name;if(game.props[hovered.index].type==13)name+=" · E / PPM";
     }
     float width=textWidth(name,14)+24;
-    float x=std::clamp(mouse.x+18,8.f,WorldW-width-8),y=std::clamp(mouse.y+18,118.f,728.f);
+    float x=std::clamp(mouse.x+18,8.f,WorldW-width-8),y=std::clamp(mouse.y+18,118.f,WorldH-172.f);
     panel({x,y,width,30},rgb(12,22,25,248));txt(name,x+12,y+7,14,color);
 }
 

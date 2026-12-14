@@ -16,7 +16,9 @@ bool runRarityQA(){
   auto text=itemTooltipText(value,{Place::Bag,10});Rectangle box=tooltipBounds(text);
   float size=20;while(size>14&&textWidth(text.name,size)>box.width-34)size--;
   check(textWidth(text.name,size)<=box.width-34&&textWidth(text.label,14)<=box.width-34&&textWidth(text.stat,14)<=box.width-34&&textWidth(text.description,14)<=box.width-34,"all item text fits its real tooltip without clipped names or descriptions");
-  check(text.label==rarityName(itemRarity(value))&&text.instruction.empty(),"every item tooltip keeps its actual rarity without interaction instructions");
+  std::string label=rarityName(itemRarity(value));
+  if(regionalGear(value.kind))label+=std::string(" · ")+RegionNames[regionalRealm(value.kind)];
+  check(text.label==label&&text.instruction.empty(),"every item tooltip keeps its actual rarity without interaction instructions");
   BeginTextureMode(sample);ClearBackground(Ink);tooltip();EndTextureMode();
   Image im=LoadImageFromTexture(sample.texture);ImageFlipVertical(&im);Color* pixels=LoadImageColors(im);int colored=0;
   for(int y=int(box.y)+34;y<int(box.y)+59;y++)for(int x=int(box.x)+17;x<int(box.x+box.width)-15;x++){
@@ -40,7 +42,7 @@ bool runRarityQA(){
  }
  EndTextureMode();saveTexture(sheet,BeastGear.size()<=28?"qa-v39/new-gear-and-rarities.png":TextFormat("qa-v39/new-gear-page-%d.png",int(BeastGear.size()-1)/28+1));UnloadRenderTexture(sheet);UnloadRenderTexture(sample);
  reset();prepareCanvas(1.f);game.bag[10]=item(Kind::MoonBow);check(game.bindWeapon({Place::Bag,10},0),"a new bow is assignable through the real wheel model");
- weaponWheelOpen=true;mouse={WheelCenter.x,WheelCenter.y-147};Slot wheelSource=hoverSlot();
+ weaponWheelOpen=true;mouse={wheelCenter().x,wheelCenter().y-147};Slot wheelSource=hoverSlot();
  check(wheelSource.place==Place::Bag&&wheelSource.index==10&&game.get(wheelSource)->kind==Kind::MoonBow,"hovering a weapon sector resolves the actual named inventory item for its rarity tooltip");
  auto wheelText=itemTooltipText(*game.get(wheelSource),wheelSource);
  check(wheelText.name==itemName(item(Kind::MoonBow))&&wheelText.label=="Bardzo rzadki","weapon wheel hover exposes the full item name and rarity");

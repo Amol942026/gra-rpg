@@ -69,7 +69,7 @@ void panorama(float time,bool withBirds=true){
   SetShaderValue(flowShader,clockLoc,&clock,SHADER_UNIFORM_VEC3);
   SetShaderValue(flowShader,riverLoc,&current,SHADER_UNIFORM_VEC4);
  }
- DrawTexturePro(valley,{0,0,float(valley.width),float(valley.height)},{0,0,WorldW,H},{0,0},0,WHITE);
+ DrawTexturePro(valley,backdropCrop(valley),{0,0,WorldW,WorldH},{0,0},0,WHITE);
  if(live)EndShaderMode();
  if(withBirds)birds(time);
 }

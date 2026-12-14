@@ -4,7 +4,7 @@
 void expandWorld(){
  if(worldExpansionVersion>=WorldExpansionRevision)return;
  const int previousSize=worldExpansionVersion==0?LegacyMapSize:PreviousMapSize;
- Game authored;
+ Game authored(12593,difficulty);
  for(auto realm:{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano}){
   if((realm==WorldLocation::Desert&&!desertCreated)||(realm==WorldLocation::Volcano&&!volcanoCreated))continue;
   authored.activateField(realm);bool active=fieldLocation==realm;

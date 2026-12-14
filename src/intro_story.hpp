@@ -10,18 +10,18 @@ namespace ember {
 enum class IntroPhase { Finished, Opening, Dialogue, Charging, Departing, Arriving };
 struct StoryLine {bool mage;const char* text;};
 inline constexpr std::array<StoryLine,12> IntroDialogue={{
-    {true,"Wędrowcze, podejdź do okna. Te czerwone szczeliny nad horyzontem sięgają dalej, niż widzi oko."},
-    {false,"Widziałem je nad wioską. Zwierzyna ucieka z Kniei, a nocą słychać głosy w ruinach. Co się budzi, Eldrinie?"},
-    {true,"Pieczęć Popiołu słabnie. Za nią czeka Otchłań i zastępy demonów. Jeśli granica pęknie, wedrą się do naszego świata."},
-    {false,"A twoja magia? Zdołasz utrzymać Pieczęć?"},
-    {true,"Jeszcze przez pewien czas. Odnowić ją może tylko Serce Świtu, artefakt, którego moc niegdyś oddzieliła nas od Otchłani."},
-    {false,"Więc znajdę to Serce. Powiedz tylko, dokąd mam ruszyć."},
-    {true,"Dawno temu podzielono je na pięć części i ukryto w odległych krainach. Każdej strzeże inny strażnik. Potrzebujemy wszystkich pięciu."},
-    {false,"Pięciu strażników... Zacznijmy od jednego. Gdzie go szukać?"},
-    {true,"W północnych ruinach Wielkiej Kniei. Kamienny Strażnik pilnuje pierwszej części. Wróć z nią do mnie; razem odnajdziemy następny szlak."},
-    {false,"Przyniosę ją. A ty dopilnuj, żeby ten świat jeszcze tu był, gdy wrócę."},
-    {true,"Dopilnuję. Otworzę przejście do Kniei. Strzeż odzyskanego światła — każda część będzie potrzebna do odnowienia Pieczęci."},
-    {true,"Ruszaj więc"}
+    {true,"Podejdź do okna, Wędrowcze. Widzisz te szczeliny nad doliną? Wczoraj była tylko jedna."},
+    {false,"Widać je nawet z mojej wsi. O świcie wilki z Kniei wpadły między domy. Pierwszy raz widziałem, żeby to one się bały."},
+    {true,"Mają czego. Te czerwone rysy to pęknięcia w Pieczęci Popiołu. Jeśli puści, demony z Otchłani zejdą prosto w dolinę."},
+    {false,"Utrzymasz ją, Eldrinie?"},
+    {true,"Wczoraj wystarczyło jedno zaklęcie. Dziś rzuciłem już trzy. Tylko moc, która stworzyła Pieczęć, może ją odnowić."},
+    {false,"Gdzie jej szukać?"},
+    {true,"W Sercu Świtu. Dawno temu podzielono je na pięć części i rozesłano do różnych krain. Każda ma swojego strażnika. Musimy odzyskać wszystkie."},
+    {false,"Ty pilnuj Pieczęci. Ja zajmę się strażnikami. Który jest najbliżej?"},
+    {true,"Kamienny Strażnik. Znajdziesz go w Ruinach Mchu na północy Wielkiej Kniei. Gdy tylko weźmiesz odłamek, przywołam cię do wieży."},
+    {false,"I zostaw mi światło w oknie. Dobrze czasem spojrzeć z drogi i wiedzieć, że ktoś czeka."},
+    {true,"Ta lampa będzie płonąć, aż przyniesiesz ostatni odłamek. Masz moje słowo."},
+    {true,"Ruszaj więc."}
 }};
 
 // Reveal complete UTF-8 characters, including Polish letters, never half a glyph.

@@ -1,5 +1,7 @@
 #pragma once
+#include "entity_info.hpp"
 #include "shadow_math.hpp"
+#include <iterator>
 // Contact points measured on the painted sprites, in logical scenery-cell pixels.
 // Each point has its own depth in the isometric ground plane.
 namespace marsh_footprints {
@@ -29,7 +31,7 @@ constexpr Profile profiles[]={profile(willow,.81f,10),profile(reeds,.76f,5),prof
  profile(belfry,.78f,10),profile(hull,.40f,7),profile(net,.74f,4),profile(mill,.74f,11),profile(shrine,.73f,8),
  profile(fishTrap,.43f,4),profile(peatCart,.67f,5),profile(causewayLantern,.79f,5),profile(sluice,.74f,7),
  profile(closed,.67f,12),profile(opened,.67f,12),profile(gate,.78f,8)};
-constexpr int ClosedChest=RidgePropStart-MarshPropStart,OpenChest=ClosedChest+1,Portal=ClosedChest+2;
+constexpr int ClosedChest=ember::RidgePropStart-ember::MarshPropStart,OpenChest=ClosedChest+1,Portal=ClosedChest+2;
 static_assert(std::size(profiles)==Portal+1);
 inline float groundRow(const Profile& p,float x){
  for(int i=1;i<p.count;i++){
@@ -38,7 +40,7 @@ inline float groundRow(const Profile& p,float x){
  }
  return p.feet[p.count-1].y;
 }
-inline Vector2 castPoint(const Profile& profile,float x,float y){
+inline shadow_math::Point castPoint(const Profile& profile,float x,float y){
  const float h=std::max(0.f,groundRow(profile,x)-y);
  return {x+shadow_math::LightX*h*profile.relief,y+h*(1+shadow_math::LightY*profile.relief)};
 }

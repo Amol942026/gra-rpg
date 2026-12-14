@@ -43,9 +43,9 @@ inline bool parseDeveloperArgument(const std::string& arg,int& i,int argc,char**
 inline constexpr int DeveloperLevel=100;
 struct DeveloperSupply {Kind kind;int minimum;};
 inline constexpr auto DeveloperSupplies=[]{
- std::array<DeveloperSupply,1+std::size(PotionTypes)> supplies{};
- supplies[0]={Kind::Arrow,100};
- for(size_t i=0;i<std::size(PotionTypes);i++)supplies[i+1]={PotionTypes[i].kind,50};
+ std::array<DeveloperSupply,AmmoTypes.size()+std::size(PotionTypes)> supplies{};
+ for(size_t i=0;i<AmmoTypes.size();i++)supplies[i]={AmmoTypes[i].kind,i==0?100:50};
+ for(size_t i=0;i<std::size(PotionTypes);i++)supplies[i+AmmoTypes.size()]={PotionTypes[i].kind,50};
  return supplies;
 }();
 inline Item& developerBagSlot(Game& game){
@@ -66,7 +66,7 @@ inline void replenishDeveloperItems(Game& game){
  for(int id=1;id<ItemKindCount;id++){
   const Kind kind=Kind(id);
   // Fragments must still be collected from their guardians to test the quest.
-  if(!owned[id]&&gearSlot(kind)<0&&kind!=Kind::DawnShard&&kind!=Kind::Arrow&&potionSlotFor(kind)<0)
+  if(!owned[id]&&gearSlot(kind)<0&&kind!=Kind::DawnShard&&!isAmmo(kind)&&potionSlotFor(kind)<0)
    developerBagSlot(game)=item(kind);
  }
  // Leave room to test picking up loot even when the catalogue fills a page.
@@ -166,13 +166,10 @@ inline bool summonDeveloperEnemy(Game& game,int type){
    const int direction=step%2?(step+1)/2:-step/2;
    const V pos=game.player+rotateAbilityDirection(forward,direction*AnimationPi/12)*range;
    if(!game.enemyPositionClear(pos,info.radius)||!game.clearEnemySegment(game.player,pos,0))continue;
-   if(std::any_of(game.chests.begin(),game.chests.end(),[&](const auto& chest){
-     return chest.location==game.location&&distance(chest.pos,pos)<ChestRadius+info.radius;
-    }))continue;
    if(std::any_of(game.enemies.begin(),game.enemies.end(),[&](const Enemy& enemy){
      return distance(enemy.pos,pos)<enemy.radius()+info.radius+.2f;
     }))continue;
-   Enemy enemy{id,type,pos,pos,info.health,info.health};
+   Enemy enemy=game.makeEnemy(id,type,pos);
    const V toward=game.player-pos;
    if(smoothEnemyTurn(type))enemy.animation.faceAim(toward.x,toward.y,true);
    else enemy.animation.face(toward.x,toward.y);
@@ -184,7 +181,7 @@ inline bool summonDeveloperEnemy(Game& game,int type){
 }
 inline bool developerStart(Game& current,int destination,bool reset,unsigned seed=12593){
  if(destination<0||destination>=DeveloperDestinationCount)return false;
- Game candidate=reset?Game(seed):current;const auto& target=DeveloperDestinations[destination];
+ Game candidate=reset?Game(seed,current.difficulty):current;const auto& target=DeveloperDestinations[destination];
  if(target.location==WorldLocation::MageTower){candidate.enterMageTower();candidate.towerFloor=target.floor;candidate.dawnQuest=DawnQuest::AtTower;}
  else{candidate.activateField(target.location);candidate.towerFloor=0;if(target.location==WorldLocation::Ridge){candidate.collectedFragments=std::max(4,candidate.collectedFragments);candidate.bossDead=candidate.desertBossDead=candidate.volcanoBossDead=candidate.marshBossDead=true;candidate.dawnQuest=DawnQuest::AtTower;}
  if(target.location==WorldLocation::Swamp){candidate.collectedFragments=std::max(3,candidate.collectedFragments);candidate.desertBossDead=candidate.volcanoBossDead=true;candidate.dawnQuest=DawnQuest::AtTower;}if(target.location==WorldLocation::Desert||target.location==WorldLocation::Volcano){candidate.collectedFragments=std::max(target.location==WorldLocation::Volcano?2:1,candidate.collectedFragments);candidate.dawnQuest=DawnQuest::AtTower;if(target.location==WorldLocation::Volcano)candidate.desertBossDead=true;}if(candidate.storyBlocked())candidate.dawnQuest=DawnQuest::AtTower;}

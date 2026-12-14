@@ -119,7 +119,9 @@ inline ActorFrame actorFrame(const Enemy& e,float fall=-1.f){
  const bool rootCast=fall<0&&e.abilityBusy()&&e.activeAbility()==EnemyAbility::MarshRoots;
  if(fall<0&&e.flash>0&&!contact&&!keeperSwing&&!rootCast){clip=clips::Hurt;phase=1-e.flash/enemyHitRecovery(e.type);}
  phase=std::clamp(phase,0.f,1.f);
- if(clip!=clips::Walk){
+ // The wisp collapses from its last painted walking exposure. Keep that
+ // exposure fixed even as the armature takes over the hanging tendrils.
+ if(clip!=clips::Walk&&!(e.type==MarshLight&&clip==clips::Death)){
   const float edge=clip==clips::Death?phase:std::min(phase,1.f-phase);
   const float t=std::clamp(edge/.18f,0.f,1.f);
   weight*=1-t*t*(3-2*t);
@@ -145,7 +147,8 @@ inline int viewIndex(const ActorFrame& pose){
  return (index+count)%count;
 }
 inline int walkingIndex(const ActorFrame& pose){
- if(meshGait(pose.species)||pose.clip!=clips::Walk||pose.gaitWeight<.025f||
+ const bool wispFall=pose.species==MarshLight-PeatToad&&pose.clip==clips::Death;
+ if(meshGait(pose.species)||(pose.clip!=clips::Walk&&!wispFall)||pose.gaitWeight<.025f||
     walkingPaintings[pose.species].views.empty())return -1;
  // Settle towards the nearest neutral step as movement fades.
  const float gait=pose.gaitPhase-std::round(pose.gaitPhase);
@@ -271,6 +274,39 @@ inline LegJoints legJoints(const Surface& mesh,int side,float across,float forwa
 }
 }
 inline float interpolate(float a,float b,float t){return a+(b-a)*t;}
+inline void settleWisp(Surface& mesh,const ActorFrame& p){
+ const auto tracks=fall::sample(fall::Wisp,p.phase);
+ const float root=mesh.light.y+17.f,center=mesh.light.x;
+ const float toeCenter=.5f*(mesh.feet[0].x+mesh.feet[1].x);
+ const float sink=tracks[0]*std::max(0.f,-root-8.f);
+ const float outward=std::sin(tracks[1]),down=std::cos(tracks[1]);
+ const auto posePaint=[&](Vector2 v){
+  // Keep the lamp rigid. The tendrils on the struck side tuck in a
+  // little as the opposite side fans out towards the ground.
+  const float length=std::max(0.f,v.y-root);
+  const float bend=length*length/(length+5.f);
+  const float axis=interpolate(center,toeCenter,std::clamp(length/std::max(-root,1.f),0.f,1.f));
+  const float side=v.x-axis,fan=side/(std::abs(side)+6.f);
+  const float sweep=outward*bend;
+  return Vector2{v.x+tracks[2]*p.fallSide+sweep*(1.23f*fan+.13f*p.fallSide),
+                 v.y+sink-(1.f-down-.05f*outward*(1.f+p.fallSide*fan))*bend};
+ };
+ for(auto& v:mesh.vertex)v=posePaint(v);
+ mesh.light=posePaint(mesh.light);
+ for(auto& foot:mesh.feet){
+  const auto at=posePaint({foot.x,foot.y});
+  foot.x=at.x;foot.y=at.y;
+ }
+}
+inline void updateSurfaceBounds(Surface& mesh){
+ Vector2 low{1e6f,1e6f},high{-1e6f,-1e6f};
+ for(const auto& v:mesh.vertex){
+  low.x=std::min(low.x,v.x);low.y=std::min(low.y,v.y);
+  high.x=std::max(high.x,v.x);high.y=std::max(high.y,v.y);
+ }
+ mesh.bounds={low.x,low.y,high.x-low.x,high.y-low.y};
+ if(mesh.feet[0].x>mesh.feet[1].x)std::swap(mesh.feet[0],mesh.feet[1]);
+}
 inline Surface buildSurface(const ActorFrame& p){
  Surface mesh{};
  const int s=p.species,w=turn::CellW[s],h=turn::CellH[s];
@@ -288,6 +324,7 @@ inline Surface buildSurface(const ActorFrame& p){
   for(int row=0;row<Side;row++)for(int col=0;col<Side;col++)
    mesh.vertex[row*Side+col]={mesh.bounds.x+col*mesh.bounds.width/Divisions,
                              mesh.bounds.y+row*mesh.bounds.height/Divisions};
+  if(p.clip==clips::Death){settleWisp(mesh,p);updateSurfaceBounds(mesh);}
   return mesh;
  }
  const int near=p.bearing,far=(near+(p.residual>=0?1:-1)+Facings)%Facings;
@@ -387,26 +424,7 @@ inline Surface buildSurface(const ActorFrame& p){
    foot.x=at.x;foot.y=at.y+settle;
   }
  }else if(wispFall){
-  const auto tracks=fall::sample(fall::Wisp,p.phase);
-  const float root=mesh.light.y+17.f,center=mesh.light.x;
-  const float toeCenter=.5f*(mesh.feet[0].x+mesh.feet[1].x);
-  const float sink=tracks[0]*std::max(0.f,-root-8.f);
-  const float outward=std::sin(tracks[1]),down=std::cos(tracks[1]);
-  const auto posePaint=[&](Vector2 v){
-   // The lamp keeps its shape. Each hanging strand turns outwards from its root.
-   const float length=std::max(0.f,v.y-root);
-   const float bend=length*length/(length+5.f);
-   const float axis=interpolate(center,toeCenter,std::clamp(length/std::max(-root,1.f),0.f,1.f));
-   const float side=v.x-axis,fan=side/(std::abs(side)+6.f);
-   return Vector2{v.x+tracks[2]*p.fallSide+1.23f*outward*bend*fan,
-                  v.y+sink-(1.f-down-.05f*outward*(1.f+fan))*bend};
-  };
-  for(auto& v:mesh.vertex)v=posePaint(v);
-  mesh.light=posePaint(mesh.light);
-  for(auto& foot:mesh.feet){
-   const auto at=posePaint({foot.x,foot.y});
-   foot.x=at.x;foot.y=at.y;
-  }
+  settleWisp(mesh,p);
  }else if(keeperFall){
   const float yaw=(p.bearing+p.residual)*(2.f*PI/Facings);
   const float across=std::cos(yaw),forward=std::sin(yaw);
@@ -415,13 +433,7 @@ inline Surface buildSurface(const ActorFrame& p){
   for(auto& v:mesh.vertex)v.y+=keeperKeys[1];
   mesh.light.y+=keeperKeys[1];
  }
- Vector2 low{1e6f,1e6f},high{-1e6f,-1e6f};
- for(const auto& v:mesh.vertex){
-  low.x=std::min(low.x,v.x);low.y=std::min(low.y,v.y);
-  high.x=std::max(high.x,v.x);high.y=std::max(high.y,v.y);
- }
- mesh.bounds={low.x,low.y,high.x-low.x,high.y-low.y};
- if(mesh.feet[0].x>mesh.feet[1].x)std::swap(mesh.feet[0],mesh.feet[1]);
+ updateSurfaceBounds(mesh);
  return mesh;
 }
 inline const Surface& surface(const ActorFrame& p){
@@ -1004,8 +1016,11 @@ inline std::array<Sleeve,2> poseSleeves(const ActorFrame& pose,const Surface& me
    const float swingSide=pose.bearing>Facings/4&&pose.bearing<=3*Facings/4?1.f:-1.f;
    const float open=-side*s*(.45f+.105f*std::max(0.f,-s))+.14f*c*profile;
    const float fold=.24f*side*s+.025f*c*profile;
-   a=base+interpolate(open,swingSide*action.x,roll)+side*lag;
-   b=a+interpolate(fold,swingSide*action.y,roll)-swingSide*flex*(.82f+.18f*side*c);
+   // Let the lower arm take the weight on the impacted side. Keep the
+   // shoulder joint at the original painted socket throughout the fall.
+   const float brace=pose.fallSide*roll*roll;
+   a=base+interpolate(open,swingSide*action.x,roll)+side*lag+.061f*brace;
+   b=a+interpolate(fold,swingSide*action.y,roll)-swingSide*flex*(.82f+.18f*side*c)+.107f*brace;
   }else{
    const float phase=pose.gaitPhase+(side>0?.5f:0.f);
    const auto step=key(clips::Walk,phase-std::floor(phase));
@@ -1922,7 +1937,11 @@ inline float bodyCoverage(const ActorFrame& pose,const Surface& mesh,Vector2 poi
   if(cell)*cell=xy;
   return registeredAlpha(pose,xy.x,xy.y);
  };
- if(walkingIndex(pose)>=0)return sample({point.x-mesh.bounds.x,point.y-mesh.bounds.y});
+ const bool baked=walkingIndex(pose)>=0;
+ // A falling wisp still uses the padded walk cell, but its tendrils have
+ // left the rectangular grid. Follow the same triangles as drawSurface.
+ if(baked&&pose.clip==clips::Walk)return sample({point.x-mesh.bounds.x,point.y-mesh.bounds.y});
+ const float pad=baked?2*WalkMargin:0;
  auto inTriangle=[&](int a,int b,int c){
   const auto va=mesh.vertex[a],vb=mesh.vertex[b],vc=mesh.vertex[c];
   const float bx=vb.x-va.x,by=vb.y-va.y,cx=vc.x-va.x,cy=vc.y-va.y,det=bx*cy-by*cx;
@@ -1932,7 +1951,7 @@ inline float bodyCoverage(const ActorFrame& pose,const Surface& mesh,Vector2 poi
   if(std::min({wa,wb,wc})<-.000002f)return -1.f;
   const float u=(a%Side*wa+b%Side*wb+c%Side*wc)/Divisions;
   const float v=(a/Side*wa+b/Side*wb+c/Side*wc)/Divisions;
-  return sample({u*turn::CellW[pose.species],v*turn::CellH[pose.species]});
+  return sample({u*(turn::CellW[pose.species]+pad),v*(turn::CellH[pose.species]+pad)});
  };
  for(int row=0;row<Divisions;row++)for(int col=0;col<Divisions;col++){
   const int a=row*Side+col,b=a+Side,c=b+1,d=a+1;

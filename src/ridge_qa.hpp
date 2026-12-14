@@ -1,13 +1,15 @@
 #pragma once
 #include "copper_owl_qa.hpp"
+#include "owl_storm_qa.hpp"
+#include "ridge_snow_qa.hpp"
 #include "ridge_residents_qa.hpp"
 #include "ridge_highland_qa.hpp"
 template<class Check>inline void checkRidgeAirCombat(const Game& baseline,Check check,std::ostream& log){
  const Vector2 cursor=mouse;
- for(bool piercing:{false,true}){
+ for(auto mode:{ridge::Flight::Above,ridge::Flight::Storm})for(bool piercing:{false,true}){
   game=baseline;auto guardian=game.enemies.back();game.enemies={guardian};game.props.clear();
   auto& bird=game.enemies.front();bird.pos=ridge::Arena;game.player=bird.pos-V{3,0};
-  bird.owlFlight=ridge::Flight::Above;bird.owlClock=.32f;bird.flash=0;
+  bird.owlFlight=mode;bird.owlClock=.32f;bird.flash=0;
   game.equipment[0]=item(Kind::Bow);game.bag[0]=item(Kind::Arrow,1,16);game.skillRanks[int(Skill::PiercingArrow)]=1;
   game.attackCd=0;game.allocationRequired=false;game.mana=game.maxMana();
   const float hp=bird.hp;
@@ -327,6 +329,29 @@ inline bool runRidgeQA(const char* review){
  checkRidgeAirCombat(unlocked,check,log);
  checkRidgeOwlHunt(unlocked,check,log,review?&out:nullptr);
  checkRidgeWaypoints(unlocked,check);
+ {
+  game=unlocked;game.player=ridge::BridgeA;
+  const V span=ridge::BridgeB-ridge::BridgeA,forward=normalized(span),side{-forward.y,forward.x};
+  const auto left=screen(ridge::BridgeA),right=screen(ridge::BridgeB);
+  bool alignment=true,picking=true;
+  for(int n=0;n<=80;++n){
+   const float u=n/80.f;
+   const V center=ridge::BridgeA+span*u;
+   // Independently measured deck center from the art at both ends and midspan.
+   const float deck=left.y+(right.y-left.y)*u+4*u*(1-u)*24.f;
+   alignment&=game.walkable(center)&&std::abs(screen(center).y-deck)<5.f;
+   for(float lateral:{-1.f,0.f,1.f}){
+    const V p=center+side*lateral;
+    picking&=distance(toWorld(screen(p)),p)<.06f;
+   }
+  }
+  check(alignment,"the central route follows the sag of the painted deck between both pairs of posts");
+  check(picking,"aiming and foot placement agree across the entire sloping bridge");
+  for(const auto& post:ridge::bridgePosts()){
+   check(!game.walkable(post.center)&&!game.walkable(post.base)&&!game.walkable(post.brace),"wooden posts and braces block movement");
+  }
+  game=unlocked;
+ }
  checkRidgeLightAndCliffs(check,log);
  {
   const auto clear=[](const auto& props){
@@ -393,6 +418,8 @@ inline bool runRidgeQA(const char* review){
   game.player=p;check(distance(toWorld(screen(p)),p)<.06f,"the screen projection and aiming plane agree");
  }
  checkCopperOwl(unlocked,out,review&&std::getenv("EMBERFALL_OWL_REVIEW"),check,log);
+ checkOwlStorm(unlocked,check,log,review&&std::getenv("EMBERFALL_OWL_TORNADO_REVIEW")?&out:nullptr);
+ checkRidgeSnow(unlocked,check,log,review&&std::getenv("EMBERFALL_SNOW_REVIEW")?&out:nullptr);
  game=unlocked;
  if(review){
   const auto start=std::chrono::steady_clock::now();
@@ -458,14 +485,63 @@ inline bool runRidgeQA(const char* review){
   for(V point:{V{99.8f,23.8f},V{100.3f,24.3f},V{100.8f,24.8f}})if(game.walkable(point)){game.player=point;break;}
   check(screen(ridge::Dome).x-screen(game.player).x>255&&shot("kopula-z-boku"),"the opaque cupola and telescope remain in frame beside the hero");
   check(captureRidgeResidents(unlocked,target,out),"captured resident movement, attacks and a separate grounded body in the game scene");
-  game.player={107,35};game.hp=float(game.maxHp());game.level=30;owl().owlCooldown=0;
-  bool exported=true;
-  for(int i=0;i<74;i++){
-   for(int sub=0;sub<3;sub++)game.update(1.f/60,{},false);
-   if(i==42)game.hit(owl(),20000);
-   exported=shot("sowa-"+std::to_string(100+i))&&exported;
+  // Repeat the campaign mirror trial at its original mirror setting. A fixed
+  // frame number can try to damage the guardian while the wingbeat is still high.
+  game=unlocked;
+  const Enemy guardian=owl();game.enemies={guardian};
+  auto& bird=game.enemies.front();
+  game.player={107,35};game.level=30;game.hp=float(game.maxHp());bird.owlCooldown=0;
+  game.messageTime=0;
+  const auto campaignStart=std::chrono::steady_clock::now();
+  std::ofstream campaign(out/"sowa-kampania.tsv");
+  bool exported=true,framed=true;
+  constexpr float dt=.025f;
+  const Camera2D campaignCamera{{0,100},{0,0},0,1};
+  int frames=0,beamAt=-1,releaseAt=-1,perchAt=-1;
+  for(int i=0;i<240;++i){
+   if(bird.alive){
+    const V before=bird.pos;
+    game.updateRidgeOwl(bird,dt,false);
+    const V step=bird.pos-before;
+    const bool banks=bird.owlFlight==ridge::Flight::Rise||bird.owlFlight==ridge::Flight::Above;
+    const V aim=banks&&length(step)>.001f?step:bird.owlFlight==ridge::Flight::Dive?bird.owlTarget-bird.owlFrom:game.player-bird.pos;
+    Game::faceEnemyTowards(bird,aim);
+    bird.animation.advance(step.x,step.y,dt,false,false,false,3.8f,TurnPlane::Ground);
+    game.time+=dt;
+   }else game.update(dt,{},false);
+   if(beamAt<0&&bird.owlFlight==ridge::Flight::Exposed)beamAt=frames;
+   if(bird.alive&&beamAt>=0&&bird.owlClock>=.70f&&!bird.highOwl()){
+    game.hit(bird,20000);
+    if(bird.dying())releaseAt=frames;
+   }
+   const bool approaching=bird.owlFlight==ridge::Flight::Dive||
+      (bird.owlFlight==ridge::Flight::Above&&bird.owlClock>=ridge::High-.20f);
+   if(bird.alive&&!approaching&&beamAt<0)continue;
+   if(perchAt<0&&game.owlFreed&&!bird.dying()&&distance(bird.pos,ridge::Roost)<.01f)perchAt=frames;
+   const auto at=screen(bird.pos);
+   const auto drawing=ridge_art::owlDrawing(ridge_art::owlState(bird));
+   float left=10000,top=10000,right=-10000,bottom=-10000;
+   for(int j=0;j<drawing.count;++j)for(auto uv:drawing.parts[j].cut->hull){
+    auto p=ridge_art::owlPoint(drawing.parts[j],uv);
+    p.x+=at.x+campaignCamera.offset.x;p.y+=at.y-drawing.anchorY+campaignCamera.offset.y;
+    left=std::min(left,p.x);top=std::min(top,p.y);right=std::max(right,p.x);bottom=std::max(bottom,p.y);
+   }
+   framed&=left>=4&&top>=4&&right<=WorldW-4&&bottom<=H-4;
+   campaign<<frames<<'\t'<<left<<'\t'<<top<<'\t'<<right<<'\t'<<bottom<<'\n';
+   prepareLiveWorld();
+   auto frame=marshReviewImage(target,campaignCamera);
+   if(frame.data){
+    exported=ExportImage(frame,(out/("sowa-"+std::to_string(100+frames)+".png")).string().c_str())&&exported;
+    UnloadImage(frame);
+   }else exported=false;
+   ++frames;
+   if(perchAt>=0&&frames>=perchAt+13)break;
   }
-  check(exported,"captured the telegraph, dive, release and landing from the game renderer");
+  log<<"OwlCampaignFrames "<<frames<<" BeamAt "<<beamAt<<" ReleaseAt "<<releaseAt<<" PerchAt "<<perchAt
+     <<" CampaignSeconds "<<std::chrono::duration<double>(std::chrono::steady_clock::now()-campaignStart).count()<<'\n';
+  check(exported&&framed&&campaign.good()&&beamAt>0&&releaseAt-beamAt>=24&&perchAt>releaseAt&&
+        bird.loot[QuestLootSlot].kind==Kind::DawnShard,
+        "captured a real beam interception, stunned guardian, release and perch from the gameplay renderer");
   UnloadRenderTexture(target);
   log<<"RenderSeconds "<<std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count()<<'\n';
  }

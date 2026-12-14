@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "credits": {
+    "music": "Emberfall • oryginalne kompozycje i synteza instrumentalna LMMS 1.2.2 i Csound 6.18.1",
+    "details": "Stable Audio 3.0 Small SFX w lokalnym ComfyUI. Akcenty bez cudzych próbek muzycznych.",
+    "production": "Audacity 3.7.9 i FFmpeg, stereo 48 kHz, Vorbis q5",
+    "source": "tools/media/realm_scores.py, tools/media/realm_orchestra.orc"
+  },
+  "tracks": [
+    {
+      "realm": "Wielka Knieja",
+      "title": "Pod konarami",
+      "bpm": 81,
+      "meter": "6/8",
+      "bars": 48,
+      "frames": 5120000,
+      "rate": 48000,
+      "role": "music",
+      "path": "audio/echoes-of-the-ruins.ogg",
+      "sha256": "c630a164959b88907adb69988787e09c2c1b40eaa67bef2daa85c38b92fc7361",
+      "lufs": -16.47,
+      "true_peak_dbtp": -3.09,
+      "detail_seed": 1563311,
+      "detail_sha256": "a428313480e3844703c00a1843f788f386e3d63e50933b32e37eb4287308a3d9"
+    },
+    {
+      "realm": "Morze Piasków",
+      "title": "Ślad karawany",
+      "bpm": 96,
+      "meter": "4/4",
+      "bars": 40,
+      "frames": 4800000,
+      "rate": 48000,
+      "role": "music-desert",
+      "path": "audio/desert.ogg",
+      "sha256": "73a31fa3eae225874e8548f5c7bede7cfdc644df42843449fc12b234954cadc5",
+      "lufs": -16.54,
+      "true_peak_dbtp": -1.86,
+      "detail_seed": 1563328,
+      "detail_sha256": "db336b3b26031666e4eff6b1978fefc9cea0e193a3faf199fcbe67c474c14711"
+    },
+    {
+      "realm": "Kaldera Popiołu",
+      "title": "Serce kuźni",
+      "bpm": 108,
+      "meter": "4/4",
+      "bars": 48,
+      "frames": 5120000,
+      "rate": 48000,
+      "role": "music-volcano",
+      "path": "audio/volcano.ogg",
+      "sha256": "b26900c3e51f372eb4a9f9c1789df4a2cbf3f73ffda09337e272dcdcc77f93f2",
+      "lufs": -16.49,
+      "true_peak_dbtp": -1.92,
+      "detail_seed": 1563345,
+      "detail_sha256": "4e0f944a9a74ac87ebaa4097e165267a92933a1adf732a697de5914cbda8f917"
+    },
+    {
+      "realm": "Mokradła Cichych Dzwonów",
+      "title": "Zatopiona dzwonnica",
+      "bpm": 60,
+      "meter": "3/4",
+      "bars": 40,
+      "frames": 5760000,
+      "rate": 48000,
+      "role": "music-marsh",
+      "path": "audio/marsh.ogg",
+      "sha256": "90e0cd4f78405553a16e2fc76d451980041f650036b67090dc483a4597996cd1",
+      "lufs": -16.47,
+      "true_peak_dbtp": -2.23,
+      "detail_seed": 1563362,
+      "detail_sha256": "ac246477a80868fa85dacacc85c261bae23eff888ffeb9f385ca89f4953987d2"
+    },
+    {
+      "realm": "Grań Zaćmienia",
+      "title": "Światło zaćmienia",
+      "bpm": 80,
+      "meter": "4/4",
+      "bars": 40,
+      "frames": 5760000,
+      "rate": 48000,
+      "role": "music-ridge",
+      "path": "audio/ridge.ogg",
+      "sha256": "e0d0751b5213ba1432719ac111531f4fa912e531115e6a59224863363cf5152f",
+      "lufs": -16.47,
+      "true_peak_dbtp": -4.4,
+      "detail_seed": 1563379,
+      "detail_sha256": "21fdf21a342d01b0ebeef3611d871651c22664cc459fa123f21a29876ab127c9"
+    }
+  ]
+}

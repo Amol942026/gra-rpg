@@ -54,12 +54,12 @@ inline void draw(Texture2D texture,bool shadow=false,float maskScale=1,Vector2 m
  for(int row=0;row<Cells;row++){
   float y=Min+row*Step;
   float left=std::max(y-o.x/40-Step,-y-o.y/20-2*Step);
-  float right=std::min(y+(WorldW-o.x)/40+Step,-y+(H+surface.maxRise-o.y)/20);
+  float right=std::min(y+(WorldW-o.x)/40+Step,-y+(WorldH+surface.maxRise-o.y)/20);
   int start=std::max(0,int(std::floor((left-Min)/Step)));
   int end=std::min(Cells-1,int(std::ceil((right-Min)/Step)));
   for(int column=start;column<=end;column++){
   const auto& cell=surface.cells[row*Cells+column];const auto& b=cell.bounds;
-  if(b.x+offset.x>WorldW||b.x+b.width+offset.x<0||b.y+offset.y>H||b.y+b.height+offset.y<0)continue;
+  if(b.x+offset.x>WorldW||b.x+b.width+offset.x<0||b.y+offset.y>WorldH||b.y+b.height+offset.y<0)continue;
   if(remaining==0){rlCheckRenderBatchLimit(256*4);rlSetTexture(texture.id);rlBegin(RL_QUADS);remaining=256;}
   for(int index:{cell.index,cell.index+Nodes,cell.index+Nodes+1,cell.index+1}){
    const auto& v=surface.vertices[index];Color c=shadow?WHITE:v.light;rlColor4ub(c.r,c.g,c.b,c.a);

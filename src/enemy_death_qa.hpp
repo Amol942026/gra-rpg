@@ -45,13 +45,17 @@ inline bool runEnemyDeathQA(){
   check(hood.f<belt.f&&hood.z>hoodBack.z,6,0,"the bandit falls backward with the hood and chest turned upward");
  }
  Game arena;
- arena.developerSession=true;
+ // Capture the same wingbeat as the live renderer, also after another QA
+ // scene has advanced the world clock in a combined run.
+ arena.developerSession=true;arena.time=game.time;
  constexpr std::array<float,7> times{0,.15f,.34f,.53f,.73f,.92f,1};
  auto samplePose=[&](Enemy e,float progress){
-  e.deathElapsed=progress>=1?-1:progress*enemy_death::duration(e.type);return e;
+  e.deathElapsed=progress>=1?-1:progress*enemy_death::duration(e.type)*e.fallTimeScale();return e;
  };
  auto creature=[&](int type,int direction){
   Enemy e{900+type,type,{25,25},{25,25},100,100};
+  // Only a summoned owl dies. The campaign guardian flies to the roost.
+  if(type==CopperOwl)e.id=FirstSummonedEnemyId;
   e.animation.direction=Direction(direction);e.animation.facingInitialized=true;
   e.animation.facingAngle=direction*PI/4+.10f;e.animation.motionInitialized=true;
   e.animation.moving=true;e.animation.moveBlend=.84f;e.animation.phase=.28f;e.animation.idleTime=.4f;return e;
@@ -143,10 +147,30 @@ inline bool runEnemyDeathQA(){
  int guardianStoneIslands=0;
  struct AdjacentProbe {int type=-1,side=0,frame=0;float rate=0;};
  AdjacentProbe peakFrameRgba{},peakFrameAlpha{};
+ // The campaign owl survives, travels to a specific perch and keeps the shard.
+ // Exercise that path separately from the eight directional replica falls.
+ {
+  Game story;story.location=WorldLocation::Ridge;
+  auto bird=creature(CopperOwl,1);
+  bird.id=930;bird.pos=bird.home=ridge::Arena;
+  story.enemies.assign(1,bird);
+  auto& guardian=story.enemies.front();
+  story.hit(guardian,10000,DamageType::Physical,false,{1,-1},HitSource::BowArrow);
+  check(story.owlFreed&&guardian.dying()&&overlap(snapshot(bird,true),snapshot(guardian,false))>.89f,
+        CopperOwl,1,"the campaign release starts from the actual airborne pose");
+  for(int tick=0;guardian.dying()&&tick<180;++tick)story.advanceEnemyDeaths(1.f/60);
+  const auto point=corpseDrawPoint(guardian,anchor);
+  check(!guardian.dying()&&distance(guardian.pos,ridge::Roost)<.01f&&point.x==anchor.x&&point.y==anchor.y&&
+        guardian.loot[QuestLootSlot].kind==Kind::DawnShard&&ridge_art::owlState(guardian).fallSide==0.f,
+        CopperOwl,1,"the freed owl lands on the roost with the shard and no additional corpse drift");
+ }
  for(int type=0;type<EnemyTypeCount;type++)for(int direction=0;direction<8;direction++)for(int side:{1,-1}){
   const Enemy live=creature(type,direction);Enemy fallen=live;
   const V impulse=flankImpulse(live.animation,side);
   arena.hit(fallen,10000,DamageType::Physical,false,impulse);
+  if(type==CopperOwl)
+   check(fallen.dying()&&std::abs(fallen.contactTime()-copper_owl_motion::FallContactSeconds)<.00001f&&
+         fallen.loot[QuestLootSlot].kind!=Kind::DawnShard,type,direction,"a replica falls on its own clock without a campaign shard");
   const auto first=snapshot(fallen,false),last=snapshot(samplePose(fallen,1),false);
   const Vector2 atRest=corpseDrawPoint(samplePose(fallen,1),anchor);
   const float contact=enemy_death::groundContact(type);
@@ -389,7 +413,7 @@ inline bool runEnemyDeathQA(){
   }
   if(type==3&&side==1)guardianStoneIslands=std::max(guardianStoneIslands,detachedPieces(last));
   Enemy grounded=fallen;
-  grounded.deathElapsed=enemy_death::groundContactTime(type);
+  grounded.deathElapsed=fallen.contactTime();
   const auto contactPixels=snapshot(grounded,false);
   const auto contactOutline=snapshot(grounded,false,false,Gold);
   const bool legSettle=type==GlassReaperType;
@@ -439,7 +463,7 @@ inline bool runEnemyDeathQA(){
                                        "every grounded 60 Hz sample preserves the contact pixels and anchor");
   }
   for(float rate:{30.f,60.f,120.f}){
-   const float finalPose=1-1/(rate*enemy_death::duration(type));
+   const float finalPose=1-1/(rate*enemy_death::duration(type)*fallen.fallTimeScale());
    const auto predecessor=snapshot(samplePose(fallen,finalPose),false);
    check(predecessor==last,type,direction,rate==30.f?"last 30 Hz pose equals the resting corpse pixel for pixel":
          rate==60.f?"last 60 Hz pose equals the resting corpse pixel for pixel":"last 120 Hz pose equals the resting corpse pixel for pixel");
@@ -460,7 +484,7 @@ inline bool runEnemyDeathQA(){
   }
   if(direction==int(Direction::SE)||(isCaldera(type)&&direction==int(Direction::N)))for(float rate:{30.f,60.f}){
    // Measure adjacent display timestamps through first ground contact.
-   const float frames=rate*enemy_death::duration(type);
+   const float frames=rate*enemy_death::duration(type)*fallen.fallTimeScale();
    const int firstFrame=isCaldera(type)?0:int(std::floor(blendPhase(type,.5f)*frames));
    const int lastFrame=int(std::ceil(contact*frames));
    auto before=snapshot(samplePose(fallen,firstFrame/frames),false,false,Gold);
@@ -569,7 +593,7 @@ inline bool runEnemyDeathQA(){
   arena.hit(fallen,10000,DamageType::Physical,false,flankImpulse(fallen.animation,side));
   const float contact=enemy_death::groundContact(type);
   const auto before=shadowSnapshot(samplePose(fallen,contact-PhaseProbe));
-  fallen.deathElapsed=enemy_death::groundContactTime(type);
+  fallen.deathElapsed=fallen.contactTime();
   bool bearsWeight=false;
   const auto after=shadowSnapshot(fallen,contactShadow?&bearsWeight:nullptr);
   std::uint64_t total=0,difference=0;

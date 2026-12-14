@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\sprites\\strzaly-1797201943502\\manifest-hud.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\enchanted-arrows",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\enchanted-arrows\\arrows.png",
+      "sha256": "e7702ab72a5b990c976affae2ce046e9d37134e12c4c44c776f703abbd3658e1",
+      "bytes": 73630,
+      "role": "Inventory and bow HUD. Thorn, moon, phoenix. RGBA 3 x 192px."
+    }
+  ],
+  "provenance": {
+    "art": "Original Emberfall icons, OpenAI GPT Image, Krita 5.3.4.1 layered alignment and highlight pass, local ComfyUI RGBA Lanczos",
+    "license": "Original project artwork, no third-party art",
+    "source": "C:\\AI2D\\sprites\\strzaly-1797201943502\\sunburst.png",
+    "source_sha256": "954905e0190e92860126552ce3bb8218a51ffd53ef14ffaa4d6b90a0c6e85612",
+    "master": "C:\\AI2D\\sprites\\strzaly-1797201943502\\carquois-hud.kra",
+    "workflow": "C:\\AI2D\\sprites\\strzaly-1797201943502\\workflow-hud-api.json",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\strzaly-1797201943502\\prompt.txt"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

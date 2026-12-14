@@ -82,7 +82,7 @@ inline void seatScenery(Image& im,int first,int limit){
  }
 }
 inline Shader floorShader{};
-inline int originLoc=-1,motionLoc=-1,mistLoc=-1,mistBanksLoc=-1,detailLoc=-1,waterLoc=-1,roadLoc=-1,breakerLoc=-1;
+inline int surfaceDetailLoc=-1,originLoc=-1,motionLoc=-1,mistLoc=-1,mistBanksLoc=-1,detailLoc=-1,waterLoc=-1,roadLoc=-1,breakerLoc=-1;
 inline int peatReliefLoc=-1;
 inline bool peatReliefReady=false;
 inline int waterfowlLoc=-1,lampCountLoc=-1,lampsLoc=-1;
@@ -114,7 +114,7 @@ inline void bindGroundLamps(Vector2 origin){
   const auto light=lanternGroundLight(prop);
   const float radius=light.z;
   if(radius<=0||light.x+radius<0||light.x-radius>WorldW||
-     light.y+radius*.5f<0||light.y-radius*.5f-210.f>H)continue;
+     light.y+radius*.5f<0||light.y-radius*.5f-210.f>WorldH)continue;
   visibleLamps[visibleLampCount++]={light.x-origin.x,light.y-origin.y,1.f/radius};
   if(visibleLampCount==MaxGroundLamps)break;
  }
@@ -198,6 +198,7 @@ inline void prepareFloor(){
  if(!IsShaderValid(floorShader)||floorShader.id==rlGetShaderIdDefault())return;
  originLoc=GetShaderLocation(floorShader,"origin");motionLoc=GetShaderLocation(floorShader,"waterMotion");
  mistLoc=GetShaderLocation(floorShader,"mistMotion");
+ surfaceDetailLoc=GetShaderLocation(floorShader,"surfaceDetail");
  mistBanksLoc=GetShaderLocation(floorShader,"mistBanks");
  waterfowlLoc=GetShaderLocation(floorShader,"waterfowlPass");
  lampCountLoc=GetShaderLocation(floorShader,"groundLampCount");
@@ -228,7 +229,7 @@ inline void prepareFloor(){
 inline void drawContact(int id,V position,float scale){
  const Vector2 base=screen(position);
  const Rectangle dst={base.x+(ContactLeft-90)*scale,base.y+(ContactTop-208)*scale,ContactWidth*scale,ContactHeight*scale};
- if(!contacts.id||dst.x+dst.width<0||dst.x>WorldW||dst.y+dst.height<0||dst.y>H)return;
+ if(!contacts.id||dst.x+dst.width<0||dst.x>WorldW||dst.y+dst.height<0||dst.y>WorldH)return;
  constexpr int w=ContactWidth*ContactDensity,h=ContactHeight*ContactDensity;
  DrawTexturePro(contacts,{float(id%ContactColumns*w),float(id/ContactColumns*h),w,h},dst,{},0,WHITE);
  // A broken reflection touches submerged posts and roots, at their own water depths.
@@ -272,14 +273,15 @@ inline void ground(bool withMist=true,bool withRelief=true){
  const auto mist=withMist&&mistBanks.id?sampleMotion(marsh_mist_data::Motion,marsh_mist_data::Period,game.time):Vector4{};
  SetShaderValue(floorShader,motionLoc,&motion,SHADER_UNIFORM_VEC4);
  SetShaderValue(floorShader,mistLoc,&mist,SHADER_UNIFORM_VEC4);
- const int relief=peatReliefReady&&withRelief;
+ SetShaderValue(floorShader,surfaceDetailLoc,&graphicsQuality.detail().waterLayers,SHADER_UNIFORM_INT);
+ const int relief=peatReliefReady&&withRelief&&graphicsQuality.detail().waterLayers>1;
  SetShaderValue(floorShader,peatReliefLoc,&relief,SHADER_UNIFORM_INT);
  bindGroundLamps(origin);
  BeginShaderMode(floorShader);SetShaderValueTexture(floorShader,detailLoc,peat);
  SetShaderValueTexture(floorShader,waterLoc,waterDetail.id?waterDetail:peat);
  SetShaderValueTexture(floorShader,roadLoc,roadDetail.id?roadDetail:peat);
  if(mistBanks.id)SetShaderValueTexture(floorShader,mistBanksLoc,mistBanks);
- DrawTexturePro(land,{0,0,float(land.width),float(land.height)},{0,0,WorldW,H},{},0,WHITE);EndShaderMode();
+ DrawTexturePro(land,{0,0,float(land.width),float(land.height)},{0,0,WorldW,WorldH},{},0,WHITE);EndShaderMode();
 }
 inline void unload(){unloadActors();for(auto tex:{land,mini,peat,waterDetail,roadDetail,mistBanks,scenery,worksites,landmarks,contacts})if(tex.id)UnloadTexture(tex);if(floorShader.id&&floorShader.id!=rlGetShaderIdDefault())UnloadShader(floorShader);floorReady=false;}
 }

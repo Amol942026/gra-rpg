@@ -1,6 +1,8 @@
 #pragma once
 // Included inside Game. Each field keeps corpses, wandering positions and forage.
 static bool desertGroveProp(int type){return type==7||type==8||type==12;}
+// Preserve a passage between the water and the palm by the treasure chest.
+static constexpr V OasisPalmOffset{5.5f,-2.8f};
 static bool legacyDesertGroveProp(const Prop& p){
  if(p.type==12)return std::abs(distance(p.pos,DesertOasis)-4.9f)<.001f;
  if(!desertGroveProp(p.type))return false;
@@ -41,7 +43,7 @@ void plantDesertGroves(std::vector<Prop>& scenery,const std::vector<Enemy>& inha
  static constexpr std::array<Prop,11> oasisPalms{{
   {{-3.52f,-.48f},12,1.07f},{{-4.45f,1.91f},12,1.16f},{{-2.17f,2.64f},12,.87f},
   {{-4.91f,4.61f},12,.93f},{{2.77f,1.84f},12,1.1f},{{1.42f,4.06f},12,1.13f},
-  {{4.06f,4.78f},12,.89f},{{2.12f,6.9f},12,.92f},{{3.56f,-2.61f},12,1.14f},
+  {{4.06f,4.78f},12,.89f},{{2.12f,6.9f},12,.92f},{OasisPalmOffset,12,1.14f},
   {{4.65f,-5.18f},12,.87f},{{2.1f,-4.9f},12,.95f}
  }};
  for(const auto& palm:oasisPalms)place(DesertOasis+palm.pos,palm.type,palm.size);
@@ -70,6 +72,31 @@ void plantDesertGroves(std::vector<Prop>& scenery,const std::vector<Enemy>& inha
   }
  }
 }
+void restoreOasisPassage(){
+ if(!desertCreated)return;
+ const bool active=fieldLocation==WorldLocation::Desert;
+ auto& scenery=active?props:desertState.props;
+ const auto& residents=active?enemies:desertState.enemies;
+ const auto& plants=active?forage:desertState.forage;
+ const auto old=std::find_if(scenery.begin(),scenery.end(),[](const Prop& p){
+  return p.type==12&&p.size==1.14f&&distance(p.pos,DesertOasis+V{3.56f,-2.61f})<.001f;
+ });
+ if(old==scenery.end())return;
+ // Only move the original palm. A saved traveller may occupy the new spot.
+ const float trunk=propRadius(old->type);
+ for(V offset:{OasisPalmOffset,V{6.5f,-2.5f},V{6.4f,3.8f},V{-6.8f,2.f}}){
+  const V at=DesertOasis+offset;
+  if((inDesert()&&distance(player,at)<HeroBodyRadius+trunk+.1f)||desertPath(at,trunk)||
+     nearTreasure(at,WorldLocation::Desert,trunk+ChestRadius+.4f))continue;
+  bool clear=true;
+  for(const auto& p:scenery)if(&p!=&*old&&propBlocks(p,at,trunk+.5f))clear=false;
+  for(const auto& e:residents)if(distance(at,e.pos)<trunk+e.radius()+.2f||distance(at,e.home)<trunk+e.radius()+.2f||
+     (e.patrolGoalActive&&distance(at,e.patrolGoal)<trunk+e.radius()+.2f))clear=false;
+  for(const auto& p:plants)if(distance(at,p.pos)<trunk+.5f)clear=false;
+  for(const auto& drop:ground)if(drop.location==WorldLocation::Desert&&distance(at,drop.pos)<trunk+.5f)clear=false;
+  if(clear){old->pos=at;return;}
+ }
+}
 void refreshDesertGroves(){
  if(!desertCreated)return;
  const bool active=fieldLocation==WorldLocation::Desert;
@@ -85,8 +112,8 @@ void refreshDesertGroves(){
 
 void buildDesert(){
  enemies.clear();props.clear();forage.clear();
- for(size_t i=0;i<DesertSpawns.size();i++){const auto& s=DesertSpawns[i];float hp=enemyInfo(s.type).health;enemies.push_back({1000+int(i)+(i>=99),s.type,s.pos,s.pos,hp,hp});enemies.back().patrolWait=.5f+(hash(int(i),99)%1000)*.001f;}
- float hp=enemyInfo(DesertBossType).health;enemies.push_back({DesertBossId,DesertBossType,DesertBossHome,DesertBossHome,hp,hp});
+ for(size_t i=0;i<DesertSpawns.size();i++){const auto& s=DesertSpawns[i];enemies.push_back(makeEnemy(1000+int(i)+(i>=99),s.type,s.pos));enemies.back().patrolWait=.5f+(hash(int(i),99)%1000)*.001f;}
+ enemies.push_back(makeEnemy(DesertBossId,DesertBossType,DesertBossHome));
  for(V p:{V{40,13},V{46,13},V{40,17},V{46,17}})props.push_back({p,10,1});
  props.push_back({DesertPortal,13,1});
  plantDesertGroves(props,enemies,forage);
@@ -118,7 +145,8 @@ bool activateField(WorldLocation next){
   enemies=std::move(restore.enemies);props=std::move(restore.props);forage=std::move(restore.forage);
   fieldLocation=next;if(next==WorldLocation::Desert&&!desertCreated)buildDesert();if(next==WorldLocation::Volcano&&!volcanoCreated)buildVolcano();if(next==WorldLocation::Swamp&&!marshCreated)buildMarsh();if(next==WorldLocation::Ridge&&!ridgeCreated)buildRidge();
  }
- if(location!=next){clearSandPrison();duneDust.clear();closeCorpse();}location=next;towerFloor=0;refreshVolcanoScenery();return true;
+ if(location!=next){clearSandPrison();duneDust.clear();closeCorpse();}
+ location=next;towerFloor=0;refreshVolcanoScenery();ensureEnemyFooting();return true;
 }
 bool canTravelDesert()const{return mageReachable()&&dawnFragments()>=1;}
 bool travelToDesert(){

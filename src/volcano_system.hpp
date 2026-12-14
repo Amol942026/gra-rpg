@@ -136,9 +136,9 @@ void buildVolcano(){
  for(size_t i=0;i<VolcanoSpawns.size();i++){
   auto spawn=VolcanoSpawns[i];float radius=enemyInfo(spawn.type).radius;
   while(volcanoLava(spawn.pos,radius+.15f))spawn.pos.x-=.25f;
-  float health=enemyInfo(spawn.type).health;enemies.push_back({2000+int(i)+(i>=99),spawn.type,spawn.pos,spawn.pos,health,health});enemies.back().patrolWait=.6f+(hash(int(i),301)%1200)*.001f;
+  enemies.push_back(makeEnemy(2000+int(i)+(i>=99),spawn.type,spawn.pos));enemies.back().patrolWait=.6f+(hash(int(i),301)%1200)*.001f;
  }
- float hp=enemyInfo(VolcanoBossType).health;enemies.push_back({VolcanoBossId,VolcanoBossType,VolcanoBossHome,VolcanoBossHome,hp,hp});
+ enemies.push_back(makeEnemy(VolcanoBossId,VolcanoBossType,VolcanoBossHome));
  upgradeVolcanoScenery(props,enemies,false,false);
  const size_t guardianIndex=enemies.size()-1;
  addRegionalEnemies(WorldLocation::Volcano,enemies,props,forage);
@@ -187,7 +187,7 @@ bool prepareEruption(Enemy& e,float dt,bool visible){
  if(visible||e.eruptionWindup>0)e.eruptionCd=std::max(0.f,e.eruptionCd-dt);
  if(e.eruptionWindup>0){e.animation.face(player.x-e.pos.x,player.y-e.pos.y);e.eruptionWindup=std::max(0.f,e.eruptionWindup-dt);return true;}
  if(dt>0&&visible&&e.eruptionCd<=.00001f&&e.windup<=0&&e.attack<=0&&fissures.size()<=9){
-  e.eruptionCd=6.f;e.eruptionWindup=VarkhorFirstFissure;e.attack=1.5f;e.eruptions++;sound(enemyAttackCue(e.type),e.pos);
+  e.eruptionCd=6.f;e.eruptionWindup=VarkhorFirstFissure;e.attack=1.5f;e.eruptions++;sound(Cue::VarkhorEruption,e.pos);
   V side=normalized(V{player.y-e.pos.y,e.pos.x-player.x});
   for(int n=-1;n<=1;n++){V target=player+side*(n*2.6f);if(!walkable(target))target=player;fissures.push_back({target,0,VarkhorFirstFissure+std::abs(n)*.23f,e.damage()*1.15f,e.id,false});}
   return true;
@@ -233,8 +233,8 @@ void updateVolcanoAttacks(float dt,V heroBefore,bool wasRolling,float rollAge){
    if(owner&&owner->type==FireImpType){
     if(b.aimRange<=0)setCinderLaunch(b,*owner,player);
     explosions.push_back({b.pos,spellDefinition(Spell::Fireball).impactLife,Spell::Fireball,b.handWeight(),b.castFacing});
-    sound(Cue::FireballImpact,b.pos);
-   }
+    sound(Cue::ImpBurst,b.pos);
+   }else if(owner&&owner->type==AshWraithType)sound(Cue::WraithBurst,b.pos);
   }
   if(hit||obstacle<=1||b.remaining<=.00001f||b.pos.x<MapWalkMin||b.pos.y<MapWalkMin||b.pos.x>MapWalkMax||b.pos.y>MapWalkMax)
    cinders.erase(cinders.begin()+i);
@@ -250,7 +250,7 @@ void updateVolcanoAttacks(float dt,V heroBefore,bool wasRolling,float rollAge){
      const V away=at-f.pos;
      takeMonsterDamage(incomingDamage(f.damage,DamageType::Magic),at,.3f,length(away)>.001f?away:facing*-1,DamageType::Magic);
     }
-   }sound(Cue::StoneHit,f.pos);
+   }sound(Cue::VarkhorFissure,f.pos);
   }
  }
  fissures.erase(std::remove_if(fissures.begin(),fissures.end(),[](const auto& f){return f.age>f.delay+.65f;}),fissures.end());

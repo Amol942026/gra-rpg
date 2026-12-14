@@ -81,7 +81,7 @@ void observatoryObjects(float time){
     ellipse(1062,548,3,5,rgb(223,196,149));ellipse(1103,543,3,5,rgb(223,196,149));
 }
 void observatory(float time,bool decorations=true){
-    DrawRectangleGradientV(0,0,W,H,rgb(10,13,29),rgb(28,23,43));
+    DrawRectangleGradientV(-int(std::ceil(panelOrigin().x)),-int(std::ceil(panelOrigin().y)),viewWidth()+1,WorldH+1,rgb(10,13,29),rgb(28,23,43));
     // Deep arched opening, hazy nebulae and fine stars behind the stonework.
     ellipse(720,320,448,248,rgb(22,24,46));
     glow(613,237,222,141,rgb(84,60,125,58));glow(848,252,243,159,rgb(44,72,111,58));

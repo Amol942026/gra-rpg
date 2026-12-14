@@ -29,8 +29,9 @@ bool runPointerQA(){
         int ww,wh,fw,fh;glfwGetWindowSize(window,&ww,&wh);glfwGetFramebufferSize(window,&fw,&fh);
         // Start at the actual presented pixel, then convert to GLFW client units.
         // Do not reuse viewport/pointerToGame to generate expected input.
-        double x=(presentationViewport.x+p.x*canvas.texture.width/W)*ww/fw;
-        double y=(presentationViewport.y+p.y*canvas.texture.height/H)*wh/fh;
+        const double zoom=std::min(double(fw)/W,double(fh)/H);
+        double x=p.x*zoom*ww/fw;
+        double y=p.y*zoom*wh/fh;
         callback(window,x,y);refreshDisplayLayout();
     };
     auto centerOf=[](Rectangle r){return Vector2{r.x+r.width*.5f,r.y+r.height*.5f};};
@@ -74,8 +75,8 @@ bool runPointerQA(){
         point({660,530});V ground=toWorld(mouse),expected=toWorld({660,530});
         check(distance(ground,expected)<.001f,"terrain picking matches the displayed point");
         point({minimapRect().x+90,minimapRect().y+120});check(inside(minimapRect())&&!worldPointerAllowed(mouse),"minimap uses the corrected pointer and blocks world clicks");
-        if(presentationViewport.x>0){callback(window,0,GetScreenHeight()*.5);refreshDisplayLayout();
-            check(mouse.x<0&&hoverSlot().place==Place::None&&!worldPointerAllowed(mouse),"black margin stays outside gameplay and inventory");}
+        callback(window,1,GetScreenHeight()*.5);refreshDisplayLayout();
+        check(mouse.x>=0&&mouse.x<3&&worldPointerAllowed(mouse),"leftmost client pixels belong to the playable area");
     }
     // Restore raylib's event state to the actual hardware cursor, without moving it.
     double x,y;glfwGetCursorPos(window,&x,&y);callback(window,x,y);refreshDisplayLayout();

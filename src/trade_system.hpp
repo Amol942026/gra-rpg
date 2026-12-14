@@ -25,7 +25,7 @@ TradeResult merchantPurchasePlan(int index,int quantity,std::vector<Item>& resul
 TradeResult buyMerchantItem(int index,int quantity=1){
  std::vector<Item> result;std::int64_t wallet=0;TradeResult status=merchantPurchasePlan(index,quantity,result,wallet);
  if(status!=TradeResult::Success){say(tradeMessage(status));sound(Cue::Reject,player);return status;}
- Item bought=merchantOfferItem(index);bag=result;gold=wallet;if(bought.kind==Kind::Arrow)merchantArrows-=quantity;cancelBow();sound(Cue::Pickup,player);
+ Item bought=merchantOfferItem(index);bag=result;gold=wallet;if(bought.kind==Kind::Arrow)merchantArrows-=quantity;cancelBow();sound(Cue::MerchantBuy,player);
  say("Kupiono: "+itemName(bought)+" × "+std::to_string(quantity)+".");return status;
 }
 TradeResult merchantSaleStatus(Slot source,int quantity)const{
@@ -45,6 +45,6 @@ TradeResult sellMerchantItem(Slot source,int quantity=1){
  if(status!=TradeResult::Success){say(tradeMessage(status));sound(Cue::Reject,player);return status;}
  Item* value=get(source);std::string name=itemName(*value);
  gold+=std::int64_t(itemSellValue(*value))*quantity;
- value->count-=quantity;if(value->empty())*value={};cancelBow();sound(Cue::Pickup,player);
+ value->count-=quantity;if(value->empty())*value={};cancelBow();sound(Cue::MerchantSell,player);
  say("Sprzedano: "+name+" × "+std::to_string(quantity)+".");return status;
 }

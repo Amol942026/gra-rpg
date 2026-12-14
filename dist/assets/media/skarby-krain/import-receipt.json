@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\skarby-krain-20261212-202428\\import.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\skarby-krain",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\skarby-krain\\amulety.png",
+      "sha256": "33c610e12c22781c31d74a3bada89037c756f00addfa046a1da530206ce83815",
+      "bytes": 1965779,
+      "role": "atlas-amuletow-5x3"
+    }
+  ],
+  "provenance": {
+    "source": "Wbudowany GPT Image, autorskie amulety Emberfall. Pięć warstw w Krita 5.3.4.1.",
+    "source_art": "C:/Users/Amol/.codex/generated_images/01a12cb3-e3d1-7172-bf3f-7b7db5aa15a0/exec-bb0ad402-3e94-469c-a8fe-5d9617030d3d.png",
+    "project": "C:\\AI2D\\sprites\\skarby-krain-20261212-202428\\Amulety.kra",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\skarby-krain-20261212-202428\\prompt.txt",
+    "license": "Original game artwork created for Emberfall, no third-party art."
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

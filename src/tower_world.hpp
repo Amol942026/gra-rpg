@@ -6,9 +6,9 @@ void drawTowerFurniture(int index){
  tower_furniture::draw(object.type,p,game.time,game.towerFloor,index,hovered.kind==HoverKind::TowerObject&&hovered.index==index);
 }
 void drawTowerWorld(){
-    clip(0,0,WorldW,H);ClearBackground(rgb(14,15,30));Vector2 c=screen(TowerCenter);
+    clip(0,0,WorldW,WorldH);ClearBackground(rgb(14,15,30));Vector2 c=screen(TowerCenter);
     Color accent=towerAccent(game.towerFloor);
-    DrawRectangleGradientV(0,0,WorldW,H,rgb(18,19,38),rgb(34,29,47));
+    DrawRectangleGradientV(0,0,WorldW,WorldH,rgb(18,19,38),rgb(34,29,47));
     bool balcony=game.towerFloor==TowerBalconyFloor;
     if(balcony)tower_balcony::panorama(game.time);
     intro_art::glow(c.x,c.y-220,600,380,Fade(accent,.13f));
@@ -27,7 +27,7 @@ void drawTowerWorld(){
             if(game.towerFloor==4||game.towerFloor==3)intro_art::star(xx,yy,star%4?1.3f:2.5f,Fade(accent,.35f+.2f*std::sin(game.time+star)));
             else if(star<5){line(xx,yy,xx+18,yy-9,Fade(accent,.16f));ellipse(xx,yy-7,5,10,Fade(accent,.11f));}
         }
-        EndScissorMode();clip(0,0,WorldW,H);
+        EndScissorMode();clip(0,0,WorldW,WorldH);
     }
     const auto& floor=towerFloorArt[game.towerFloor];
     if(floor.id)DrawTexturePro(floor.texture,{0,0,1024,-600},{c.x-512,c.y-300,1024,600},{0,0},0,WHITE);else drawTowerGround(c,game.towerFloor);
@@ -50,5 +50,5 @@ void drawTowerWorld(){
     if(balcony)tower_balcony::terrace(true);
     drawHealingAura();
     DrawRectangleGradientV(0,0,WorldW,160,rgb(9,12,26,238),rgb(9,12,26,0));
-    DrawRectangleGradientV(0,680,WorldW,220,rgb(9,12,26,0),rgb(9,12,26,250));EndScissorMode();
+    DrawRectangleGradientV(0,WorldH-220,WorldW,220,rgb(9,12,26,0),rgb(9,12,26,250));EndScissorMode();
 }

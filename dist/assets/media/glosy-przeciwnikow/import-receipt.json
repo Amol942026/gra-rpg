@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\audio\\glosy-przeciwnikow-20261213-002716\\pack.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\glosy-przeciwnikow",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\glosy-przeciwnikow\\voices.json",
+      "sha256": "d624414cbf465aaed63796fb291c05df0944cb7d099d52027a3650411d82f06f",
+      "bytes": 113683,
+      "role": "enemy_audio_catalog"
+    }
+  ],
+  "provenance": {
+    "model": "Stable Audio 3.0 Small SFX",
+    "pipeline": "ComfyUI, Csound 6.18.1, Audacity 3.7.9",
+    "project": "C:\\AI2D\\audio\\glosy-przeciwnikow-20261213-002716\\Emberfall-Bestiariusz.aup3",
+    "master_sha256": "0439ae5ae6354d961e4f4bb525dbe0f07f408c50c0b51e5e16bc69b3c435f4c9",
+    "sources": "C:\\AI2D\\audio\\glosy-przeciwnikow-20261213-002716",
+    "measurements": "C:\\AI2D\\pipeline\\runs\\glosy-przeciwnikow-20261213-002716\\loudness.json",
+    "composition": [
+      "tools/media/field_enemy_sfx.py",
+      "tools/media/field_enemy_sfx.orc"
+    ]
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

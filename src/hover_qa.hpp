@@ -1,10 +1,10 @@
 #pragma once
-void runHoverQA() {
+bool runHoverQA() {
     fs::create_directories("qa-v04");
-    std::ofstream report("qa-v04/hover-tests.txt");int checks=0;
+    std::ofstream report("qa-v04/hover-tests.txt");int checks=0,failures=0;
     auto check=[&](bool result,const char* label){
         report<<(result?"PASS: ":"FAIL: ")<<label<<"\n";report.flush();checks++;
-        if(!result)std::exit(2);
+        if(!result)++failures;
     };
     game=Game{};game.player={15,15};game.props.clear();game.enemies.clear();game.ground.clear();game.messageTime=0;
     welcome=help=paused=false;dragging={};prepareCanvas(1.2f);
@@ -13,7 +13,7 @@ void runHoverQA() {
     check(tile.tileValid&&tile.tile.x==12&&tile.tile.y==16&&tile.kind==HoverKind::None,"exact isometric tile under cursor");
     tile=at({12.49f,16.49f});check(tile.tile.x==12&&tile.tile.y==16,"tile inside edge");
     tile=at({12.51f,16});check(tile.tile.x==13&&tile.tile.y==16,"adjacent tile across edge");
-    for(Vector2 p:std::initializer_list<Vector2>{{-1,400},{1100,400},{900,200},{500,50},{370,825},{150,730}})
+    for(Vector2 p:std::initializer_list<Vector2>{{-1,400},{1100,400},{minimapRect().x+70,minimapRect().y+125},{500,50},{370,825},{journalRect().x+10,journalRect().y+6}})
         check(!pickWorld(p).tileValid,"HUD, minimap and outside viewport do not select terrain");
     paused=true;check(!at({12,16}).tileValid,"pause disables world hover");paused=false;
     welcome=true;check(!at({12,16}).tileValid,"welcome disables world hover");welcome=false;
@@ -45,5 +45,6 @@ void runHoverQA() {
     game.props.clear();game.enemies.push_back({74,2,{14.5f,14.5f},{14.5f,14.5f},54,54});
     Vector2 player=screen(game.player);mouse={player.x,player.y-62};
     check(pickWorld(mouse).kind!=HoverKind::Enemy,"player blocks enemy silhouette behind them");
-    report<<"PASS: "<<checks<<" hover checks\n";
+    report<<"Checks: "<<checks<<"; failures: "<<failures<<'\n';
+    return failures==0;
 }

@@ -5,6 +5,7 @@ in vec2 scenePixel;
 out vec4 finalColor;
 uniform sampler2D texture0,peat,waterDetail,roadDetail,mistBanks;
 uniform int peatRelief;
+uniform int surfaceDetail;
 uniform vec2 origin;
 uniform vec4 waterMotion;
 uniform vec4 mistMotion;
@@ -112,6 +113,10 @@ vec4 floatingMist(vec2 s,vec2 tile,float basin,float boundary){
  vec2 rise=vec2(mistMotion.z/40.);
  float foot=textureLod(mistBanks,tile/mapSize,0.).b;
  if(foot==0.&&basin<-.60)return vec4(0.);
+ if(surfaceDetail==1){
+  float bank=mistBank(s+mistMotion.xy*vec2(16.,9.),vec2(405.,90.),.37);
+  return vec4(mistColor,foot*(.24+.52*bank)*mistMotion.w*smoothstep(0.,2.1,boundary));
+ }
  float middle=textureLod(mistBanks,(tile+rise*.46)/mapSize,0.).b;
  float upper=textureLod(mistBanks,(tile+rise)/mapSize,0.).b;
  if(foot+middle+upper<=0.)return vec4(0.);
@@ -126,14 +131,14 @@ vec4 floatingMist(vec2 s,vec2 tile,float basin,float boundary){
                   wispNoise(wind/vec2(95.,69.)-current.yx*.27+vec2(7.4,13.2)))-.5;
  vec2 lowAt=wind+vec2(16.,9.)*current+eddies*vec2(34.,20.);
  vec2 highAt=wind+vec2(-10.*current.y,12.*current.x+.45*mistMotion.z)+eddies.yx*vec2(48.,30.);
- float curl=wispNoise((wind+16.*current.yx)/vec2(49.,37.))-.5;
+ float curl=surfaceDetail==2?0.:wispNoise((wind+16.*current.yx)/vec2(49.,37.))-.5;
  lowAt.y+=5.*curl;
  highAt.y+=9.*curl;
  // Let the higher banks cross the lower ribbons so their gaps fall in different places.
  float ribbon=mistBank(lowAt,vec2(405.,90.),.37);
  float plume=mistBank(highAt+vec2(0.,.065*wind.x),vec2(310.,101.),3.71);
  float veil=wispNoise(lowAt/vec2(234.,69.));
- float billow=wispNoise(highAt/vec2(96.,48.)+vec2(.6,3.3));
+ float billow=surfaceDetail==2?veil:wispNoise(highAt/vec2(96.,48.)+vec2(.6,3.3));
  float haze=smoothstep(.22,.80,.72*veil+.28*billow);
  // Let the low veil connect neighboring banks while leaving wind-cut gaps between them.
  float low=foot*(.075+.45*haze+.18*ribbon);
@@ -214,7 +219,7 @@ void main(){
   finalColor=vec4(mix(pigment.rgb,vapor.rgb,vapor.a),pigment.a);
   return;
  }
- vec2 s=fragTexCoord*vec2(1050.,900.)-origin;
+ vec2 s=scenePixel-origin;
  vec2 p=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
  vec4 m=texture(texture0,p/mapSize);
  vec2 paint=s/vec2(538.,308.);
@@ -310,7 +315,7 @@ void main(){
  vec2 chop=vec2(cos(dot(s,vec2(.014,-.023))+waterMotion.y),sin(s.x*.018+waterMotion.y));
  float rippleTravel=mix(.36,1.,smoothstep(.25,2.85,depth));
  vec3 broad=textureGrad(waterDetail,macroUV+(swell*vec2(.018,.044)+vec2(.014*waterMotion.w,0.))*rippleTravel,macroDx,macroDy).rgb;
- vec3 fine=textureGrad(waterDetail,detailUV+chop*vec2(.024,.035)*rippleTravel,detailDx,detailDy).rgb;
+ vec3 fine=surfaceDetail==1?broad:textureGrad(waterDetail,detailUV+chop*vec2(.024,.035)*rippleTravel,detailDx,detailDy).rgb;
  float deep=smoothstep(.30,3.8,depth);
  float longWave=sin(dot(s,vec2(.016,.047))+(broad.r-.5)*3.2-waterMotion.x);
  float shortWave=sin(dot(s,vec2(-.031,.083))+(fine.r-.5)*2.6+waterMotion.y);
@@ -327,7 +332,7 @@ void main(){
  water+=vec3(.125,.162,.137)*gleam*surface;
  vec3 shore=mix(water,shoreSoil,bank);
  // Break only inside the meres, and let the wet peat swallow the last wash.
- if(boundary>1.3&&depth>.08){
+ if(surfaceDetail!=1&&boundary>1.3&&depth>.08){
   vec3 breaker=breakingWave(s,p,basinDepth,edgeWidth,m.ba*4.-2.,fine);
   float wash=smoothstep(.10,.62,depth)*(1.-.52*bank);
   shore*=1.-.084*breaker.z*wash;

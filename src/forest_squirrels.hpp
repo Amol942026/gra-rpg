@@ -333,7 +333,7 @@ inline void appendVisible(std::vector<DrawObject>& objects){
   if(animal.pose.opacity<=0)continue;
   const auto view=place(animal,origin);
   const auto base=view.base;
-  if(base.x<-32||base.x>WorldW+32||base.y<-8||base.y>H+34)continue;
+  if(base.x<-32||base.x>WorldW+32||base.y<-8||base.y>WorldH+34)continue;
   objects.push_back({view.depth,DrawType,int(visible.size())});
   visible.push_back(view);
  }

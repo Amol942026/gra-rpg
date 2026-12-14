@@ -12,8 +12,8 @@ inline Texture2D load(const char* name,bool repeat=false){
 }
 inline Rectangle panoramaCrop(Texture2D image,float shift,float drift=0){
  // A little overscan gives the distant landscape a slower, bounded camera.
- const float height=std::min(image.height*.91f,image.width*.91f*H/WorldW);
- const float width=height*WorldW/H;
+ const float height=std::min(image.height*.91f,image.width*.91f*WorldH/WorldW);
+ const float width=height*WorldW/WorldH;
  return {(image.width-width)*(.5f+.38f*std::clamp(shift,-1.f,1.f)),
          (image.height-height)*(.5f+.28f*std::clamp(drift,-1.f,1.f)),width,height};
 }
@@ -21,7 +21,7 @@ inline Rectangle panoramaCrop(Texture2D image){
  return panoramaCrop(image,(game.player.x-game.player.y)/MapSize,(game.player.x+game.player.y-MapSize)/MapSize);
 }
 inline void drawPanorama(Texture2D image){
- if(image.id)DrawTexturePro(image,panoramaCrop(image),{0,0,WorldW,H},{0,0},0,WHITE);
+ if(image.id)DrawTexturePro(image,panoramaCrop(image),{0,0,WorldW,WorldH},{0,0},0,WHITE);
 }
 inline constexpr int Samples=6,MaskSize=MapSize*Samples;
 inline constexpr const char* ForestTurf="assets/media/sceneria-trawa-kniei/trawa.png";

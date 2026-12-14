@@ -35,7 +35,15 @@ inline void loadPaint(Material& material,const char* path,int height=1024){
  // must not write depth over a farther painted part.
  material.shader=LoadShaderFromMemory(nullptr,R"GLSL(#version 330
 in vec2 fragTexCoord; in vec4 fragColor; uniform sampler2D texture0; out vec4 finalColor;
-void main(){vec4 c=texture(texture0,fragTexCoord,-0.46);if(c.a<0.065)discard;finalColor=c*fragColor;}
+void main(){
+ vec4 c=texture(texture0,fragTexCoord,-0.46);
+ if(c.a<0.065)discard;
+ // Painted horns, legs and wings peak at 250-253/255. Seal the near-opaque
+ // interior before applying the actor fade so the gold rim cannot bleed
+ // through it. Keep the fractional coverage of the fine outer edges.
+ c.a=mix(c.a,1.0,smoothstep(0.90,0.97,c.a));
+ finalColor=c*fragColor;
+}
 )GLSL");
 }
 inline void load(){
@@ -82,7 +90,8 @@ inline bool draw(const Enemy& e,float x,float y,Color outline,const Vector2* pro
  if(!material.paint.id||opacity<=0)return false;
  const float scale=size*(e.type==FrostLynx?.87f:e.type==ShardHedgehog?.85f:e.type==EclipseMoth?MothScale:IbexScale);
  if(probe&&(std::abs(probe->x-x)>110*size||probe->y<y-142*size||probe->y>y+37*size))return false;
- const auto& mesh=geometry(pose(e));
+ const auto current=pose(e);
+ const auto& mesh=geometry(current);
  if(probe){
   const Vector2 local{(probe->x-x)/scale,(probe->y-y)/scale};
   for(const auto& f:mesh.faces){

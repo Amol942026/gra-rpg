@@ -70,8 +70,14 @@ inline Frame select(const Enemy& enemy,float fall){
  const auto scrub=[](float t,int length){
   return int(std::lround(std::clamp(t,0.f,1.f)*(length-1)));
  };
- if(fall>=0)return {facing,Walk+1+Attack+(enemy.deathScreenSide()>=0?Fall:0)+scrub(fall,Fall)};
- if(const float attack=enemy.volcanoAction();attack>=0)return {facing,Walk+1+scrub(attack,Attack)};
+ // Use the actual interrupted stride (or pounce) for the first exposure.
+ // Ease the last few keys into contact, without blending two silhouettes.
+ if(fall>=.5f/(Fall-1)){
+  const float phase=fall+.25f*fall*fall*(1.f-fall);
+  return {facing,Walk+1+Attack+(enemy.deathScreenSide()>=0?Fall:0)+scrub(phase,Fall)};
+ }
+ if(const float attack=fall>=0?enemy.deathAction:enemy.volcanoAction();attack>=0)
+  return {facing,Walk+1+scrub(attack,Attack)};
  if((a.motionInitialized?a.moveBlend:float(a.moving))<.24f)return {facing,Walk};
  const float cycle=a.phase-std::floor(a.phase);
  return {facing,int(std::lround(cycle*Walk))%Walk};
@@ -104,7 +110,8 @@ inline bool draw(const Enemy& enemy,float x,float y,Color outline,const Vector2*
  const auto source=tile(frame);
  const Rectangle dest{x-AnchorX*scale,y-AnchorY*scale,Width*scale,Height*scale};
  if(!shadow&&frame.index<Walk&&turn::ready()){
-  const auto pair=turn::between(enemy.animation,frame.index);
+  const auto& motion=fall>=0&&enemy.deathMotion.facingInitialized?enemy.deathMotion:enemy.animation;
+  const auto pair=turn::between(motion,frame.index);
   if(pair.amount>.001f&&pair.amount<.999f){
    if(probe)return opacity>=.43f&&turn::cover(pair,{(probe->x-dest.x)/scale,(probe->y-dest.y)/scale})>=105;
    turn::draw(pair,dest,outline,opacity);

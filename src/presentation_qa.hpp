@@ -41,8 +41,8 @@ bool runPresentationQA(){
         refreshDisplayLayout();renderScene();stampCorners();
         report<<"Mode="<<mode<<", window="<<GetScreenWidth()<<'x'<<GetScreenHeight()<<", framebuffer="<<GetRenderWidth()<<'x'<<GetRenderHeight()
               <<", canvas="<<canvas.texture.width<<'x'<<canvas.texture.height<<'\n';
-        check(presentationViewport.x>=0&&presentationViewport.y>=0&&presentationViewport.x+presentationViewport.width<=GetRenderWidth()
-              &&presentationViewport.y+presentationViewport.height<=GetRenderHeight(),"entire game and HUD fit within the framebuffer");
+        check(presentationViewport.x==0&&presentationViewport.y==0&&presentationViewport.width==GetRenderWidth()
+              &&presentationViewport.height==GetRenderHeight(),"game and HUD fill the framebuffer edge to edge");
         for(float dpiScale:{1.f,1.25f,1.5f,2.f}){
             BeginDrawing();ClearBackground(BLACK);
             // Emulate the inherited 100/125/150/200% transform without changing
@@ -56,7 +56,7 @@ bool runPresentationQA(){
         bool mapped=true;
         for(int i=0;i<BagSize;i++){
             Rectangle r=bagRect(i);Vector2 center{r.x+r.width*.5f,r.y+r.height*.5f};
-            Vector2 pointer{viewport.x+center.x*viewport.width/W,viewport.y+center.y*viewport.height/H};
+            Vector2 pointer{viewport.x+center.x*renderScale*viewport.width/GetRenderWidth(),viewport.y+center.y*renderScale*viewport.height/GetRenderHeight()};
             mouse=pointerToGame(pointer);Slot hit=hoverSlot();mapped&=hit.place==Place::Bag&&hit.index==i;
         }
         check(mapped,"all backpack slots, including the far right and bottom rows, remain clickable");

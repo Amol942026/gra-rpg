@@ -23,6 +23,15 @@ APPS={"krita":r"C:\Program Files\Krita (x64)\bin\krita.exe",
       "audacity":r"C:\Program Files\Audacity\Audacity.exe"}
 
 
+# Instalacja przenośna na komputerze z CodexAudio. Nie zapisujemy preferencji.
+_audio_programs=Path(os.environ.get("LOCALAPPDATA", ""))/"Programs/CodexAudio"
+for _name, _rel in {"audacity":"audacity-win-3.7.9-64bit/Audacity.exe",
+                    "csound":"Csound-6.18.1/build/Release/csound.exe",
+                    "lmms":"LMMS-1.2.2/lmms.exe"}.items():
+    if (_audio_programs/_rel).is_file():
+        APPS[_name]=str(_audio_programs/_rel)
+
+
 def file_version(path):
     import ctypes as C
     from ctypes import wintypes as W
@@ -62,10 +71,12 @@ def legacy(script,arguments,directory,label):
     return json.loads(run([PYTHON,script,*arguments],directory,label))
 
 
-def doctor(directory):
-    from krita_mcp_client import KritaMCP,start_krita_if_needed
+def doctor(directory, *, audio_only=False):
+    if not audio_only:
+        from krita_mcp_client import KritaMCP,start_krita_if_needed
     report={"tools":{},"audio_played":False}
     for name,path in APPS.items():
+        if audio_only and name not in ("audacity","csound","lmms"):continue
         if not Path(path).is_file():
             report["tools"][name]={"status":"MISSING","path":path};continue
         item={"path":path,"sha256":sha(path)}
@@ -102,6 +113,9 @@ def doctor(directory):
     report["game"]={"engine":"C++17 / raylib 5.5", "graphics":"procedural 2D and cached RGBA render textures",
                     "audio_cues":cue_names(),"music":"assets/audio/echoes-of-the-ruins.ogg",
                     "material_map_runtime_shader":False,"source":"src/audio.hpp; src/main.cpp; src/native_world.hpp"}
+    catalog=REPO/"assets/media/piec-krain/music.json"
+    if catalog.is_file():
+        report["game"]["region_music"]=[t["path"] for t in json.loads(catalog.read_text(encoding="utf-8"))["tracks"]]
     write_json(Path(directory)/"environment.json",report)
     return report
 
@@ -178,7 +192,7 @@ def process_audio(recipe,directory,label):
     if len(retained_projects())>=8:
         from offline_audio import process_offline
         return process_offline(recipe,directory)
-    return legacy(BASE/"audio/scripts/audacity_process.py",["--recipe",recipe_path],directory,label,)
+    return legacy(BASE/"audio/scripts/audacity_process.py",["--no-audio","--recipe",recipe_path],directory,label,)
 
 
 def probe_game(files,directory):
@@ -306,6 +320,7 @@ def main():
     sub=parser.add_subparsers(dest="action",required=True)
     for name in ("doctor","demo"):
         p=sub.add_parser(name);p.add_argument("--directory",type=Path)
+        if name=="doctor":p.add_argument("--audio-only",action="store_true",help="Sprawdź połączenie z Audacity oraz LMMS i Csound.")
     p=sub.add_parser("maps");p.add_argument("sprite",type=Path)
     p=sub.add_parser("animate");p.add_argument("sprite",type=Path);p.add_argument("project",type=Path)
     p=sub.add_parser("music");p.add_argument("name")
@@ -322,7 +337,7 @@ def main():
     if args.action=="demo":demo(directory,identifier);return
     if args.action=="resume-integration":resume_integration(args.run_directory);return
     Path(directory).mkdir(parents=True,exist_ok=False)
-    if args.action=="doctor":result=doctor(directory)
+    if args.action=="doctor":result=doctor(directory,audio_only=args.audio_only)
     elif args.action=="maps":result={"manifest":str(generate_maps(args.sprite,directory))}
     elif args.action=="animate":result=animate(args.sprite,args.project,directory)
     elif args.action=="music":result=compose_music(args.name,directory)

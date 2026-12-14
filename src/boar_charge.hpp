@@ -23,9 +23,12 @@ bool prepareCharge(Enemy& e,float dt,bool visible,float range){
  if(e.boarWindup>0){e.boarAim=player;faceCharge(e,e.boarAim-e.pos);return true;}
  if(e.boarRush>0||e.boarRecovery>0)return true;
  if(dt>0&&visible&&range>=charge.minRange&&range<=(e.type==FrostLynx?charge.speed*charge.duration+e.radius():EnemySightRange)&&e.boarChargeCd<=.00001f&&e.attack<=0&&e.windup<=0&&e.strike<=0){
+  // Keep approaching until the whole body can reach first contact.
+  const V run=normalized(player-e.pos)*std::max(0.f,range-e.radius()-HeroBodyRadius);
+  if(chargeObstacleTime(e,run)<=1.f)return false;
   e.boarAim=player;e.boarDirection=normalized(player-e.pos);e.boarHit=false;e.boarWindup=charge.windup;
   e.behavior=EnemyBehavior::Chase;e.patrolGoalActive=false;e.patrolBlocked=0;e.patrolWait=.7f;e.recoil={};
-  faceCharge(e,e.boarDirection);if(e.type==BoarType)sound(Cue::BeastAttack,e.pos);return true;
+  faceCharge(e,e.boarDirection);return true;
  }
  return false;
 }
@@ -39,7 +42,9 @@ float chargeObstacleTime(const Enemy& e,V delta)const{
   if(offset.x*offset.x+offset.y*offset.y<=gap*gap+.0002f&&offset.x*delta.x+offset.y*delta.y>=0)return 2.f;
   return segmentCircle(e.pos,delta,center,gap);
  };
- for(const auto& prop:props)first=std::min(first,contact(prop.pos,radius+propRadius(prop.type)+.002f));
+ for(const auto& prop:props)if(prop.type!=RidgeRefuge||!inRidge())anyPropContact(prop,[&](V center,float r){
+  first=std::min(first,contact(center,radius+r+.002f));return first<=0;
+ });
  for(const auto& chest:chests)if(chest.location==location)first=std::min(first,contact(chest.pos,radius+ChestRadius+.002f));
  for(const auto& other:enemies)if(&other!=&e&&other.alive){
   first=std::min(first,contact(other.pos,radius+other.radius()+.002f));
@@ -49,15 +54,16 @@ float chargeObstacleTime(const Enemy& e,V delta)const{
  if(delta.x<0)first=std::min(first,std::max(0.f,(low-e.pos.x)/delta.x));
  if(delta.y>0)first=std::min(first,std::max(0.f,(high-e.pos.y)/delta.y));
  if(delta.y<0)first=std::min(first,std::max(0.f,(low-e.pos.y)/delta.y));
- if(inVolcano()||inMarsh())for(V fountain:fountains())first=std::min(first,contact(fountain,radius+FountainRadius+.002f));
- if(inVolcano()||inRidge()){
+ if(inDesert())first=std::min(first,contact(DesertOasis,radius+2.45f+.002f));
+ if(hasFountains())for(V fountain:fountains())first=std::min(first,contact(fountain,radius+FountainRadius+.002f));
+ if(inVolcano()||inRidge()||inMarsh()){
   // A motion substep is short, but refine the bank contact before applying
   // the sweep against the hero. A target across lava stays out of reach.
   const float limit=std::min(1.f,first);
   const int samples=std::max(4,int(std::ceil(length(delta)*limit/.15f)));
   for(int i=1;i<=samples;i++){
    float high=limit*float(i)/samples;
-   const auto blocked=[&](float t){V at=e.pos+delta*t;return inRidge()?ridgeLight.blocked(at,radius+.002f):volcanoLava(at,radius+.002f);};
+   const auto blocked=[&](float t){return blockedGround(e.pos+delta*t,radius+.002f);};
    if(!blocked(high))continue;
    float low=limit*float(i-1)/samples;
    for(int n=0;n<8;n++){
@@ -84,7 +90,9 @@ void advanceCharge(Enemy& e,float dt,V heroFrom,V heroTo,bool wasRolling,float r
     e.boarRush=charge.duration;e.boarCharges++;faceCharge(e,e.boarDirection);
     if(e.type==BoarType)e.animation.facingAngle=e.animation.targetAngle;
     if(e.type==CinderhornType)e.animation.phase=0;
-    sound(e.type==CinderhornType?Cue::CinderhornCharge:enemyAttackCue(e.type),e.pos);
+    const Cue rush=e.type==CinderhornType?Cue::CinderhornCharge:e.type==SlateIbex?Cue::IbexRush:
+                   e.type==FrostLynx?Cue::LynxPounce:Cue::BoarRush;
+    sound(rush,e.pos);
    }
   }
  }

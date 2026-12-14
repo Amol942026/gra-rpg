@@ -8,7 +8,8 @@ bool climbTower(int direction){
  if(!stairReachable(direction))return false;
  towerFloor+=direction;player=towerStairApproach(-direction);
  cancelBow();closeCorpse();swing=rollRemaining=stepDistance=0;animation={};effects.clear();combatImpacts.clear();arrows.clear();fireballs.clear();explosions.clear();pierceFlashes.clear();
- facing=direction==1?V{-1,0}:V{1,0};animation.face(facing.x,facing.y);sound(Cue::Ui,player);
+ facing=direction==1?V{-1,0}:V{1,0};animation.face(facing.x,facing.y);
+ sound(direction>0?Cue::StairsUp:Cue::StairsDown,player);
  say(std::string("Piętro ")+std::to_string(towerFloor+1)+" / 5 — "+TowerFloors[towerFloor].name);return true;
 }
 void ensureTowerPosition(){
@@ -27,7 +28,8 @@ bool towerObjectReachable(int index)const{
 }
 bool restAtTower(int index){
  if(!towerObjectReachable(index)||towerFurnishings(towerFloor)[index].type!=4)return false;
- hp=float(maxHp());mana=float(maxMana());manaRegenTime=0;effects.push_back({player,"ODNOWA",1.2f,2});sound(Cue::Potion,player);say("Źródło odnowiło zdrowie i manę.");return true;
+ hp=float(maxHp());mana=float(maxMana());manaRegenTime=0;effects.push_back({player,"ODNOWA",1.2f,2});
+ sound(Cue::TowerRenewal,towerFurnishings(towerFloor)[index].pos);say("Źródło odnowiło zdrowie i manę.");return true;
 }
 bool toggleTowerRune(int index){
  if(!towerObjectReachable(index)||towerFloor!=3||towerFurnishings(towerFloor)[index].type!=9||index>2)return false;

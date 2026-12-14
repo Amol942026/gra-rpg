@@ -189,7 +189,8 @@ void marshCampaignTests(){
   check(field.hasFountains(),"the fourth realm exposes its two restoration fountains");
   for(int id=0;id<FountainCount;id++){
    const V center=field.fountains()[id],approach=center+V{1.6f,0};
-   check(seen[int(approach.x)+MapSize*int(approach.y)]&&field.walkable(approach),
+   const V tile{std::round(approach.x),std::round(approach.y)};
+   check(seen[int(tile.x)+MapSize*int(tile.y)]&&field.walkable(approach)&&field.clearEnemySegment(tile,approach,HeroBodyRadius),
          "each marsh fountain is reachable on foot from the arrival causeway");
    check(!field.walkable(center)&&!field.enemyPositionClear(center,.4f)&&
          !field.clearEnemySegment(center-V{1.6f,0},approach,.2f),"fountain stone blocks movement and enemy pathing");

@@ -28,6 +28,19 @@ struct PerformanceProbe {
             report<<names[i]<<": mean="<<std::accumulate(values.begin(),values.end(),0.0)/values.size()
                   <<" ms; p95="<<values[size_t(values.size()*.95)]<<" ms; max="<<values.back()<<" ms\n";
         }
+        // Track the time to finish one complete image. The diagnostic
+        // barriers include GPU work, excluding simulation and presentation.
+        std::vector<double> completed;
+        for(int i=int(RenderStage::Backdrop);i<=int(RenderStage::Hud);++i){
+            if(i==int(RenderStage::Backdrop))completed.assign(samples[i].size(),0.);
+            if(completed.size()!=samples[i].size()){completed.clear();break;}
+            for(size_t j=0;j<completed.size();j++)completed[j]+=samples[i][j];
+        }
+        if(!completed.empty()){
+            std::sort(completed.begin(),completed.end());
+            report<<"Completed render: mean="<<std::accumulate(completed.begin(),completed.end(),0.)/completed.size()
+                  <<" ms; p95="<<completed[size_t(completed.size()*.95)]<<" ms; samples="<<completed.size()<<"\n";
+        }
         report<<"Native frame buffer="<<canvas.texture.width<<'x'<<canvas.texture.height<<"\nAudio device opened="<<audioSystem.available<<'\n';
     }
 } performance;

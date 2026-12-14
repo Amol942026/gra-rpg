@@ -30,7 +30,7 @@ inline bool contains(int id,Vector2 point){
  return x>=0&&x<CellWidth&&y>=0&&y<CellHeight&&!mask.empty()&&mask[y*CellWidth+x];
 }
 inline void draw(int id,bool active=true){
- Vector2 p=screen(game.fountains()[id]);if(p.x<-90||p.x>WorldW+90||p.y<-30||p.y>H+165)return;
+ Vector2 p=screen(game.fountains()[id]);if(p.x<-90||p.x>WorldW+90||p.y<-30||p.y>WorldH+165)return;
  bool full=active&&(!game.fountainSpent(id)||game.fountainDraining(id)>0);
  if(active&&hovered.kind==HoverKind::Fountain&&hovered.index==id)ellipseOutline(p.x,p.y,58,23,game.fountainSpent(id)?Muted:id==0?Blue:rgb(238,123,123));
  const Rectangle destination={p.x-64,p.y-148,CellWidth,CellHeight};

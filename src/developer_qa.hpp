@@ -1,6 +1,7 @@
 #pragma once
-bool runDeveloperQA(){
- fs::create_directories("qa-v29");std::ofstream report("qa-v29/developer-tests.txt");int checks=0,failures=0;
+bool runDeveloperQA(const char* review){
+ const std::string qaDir=std::string(review&&*review?review:"qa-v29")+"/";
+ fs::create_directories(qaDir);std::ofstream report(qaDir+"developer-tests.txt");int checks=0,failures=0;
  auto check=[&](bool ok,const char* label){checks++;failures+=!ok;report<<(ok?"PASS: ":"FAIL: ")<<label<<'\n';report.flush();};
  auto point=[](Rectangle r){mouse={r.x+r.width/2,r.y+r.height/2};};
  auto chooseTab=[&](WorldLocation realm){
@@ -8,8 +9,12 @@ bool runDeveloperQA(){
  };
  auto chooseDestination=[&](int index){chooseTab(DeveloperDestinations[index].location);point(developerCard(index));clickDeveloperMenu();};
  auto reset=[&](){game=Game{};intro={};towerStory={};clearStoryMenus();developerActive=developerMenuOpen=false;developerError.clear();developerSelection=0;mouse={0,0};};
- auto standardStart=[](){return game.level==100&&game.skillRanks==SkillRanks{1,1,1,1,1,1}&&game.learnedSpells==7&&game.ammoCount()==100&&game.bagCount(Kind::Health)==50&&game.bagCount(Kind::Mana)==50;};
- auto shot=[&](const char* name){std::string path=std::string("qa-v29/")+name+".png";renderScene();BeginDrawing();presentCanvas();Image im=presentedImage();check(im.data&&im.width==GetRenderWidth()&&im.height==GetRenderHeight(),"developer screen reaches real presentation at current window size");if(im.data)ExportImage(im,path.c_str());UnloadImage(im);EndDrawing();finishFramePacing();};
+ auto hasAmmo=[](){
+  for(const auto& ammo:AmmoTypes)if(game.bagCount(ammo.kind)<(ammo.kind==Kind::Arrow?100:50))return false;
+  return true;
+ };
+ auto standardStart=[&](){return hasAmmo()&&game.level==100&&game.skillRanks==SkillRanks{1,1,1,1,1,1}&&game.learnedSpells==7&&game.ammoCount()==100&&game.bagCount(Kind::Health)==50&&game.bagCount(Kind::Mana)==50;};
+ auto shot=[&](const char* name){std::string path=qaDir+name+".png";renderScene();BeginDrawing();presentCanvas();Image im=presentedImage();check(im.data&&im.width==GetRenderWidth()&&im.height==GetRenderHeight(),"developer screen reaches real presentation at current window size");if(im.data)ExportImage(im,path.c_str());UnloadImage(im);EndDrawing();finishFramePacing();};
  refreshDisplayLayout();
  for(const auto realm:{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano}){
   const Rectangle map{0,0,180,155};
@@ -33,11 +38,11 @@ bool runDeveloperQA(){
   UnloadImage(pixels);UnloadRenderTexture(marks);
   game=Game{};game.activateField(realm);game.messageTime=0;
   welcome=paused=help=false;renderScene();
-  saveTexture(canvas,TextFormat("qa-v29/minimap-%d.png",int(realm)));
+  saveTexture(canvas,qaDir+TextFormat("minimap-%d.png",int(realm)));
   if(previewSite){
    mouse=fieldMinimapPoint(minimapRect(),previewSite->position);
    check(!worldPointerAllowed(mouse),"a hovered minimap marker never targets the world");
-   renderScene();saveTexture(canvas,TextFormat("qa-v29/minimap-hover-%d.png",int(realm)));
+   renderScene();saveTexture(canvas,qaDir+TextFormat("minimap-hover-%d.png",int(realm)));
    mouse={0,0};
   }
  }
@@ -73,7 +78,7 @@ bool runDeveloperQA(){
    if(found==game.props.end())continue;
    check(std::count(propMasks[type].begin(),propMasks[type].end(),255)>500,"new decoration has a real GPU silhouette and mouse mask");
    game.player=found->pos+V{1.5f,1.5f};mouse={0,0};
-   renderScene();saveTexture(canvas,TextFormat("qa-v29/decoration-%d.png",type));
+   renderScene();saveTexture(canvas,qaDir+TextFormat("decoration-%d.png",type));
   }
  }
  report<<"Decoration render and export: "<<GetTime()-decorationStart<<" s\n";
@@ -84,7 +89,7 @@ bool runDeveloperQA(){
   game.enemies.push_back({100,type,p,p,500,500});
   game.hit(game.enemies[0],20);
   game.update(.05f,{},false);game.update(.02f,{},false);
-  renderScene();saveTexture(canvas,std::string("qa-v29/")+name+".png");
+  renderScene();saveTexture(canvas,qaDir+name+".png");
  };
  impactShot(0,"impact-slime");impactShot(3,"impact-stone");impactShot(7,"impact-bark");
  reset();refreshDisplayLayout();check(!audioSystem.available,"developer tests open no audio device");startIntro();float age=intro.age;openDeveloperMenu();
@@ -92,7 +97,7 @@ bool runDeveloperQA(){
  check(!developerSummonMenu,"ordinary play cannot open the summon panel");
  check(developerMenuOpen&&intro.active()&&!developerActive&&!gameplayInputAllowed()&&!worldPointerAllowed({525,428}),"opening developer picker during prologue blocks world input without prematurely replacing normal play");
  check(!castGameplaySpell()&&!clickWorldOrInventory()&&!rightClickWorldOrInventory(),"developer picker blocks spells, combat and inventory handlers");
- for(float s:{.8f,1.f,1.2f}){prepareCanvas(s);renderScene();saveTexture(canvas,TextFormat("qa-v29/menu-%d.png",int(s*100)));check(canvas.texture.width==int(W*s),"developer picker renders at each supported interface scale");}
+ for(float s:{.8f,1.f,1.2f}){prepareCanvas(s);renderScene();saveTexture(canvas,qaDir+TextFormat("menu-%d.png",int(s*100)));check(canvas.texture.width==int(W*s),"developer picker renders at each supported interface scale");}
  refreshDisplayLayout();shot("menu-prologue");point(developerCloseButton());clickDeveloperMenu();check(!developerMenuOpen&&intro.active()&&intro.age==age&&!developerActive,"cancel returns to same paused prologue without modifying the expedition");
  openDeveloperMenu();for(int id=0;id<DeveloperDestinationCount;id++){chooseDestination(id);check(developerSelection==id&&developerMenuOpen,"each location card selects its actual destination without starting accidentally");check(textWidth(DeveloperDestinations[id].name,18)<developerCard(id).width-26&&developerCard(id).y+developerCard(id).height<developerNewButton().y,"destination fits without clipping");}
  chooseTab(WorldLocation::Desert);shot("destinations-desert");
@@ -129,6 +134,11 @@ bool runDeveloperQA(){
  game.level=6;game.xp=17;developerBagSlot(game)=item(Kind::DawnShard);developerBagSlot(game)=item(Kind::Sword,2);game.skillRanks={3,2};game.attributes={4,3,2,1,3,4};auto old=game.bag;
  openDeveloperMenu();chooseDestination(10);point(developerMoveButton());clickDeveloperMenu();
  bool same=true;for(int i=0;i<BagSize;i++)same&=game.bag[i].kind==old[i].kind&&game.bag[i].tier==old[i].tier&&game.bag[i].count==old[i].count;
+ check(hasAmmo(),"transfer supplies all four ammo kinds");
+ for(int i=FirstRegionalGear;i<FirstSpecialArrow;++i){
+  auto k=Kind(i);
+  check(game.bagCount(k)+(game.equipment[gearSlot(k)].kind==k)==1,"transfer preserves one copy of each regional item");
+ }
  check(game.towerFloor==2&&game.level==100&&game.xp==0&&game.skillRanks==SkillRanks{3,2,1,1,1,1}&&same,"move button preserves gear and higher ranks while enabling the developer loadout");
  developerBagSlot(game)=item(Kind::Mushroom,0,3);game.player={11,10.7f};check(nearestTowerInteraction()&&towerPanelOpen&&!developerMenuOpen,"developer start can immediately use ordinary cauldron interaction");int potions=game.bagCount(Kind::Health);check(game.brewTowerPotion(towerPanelObject,Kind::Health)&&game.bagCount(Kind::Health)==potions+1,"ordinary alchemy works with materials obtained in a developer session");shot("alchemy-start");
  closeTowerPanel();game.player=MerchantPosition;
@@ -147,18 +157,19 @@ bool runDeveloperQA(){
         "developer weapon wheel and real Z handler activate the new skill");
  }
  const auto originalRoot=menuSaveRoot;
- menuSaveRoot=fs::absolute("qa-v29/dev-loadout-saves");menuSlot=0;
+ menuSaveRoot=fs::absolute(qaDir+"dev-loadout-saves");menuSlot=0;
  game.skillRanks={4,0,0};game.learnedSpells=0;game.selectedSpell=Spell::None;
  game.bag[0]={};game.weaponWheel={};
- for(auto& value:game.bag)if(protectiveGear(value.kind))value={};
+ for(auto& value:game.bag)if(protectiveGear(value.kind)||regionalGear(value.kind)||specialArrow(value.kind))value={};
  const V savedPosition=game.player;
  menuSave();menuLoad();
  check(game.skillRanks==SkillRanks{4,1,1,1,1,1}&&game.learnedSpells==7&&game.bagCount(Kind::Health)==50&&
        distance(game.player,savedPosition)<.001f&&paused,
        "real menu load refreshes developer unlocks and supplies while keeping saved position and higher ranks");
  bool protectiveGearAvailable=true;
- for(int id=FirstProtectiveGear;id<ItemKindCount;id++)protectiveGearAvailable&=game.bagCount(Kind(id))==1;
- check(protectiveGearAvailable,"loading a DEV save created before the addition grants every new shield and helmet once");
+ check(hasAmmo(),"loading a DEV save replenishes each missing ammunition stack");
+ for(int id=FirstProtectiveGear;id<FirstSpecialArrow;id++)protectiveGearAvailable&=game.bagCount(Kind(id))==1;
+ check(protectiveGearAvailable,"loading a DEV save with missing gear supplies each protective and regional item once");
  menuSaveRoot=originalRoot;resumeFromMenu();
  check(distance(game.player,ForestGuardian)<5&&developerSpawnSafe(game,game.player),"boss start is nearby without spawning inside his body or a pillar");shot("boss-start");
  const int farSite=developerDestination("volcano-obsidian-waste");
@@ -245,7 +256,7 @@ bool runDeveloperQA(){
  }
  const int desertSite=developerDestination("desert-buried");
  openDeveloperMenu();chooseDestination(desertSite);point(developerMoveButton());clickDeveloperMenu();
- menuSaveRoot=fs::absolute("qa-v29/field-saves");
+ menuSaveRoot=fs::absolute(qaDir+"field-saves");
  auto& attacker=game.enemies.front();
  attacker.pos=game.player+V{1,0};attacker.behavior=EnemyBehavior::Chase;attacker.windup=.27f;
  const V combatPosition=game.player;
@@ -268,7 +279,12 @@ bool runDeveloperQA(){
  intro={};towerStory.beginReturn();towerStory.enter(TowerPhase::Dialogue);openDeveloperMenu();chooseDestination(11);point(developerNewButton());clickDeveloperMenu();
  check(game.towerFloor==3&&!towerStory.active()&&!intro.active()&&gameplayInputAllowed()&&!game.storyBlocked(),"developer start interrupts an active return cutscene without leaving ghost dialogue or blocked movement");
  bool startedFull=fullScreen();if(startedFull)toggleFullScreen();SetWindowSize(1152,720);PollInputEvents();refreshDisplayLayout();openDeveloperMenu();shot("menu-1152");
- Rectangle card=developerCard(12);Vector2 logical{card.x+20,card.y+20},raw{viewport.x+logical.x*viewport.width/W,viewport.y+logical.y*viewport.height/H};mouse=pointerToGame(raw);clickDeveloperMenu();check(developerSelection==12&&inside(card),"small-window pointer correctly chooses the requested tower floor");closeDeveloperMenu();if(startedFull)toggleFullScreen();PollInputEvents();refreshDisplayLayout();
+ Rectangle card=developerCard(12);Vector2 logical{card.x+20,card.y+20},raw{
+  viewport.x+(logical.x+panelOrigin().x)*renderScale*viewport.width/GetRenderWidth(),
+  viewport.y+(logical.y+panelOrigin().y)*renderScale*viewport.height/GetRenderHeight()};
+ mouse=pointerToGame(raw);
+ {PanelPointer local(mouse);clickDeveloperMenu();check(developerSelection==12&&inside(card),"small-window pointer correctly chooses the requested tower floor");}
+ closeDeveloperMenu();if(startedFull)toggleFullScreen();PollInputEvents();refreshDisplayLayout();
  openPauseMenu();menuHomeAction(3);activateMenuRow(0);
  check(welcome&&!paused&&!developerActive&&!developerMenuOpen&&!game.developerSession,"return to main menu clears the developer session and its protection");
  check(bagPages()==1&&!clickBagPage(),"normal play has no backpack paging controls");

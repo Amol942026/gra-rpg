@@ -24,5 +24,5 @@ $worker = Start-Process -FilePath $exe -ArgumentList '--no-audio',('"{0}"' -f $q
 if (!$worker.WaitForExit(240000)) { throw 'Owned QA worker is still running; inspect it before retrying.' }
 if ($worker.ExitCode -ne 0) { throw ('Weapon clearance QA failed. See ' + $qa) }
 $report = Get-Content -LiteralPath (Join-Path $qa 'render-verification.json') -Raw | ConvertFrom-Json
-if ($report.status -ne 'PASS' -or $report.weapons -ne 47 -or $report.clipped_pixels -ne 0) { throw 'Invalid weapon clearance QA report.' }
+if ($report.status -ne 'PASS' -or $report.weapons -ne 122 -or $report.clipped_pixels -ne 0) { throw 'Invalid weapon clearance QA report.' }
 Get-Content -LiteralPath (Join-Path $qa 'stdout.log')

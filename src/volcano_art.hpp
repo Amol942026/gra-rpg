@@ -138,7 +138,7 @@ inline void drawPropContact(const Prop& prop){
  if(!volcanoSceneryProp(prop.type)&&prop.type<VolcanoDecorationStart)return;
  const Vector2 base=screen(prop.pos);
  const float radius=(9+propRadius(prop.type)*39)*prop.size;
- if(base.x+radius<0||base.x-radius>WorldW||base.y+radius<0||base.y-radius>H)return;
+ if(base.x+radius<0||base.x-radius>WorldW||base.y+radius<0||base.y-radius>WorldH)return;
  if(prop.type==caldera_tree_fit::Type){
   caldera_tree_fit::contact(caldera_tree_fit::mount(prop,base));
   return;
@@ -189,7 +189,7 @@ inline void drawAbyssFaces(Texture2D texture,const std::vector<CanyonFace>& face
  rlSetTexture(texture.id);rlBegin(RL_QUADS);
  for(const auto& f:faces){std::array<Vector2,4> p;float left=1e9f,right=-1e9f,top=1e9f,bottom=-1e9f;
   for(int i=0;i<4;i++){p[i]=screen(f.corners[i]);p[i].y+=f.depth[i];left=std::min(left,p[i].x);right=std::max(right,p[i].x);top=std::min(top,p[i].y);bottom=std::max(bottom,p[i].y);}
-  if(right<0||left>WorldW||bottom<0||top>H)continue;
+  if(right<0||left>WorldW||bottom<0||top>WorldH)continue;
   const Vector2 uv[]={{f.from,0},{f.from,1},{f.to,1},{f.to,0}};
   bool flip=(p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[1].y-p[0].y)*(p[2].x-p[0].x)>0;const int normal[]={0,1,2,3},reverse[]={0,3,2,1};
   for(int k=0;k<4;k++){int i=flip?reverse[k]:normal[k];unsigned char alpha=fall&&(i==1||i==2)?0:255;rlColor4ub(255,255,255,alpha);rlTexCoord2f(uv[i].x,uv[i].y);rlVertex2f(p[i].x,p[i].y);}
@@ -285,7 +285,7 @@ inline void make(){
 }
 inline void prop(int type,float x,float y){if(scenery.id)DrawTexturePro(scenery,{float((type-14)*360),0,360,460},{x-90,y-208,180,230},{0,0},0,WHITE);}
 inline void backdrop(){
- if(sky.id)DrawTexturePro(sky,{0,0,float(sky.width),float(sky.height)},{0,0,float(WorldW),float(H)},{0,0},0,WHITE);
+ if(sky.id)DrawTexturePro(sky,backdropCrop(sky),{0,0,float(WorldW),float(WorldH)},{0,0},0,WHITE);
  terrain_paint::drawPanorama(abyssDistance);
  drawAbyssFaces(abyssCliff,abyssFaces);
  const bool animated=beginLava();
@@ -294,7 +294,7 @@ inline void backdrop(){
 }
 inline void flow(bool ambience=true){
  struct Visible {std::array<Vector2,4> points;float from,to;};std::array<Visible,VolcanoRiverSegments*2> visible{};int count=0;
- for(const auto& strip:lavaStrips){std::array<Vector2,4> p;float left=1e9f,right=-1e9f,top=1e9f,bottom=-1e9f;for(int i=0;i<4;i++){p[i]=screen(strip.corners[i]);p[i].y+=VolcanoRiverDepth;left=std::min(left,p[i].x);right=std::max(right,p[i].x);top=std::min(top,p[i].y);bottom=std::max(bottom,p[i].y);}if(right<0||left>WorldW||bottom<0||top>H)continue;visible[count++]={p,strip.from,strip.to};}
+ for(const auto& strip:lavaStrips){std::array<Vector2,4> p;float left=1e9f,right=-1e9f,top=1e9f,bottom=-1e9f;for(int i=0;i<4;i++){p[i]=screen(strip.corners[i]);p[i].y+=VolcanoRiverDepth;left=std::min(left,p[i].x);right=std::max(right,p[i].x);top=std::min(top,p[i].y);bottom=std::max(bottom,p[i].y);}if(right<0||left>WorldW||bottom<0||top>WorldH)continue;visible[count++]={p,strip.from,strip.to};}
  if(count){
   const bool animated=beginLava();
   rlSetTexture(lava.id);rlBegin(RL_QUADS);rlColor4ub(255,255,255,255);
@@ -309,7 +309,7 @@ inline void flow(bool ambience=true){
  // precomputed geometry, no per-frame allocations, extra render target or I/O.
  rlSetTexture(channelWall.id);rlBegin(RL_QUADS);rlColor4ub(255,255,255,255);
  for(const auto& face:canyonFronts){std::array<Vector2,4> p;float left=1e9f,right=-1e9f,top=1e9f,bottom=-1e9f;
-  for(int i=0;i<4;i++){p[i]=screen(face.corners[i]);p[i].y+=face.depth[i];left=std::min(left,p[i].x);right=std::max(right,p[i].x);top=std::min(top,p[i].y);bottom=std::max(bottom,p[i].y);}if(right<0||left>WorldW||bottom<0||top>H)continue;
+  for(int i=0;i<4;i++){p[i]=screen(face.corners[i]);p[i].y+=face.depth[i];left=std::min(left,p[i].x);right=std::max(right,p[i].x);top=std::min(top,p[i].y);bottom=std::max(bottom,p[i].y);}if(right<0||left>WorldW||bottom<0||top>WorldH)continue;
   const Vector2 uv[]={{face.from,0},{face.from,1},{face.to,1},{face.to,0}};
   const bool flip=(p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[1].y-p[0].y)*(p[2].x-p[0].x)>0;const int normal[]={0,1,2,3},reverse[]={0,3,2,1};
   for(int k=0;k<4;k++){int i=flip?reverse[k]:normal[k];rlTexCoord2f(uv[i].x,uv[i].y);rlVertex2f(p[i].x,p[i].y);}
@@ -321,12 +321,12 @@ inline void flow(bool ambience=true){
   const auto deck=bridgeDeck(index);
   std::array<Vector2,4> points{};
   for(int corner=0;corner<4;corner++)points[corner]=screen(deck[corner]);
-  if(points[3].x<0||points[1].x>WorldW||points[2].y<0||points[0].y>H)continue;
+  if(points[3].x<0||points[1].x>WorldW||points[2].y<0||points[0].y>WorldH)continue;
   textured(bridge,points,0,0,2,1);
  }
  if(blended)EndShaderMode();
  if(!ambience)return;
- for(int n=0;n<20;n++){float x=std::fmod(n*191.f+game.time*(5+n%3),float(WorldW)),y=std::fmod(n*119.f-game.time*14+H*100,float(H));ellipse(x,y,1.2f,2.5f,Fade(rgb(255,177,99),.2f+.15f*std::sin(n+game.time*2)));}
+ for(int n=0;n<20*graphicsQuality.detail().particlePercent/100;n++){float x=std::fmod(n*191.f+game.time*(5+n%3),float(WorldW)),y=std::fmod(n*119.f-game.time*14+WorldH*100,float(WorldH));ellipse(x,y,1.2f,2.5f,Fade(rgb(255,177,99),.2f+.15f*std::sin(n+game.time*2)));}
 }
 inline void varkhorCracks(V center,float reach,float progress,float visibility,float seed){
  const Color crust=rgb(45,26,26),ember=rgb(236,94,36),hot=rgb(255,193,98);
@@ -374,7 +374,7 @@ inline void varkhorSlams(){
   if(e.type!=VolcanoBossType||!e.alive||e.eruptionWindup>0||game.volcanoSpecialPose(e)>=0||
      (e.windup<=0&&e.strike<=0))continue;
   const auto p=screen(e.pos);
-  if(p.x<-132||p.x>WorldW+132||p.y<-80||p.y>H+80)continue;
+  if(p.x<-132||p.x>WorldW+132||p.y<-80||p.y>WorldH+80)continue;
   if(e.windup>0){
    const float t=1-e.windup/meleeWindup(e.type);
    const float weight=enemy_death::ease(t);
@@ -393,7 +393,7 @@ inline void groundAttacks(){
  varkhorSlams();
  for(const auto& f:game.fissures){
   Vector2 p=screen(f.pos);
-  if(p.x<-115||p.x>WorldW+115||p.y<-70||p.y>H+80)continue;
+  if(p.x<-115||p.x>WorldW+115||p.y<-70||p.y>WorldH+80)continue;
   float t=std::clamp(f.age/f.delay,0.f,1.f);
   float fade=f.struck?1-std::clamp((f.age-f.delay)/.65f,0.f,1.f):1.f;
   const float ignite=enemy_death::ease(t);
@@ -407,7 +407,7 @@ inline void eruptionPlumes(){
  for(const auto& f:game.fissures){
   if(!f.struck)continue;
   Vector2 p=screen(f.pos);
-  if(p.x<-130||p.x>WorldW+130||p.y<-45||p.y>H+200)continue;
+  if(p.x<-130||p.x>WorldW+130||p.y<-45||p.y>WorldH+200)continue;
   float phase=std::clamp((f.age-f.delay)/.65f,0.f,1.f);
   const float fade=1-phase,seed=f.pos.x*.61f+f.pos.y*.44f;
   const float flare=std::clamp(1-phase*4.8f,0.f,1.f);

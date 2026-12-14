@@ -32,7 +32,7 @@ inline void ground(){
    }
    continue;
   }
-  Vector2 at=screen(e.pos);if(at.x<-340||at.x>WorldW+340||at.y<-180||at.y>H+300)continue;
+  Vector2 at=screen(e.pos);if(at.x<-340||at.x>WorldW+340||at.y<-180||at.y>WorldH+300)continue;
   const auto& spec=enemyAbilityProfile(e.type);EnemyAbility ability=enemyAbility(e.type);Color tint=color(ability);float progress=std::min(1.f,e.abilityAge/spec.windup);bool warning=e.abilityAge<spec.windup,active=e.abilityAge<spec.windup+spec.active;
   float alpha=warning?.1f+.12f*progress:active?.3f:.08f;
   if(ability==EnemyAbility::ShardVolley){
@@ -142,7 +142,7 @@ inline void air(){
   if(!e.alive)continue;
   if(e.type==VolcanoBossType&&e.eruptionWindup>0){
    Vector2 at=screen(e.pos);float charge=1-e.eruptionWindup/.95f;
-   if(at.x>-140&&at.x<WorldW+140&&at.y>-100&&at.y<H+200){
+   if(at.x>-140&&at.x<WorldW+140&&at.y>-100&&at.y<WorldH+200){
     at.y-=enemyInfo(e.type).visualHeight*.56f;
     caldera_attack_art::draw(Clip::Cinder,at,{54+38*charge,40+22*charge},-72,charge,.35f+.54f*charge,{.64f,.5f});
    }
@@ -151,7 +151,7 @@ inline void air(){
   const auto& spec=enemyAbilityProfile(e.type);
   const V direction=e.abilityDirection;
   const Vector2 origin=screen(e.pos),target=screen(e.pos+direction*4.8f);
-  if(origin.x<-350||origin.x>WorldW+350||origin.y<-210||origin.y>H+260)continue;
+  if(origin.x<-350||origin.x>WorldW+350||origin.y<-210||origin.y>WorldH+260)continue;
   const float angle=std::atan2(target.y-origin.y,target.x-origin.x)*RAD2DEG;
   const float elapsed=e.abilityAge-spec.windup;
   if(enemyAbility(e.type)==EnemyAbility::ObsidianCleave){

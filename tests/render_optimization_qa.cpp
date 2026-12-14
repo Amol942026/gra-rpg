@@ -60,9 +60,9 @@ int main(int argc,char** argv){
  actor_art::pickingFromPreparedFrame=false;actor_art::finishShadowFrame();
  prepareCanvas(1.2f);reset();game.activateField(WorldLocation::Desert);game.player=DesertOasis+V{0,-5};game.messageTime=0;
  nativeWorldRendering=true;renderScene();Image native=LoadImageFromTexture(canvas.texture);
- nativeWorldRendering=false;renderScene();Image balanced=LoadImageFromTexture(canvas.texture);
+ nativeWorldRendering=false;graphicsQuality.settings.dynamic=true;graphicsQuality.scaleStep=3;renderScene();Image balanced=LoadImageFromTexture(canvas.texture);
  check(renderScale==1.2f&&canvas.texture.width==1728&&canvas.texture.height==1080,"desert render cap preserves native final canvas and scale");
- check(worldCanvas.texture.width==945&&worldCanvas.texture.height==810,"only desert scenery uses the smaller world buffer");
+ check(worldCanvas.texture.width==945&&worldCanvas.texture.height==810,"only the world uses the smaller buffer");graphicsQuality.scaleStep=0;
  Image nativeHud=ImageFromImage(native,{WorldW*renderScale,0,float(canvas.texture.width)-WorldW*renderScale,float(canvas.texture.height)}),balancedHud=ImageFromImage(balanced,{WorldW*renderScale,0,float(canvas.texture.width)-WorldW*renderScale,float(canvas.texture.height)});
  check(difference(nativeHud,balancedHud)==0,"entire equipment and statistics HUD stays pixel-identical at native display resolution");
  UnloadImage(nativeHud);UnloadImage(balancedHud);ImageFlipVertical(&native);ImageFlipVertical(&balanced);ExportImage(native,(root/"desert-native.png").string().c_str());ExportImage(balanced,(root/"desert-balanced.png").string().c_str());UnloadImage(native);UnloadImage(balanced);

@@ -50,7 +50,9 @@ struct Samples {
  Samples(const Prop& prop,float time){
   if(!cached)return;
   const Motion wind(prop,time);
-  for(int i=0;i<int(bends.size());i++)bends[i]=wind.bend(i*5.f);
+  const int step=graphicsQuality.detail().plantStep;
+  for(int y=0;y<230;y+=step)bends[y/5]=wind.bend(float(y));
+  bends.back()=wind.bend(230);
  }
 };
 struct Entry {V position;int type;float time;Samples samples;};
@@ -72,7 +74,8 @@ inline const Samples& samples(const Prop& prop,float time){
 }
 // Hit testing uses the exact piecewise-linear deformation of the drawn mesh.
 float treeShift(const Prop& prop,float sourceY,float time){
-    float y=std::clamp(sourceY,0.f,230.f),a=std::floor(y/5)*5,b=std::min(a+5,230.f);
+    const float step=float(graphicsQuality.detail().plantStep);
+    float y=std::clamp(sourceY,0.f,230.f),a=std::floor(y/step)*step,b=std::min(a+step,230.f);
     float fraction=b>a?(y-a)/(b-a):0;
     const tree_wind::Motion wind(prop,time);
     return wind.bend(a)*(1-fraction)+wind.bend(b)*fraction;
@@ -81,7 +84,7 @@ bool propVisible(const Prop& prop,Vector2 base){
     const float size=propArtSize(prop);
     const float half=std::max(130.f,110.f*size);
     return base.x>=-half&&base.x<=WorldW+half&&base.y>=-std::max(50.f,22.f*size)
-        &&base.y<=H+std::max(210.f,208.f*size);
+        &&base.y<=WorldH+std::max(210.f,208.f*size);
 }
 void drawPropTexture(const Prop& prop,Texture2D texture,bool upright,Color tint){
     if(prop.type==13&&volcano_art::gateFrame().id){volcano_art::drawPortal(prop,upright,tint);return;}
@@ -118,11 +121,13 @@ void drawPropTexture(const Prop& prop,Texture2D texture,bool upright,Color tint)
     // Filtered, connected quads preserve fractional-pixel movement of the crown.
     const auto& wind=tree_wind::samples(prop,game.time);
     rlSetTexture(texture.id);rlBegin(RL_QUADS);rlColor4ub(tint.r,tint.g,tint.b,tint.a);
-    for(int y=0;y<230;y+=5){
-        float top=base.y+(y-208)*size,bottom=top+5*size;
+    const int step=graphicsQuality.detail().plantStep;
+    for(int y=0;y<230;y+=step){
+        const int end=std::min(y+step,230);
+        float top=base.y+(y-208)*size,bottom=base.y+(end-208)*size;
         float left0=base.x+(-90+(tree_wind::cached?wind.bends[y/5]:treeBend(prop,float(y),game.time)))*size;
-        float left1=base.x+(-90+(tree_wind::cached?wind.bends[y/5+1]:treeBend(prop,float(y+5),game.time)))*size;
-        float v0=y/230.f,v1=(y+5)/230.f;if(!upright){v0=1-v0;v1=1-v1;}
+        float left1=base.x+(-90+(tree_wind::cached?wind.bends[end/5]:treeBend(prop,float(end),game.time)))*size;
+        float v0=y/230.f,v1=end/230.f;if(!upright){v0=1-v0;v1=1-v1;}
         rlTexCoord2f(0,v0);rlVertex2f(left0,top);
         rlTexCoord2f(0,v1);rlVertex2f(left1,bottom);
         rlTexCoord2f(1,v1);rlVertex2f(left1+180*size,bottom);
@@ -136,7 +141,7 @@ bool waterAt(V p){return p.x<.5f||p.x>(MapSize-1.5f)||p.y<.5f||p.y>(MapSize-1.5f
 namespace forest_water {
 inline Shader material{};
 inline Texture2D variation{},valley{};
-inline int cameraLocation=-1,timeLocation=-1,valleyLocation=-1,valleyCropLocation=-1;
+inline int viewportLocation=-1,cameraLocation=-1,timeLocation=-1,valleyLocation=-1,valleyCropLocation=-1,waterLayersLocation=-1;
 
 inline void init(){
     const std::string fragment=std::string(R"GLSL(#version 330
@@ -147,6 +152,7 @@ uniform sampler2D valleyPaint;
 uniform vec4 valleyCrop;
 uniform vec2 viewportSize;
 uniform int paintedValley;
+uniform int waterLayers;
 uniform vec2 origin;
 uniform float time;
 uniform float farBank;
@@ -175,8 +181,8 @@ void main(){
     vec2 p=mat2(.94,-.342,.342,.94)*(screen/40.0);
     vec4 swellNoise=surfaceVariation(p*vec2(.35,.51)+vec2(.11,-.20)*age);
     vec2 warp=vec2(swellNoise.r-.5,swellNoise.g-.5);
-    vec4 chop=surfaceVariation((p+warp*.78)*vec2(1.86,3.25)+vec2(.26,-.46)*age);
-    vec4 grain=surfaceVariation(p*vec2(9.1,14.4)+vec2(-.38,.81)*age);
+    vec4 chop=waterLayers>1?surfaceVariation((p+warp*.78)*vec2(1.86,3.25)+vec2(.26,-.46)*age):swellNoise;
+    vec4 grain=waterLayers>2?surfaceVariation(p*vec2(9.1,14.4)+vec2(-.38,.81)*age):vec4(.5);
 
     // Each scale has its own amplitude. A tall swell bends the smaller
     // ripples on its face, and calmer pockets keep only short crests.
@@ -186,7 +192,7 @@ void main(){
     float swell=1.72*p.y+.21*p.x-1.62*age+2.6*warp.x+.33*sin(1.23*p.x+.26*p.y);
     float chopPhase=4.90*p.y-.55*p.x-2.45*age+3.10*warp.y
         +(.30+.62*swellHeight)*sin(swell+.55)+.64*(chop.g-.5);
-    float finePhase=12.6*p.y+1.58*p.x-3.18*age+2.6*warp.x
+    float finePhase=waterLayers<3?chopPhase:12.6*p.y+1.58*p.x-3.18*age+2.6*warp.x
         +(.27+.32*chopHeight)*sin(chopPhase+.45)+.43*(chop.b-.5)+.19*(grain.r-.5);
 
     float swellLight=sin(swell);
@@ -204,7 +210,7 @@ void main(){
     float pockets=smoothstep(.25,.67,.62*chop.b+.23*swellNoise.a+.16*slope);
     float mainGlint=reflectedLine(chopPhase+.38,.05+.051*chopHeight)*pockets
         *mix(.65,1.10,highCrest);
-    float fineGlint=reflectedLine(finePhase+.12,.035+.031*fineHeight)
+    float fineGlint=waterLayers<3?0.:reflectedLine(finePhase+.12,.035+.031*fineHeight)
         *smoothstep(.37,.77,.67*chop.a+.33*grain.b+.12*swellLight);
     float trailingGlint=reflectedLine(chopPhase-.44+.35*cos(finePhase),.041)
         *smoothstep(.50,.78,chop.r)*pockets;
@@ -224,7 +230,7 @@ void main(){
     float riverTint=smoothstep(-.013,.035,painted.b-painted.r);
     float reflectivity=max(riverTint*.9,nearBank*.55);
     vec2 refractOffset=vec2(.0024*sin(chopPhase)+.0017*cos(finePhase),.0017*sin(swell+finePhase*.31));
-    vec3 reflected=texture(valleyPaint,uv+refractOffset*reflectivity).rgb;
+    vec3 reflected=waterLayers==1?painted:texture(valleyPaint,uv+refractOffset*reflectivity).rgb;
     vec3 river=mix(vec3(.10,.19,.17),vec3(.105,.19,.205),shallow);
     river+=vec3(.027,.046,.043)*(.60*relief+.4*slope);
     float flecks=(mainGlint*.72+fineGlint*.28)*(.55+.45*grain.g);
@@ -249,10 +255,10 @@ void main(){
     forest_wave_crests::init();
     cameraLocation=GetShaderLocation(material,"origin");
     timeLocation=GetShaderLocation(material,"time");
+    waterLayersLocation=GetShaderLocation(material,"waterLayers");
     valleyLocation=GetShaderLocation(material,"valleyPaint");
     valleyCropLocation=GetShaderLocation(material,"valleyCrop");
-    const Vector2 viewportSize{WorldW,H};
-    SetShaderValue(material,GetShaderLocation(material,"viewportSize"),&viewportSize,SHADER_UNIFORM_VEC2);
+    viewportLocation=GetShaderLocation(material,"viewportSize");
     const int painted=valley.id?1:0;
     SetShaderValue(material,GetShaderLocation(material,"paintedValley"),&painted,SHADER_UNIFORM_INT);
     const float farBank=MapSize-1.5f;
@@ -263,12 +269,15 @@ inline void draw(){
     if(cameraLocation<0||!variation.id)return;
     Vector2 origin=screenFlat({0,0});
     const float margin=terrain_height::MaxPixels/40+1;
-    const float minX=-origin.x/80-origin.y/40,maxX=minX+WorldW/80.f+H/40.f;
-    const float minY=(origin.x-WorldW)/80-origin.y/40,maxY=minY+WorldW/80.f+H/40.f;
+    const float minX=-origin.x/80-origin.y/40,maxX=minX+WorldW/80.f+WorldH/40.f;
+    const float minY=(origin.x-WorldW)/80-origin.y/40,maxY=minY+WorldW/80.f+WorldH/40.f;
     if(minX>.5f+margin&&minY>.5f+margin&&maxX<MapSize-1.5f-margin&&maxY<MapSize-1.5f-margin)return;
     BeginShaderMode(material);
+    const Vector2 viewportSize{float(WorldW),float(WorldH)};
+    SetShaderValue(material,viewportLocation,&viewportSize,SHADER_UNIFORM_VEC2);
     SetShaderValue(material,cameraLocation,&origin.x,SHADER_UNIFORM_VEC2);
     SetShaderValue(material,timeLocation,&game.time,SHADER_UNIFORM_FLOAT);
+    SetShaderValue(material,waterLayersLocation,&graphicsQuality.detail().waterLayers,SHADER_UNIFORM_INT);
     if(valley.id){
         const Rectangle crop=terrain_paint::panoramaCrop(valley);
         const float uv[]={crop.x/valley.width,crop.y/valley.height,crop.width/valley.width,crop.height/valley.height};
@@ -276,7 +285,7 @@ inline void draw(){
         SetShaderValue(material,valleyCropLocation,uv,SHADER_UNIFORM_VEC4);
     }
     rlSetTexture(variation.id);rlBegin(RL_QUADS);rlColor4ub(255,255,255,255);
-    for(Vector2 corner:{Vector2{0,0},Vector2{0,H},Vector2{WorldW,H},Vector2{WorldW,0}}){
+    for(Vector2 corner:{Vector2{0,0},Vector2{0,WorldH},Vector2{WorldW,WorldH},Vector2{WorldW,0}}){
         rlTexCoord2f(corner.x,corner.y);rlVertex2f(corner.x,corner.y);
     }
     rlEnd();rlSetTexture(0);EndShaderMode();

@@ -1,7 +1,7 @@
 #pragma once
 #include "game.hpp"
 #include "intro_story.hpp"
-#include "tower_story.hpp"
+#include "story_context.hpp"
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -25,7 +25,7 @@
 namespace ember::saves {
 namespace fs=std::filesystem;
 constexpr size_t MaxBytes=4*1024*1024,MaxEntries=8192;
-constexpr int CurrentVersion=48;
+constexpr int CurrentVersion=52;
 struct Error:std::runtime_error {using std::runtime_error::runtime_error;};
 inline void require(bool ok){if(!ok)throw Error("Nieprawidłowy lub niezgodny zapis gry.");}
 struct Snapshot {Game game;IntroSequence intro;TowerSequence tower;std::string date;};
@@ -63,7 +63,11 @@ EF_SAVE(Item,v.kind,v.tier,v.count)
 EF_SAVE(AnimationState,v.direction,v.phase,v.idleTime,v.moving,v.sprinting,v.runBlend,v.swordStow,v.moveBlend,v.facingAngle,v.targetAngle,v.motionInitialized,v.facingInitialized)
 EF_SAVE(Ground,v.id,v.value,v.pos,v.location,v.floor)
 EF_SAVE(Prop,v.pos,v.type,v.size)
-EF_SAVE(TreasureChest,v.id,v.pos,v.location,v.opened,v.loot)
+inline void visit(Archive& a,TreasureChest& v){
+ a(v.id,v.pos,v.location,v.opened);
+ const int slots=a.version>=52?ChestLootSize:a.version>=49?AmmoChestSlot:LegacyChestSlots;
+ for(int i=0;i<slots;++i)a(v.loot[i]);
+}
 inline void visit(Archive& a,Enemy& v){
  a(v.id,v.type,v.pos,v.home,v.hp,v.maxHp,v.attack,v.flash,v.windup,v.alive,v.animation,v.strike,v.recoil,v.loot,v.behavior,v.patrolGoal,v.patrolWait,v.patrolBlocked,v.patrolSequence,v.patrolGoalActive,v.sandPrisonCd,v.sandCastPulse,v.sandPrisonCasts);
  if(a.version>=2)a(v.boulderCd,v.boulderWindup,v.boulderRecovery,v.boulderTarget,v.boulderThrows);
@@ -77,7 +81,11 @@ inline void visit(Archive& a,Enemy& v){
  if(a.version>=32&&v.type==VolcanoBossType)a(v.varkhorPunch.target,v.varkhorPunch.arm);
  else if(a.reading)v.varkhorPunch={};
  if(a.version>=47&&v.type==FrostLynx)a(v.lynxLandingFrom);
- if(a.version>=46&&v.type==CopperOwl)a(v.owlFlight,v.owlClock,v.owlCooldown,v.owlFrom,v.owlTarget,v.owlWhistled);
+ if(a.version>=46&&v.type==CopperOwl){
+  a(v.owlFlight,v.owlClock,v.owlCooldown,v.owlFrom,v.owlTarget,v.owlWhistled);
+  if(a.version>=50)a(v.owlStormCd,v.owlStormHit,v.owlStormVelocity);
+  else require(int(v.owlFlight)<=int(ridge::Flight::Exposed));
+ }
  if(a.version>=39&&v.type==BellKeeper)a(v.keeperPunchSide,v.keeperPunchArc,v.keeperPunchAim);
  else if(a.reading){v.keeperPunchSide=KeeperRightHand;v.keeperPunchArc=0;v.keeperPunchAim={};}
  if(v.type==BellKeeper){
@@ -102,6 +110,8 @@ inline void visit(Archive& a,Arrow& v){
  if(a.version>=30)a(launch.charge,launch.phase,launch.moving,launch.idleTime,launch.facing,launch.bow);
  else if(a.reading)launch={};
  if(a.version>=48)a(v.risePerTile,v.travelled);
+ if(a.version>=52)a(v.ammunition);
+ else if(a.reading)v.ammunition=Kind::Arrow;
 }
 EF_SAVE(PierceFlash,v.pos,v.life)
 inline void visit(Archive& a,Explosion& v){a(v.pos,v.life);if(a.version>=15)a(v.spell);if(a.version>=31)a(v.cinderHandWeight,v.cinderFacing);}
@@ -119,6 +129,14 @@ inline void visit(Archive& a,Game& v){
  const int chestCount=a.version>=46?TreasureCount:a.version>=37?RidgeVaultChest:a.version>=34?MarshFerryChestId:a.version>=9?6:4;
  for(int i=0;i<chestCount;i++)a(v.chests[i]);
  a(v.openedChest,v.rng,v.combatRng,v.player,v.facing,v.animation);
+ if(a.reading&&a.version<49){
+  // Migrate only sealed caches. Do not advance the combat or loot RNG.
+  auto local=v.rng;
+  for(int n=0;n<chestCount;++n){
+   auto& chest=v.chests[n];
+   chest.loot[RegionalChestSlot]=chest.opened?Item{}:regionalTreasure(chest.location,local);
+  }
+ }
  if(a.version>=22)a(v.developerSession,v.bag);
  else for(auto& item:v.bag)a(item);
  a(v.equipment,v.ground,v.forage,v.enemies,v.props,v.effects,v.weaponWheel,v.arrows,v.bowDrawing,v.bowDrawTime,v.bowReleaseTime,v.lastBowCharge,v.bowAim,v.fireballs,v.explosions,v.attributes,v.attributePoints,v.allocationRequired);
@@ -155,6 +173,18 @@ inline void visit(Archive& a,Game& v){
  else if(a.reading)v.bowReleaseQueued=false;
  if(a.version>=41)a(v.marshRootsRemaining,v.marshRootsAnchor);
  else if(a.reading)v.clearMarshRoots();
+ if(a.version>=51)a(v.difficulty);
+ else if(a.reading)v.difficulty=Difficulty::Normal;
+ if(a.version>=52)a(v.selectedAmmo);
+ else if(a.reading){
+  v.selectedAmmo=Kind::Arrow;
+  // Sealed legacy chests get the same chance without advancing the saved loot RNG.
+  auto local=v.rng;
+  for(auto& chest:v.chests){
+   const auto bonus=rollBonusAmmo(local,v.difficulty);
+   chest.loot[AmmoChestSlot]=chest.opened?Item{}:bonus;
+  }
+ }
  if(a.reading&&a.version<7){
   require(v.level>=1&&v.level<=100000&&v.xp>=0&&v.xp<std::int64_t(v.level)*80);
   v.xp=v.xp*experienceForLevel(v.level)/(std::int64_t(v.level)*80); // Keep legacy level and fractional progress.
@@ -197,7 +227,12 @@ inline void validateField(const std::vector<Enemy>& enemies,const std::vector<Pr
   require(e.varkhorPunch.arm==0||e.varkhorPunch.arm==4||e.varkhorPunch.arm==5);
   if(e.varkhorPunch.arm)validatePos(e.varkhorPunch.target);
  }
- for(const auto& e:enemies)if(e.type==CopperOwl){require(range(e.owlFlight,5)&&e.owlClock>=0&&e.owlClock<=ridge::duration(e.owlFlight)+.1f&&e.owlCooldown>=0&&e.owlCooldown<=2);validatePos(e.owlFrom);validatePos(e.owlTarget);}
+ for(const auto& e:enemies)if(e.type==CopperOwl){
+  require(range(e.owlFlight,int(ridge::Flight::Settle)+1)&&e.owlClock>=0&&e.owlClock<=ridge::duration(e.owlFlight)+.1f&&e.owlCooldown>=0&&e.owlCooldown<=2);
+  require(e.owlStormCd>=0&&e.owlStormCd<=ridge::StormCooldown&&e.owlStormHit>=0&&e.owlStormHit<=ridge::StormHitInterval);
+  require(length(e.owlStormVelocity)<=ridge::StormSpeed+.001f);
+  validatePos(e.owlFrom);validatePos(e.owlTarget);
+ }
  for(const auto& e:enemies)if(e.type==BellKeeper){
   require((e.keeperPunchSide==KeeperRightHand||e.keeperPunchSide==KeeperLeftHand)&&
           e.keeperPunchArc>=-1&&e.keeperPunchArc<=1&&length(e.keeperPunchAim)<=enemyInfo(BellKeeper).attackReach+.001f&&
@@ -219,7 +254,8 @@ inline void validateField(const std::vector<Enemy>& enemies,const std::vector<Pr
  validateGround(forage);
 }
 inline void validate(const Snapshot& s){
- const auto& g=s.game;require(range(g.location,6)&&range(g.fieldLocation,6)&&g.fieldLocation!=WorldLocation::MageTower&&range(g.dawnQuest,3)&&range(g.selectedSpell,int(Spell::Count)));
+ const auto& g=s.game;require(range(g.difficulty,3)&&isAmmo(g.selectedAmmo));
+ require(range(g.location,6)&&range(g.fieldLocation,6)&&g.fieldLocation!=WorldLocation::MageTower&&range(g.dawnQuest,3)&&range(g.selectedSpell,int(Spell::Count)));
  require(g.bowDrawTime>=-BowNockDuration&&g.bowDrawTime<=BowDrawDuration);
  require(!g.bowReleaseQueued||(g.bowDrawing&&g.bowDrawTime<=BowMinDrawTime));
  require(g.marshRootsRemaining>=0&&g.marshRootsRemaining<=MarshRootsHold+MarshRootsFade+.001f);
@@ -265,6 +301,7 @@ inline void validate(const Snapshot& s){
  require(g.bowRisePerTile>=0&&g.bowRisePerTile<=512);
  for(const auto& arrow:g.arrows){
   const auto& launch=arrow.launch;
+  require(isAmmo(arrow.ammunition));
   require(arrow.maxTargets>=1&&arrow.maxTargets<=1000);
   require(arrow.risePerTile>=0&&arrow.risePerTile<=512&&arrow.travelled>=0&&arrow.travelled<=64);
   require(launch.charge==-1||(launch.charge>=0&&launch.charge<=1));
@@ -301,6 +338,11 @@ inline std::string encode(Snapshot snapshot){
 inline Snapshot decode(const std::string& bytes){
  require(bytes.size()<=MaxBytes);Archive in(true,bytes);std::string magic;int version=0;size_t size=0;uint64_t hash=0;in(magic,version,size,hash);require(magic=="EMBERFALL-SAVE"&&version>=1&&version<=CurrentVersion&&size==bytes.size()-in.at);std::string payload=bytes.substr(in.at);require(checksum(payload)==hash);Archive data(true,std::move(payload),version);Snapshot result;data(result);require(data.at==data.bytes.size());
  if(version<15){require(range(result.game.selectedSpell,2));result.game.selectedSpell=Spell::None;}
+ // Podczas TravelIn świat jest już po drugiej stronie bramy, a numer kwestii należy jeszcze do rozmowy przed podróżą.
+ if(result.tower.active()&&result.tower.phase!=TowerPhase::TravelIn){
+  if(!result.tower.returning)result.tower.visit=towerVisit(result.game);
+  else if(result.tower.fragments==2)result.tower.missingVolcanoShard=result.game.dawnShardUnclaimed(WorldLocation::Volcano);
+ }
  if(version<11){
   // Earlier formats did not store the read-only missing-shard dialogue facts.
   size_t oldCount=result.tower.lineCount();if(!result.tower.returning&&result.tower.fragments>=3)oldCount=std::max(oldCount,VolcanoReturnDialogue.size());
@@ -329,7 +371,7 @@ inline Snapshot decode(const std::string& bytes){
  if(version==46&&result.game.ridgeCreated){
   auto& g=result.game;
   const bool active=g.fieldLocation==WorldLocation::Ridge;
-  Game::addHighlandBeasts(active?g.enemies:g.ridgeState.enemies,active?g.props:g.ridgeState.props);
+  g.addHighlandBeasts(active?g.enemies:g.ridgeState.enemies,active?g.props:g.ridgeState.props);
  }
  if(result.game.ridgeCreated){
   auto& g=result.game;
@@ -339,7 +381,11 @@ inline Snapshot decode(const std::string& bytes){
   for(auto& p:props)if(p.type==RidgeGate&&distance(p.pos,ridge::Gate+V{-1.6f,-1.6f})<.03f)p.pos=ridge::SolarArch;
   for(auto& e:residents)if(e.alive){
    ridge::separateRefuge(e.home,e.radius());
-   if(!e.owlOverhead())ridge::separateRefuge(e.pos,e.radius());
+   ridge::separateBridgePosts(e.home,e.radius());
+   if(!e.owlOverhead()){
+    ridge::separateRefuge(e.pos,e.radius());
+    ridge::separateBridgePosts(e.pos,e.radius());
+   }
   }
   Game::clearRidgeCrossings(props,residents);
  }
@@ -353,6 +399,7 @@ inline Snapshot decode(const std::string& bytes){
  if(version<26)result.game.refreshForestScenery();
  if(version<27)result.game.refreshDesertGroves();
  if(version<33)result.game.restoreDesertReinforcements();
+ result.game.restoreOasisPassage();
  if(version<45&&result.game.marshCreated){
   auto& g=result.game;
   const bool current=g.fieldLocation==WorldLocation::Swamp;
@@ -367,26 +414,6 @@ inline Snapshot decode(const std::string& bytes){
   scenery.erase(std::remove_if(scenery.begin(),scenery.end(),[](const Prop& p){return p.type==MarshFerryBoat;}),scenery.end());
   g.addMarshLakeBoats(scenery,occupants,visitor);
  }
- // A saved visitor can stand inside a newly registered foundation or a
- // relocated rock. Recover the closest walkable point on the same shelf.
- if(result.game.inMarsh()||result.game.inRidge()){
-  auto& game=result.game;
-  const auto obstacle=std::find_if(game.props.begin(),game.props.end(),[&](const Prop& p){
-   if(p.type==RidgeRefuge)return ridge::refugeFoundation(game.player,HeroBodyRadius);
-   return (p.type==MarshFishingHut||p.type==RidgeCairn||p.type==RidgeSchist||p.type==RidgeJuniper||p.type==RidgeGate)&&distance(game.player,p.pos)<propRadius(p.type);
-  });
-  if(obstacle!=game.props.end()){
-   const V start=game.player;
-   const float outward=std::atan2(start.y-obstacle->pos.y,start.x-obstacle->pos.x);
-   for(int step=1;step<=20&&!game.walkable(game.player);step++){
-    for(int i=0;i<16;i++){
-     float a=outward+i*.39269908f;
-     V candidate=start+V{std::cos(a),std::sin(a)}*(.25f*step);
-     if(game.walkable(candidate)){game.player=candidate;break;}
-    }
-   }
-  }
- }
  const auto keepHeroClear=[&](V center,float radius){
   if(distance(result.game.player,center)>=radius)return;
   for(V offset:{V{1.5f,0},V{0,1.5f},V{-1.5f,0},V{0,-1.5f}}){
@@ -400,6 +427,10 @@ inline Snapshot decode(const std::string& bytes){
   if((movedCircle||addedMarshChest)&&chest.location==result.game.location)keepHeroClear(chest.pos,ChestRadius);
  }
  if(version<38&&result.game.inMarsh())for(V center:marsh::Fountains)keepHeroClear(center,FountainRadius);
+ // Old saves only checked the hero's centre against scenery. Keep a legal
+ // position bit-exact and repair a newly blocked footprint locally.
+ auto& game=result.game;
+ if(!game.inTower())repairFooting(game.player,[&](V p){return game.walkable(p);});
  validate(result);return result;
 }
 inline std::string now(){std::time_t t=std::time(nullptr);std::tm local{};
@@ -432,7 +463,7 @@ inline void atomicWrite(const fs::path& path,const std::string& bytes){
 #endif
  }catch(...){std::error_code ignored;fs::remove(temp,ignored);throw;}
 }
-struct Entry {bool exists=false,valid=false,backup=false;std::string date,location,error;int level=0;};
+struct Entry {bool exists=false,valid=false,backup=false;std::string date,location,error;int level=0;Difficulty difficulty=Difficulty::Normal;};
 struct Store {
  fs::path root;
  bool developer;
@@ -451,7 +482,7 @@ struct Store {
   if(backup)*backup=false;try{return readSlot(path(slot));}catch(...){fs::path b=path(slot);b+=L".bak";if(!fs::exists(b))throw;if(backup)*backup=true;return readSlot(b);}
  }
  Entry inspect(int slot)const{
-  Entry entry;try{entry.exists=fs::exists(path(slot))||fs::exists(fs::path(path(slot).wstring()+L".bak"));if(!entry.exists)return entry;auto s=load(slot,&entry.backup);entry.valid=true;entry.date=s.date;entry.level=s.game.level;entry.location=s.intro.active()?"Prolog":s.game.inTower()?"Wieża Eldrina · piętro "+std::to_string(s.game.towerFloor+1):s.game.currentRegion();}catch(...){entry.exists=true;entry.error="Nie można odczytać zapisu";}return entry;
+  Entry entry;try{entry.exists=fs::exists(path(slot))||fs::exists(fs::path(path(slot).wstring()+L".bak"));if(!entry.exists)return entry;auto s=load(slot,&entry.backup);entry.valid=true;entry.date=s.date;entry.level=s.game.level;entry.difficulty=s.game.difficulty;entry.location=s.intro.active()?"Prolog":s.game.inTower()?"Wieża Eldrina · piętro "+std::to_string(s.game.towerFloor+1):s.game.currentRegion();}catch(...){entry.exists=true;entry.error="Nie można odczytać zapisu";}return entry;
  }
  void save(int slot,Snapshot snapshot)const{
   require(slot>=0&&slot<ManualSlots&&snapshot.game.developerSession==developer);

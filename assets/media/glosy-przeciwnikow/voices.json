@@ -1,0 +1,2844 @@
+{
+  "format": "PCM16 stereo 48000 Hz",
+  "roles": {
+    "JackalAttack": "jackal-attack",
+    "JackalHit": "jackal-hit",
+    "JackalFall": "jackal-fall",
+    "JackalDying": "jackal-dying",
+    "GlassReaperAttack": "glass-reaper-attack",
+    "GlassReaperHit": "glass-reaper-hit",
+    "GlassReaperFall": "glass-reaper-fall",
+    "GlassReaperDying": "glass-reaper-dying",
+    "PeatToadAttack": "peat-toad-attack",
+    "PeatToadHit": "peat-toad-hit",
+    "PeatToadFall": "peat-toad-fall",
+    "PeatToadDying": "peat-toad-dying",
+    "MarshLeechAttack": "marsh-leech-attack",
+    "MarshLeechHit": "marsh-leech-hit",
+    "MarshLeechFall": "marsh-leech-fall",
+    "MarshLeechDying": "marsh-leech-dying",
+    "ReedWispAttack": "reed-wisp-attack",
+    "ReedWispHit": "reed-wisp-hit",
+    "ReedWispFall": "reed-wisp-fall",
+    "ReedWispDying": "reed-wisp-dying",
+    "BellKeeperAttack": "bell-keeper-attack",
+    "BellKeeperHit": "bell-keeper-hit",
+    "BellKeeperFall": "bell-keeper-fall",
+    "BellKeeperDying": "bell-keeper-dying",
+    "SlateIbexAttack": "slate-ibex-attack",
+    "SlateIbexHit": "slate-ibex-hit",
+    "SlateIbexFall": "slate-ibex-fall",
+    "SlateIbexDying": "slate-ibex-dying",
+    "EclipseMothAttack": "eclipse-moth-attack",
+    "EclipseMothHit": "eclipse-moth-hit",
+    "EclipseMothFall": "eclipse-moth-fall",
+    "EclipseMothDying": "eclipse-moth-dying",
+    "OwlHit": "copper-owl-hit",
+    "OwlFall": "copper-owl-fall",
+    "FrostLynxAttack": "frost-lynx-attack",
+    "FrostLynxHit": "frost-lynx-hit",
+    "FrostLynxFall": "frost-lynx-fall",
+    "FrostLynxDying": "frost-lynx-dying",
+    "ShardHedgehogAttack": "shard-hedgehog-attack",
+    "ShardHedgehogHit": "shard-hedgehog-hit",
+    "ShardHedgehogFall": "shard-hedgehog-fall",
+    "ShardHedgehogDying": "shard-hedgehog-dying",
+    "BoarRush": "boar-rush",
+    "GuardianThrow": "guardian-throw",
+    "GuardianCrash": "guardian-crash",
+    "DunePrison": "dune-prison",
+    "VarkhorEruption": "varkhor-eruption",
+    "VarkhorFissure": "varkhor-fissure",
+    "KeeperToll": "bell-keeper-toll",
+    "KeeperRoots": "bell-keeper-roots",
+    "IbexRush": "slate-ibex-rush",
+    "LynxPounce": "frost-lynx-pounce",
+    "LunarPollen": "eclipse-moth-pollen",
+    "ShardVolley": "shard-hedgehog-volley",
+    "OwlStorm": "copper-owl-storm",
+    "OwlVortex": "copper-owl-vortex",
+    "OwlStagger": "copper-owl-stagger",
+    "ImpBurst": "imp-burst",
+    "WraithBurst": "wraith-burst"
+  },
+  "provenance": {
+    "model": "Stable Audio 3.0 Small SFX",
+    "pipeline": "ComfyUI, Csound 6.18.1, Audacity 3.7.9",
+    "project": "C:\\AI2D\\audio\\glosy-przeciwnikow-20261213-002716\\Emberfall-Bestiariusz.aup3",
+    "master_sha256": "0439ae5ae6354d961e4f4bb525dbe0f07f408c50c0b51e5e16bc69b3c435f4c9",
+    "sources": "C:\\AI2D\\audio\\glosy-przeciwnikow-20261213-002716",
+    "measurements": "C:\\AI2D\\pipeline\\runs\\glosy-przeciwnikow-20261213-002716\\loudness.json",
+    "composition": [
+      "tools/media/field_enemy_sfx.py",
+      "tools/media/field_enemy_sfx.orc"
+    ]
+  },
+  "sources": {
+    "bell-keeper-attack": {
+      "flac_sha256": "87a4d5f50d66aceff17099afdb246fcd7ae7f6ee47f3d30edb8f38795b0a996b",
+      "seed": 153684061,
+      "graph": "bell-keeper-attack.json",
+      "graph_sha256": "8a9bf37ade208ae63b160ac534849bddfb4f7065f7b8714f07fdc06a4d37612b",
+      "prompt": "Single isolated realistic sound effect: a huge swamp giant grunts deeply, heavy arm sweeps down with a thick resonant thump. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "bell-keeper-dying": {
+      "flac_sha256": "e8640ded21d4922d8f4e0900f6f6013bdc31fa1a807fe7b5b4ce7b4b7766ab67",
+      "seed": 153684335,
+      "graph": "bell-keeper-dying.json",
+      "graph_sha256": "5c20599bbc50708b534e51695f7b894f760c89cd3eb221dfe36608425a50dba0",
+      "prompt": "Single isolated realistic sound effect: colossal swamp spirit gives a long low anguished bellow descending into distant bronze resonance. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "bell-keeper-fall": {
+      "flac_sha256": "413f7052c6d9f00d1f6242fbaf25912f4899adf4cb0cd9dee4473ebaee6ef601",
+      "seed": 153684472,
+      "graph": "bell-keeper-fall.json",
+      "graph_sha256": "87cb3d3c862091d2f71313a19b60c4bf98dcd53fcdfbcfe38d488e053f91d1c9",
+      "prompt": "Single isolated realistic sound effect: massive mossy tree trunk falls in marsh mud with a heavy brass bell clunk. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "bell-keeper-hit": {
+      "flac_sha256": "444974a7d3c64ccf11ae3c5e26d680d6724e1151ce6c8b12e8d73670b790d58b",
+      "seed": 153684198,
+      "graph": "bell-keeper-hit.json",
+      "graph_sha256": "8bc1d400a3e2a3d2d6be92a77c5efa36d676409ffc55bda054eb3f1362be6496",
+      "prompt": "Single isolated realistic sound effect: thick wet bark breaks with a gruff low giant grunt, faint bronze clunk. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "bell-keeper-roots": {
+      "flac_sha256": "e114b981ad5e97fd7daa0716d4ea0bff48be370202854422bd7928bda6dc9fc4",
+      "seed": 153688034,
+      "graph": "bell-keeper-roots.json",
+      "graph_sha256": "e45225502239924f271b77849074376446c592973bc504ce4b6490f064baa0bf",
+      "prompt": "Single isolated realistic sound effect: a bundle of thick wet tree roots twist, creak and grow very rapidly out of wet mud, sharp final snap. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "bell-keeper-roots-alt": {
+      "flac_sha256": "62d4e15e0e5199d35d9f914a6e650ab6f899d83462426d6b0e242e39b07cd4f2",
+      "seed": 153690089,
+      "graph": "bell-keeper-roots-alt.json",
+      "graph_sha256": "1f84d19ad0e47aa4bfece6ef49b7cb481647da05151c3012758da6a464e0297a",
+      "prompt": "Single isolated realistic sound effect: fresh branches twisting and snapping under pressure with a loud deep wet tree creak and a wooden cracking impact. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "bell-keeper-toll": {
+      "flac_sha256": "cddb666a7d5656d4d6461a5ab0332172654743910c564339eb713ba6ce7d36e3",
+      "seed": 153687897,
+      "graph": "bell-keeper-toll.json",
+      "graph_sha256": "71dde4acee82fd9a63ad3a039dd92621c327a2072680f58b96fb953dc1cb13bc",
+      "prompt": "Single isolated realistic sound effect: a single enormous deep bronze church bell struck underwater, deep gong, rich overtones, long resonating boom. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "bell-keeper-toll-alt": {
+      "flac_sha256": "c2ac32356ea1deee0c8ed6cde06c074b9924bbfdb080a4ffc75c910090788e63",
+      "seed": 153689815,
+      "graph": "bell-keeper-toll-alt.json",
+      "graph_sha256": "707ec00320c43f7aebe0390844e2af4a1fbc42c6d438f45b3a06ec5969fc9be7",
+      "prompt": "Single isolated realistic sound effect: large heavy old cathedral bell strikes a low resonating bronze toll once, wide strong low humming overtones ringing out. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "boar-rush": {
+      "flac_sha256": "a2d8b92d1d8b56f45382b2aa1803a7195dc061e64cb1c634938df70f69838e96",
+      "seed": 153687075,
+      "graph": "boar-rush.json",
+      "graph_sha256": "ac828a9b464600650d0a37730ddc44e6857a1d3911f37725b27611f9b6fbd835",
+      "prompt": "Single isolated realistic sound effect: a charging wild boar makes a powerful explosive snort and a short gallop in dry leaves. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "copper-owl-fall": {
+      "flac_sha256": "0b2bb49eb2a40fd8d6598eef9c2b3980e4f6cb72e0a27c434c9854e3e60a6ea5",
+      "seed": 153685842,
+      "graph": "copper-owl-fall.json",
+      "graph_sha256": "39e63c5d56ea59c069207d78ba3ea5ed377eada54a96242d0650d8e4eec24475",
+      "prompt": "Single isolated realistic sound effect: heavy feathered bird drops onto snow with a broad wing slap and faint metal rattle. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "copper-owl-hit": {
+      "flac_sha256": "4e64299270c8178e2c11897c0b1761857e78e3c98f78710981fede7f446d2987",
+      "seed": 153685705,
+      "graph": "copper-owl-hit.json",
+      "graph_sha256": "d7ce1e1bc9bb7423955a22afbf6c2993c646a259b02ffd03d2279bae0ca2ba46",
+      "prompt": "Single isolated realistic sound effect: a large owl gives a short hoarse screech in pain, quick feather rustle and copper clink. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "copper-owl-stagger": {
+      "flac_sha256": "f711f1e1c5b185c42ef62bc5b7ac67eefe09ba5872429b5125cc81d48cf9cba0",
+      "seed": 153688993,
+      "graph": "copper-owl-stagger.json",
+      "graph_sha256": "eb5a471cdc7eb4216dc878a808058451e69d29c603414601d933456940fe15a9",
+      "prompt": "Single isolated realistic sound effect: bird collides with resonating metal, loud clear bronze clang and crunch of feathers. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "copper-owl-storm": {
+      "flac_sha256": "f5a6b1ccb98491764631e356914f7d2eb47f6802ace162e44348fee14588fa00",
+      "seed": 153688719,
+      "graph": "copper-owl-storm.json",
+      "graph_sha256": "2bb5b932c73a916c2daf4a56b07073add214687ae70398910c52e3047cf9b9ef",
+      "prompt": "Single isolated realistic sound effect: an owl screeches over a sudden spinning surge of strong wind, several fast heavy wing beats. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "copper-owl-vortex": {
+      "flac_sha256": "e9a836d6559f316f6d94f160ce4b74cf64e8b11f0c7210b40fc2899e83b26fb4",
+      "seed": 153688856,
+      "graph": "copper-owl-vortex.json",
+      "graph_sha256": "01cd30885450ab4aee3364ba72040d7a9bc7094d83067013e013a1c1f92b545b",
+      "prompt": "Single isolated realistic sound effect: strong sustained spinning tornado wind whirling and howling, steady low windy swirl in motion. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "copper-owl-vortex-alt": {
+      "flac_sha256": "e7aa178da2a048400688f0aadf4536b23465754d5b9aa7f4ab699ce8e0ef6fe0",
+      "seed": 153690363,
+      "graph": "copper-owl-vortex-alt.json",
+      "graph_sha256": "3130577ad2d6ba5b8230c0ef1f65e8cfea180d0306fab4df6e99e93ca8b7df85",
+      "prompt": "Single isolated realistic sound effect: a gust of strong turbulent wind buffeting a microphone atop a blustery mountain, broadband air rushing. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "dune-prison": {
+      "flac_sha256": "fcacd0a4ab3420155ffe1bbdb14a4f94d55943305edaddb00593c4a55065e19d",
+      "seed": 153687486,
+      "graph": "dune-prison.json",
+      "graph_sha256": "4e6cec54fa6954ac5d6d9c6100d6d50d84aaa4a5b73cd3a158bbb6093d3e715d",
+      "prompt": "Single isolated realistic sound effect: sudden swirling sand vortex sucking inward, many fine grains rapidly scraping and crushing together. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "eclipse-moth-attack": {
+      "flac_sha256": "49c6ed4fd093ee9d10779c165da1e5d3236b6c7642b7d788a0ed88480e7b7799",
+      "seed": 153685157,
+      "graph": "eclipse-moth-attack.json",
+      "graph_sha256": "78ea9ce9cd648782480436311395ac4789ddb48e91dcad83ad4e9cc53a572e52",
+      "prompt": "Single isolated realistic sound effect: large moth flutters its wings rapidly with a sudden dry papery buffeting hiss. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "eclipse-moth-dying-alt": {
+      "flac_sha256": "ccafe6a5630c3586cb277840dacaa9aeff8a394b50536bc9566499608adf5f09",
+      "seed": 153689404,
+      "graph": "eclipse-moth-dying-alt.json",
+      "graph_sha256": "56b1b3c660b388a34eb3023bceced8b6b28a2007e30e0ee915768ad3893b50fe",
+      "prompt": "Single isolated realistic sound effect: a tiny nocturnal insect chirps a long weakening cricket trill that bends downward in pitch and slowly dies away, audible raspy chirr. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "eclipse-moth-fall": {
+      "flac_sha256": "44759621f816485e6c4413e290e59f01a5c2d24fc2919fc2f7c9ae668273feb5",
+      "seed": 153685568,
+      "graph": "eclipse-moth-fall.json",
+      "graph_sha256": "30111ade8905ef71cbaa770090f00169755abbf5be36e611c48b424f42ece9c6",
+      "prompt": "Single isolated realistic sound effect: large dusty silken wings folding onto powder snow with a soft rustling puff. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "eclipse-moth-hit": {
+      "flac_sha256": "401ce4d6e2e55267770497c7966b270cf88a72066112155cc94e78ce80c96f42",
+      "seed": 153685294,
+      "graph": "eclipse-moth-hit.json",
+      "graph_sha256": "0037440254151f2f9874824315de499f0d1ad182a249a0b639a634d6c67c0e0d",
+      "prompt": "Single isolated realistic sound effect: papery insect wings crumple with a tiny high buzz. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "eclipse-moth-pollen": {
+      "flac_sha256": "6dbcffce1c2cb00fafcb795b621e93c714244648515177fedd6102163262a130",
+      "seed": 153688445,
+      "graph": "eclipse-moth-pollen.json",
+      "graph_sha256": "4a6c191a8256a81d05e72164cf01c2b453dc36ddafba3a193e613c301a9cce6b",
+      "prompt": "Single isolated realistic sound effect: powdery puff of magic dust released by powerful fluttering moth wings, fine sparkling shimmering trail. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "frost-lynx-attack": {
+      "flac_sha256": "ebb2d402f916295bdc32af9cd70b03487ab624565e93a99fb99083b25bce8214",
+      "seed": 153685979,
+      "graph": "frost-lynx-attack.json",
+      "graph_sha256": "571bc2bdb75afdcd41c084b78aca88a712edced20d9da4857c4b696023bf59a1",
+      "prompt": "Single isolated realistic sound effect: wild lynx snarls with an explosive feline hiss and sharp cat spit. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "frost-lynx-dying": {
+      "flac_sha256": "ecc7b89fb2e1bba18386f890c42d6e9e598b90fa03342dec27d913410911ca70",
+      "seed": 153686253,
+      "graph": "frost-lynx-dying.json",
+      "graph_sha256": "b188a2d1cb74d4942be3b9cc33232a2e736cc815e2a8827698e7919f971f6570",
+      "prompt": "Single isolated realistic sound effect: wild lynx lets out a drawn-out rough descending feline yowl, fading breath. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "frost-lynx-fall": {
+      "flac_sha256": "79e9e4d0f78521c3abcada3d934205b6c96d3ee17bdf3e6c8666bb000d379257",
+      "seed": 153686390,
+      "graph": "frost-lynx-fall.json",
+      "graph_sha256": "cc16f5659edb463466421fd982138469086894fbe19e342f8a3956bca0beaddd",
+      "prompt": "Single isolated realistic sound effect: medium cat body falls into crunchy packed snow with soft fur dragging. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "frost-lynx-hit": {
+      "flac_sha256": "d18f96b38a81ac6891b93b4a3da7396f09a60b77786b07fcb4132ebcea8c974c",
+      "seed": 153686116,
+      "graph": "frost-lynx-hit.json",
+      "graph_sha256": "de4115738f02f9d44853f922111025297c4413fc2f56aff1270f91c125d17d7e",
+      "prompt": "Single isolated realistic sound effect: wild lynx gives a raspy short feline yowl in pain. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "frost-lynx-pounce": {
+      "flac_sha256": "65a86059c3c46e61939555fc74ae12cba2bb7b9b89086db6d64a026eedaa7346",
+      "seed": 153688308,
+      "graph": "frost-lynx-pounce.json",
+      "graph_sha256": "1df148e2449444d588faa89382a6bb7b9234e2086f4ec44d858a6d88c26d1b97",
+      "prompt": "Single isolated realistic sound effect: wild lynx leaps forward with a short hissing snarl, air rush and paws kicking up snow. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "glass-reaper-attack": {
+      "flac_sha256": "51ccc5d61696aba78288434c18a9708d2e5be42ff7d7f0fbc528f321879d978e",
+      "seed": 153681869,
+      "graph": "glass-reaper-attack.json",
+      "graph_sha256": "76da9e55ad7809e4d2682e2912ae4b7edb95305a8b899d004fda13ccb22af81c",
+      "prompt": "Single isolated realistic sound effect: sharp fast curved glass blade whistle with a cutting air swish and ringing crystal edge. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "glass-reaper-dying": {
+      "flac_sha256": "835c186fc46958080af8eced604d05f7baa1e52f3ae1fba81bdcfe279dc067f9",
+      "seed": 153682143,
+      "graph": "glass-reaper-dying.json",
+      "graph_sha256": "1f3b208b3ac0d87285cd6069001006926db386681bbb7384f9f1f8c44956d1e4",
+      "prompt": "Single isolated realistic sound effect: spectral breathy wail dissolving into a falling cascade of brittle glass splinters. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "glass-reaper-fall": {
+      "flac_sha256": "cac59b587c1015792101571575057f58701bfe71c6c09507b4dc876991b5eca7",
+      "seed": 153682280,
+      "graph": "glass-reaper-fall.json",
+      "graph_sha256": "6e168ad688b658bbd4a4dfd5a3e9c9fcb491151e3de96d25eb23e02c9abbe0dc",
+      "prompt": "Single isolated realistic sound effect: hollow glass armour falls and breaks into scattered glass pieces in sand. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "glass-reaper-hit": {
+      "flac_sha256": "2714f20dc1123bc70558170664eaabfc9a993adb1bd3bbf7d156d1192bcf7e15",
+      "seed": 153682006,
+      "graph": "glass-reaper-hit.json",
+      "graph_sha256": "9dc4ea345d720e54e1d83c2e31abed6e0c3a0cda8b48f78945f0a1083c5c752c",
+      "prompt": "Single isolated realistic sound effect: glass armor chipped by impact, thin bright cracking clinks. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "guardian-crash": {
+      "flac_sha256": "f5e72c26ee8f29633eaa928640a27344c3d31c36c0dcb888387e535813767b57",
+      "seed": 153687349,
+      "graph": "guardian-crash.json",
+      "graph_sha256": "cb7dbb8f5c77c06c44967fce76c58ea85dfcb2d7003e86573e914fea2f5512ac",
+      "prompt": "Single isolated realistic sound effect: a massive boulder hits rock and splits into cascading rubble, very heavy single impact. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "guardian-throw": {
+      "flac_sha256": "7bc2d99e5348587ada60482ed07c85942dee4dd7ea4022c53da1f9d82b13d160",
+      "seed": 153687212,
+      "graph": "guardian-throw.json",
+      "graph_sha256": "75aaba418ddbc69bff809d25019adb3fd555a9936a422286fe73e1f8519d9e84",
+      "prompt": "Single isolated realistic sound effect: a very heavy boulder launched, granite scraping and a low powerful fast rushing whoosh. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "imp-burst": {
+      "flac_sha256": "84b988422471078344cbb70f04075255d8f3c0270a8b778798caa3d402a3b553",
+      "seed": 153689130,
+      "graph": "imp-burst.json",
+      "graph_sha256": "421e17297c22920dda5b7fbe9be6528eecb1ce09bbdab45ee516692048f42a49",
+      "prompt": "Single isolated realistic sound effect: small magical fire burst on impact with a fast pop and fiery crackling sparks. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "imp-burst-alt": {
+      "flac_sha256": "cf6fe334d74c1ed869dd65049fb96b9e78f4143182db0278fd926663d61435e8",
+      "seed": 153689952,
+      "graph": "imp-burst-alt.json",
+      "graph_sha256": "46efad3e8949ab97ae48f8baf5eddcc316f3e88fccc5afe56c5e6f6dea8763ec",
+      "prompt": "Single isolated realistic sound effect: a fireball explodes, loud fiery whoosh boom then flickering flames crackle briefly and die down. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "jackal-attack": {
+      "flac_sha256": "bc2506fe8f10336952255b50380971cf89bdfc5178e4f77f4c82b87274a639ac",
+      "seed": 153681321,
+      "graph": "jackal-attack.json",
+      "graph_sha256": "3c586f253acfb285aae6c8c6de4541cf7f71c24fead5dafe1e34e4c82f729b95",
+      "prompt": "Single isolated realistic sound effect: a desert jackal snarls with two sharp high yapping barks while snapping its jaws. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "jackal-dying": {
+      "flac_sha256": "5fa12a99c780a2590dea95615c207f63c636321db088584fe71d800df3ce0a37",
+      "seed": 153681595,
+      "graph": "jackal-dying.json",
+      "graph_sha256": "0ed2e78010674ad8937ea86a9242961bb474e12c4f2bd90f812224616c4fee25",
+      "prompt": "Single isolated realistic sound effect: a jackal yelps then trails off into a long thin descending canine whine. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "jackal-dying-alt": {
+      "flac_sha256": "5188ee230ddcd9789b90ae59361c5b9016af4073305b869425337fe1d7bce21c",
+      "seed": 153690226,
+      "graph": "jackal-dying-alt.json",
+      "graph_sha256": "11148bf43bd8727797bfd0e3e0ec37cb0397046f898249dc6977e26afefffc26",
+      "prompt": "Single isolated realistic sound effect: a jackal yelps loudly then ends with a hoarse, wavering mournful howl of pain. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "jackal-fall": {
+      "flac_sha256": "7f63de9bcf6c6c61eaf39c026d30298a60b1fe848aa241b493be0700d8966199",
+      "seed": 153681732,
+      "graph": "jackal-fall.json",
+      "graph_sha256": "628ba76e06494e34400f32e3c5d74ee2a6ef5af2a46c154fc82915a241c93233",
+      "prompt": "Single isolated realistic sound effect: small animal body tumbles onto loose dune sand, soft scuff and sandy patter. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "jackal-hit": {
+      "flac_sha256": "1155aa462c4f9994c034a0229de2f05f5016956c102543a218e0bdc098bbf3d6",
+      "seed": 153681458,
+      "graph": "jackal-hit.json",
+      "graph_sha256": "db60bcc1bae6f26d770a028e56189859a0d1c56443f6454b9021e1643573c083",
+      "prompt": "Single isolated realistic sound effect: wild jackal sudden short yip in pain, breath catches. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "marsh-leech-attack": {
+      "flac_sha256": "c407e6a75fa47a9ba8f35510a970a39cb44369b762e1bd8d457cf959b00ec7e6",
+      "seed": 153682965,
+      "graph": "marsh-leech-attack.json",
+      "graph_sha256": "689bfb50daa53525a6eeb7b8bfbdd9936be7376677a2c5488b01190d1132427a",
+      "prompt": "Single isolated realistic sound effect: a giant wet leech lunges with a sharp suction pop and a slurping snap. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "marsh-leech-dying": {
+      "flac_sha256": "8f3a929913d5fc11a8a108f0ea2b25b520e8551b178cbddec7780d79fee39d96",
+      "seed": 153683239,
+      "graph": "marsh-leech-dying.json",
+      "graph_sha256": "86a5b026d608b4befedaf1e21274f8636069d1865585096a92abdd9a46b12620",
+      "prompt": "Single isolated realistic sound effect: wet parasitic creature gives a shrill wet screech fading into deflating suction and gurgling liquid. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "marsh-leech-fall": {
+      "flac_sha256": "da5b075849eb1c33ad5789da96219faadd127a9387fe217ff5b7e3714da70128",
+      "seed": 153683376,
+      "graph": "marsh-leech-fall.json",
+      "graph_sha256": "1b04de477920c403fb1ac3e171220b56787341b143c20b7d22a5bd3408757ad1",
+      "prompt": "Single isolated realistic sound effect: thick slimy wet body slaps onto mud and slides slightly. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "marsh-leech-hit": {
+      "flac_sha256": "f22f4e58d935b2dbdc4e5c2bb1c0d4ff8d7b008a2dc6d60a3f47772d2672bd15",
+      "seed": 153683102,
+      "graph": "marsh-leech-hit.json",
+      "graph_sha256": "b2f6faa0ccbcd53f414e93a8fa7848a3d36abab8fd3ae5ffeaab43138f701e13",
+      "prompt": "Single isolated realistic sound effect: squelching slap on slick rubber with a small bubbling squeak. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "peat-toad-attack": {
+      "flac_sha256": "79675b07763b2d818d26f8b5202ce82271d8678d6ff08f7bc86789ef8f048df7",
+      "seed": 153682417,
+      "graph": "peat-toad-attack.json",
+      "graph_sha256": "bc0e341c7767dde76aba6f82e12e1ec9711834bef85d5fe5a5db59287ac35e0c",
+      "prompt": "Single isolated realistic sound effect: a giant bullfrog barks one forceful guttural wet croak, short tongue snap. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "peat-toad-dying": {
+      "flac_sha256": "194d4e7256d930826f26000e6b123b69858c1fced845db52c10d63157846fbe4",
+      "seed": 153682691,
+      "graph": "peat-toad-dying.json",
+      "graph_sha256": "23263d26666c6f9235202511c656198f4f1170ae722dcd79ec5fbbda20fd0da0",
+      "prompt": "Single isolated realistic sound effect: giant bullfrog groans with a descending wobbling croak and a fading rattling gurgle. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "peat-toad-fall": {
+      "flac_sha256": "2434ff2c438b431bfda63407675d931e0284d863338974d43a9da3410e859005",
+      "seed": 153682828,
+      "graph": "peat-toad-fall.json",
+      "graph_sha256": "0ffd418e65ef6cfb949df9648bac8074ad4dada2e4d0875f59ef34184b1fedde",
+      "prompt": "Single isolated realistic sound effect: fat frog lands with a heavy belly flop in shallow muddy water. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "peat-toad-hit": {
+      "flac_sha256": "4efea3d680d6c4191e61dbe26b3de1cbb2df2406ef862bc03eefb67965ce803c",
+      "seed": 153682554,
+      "graph": "peat-toad-hit.json",
+      "graph_sha256": "c9429552ebdf54bad8169506b0d84715a0b3d7ae6d916fb725ae081de9528d6a",
+      "prompt": "Single isolated realistic sound effect: a frog squeaks in pain with a short rubbery wet squish. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "reed-wisp-attack-alt": {
+      "flac_sha256": "58abc8ed3a57858ce5b8d2a42e6b593fd69e08be6038cd92d2f1895580c6bac1",
+      "seed": 153689678,
+      "graph": "reed-wisp-attack-alt.json",
+      "graph_sha256": "a2b70f00e7f591aefdcbe53bc9a4d8f0317929f8341c849aefc6649300f215d0",
+      "prompt": "Single isolated realistic sound effect: eerie hollow windy spirit gives a fast descending piercing owl-like whistle, swooshing like a bottle being blown across. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "reed-wisp-dying": {
+      "flac_sha256": "7ef9664197571ac7c12e20777f03cffaf4ffeb5b34bdb73314db7f9e60d46044",
+      "seed": 153683787,
+      "graph": "reed-wisp-dying.json",
+      "graph_sha256": "09f9f40721c6272518184129d96781ae471a3ddf1e519be42061d238dcc08d04",
+      "prompt": "Single isolated realistic sound effect: a small breathy ghost moans, a descending hollow whistle dissolves into bubbles. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "reed-wisp-fall": {
+      "flac_sha256": "c5fca6be9a85b293931e34767d0a6abec344ebacad1124bf6063dbcd4c891605",
+      "seed": 153683924,
+      "graph": "reed-wisp-fall.json",
+      "graph_sha256": "b29eeed2425b0f32f5258e5af43fd3510dbca6925cdd5b23075f6c047d75adc1",
+      "prompt": "Single isolated realistic sound effect: wet tentacles flop down onto water in quick succession, small puddle splash. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "reed-wisp-hit": {
+      "flac_sha256": "1eb0a302fbc0b55468a89bfe72965f7d4565ad6ba82897c788b364c87c5f515e",
+      "seed": 153683650,
+      "graph": "reed-wisp-hit.json",
+      "graph_sha256": "89449a0f14fdeb85118a3fd8442cecee1c0c18e463853d43fb1419cd1e63284c",
+      "prompt": "Single isolated realistic sound effect: small ethereal spirit squeal with a short woody rattle. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "shard-hedgehog-attack": {
+      "flac_sha256": "afab8fab8908a044d95073f0bdbaed04e7a1fddb6a7ec4ea6b7284cf2b63c364",
+      "seed": 153686527,
+      "graph": "shard-hedgehog-attack.json",
+      "graph_sha256": "f6649759a11fed302fe4c882328874f5d56f36cc43e062bccfa6c74bc85f4ca0",
+      "prompt": "Single isolated realistic sound effect: a bristling hedgehog huffs sharply with a rattling cluster of icy spines. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "shard-hedgehog-dying-alt": {
+      "flac_sha256": "434d90522ab81024cd29b8e686b1548c027ea880bb004e64c82218555fb0bd43",
+      "seed": 153689541,
+      "graph": "shard-hedgehog-dying-alt.json",
+      "graph_sha256": "3f254f6e43a2b6b311fa585bb18cf9af5cabb66efafba0149a2c6ea6b1ce5c27",
+      "prompt": "Single isolated realistic sound effect: a distressed hedgehog makes a prolonged high raspy animal squealing whine, followed by little snuffling gasps. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "shard-hedgehog-fall": {
+      "flac_sha256": "5828979ea08dd2533003d44b47170f771695bced4782265df6bddf36da82396c",
+      "seed": 153686938,
+      "graph": "shard-hedgehog-fall.json",
+      "graph_sha256": "965b16a5c4b3bd2f04adac72d9ecf2069f5fd708a931d66724a5c0f0bb7a98e2",
+      "prompt": "Single isolated realistic sound effect: spiny animal falls on hard snow, little crystal shards clattering all around. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "shard-hedgehog-hit": {
+      "flac_sha256": "d3dc6011d8ead91e50525bafe6419c26bed26c54ff67137d82e53785c26982ea",
+      "seed": 153686664,
+      "graph": "shard-hedgehog-hit.json",
+      "graph_sha256": "881ea372037ff16dfa2248eb3beb63607a7b8239df0563f380f3b07cd6caff95",
+      "prompt": "Single isolated realistic sound effect: short high hedgehog squeak and a small ice crystal cracks. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "shard-hedgehog-volley": {
+      "flac_sha256": "c98189c5d1e1bade1f1bc2ffdc8ecfda0e6eb931e7376c9cb7272d0635b4d5da",
+      "seed": 153688582,
+      "graph": "shard-hedgehog-volley.json",
+      "graph_sha256": "0cd8394a2deb966d84cd67775c4fdd8964bd12a4aca625dd6ba2754feff75235",
+      "prompt": "Single isolated realistic sound effect: a quick burst of five sharp crystalline icicles whistling and rattling outwards, brittle ice splinters. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "slate-ibex-attack": {
+      "flac_sha256": "8319f64c997181e4be1d2a2a641ae7632eca845048ea2adb2bd68de7377a7d60",
+      "seed": 153684609,
+      "graph": "slate-ibex-attack.json",
+      "graph_sha256": "96142b384cb2d90279ed0572a63cdc664e6cdfb67cc604a35932baca57edde3d",
+      "prompt": "Single isolated realistic sound effect: a wild mountain goat gives a harsh short bleat and knocks horns. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "slate-ibex-dying": {
+      "flac_sha256": "012dd134dbb3772be89207910aed240cdad85f492668ee07d9082a20b8adcef7",
+      "seed": 153684883,
+      "graph": "slate-ibex-dying.json",
+      "graph_sha256": "d391f331261ba273e146d4044cde87892d50e8a0f6abd5a46461e830078b8c4f",
+      "prompt": "Single isolated realistic sound effect: wild mountain goat emits a drawn out breaking bleat, lowers pitch fading into a breath. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "slate-ibex-fall": {
+      "flac_sha256": "c3dc2af9a9e968a9f53c75fc04721545234996952351456b7358c93f31649c00",
+      "seed": 153685020,
+      "graph": "slate-ibex-fall.json",
+      "graph_sha256": "c3b2d5e95808f5e5d70b5ebfcc7ffdae0162425ad67b4ebcfd232383afbdd94a",
+      "prompt": "Single isolated realistic sound effect: heavy hoofed animal hits loose slate, short rolling stone chips and dull thud. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "slate-ibex-hit": {
+      "flac_sha256": "7fc6218d1908fb2c3da0b4b1471b5e707e038cad0c7637384626d3ee07b03fca",
+      "seed": 153684746,
+      "graph": "slate-ibex-hit.json",
+      "graph_sha256": "212e2fa53e6b428964d28c4e4b82866d8905d685fcc2935e4a8497de0cbc9756",
+      "prompt": "Single isolated realistic sound effect: wild ibex nasal bleat, sudden sharp huff of pain. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "slate-ibex-rush": {
+      "flac_sha256": "da3563c39ecc0d5eceed940fcfddc70a5e476866ee4ae5f431d4c387e859b816",
+      "seed": 153688171,
+      "graph": "slate-ibex-rush.json",
+      "graph_sha256": "d7bd92fe5b465d5fa9741505a64521020e915b0f20ef39d03cd08093af321fa8",
+      "prompt": "Single isolated realistic sound effect: mountain goat gallops over loose slate rocks, hard sharp cloven hooves and breath snort. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "varkhor-eruption": {
+      "flac_sha256": "37ab8802b953cb9ebba53151b7bcb80bfef63d29cd1e84b14ce287cab68d386d",
+      "seed": 153687623,
+      "graph": "varkhor-eruption.json",
+      "graph_sha256": "e3421427f7b6d0f8579f647133d852f07592e3707fa1817a6a0e58c4b8aef627",
+      "prompt": "Single isolated realistic sound effect: a deep volcanic rumble rising quickly to a boiling roaring peak, pressurized hot magma. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "varkhor-fissure": {
+      "flac_sha256": "34cc1266083869c882ec46e32262e735ec8320ce75fd8230a6f7fb56d6de594f",
+      "seed": 153687760,
+      "graph": "varkhor-fissure.json",
+      "graph_sha256": "8e335815a745d8a1c25e871072339c17df3b3993ca467b03c63d0b06e9861438",
+      "prompt": "Single isolated realistic sound effect: volcanic ground splits open with a booming short crack and lava bursting with hot sizzling pebbles. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    },
+    "wraith-burst": {
+      "flac_sha256": "259b1a63dd0b0c422a54c01d6a79328faeb2400f05e8e482ce16e7a6342bdaae",
+      "seed": 153689267,
+      "graph": "wraith-burst.json",
+      "graph_sha256": "334f53b112b692fc3fbeab000818360edaa76cc25c1a4bd23aaa8a79aff11a60",
+      "prompt": "Single isolated realistic sound effect: ghostly spell hits with a short sharp hiss of cold ash and hollow echoing wisps. Clear close mic, immediate onset, complete tail, quiet background, no music, no words."
+    }
+  },
+  "files": {
+    "jackal-attack": {
+      "path": "assets/audio/jackal-attack.wav",
+      "frames": 26880,
+      "sha256": "ccc3fee748bfb7973e0ed30ba639f756005e8794a36562488411fd68505d6b78",
+      "peak_dbfs": -6.701,
+      "rms_dbfs": -23.637,
+      "inputs": [
+        "jackal-attack"
+      ],
+      "lufs": -19.17,
+      "dBTP": -6.7,
+      "pcm": "92bee04e8a692822d6bdab0f4be028349eeec1b7863ce34409d51d7e7094d8f1"
+    },
+    "jackal-attack-v2": {
+      "path": "assets/audio/jackal-attack-v2.wav",
+      "frames": 28688,
+      "sha256": "dd2b21c382dccd688cc2976a4fa5d0fefa41b76785324939947bf364f0533776",
+      "peak_dbfs": -6.702,
+      "rms_dbfs": -23.072,
+      "inputs": [
+        "jackal-attack"
+      ],
+      "lufs": -18.32,
+      "dBTP": -6.67,
+      "pcm": "d8a3f8e296e0b41d0a9325ba43cc66c47341705e914d42ac4cf6c7c56f6f4803"
+    },
+    "jackal-attack-v3": {
+      "path": "assets/audio/jackal-attack-v3.wav",
+      "frames": 25424,
+      "sha256": "fc031c97248f83e9e7ff42ef2c885933d49b5f00bc07a10a5359fea99dd9dd78",
+      "peak_dbfs": -6.7,
+      "rms_dbfs": -23.037,
+      "inputs": [
+        "jackal-attack"
+      ],
+      "lufs": -18.81,
+      "dBTP": -6.7,
+      "pcm": "7665ba66c46d56b994df8d210cc266b233a3678278484562278228bc01b4e03d"
+    },
+    "jackal-hit": {
+      "path": "assets/audio/jackal-hit.wav",
+      "frames": 17760,
+      "sha256": "1552e5adb6f01bd5795dc7dccfc5becc7ca01ae5f2370e0695ff1edf0d86cc71",
+      "peak_dbfs": -8.097,
+      "rms_dbfs": -21.051,
+      "inputs": [
+        "jackal-hit"
+      ],
+      "lufs": -16.25,
+      "dBTP": -8.1,
+      "pcm": "bfddebc495c3072845772f83e59119a388a60aa5860429265201ef1ac18c3a19"
+    },
+    "jackal-hit-v2": {
+      "path": "assets/audio/jackal-hit-v2.wav",
+      "frames": 18960,
+      "sha256": "bd3f777e62318f1656127d154b3c5b4e61edb28f771b6cacb9f5eeb0d22ef280",
+      "peak_dbfs": -8.099,
+      "rms_dbfs": -20.743,
+      "inputs": [
+        "jackal-hit"
+      ],
+      "lufs": -15.65,
+      "dBTP": -8.09,
+      "pcm": "a5cb7078b360fc3b7934527a24f162bbb03908ca60e96d6e63e1eaf99a21b2db"
+    },
+    "jackal-hit-v3": {
+      "path": "assets/audio/jackal-hit-v3.wav",
+      "frames": 16800,
+      "sha256": "6eb27b0057589dc596af5348ab45a9db1a768dbca2d8989016098541d38eaa07",
+      "peak_dbfs": -8.1,
+      "rms_dbfs": -20.575,
+      "inputs": [
+        "jackal-hit"
+      ],
+      "lufs": -15.95,
+      "dBTP": -7.93,
+      "pcm": "c8711e65f7da507613ddb4a7a93bb5213e2044e81af37444c3444cca7340255f"
+    },
+    "jackal-fall": {
+      "path": "assets/audio/jackal-fall.wav",
+      "frames": 26880,
+      "sha256": "05ed7941e0f8220def141952124d1bfca4f1694b76b6831a77b647396b5e3f55",
+      "peak_dbfs": -9.001,
+      "rms_dbfs": -27.032,
+      "inputs": [
+        "jackal-fall"
+      ],
+      "lufs": -23.62,
+      "dBTP": -8.91,
+      "pcm": "e9278b3c8aff12f1b4ebd93706ca9659bf16b2db460a16c16d436db8f2d4963a"
+    },
+    "jackal-fall-v2": {
+      "path": "assets/audio/jackal-fall-v2.wav",
+      "frames": 28688,
+      "sha256": "69b20419a95b1e661203de5d74fb23726868adea8e51d4bca35db480a0dc63c9",
+      "peak_dbfs": -9.0,
+      "rms_dbfs": -29.436,
+      "inputs": [
+        "jackal-fall"
+      ],
+      "lufs": -25.67,
+      "dBTP": -9.0,
+      "pcm": "7be375c6b7d2d040ed5d1f74c0c259c07c54205ba2cd85892604b2975bc8283b"
+    },
+    "jackal-fall-v3": {
+      "path": "assets/audio/jackal-fall-v3.wav",
+      "frames": 25424,
+      "sha256": "325d34ebba6587ab634346e58b328708e1f2681f10f408083f65149f4449d187",
+      "peak_dbfs": -9.002,
+      "rms_dbfs": -27.604,
+      "inputs": [
+        "jackal-fall"
+      ],
+      "lufs": -24.55,
+      "dBTP": -8.96,
+      "pcm": "38bc567f1da9b4a60e581817eaee7773f15f945303666a6f3b8557489f0c6292"
+    },
+    "jackal-dying": {
+      "path": "assets/audio/jackal-dying.wav",
+      "frames": 64320,
+      "sha256": "84fcf70e70bb90f77b60320aa9690a8746f6f5ad58d699d8ce7d0511e86cf309",
+      "peak_dbfs": -4.501,
+      "rms_dbfs": -20.245,
+      "inputs": [
+        "jackal-dying",
+        "jackal-dying-alt"
+      ],
+      "lufs": -15.75,
+      "dBTP": -4.5,
+      "pcm": "e78625c505ccada511edd2e5aa8e2f6e68a1b214ec36e6b4b9185f083384e7cc"
+    },
+    "jackal-dying-v2": {
+      "path": "assets/audio/jackal-dying-v2.wav",
+      "frames": 68640,
+      "sha256": "596efc8b20ccb77fc2687e90c099b44da6a01261b3f09d40c96b71e014bb1a80",
+      "peak_dbfs": -4.5,
+      "rms_dbfs": -20.359,
+      "inputs": [
+        "jackal-dying",
+        "jackal-dying-alt"
+      ],
+      "lufs": -16.1,
+      "dBTP": -4.5,
+      "pcm": "f03ccbcfd77156f1070233a729bba18e9cc6bbaf04f183e26edc7fb605161b95"
+    },
+    "jackal-dying-v3": {
+      "path": "assets/audio/jackal-dying-v3.wav",
+      "frames": 60848,
+      "sha256": "9938774c31f4cd48cf37760513f60c73dfa77d086c553748e27f7dde03dcd920",
+      "peak_dbfs": -4.5,
+      "rms_dbfs": -20.0,
+      "inputs": [
+        "jackal-dying",
+        "jackal-dying-alt"
+      ],
+      "lufs": -15.38,
+      "dBTP": -4.48,
+      "pcm": "63cfaa49f19641f874141ce02500b5da74711aaff637d92d2c813b3c3c9feb8a"
+    },
+    "glass-reaper-attack": {
+      "path": "assets/audio/glass-reaper-attack.wav",
+      "frames": 26880,
+      "sha256": "848cd950fadf19c71ef1123d170680600f166881844e23799162f5a652000d56",
+      "peak_dbfs": -6.7,
+      "rms_dbfs": -22.74,
+      "inputs": [
+        "glass-reaper-attack"
+      ],
+      "lufs": -18.13,
+      "dBTP": -6.69,
+      "pcm": "38d79e7a52edd52ba0a2e19c192f6eee67b6ba3b65f170a07ad0308b2ef72801"
+    },
+    "glass-reaper-attack-v2": {
+      "path": "assets/audio/glass-reaper-attack-v2.wav",
+      "frames": 28688,
+      "sha256": "9d52ccbfd1e8bad0687058e486cfb4f6c74a4d5e53b0c0bd917ce6f4f42dea2a",
+      "peak_dbfs": -6.702,
+      "rms_dbfs": -24.218,
+      "inputs": [
+        "glass-reaper-attack"
+      ],
+      "lufs": -19.26,
+      "dBTP": -6.65,
+      "pcm": "0d327c56fe8ce887e7b7f4edcb05ba8b8047170de809558bb942ee9e16c4b42d"
+    },
+    "glass-reaper-attack-v3": {
+      "path": "assets/audio/glass-reaper-attack-v3.wav",
+      "frames": 25424,
+      "sha256": "f0c885a723df1523e4188dc44d663758eeda899ab403e88c2376ec8f52d40ebe",
+      "peak_dbfs": -6.7,
+      "rms_dbfs": -22.939,
+      "inputs": [
+        "glass-reaper-attack"
+      ],
+      "lufs": -18.59,
+      "dBTP": -6.63,
+      "pcm": "eaf09e61f037e4c01c394e44314390648122d42efb2f7301191c6ce76f5feef6"
+    },
+    "glass-reaper-hit": {
+      "path": "assets/audio/glass-reaper-hit.wav",
+      "frames": 17760,
+      "sha256": "b1f9b9ad805edf523c86bd170ff1f8c6295113d11efdcf581a7d59b22423e57c",
+      "peak_dbfs": -8.103,
+      "rms_dbfs": -25.929,
+      "inputs": [
+        "glass-reaper-hit"
+      ],
+      "lufs": -21.35,
+      "dBTP": -7.97,
+      "pcm": "ad0b6dc257d53044ddb24664f2db64dcdb2f81a72c23b8e26261347ef9f44cbc"
+    },
+    "glass-reaper-hit-v2": {
+      "path": "assets/audio/glass-reaper-hit-v2.wav",
+      "frames": 18960,
+      "sha256": "d71eefb9034a422aea05970056c3ce6eeca6dc9a213555f67c5db9dbc0943532",
+      "peak_dbfs": -8.1,
+      "rms_dbfs": -27.985,
+      "inputs": [
+        "glass-reaper-hit"
+      ],
+      "lufs": -23.15,
+      "dBTP": -8.1,
+      "pcm": "4a88f7c4305b1167903f90da35182c5d89ec2b92ba2a13e1f8a8125b655e6c70"
+    },
+    "glass-reaper-hit-v3": {
+      "path": "assets/audio/glass-reaper-hit-v3.wav",
+      "frames": 16800,
+      "sha256": "29b903f2c1d75c849a3e4db81bbc21fc07a5d8df4163c8ecbf6625b8cb085455",
+      "peak_dbfs": -8.1,
+      "rms_dbfs": -26.484,
+      "inputs": [
+        "glass-reaper-hit"
+      ],
+      "lufs": -22.15,
+      "dBTP": -8.05,
+      "pcm": "7bd0c4451be91558a07c39427aeb8dd6124f91e866e0e73d009c6a34ec6bccb8"
+    },
+    "glass-reaper-fall": {
+      "path": "assets/audio/glass-reaper-fall.wav",
+      "frames": 26880,
+      "sha256": "6a1dbc9324903868d5879873d6d019089bbf872ce7168f589624c34f1df3bac1",
+      "peak_dbfs": -9.0,
+      "rms_dbfs": -28.076,
+      "inputs": [
+        "glass-reaper-fall"
+      ],
+      "lufs": -23.77,
+      "dBTP": -8.8,
+      "pcm": "3554c9392ee6ecb5bf93330984564a31b77d60839d38cc8bac472d5740a2b869"
+    },
+    "glass-reaper-fall-v2": {
+      "path": "assets/audio/glass-reaper-fall-v2.wav",
+      "frames": 28688,
+      "sha256": "e515a008cc11bc0e2dd865cf3e7e981f8cafa72939464df0a1a9aa715cc22e82",
+      "peak_dbfs": -9.0,
+      "rms_dbfs": -28.975,
+      "inputs": [
+        "glass-reaper-fall"
+      ],
+      "lufs": -24.44,
+      "dBTP": -8.82,
+      "pcm": "b1535aa37fa7cf358af3cf7edce6de45ce33fd4a66f3aa9fb02eab57a4dfd1af"
+    },
+    "glass-reaper-fall-v3": {
+      "path": "assets/audio/glass-reaper-fall-v3.wav",
+      "frames": 25424,
+      "sha256": "76e6ff71b6abe7c4183a6efe129c41c534f6a8b3b65a9915f29d4a4995a884f2",
+      "peak_dbfs": -8.997,
+      "rms_dbfs": -28.602,
+      "inputs": [
+        "glass-reaper-fall"
+      ],
+      "lufs": -24.59,
+      "dBTP": -8.88,
+      "pcm": "36c6cfdc0b7feab8f865fa605122add96757bc071931b0f97f60be1b60bee05c"
+    },
+    "glass-reaper-dying": {
+      "path": "assets/audio/glass-reaper-dying.wav",
+      "frames": 64320,
+      "sha256": "7e48161755b8908b03e0bf3df8375af70a292f4370a2ffd75d046252f9ec7077",
+      "peak_dbfs": -4.5,
+      "rms_dbfs": -23.584,
+      "inputs": [
+        "glass-reaper-dying"
+      ],
+      "lufs": -17.45,
+      "dBTP": -4.5,
+      "pcm": "b679e023b0a43999ced6d761f6fab99a9ecc093224c877133f0b73bb7694b368"
+    },
+    "glass-reaper-dying-v2": {
+      "path": "assets/audio/glass-reaper-dying-v2.wav",
+      "frames": 68640,
+      "sha256": "9fc4dfd52736e4dd2b8f427b97edab5f0536c2b8f8034914ab5eded16e402c7e",
+      "peak_dbfs": -4.5,
+      "rms_dbfs": -23.442,
+      "inputs": [
+        "glass-reaper-dying"
+      ],
+      "lufs": -17.31,
+      "dBTP": -4.5,
+      "pcm": "709d48d2fea0f0194e426805e56e25b9e06fb7f1c2bfc03093e832af2f2990e2"
+    },
+    "glass-reaper-dying-v3": {
+      "path": "assets/audio/glass-reaper-dying-v3.wav",
+      "frames": 60848,
+      "sha256": "6f95b4591740319bbb3452563f4c741406d3581c67016c1afe51f953545ce98d",
+      "peak_dbfs": -4.499,
+      "rms_dbfs": -23.324,
+      "inputs": [
+        "glass-reaper-dying"
+      ],
+      "lufs": -17.12,
+      "dBTP": -4.36,
+      "pcm": "632f836e2182e010fbebd5d90cba84c08eea527fe54121a727d9d7afbb185274"
+    },
+    "peat-toad-attack": {
+      "path": "assets/audio/peat-toad-attack.wav",
+      "frames": 26880,
+      "sha256": "d7e1bf1ecb6ed7bd2b8806ee2bd0b3ac3647523aade49e0d6ea9b39941959aef",
+      "peak_dbfs": -6.701,
+      "rms_dbfs": -21.382,
+      "inputs": [
+        "peat-toad-attack"
+      ],
+      "lufs": -18.24,
+      "dBTP": -6.66,
+      "pcm": "41cf2bcfe907efe3249174776a05bb9e946dc44e59d691e8e3c74e653717fc2c"
+    },
+    "peat-toad-attack-v2": {
+      "path": "assets/audio/peat-toad-attack-v2.wav",
+      "frames": 28688,
+      "sha256": "4d1139df99198baaeb706fdb4c19818772e440508b71bca4161f625f48fb25f4",
+      "peak_dbfs": -6.7,
+      "rms_dbfs": -24.044,
+      "inputs": [
+        "peat-toad-attack"
+      ],
+      "lufs": -20.64,
+      "dBTP": -6.7,
+      "pcm": "04abc34441658d0dc60b6d299db0c73506d7fec461454e501d6581d22f998e23"
+    },
+    "peat-toad-attack-v3": {
+      "path": "assets/audio/peat-toad-attack-v3.wav",
+      "frames": 25424,
+      "sha256": "ac2a7e51c7503ba274d12eebece296ac0a46285d356b96f23f0a9b4986e30aeb",
+      "peak_dbfs": -6.7,
+      "rms_dbfs": -21.42,
+      "inputs": [
+        "peat-toad-attack"
+      ],
+      "lufs": -18.69,
+      "dBTP": -6.68,
+      "pcm": "2ec4db0ea10ebcfcd5c450b7fecccc2e63fd52db002e7b90447b9880efcd1987"
+    },
+    "peat-toad-hit": {
+      "path": "assets/audio/peat-toad-hit.wav",
+      "frames": 17760,
+      "sha256": "d51b1116596a23ad9d8c8116fe9e3e3a2401aae13f5be0bc3c46fd960aceb7d6",
+      "peak_dbfs": -8.099,
+      "rms_dbfs": -22.972,
+      "inputs": [
+        "peat-toad-hit"
+      ],
+      "lufs": -18.45,
+      "dBTP": -8.05,
+      "pcm": "b9e23feb7e2f4e1d0e2efb61756845c9eb9cfcd4cb83ccc2b1368d61e1e48d00"
+    },
+    "peat-toad-hit-v2": {
+      "path": "assets/audio/peat-toad-hit-v2.wav",
+      "frames": 18960,
+      "sha256": "e3729426349069bde040007a06e19b7c5bc61a9b142be300f2482adba657ade4",
+      "peak_dbfs": -8.099,
+      "rms_dbfs": -24.043,
+      "inputs": [
+        "peat-toad-hit"
+      ],
+      "lufs": -19.35,
+      "dBTP": -8.02,
+      "pcm": "31c7f8264129eca3e441739ba9bd8ccf48e2ad9022c92235d2960992fb7741f9"
+    },
+    "peat-toad-hit-v3": {
+      "path": "assets/audio/peat-toad-hit-v3.wav",
+      "frames": 16800,
+      "sha256": "45466d7d5bc11edf778f1575df031114b478366e9237dd289a7d142c4f62af35",
+      "peak_dbfs": -8.098,
+      "rms_dbfs": -23.126,
+      "inputs": [
+        "peat-toad-hit"
+      ],
+      "lufs": -18.75,
+      "dBTP": -8.04,
+      "pcm": "b8b7b9e1e588ce986154fe894f89fcef85a293007b16f61958e72d2c27cd1fe6"
+    },
+    "peat-toad-fall": {
+      "path": "assets/audio/peat-toad-fall.wav",
+      "frames": 26880,
+      "sha256": "d77fe1e9e5942a41bacde617b2f57bbfb26a50554a6d0c81756e640310d71fd2",
+      "peak_dbfs": -9.001,
+      "rms_dbfs": -25.813,
+      "inputs": [
+        "peat-toad-fall"
+      ],
+      "lufs": -23.02,
+      "dBTP": -8.99,
+      "pcm": "06fc2202781e3849981a099ad9537cd57b243caeef6d1c60e706f6d1fb736b4f"
+    },
+    "peat-toad-fall-v2": {
+      "path": "assets/audio/peat-toad-fall-v2.wav",
+      "frames": 28688,
+      "sha256": "bc2201f916f8bc3375fd98486cb1d3fb8512cc2dea3ea1ee0eb67ec81d234b67",
+      "peak_dbfs": -9.0,
+      "rms_dbfs": -24.663,
+      "inputs": [
+        "peat-toad-fall"
+      ],
+      "lufs": -21.51,
+      "dBTP": -9.0,
+      "pcm": "c4569e08486b58901837daa0f83ee4ada17e14a0e97666dec00a8f566bddbd52"
+    },
+    "peat-toad-fall-v3": {
+      "path": "assets/audio/peat-toad-fall-v3.wav",
+      "frames": 25424,
+      "sha256": "71cb150ddca278abd7dd7fb5ad3c730bd94696a1c2112ca2c89e31b1049f95d7",
+      "peak_dbfs": -8.998,
+      "rms_dbfs": -23.462,
+      "inputs": [
+        "peat-toad-fall"
+      ],
+      "lufs": -20.86,
+      "dBTP": -9.0,
+      "pcm": "9833c898a1317cacfbfe5e48809f2f1558c6cf4e62c78c0bf4177506c483be8f"
+    },
+    "peat-toad-dying": {
+      "path": "assets/audio/peat-toad-dying.wav",
+      "frames": 73504,
+      "sha256": "939fdb1ce2d37bb38534858660faafd1f2afadb646b6530753532c5879041418",
+      "peak_dbfs": -4.5,
+      "rms_dbfs": -18.521,
+      "inputs": [
+        "peat-toad-dying"
+      ],
+      "lufs": -15.12,
+      "dBTP": -4.49,
+      "pcm": "15a73bc5201e9cdca03805feeee32a199a5b03879e73cac208e804404b6bc8f0"
+    },
+    "peat-toad-dying-v2": {
+      "path": "assets/audio/peat-toad-dying-v2.wav",
+      "frames": 78448,
+      "sha256": "c79462e45aa42aa0f9cddda69ebecb7f66e3998166b3f9ae0e543efb1782dd3e",
+      "peak_dbfs": -4.501,
+      "rms_dbfs": -19.105,
+      "inputs": [
+        "peat-toad-dying"
+      ],
+      "lufs": -15.78,
+      "dBTP": -4.5,
+      "pcm": "8df7accbacb23a11caf4754896a72c1ea36b79e121ffc2c0abe509da60ff5b8b"
+    },
+    "peat-toad-dying-v3": {
+      "path": "assets/audio/peat-toad-dying-v3.wav",
+      "frames": 69552,
+      "sha256": "ff9845388801d1d70c2a80db81d1499ecf36ad850b62503e37996368f289249d",
+      "peak_dbfs": -4.499,
+      "rms_dbfs": -18.426,
+      "inputs": [
+        "peat-toad-dying"
+      ],
+      "lufs": -14.88,
+      "dBTP": -4.5,
+      "pcm": "e1739cdfe64d21764a28f78ec438865802ecf1fe053b222afedea41dc6b36214"
+    },
+    "marsh-leech-attack": {
+      "path": "assets/audio/marsh-leech-attack.wav",
+      "frames": 26880,
+      "sha256": "4996c22849355d663e5665a0890756f391f82c332b2127a3b815c4ef1f034664",
+      "peak_dbfs": -6.7,
+      "rms_dbfs": -24.662,
+      "inputs": [
+        "marsh-leech-attack"
+      ],
+      "lufs": -20.83,
+      "dBTP": -6.7,
+      "pcm": "ce2cd50a7fe4163a22abfad176a1bc76f62695737eba5d5485a32a1390840015"
+    },
+    "marsh-leech-attack-v2": {
+      "path": "assets/audio/marsh-leech-attack-v2.wav",
+      "frames": 28688,
+      "sha256": "994e822c58b3e472b919e07e5353c9db0d9abb0f3a0ee2f5faf76a54002a8ae9",
+      "peak_dbfs": -6.701,
+      "rms_dbfs": -25.023,
+      "inputs": [
+        "marsh-leech-attack"
+      ],
+      "lufs": -20.76,
+      "dBTP": -6.66,
+      "pcm": "697c3e069a3adc19ecd3fd871deac00e62414fe855a2113d0253eb0df289c773"
+    },
+    "marsh-leech-attack-v3": {
+      "path": "assets/audio/marsh-leech-attack-v3.wav",
+      "frames": 25424,
+      "sha256": "4005aff485b9be1c50c47dd092c3b6a72a2349174fb745d714f80a4809638b2c",
+      "peak_dbfs": -6.7,
+      "rms_dbfs": -23.717,
+      "inputs": [
+        "marsh-leech-attack"
+      ],
+      "lufs": -20.06,
+      "dBTP": -6.7,
+      "pcm": "a4568ac1f7e16b84b931ac758ebcfbe5d2b846f4798b3fc9940e68b0c341a67a"
+    },
+    "marsh-leech-hit": {
+      "path": "assets/audio/marsh-leech-hit.wav",
+      "frames": 17760,
+      "sha256": "3736584bfd74fc7c78cb5c52f8343917da7d5216fc5166d10346bf3ab7b359a8",
+      "peak_dbfs": -8.099,
+      "rms_dbfs": -25.337,
+      "inputs": [
+        "marsh-leech-hit"
+      ],
+      "lufs": -20.65,
+      "dBTP": -8.02,
+      "pcm": "6d287b575785be4c36601bdd1123dd2184bb4d6aa5a401b8026fdccd20868948"
+    },
+    "marsh-leech-hit-v2": {
+      "path": "assets/audio/marsh-leech-hit-v2.wav",
+      "frames": 18960,
+      "sha256": "aa59090fd5364b638df863d5e0903f814808f99ee8fc71f20ce4f2cb1d6d9e17",
+      "peak_dbfs": -8.099,
+      "rms_dbfs": -25.445,
+      "inputs": [
+        "marsh-leech-hit"
+      ],
+      "lufs": -20.45,
+      "dBTP": -7.99,
+      "pcm": "ccc719a9f6993775aa8f628bef2240a73f9cbdcf2cec434ec3a6ce9e2a4761f1"
+    },
+    "marsh-leech-hit-v3": {
+      "path": "assets/audio/marsh-leech-hit-v3.wav",
+      "frames": 16800,
+      "sha256": "70e35697ce352aabb93ce8e55b62971a775628209b8f2e10ddc51827d43db998",
+      "peak_dbfs": -8.102,
+      "rms_dbfs": -25.245,
+      "inputs": [
+        "marsh-leech-hit"
+      ],
+      "lufs": -20.75,
+      "dBTP": -8.04,
+      "pcm": "4b2934d1e3d7008d3294f74341fbdf80010ee7b229facd2d59ab299bcde57df7"
+    },
+    "marsh-leech-fall": {
+      "path": "assets/audio/marsh-leech-fall.wav",
+      "frames": 26880,
+      "sha256": "a2671a4f216e1da72f7e534283025a6bfae8491cb1b03cc17374072b27a12d11",
+      "peak_dbfs": -8.999,
+      "rms_dbfs": -27.624,
+      "inputs": [
+        "marsh-leech-fall"
+      ],
+      "lufs": -24.91,
+      "dBTP": -8.98,
+      "pcm": "7e32b456095a152d77c80ab68204ffc3f7e476d2dd2c310d2af5fcf0ef2c7d0c"
+    },
+    "marsh-leech-fall-v2": {
+      "path": "assets/audio/marsh-leech-fall-v2.wav",
+      "frames": 28688,
+      "sha256": "5fb296842135b3cf3de5b71028af19f5ee4b123c2b1e598e2f21c6e470871545",
+      "peak_dbfs": -9.0,
+      "rms_dbfs": -27.433,
+      "inputs": [
+        "marsh-leech-fall"
+      ],
+      "lufs": -24.4,
+      "dBTP": -8.94,
+      "pcm": "5325412e5e2e69b1558a9bec39883acd37163dfd7bf974477b170565f78cb2a4"
+    },
+    "marsh-leech-fall-v3": {
+      "path": "assets/audio/marsh-leech-fall-v3.wav",
+      "frames": 25424,
+      "sha256": "1d716486cc09713139a07e3bf468fd37b9f7b6829f90dbd71e26e73c53b17b4c",
+      "peak_dbfs": -8.999,
+      "rms_dbfs": -28.274,
+      "inputs": [
+        "marsh-leech-fall"
+      ],
+      "lufs": -25.45,
+      "dBTP": -8.94,
+      "pcm": "84ae2dff80198b818f19d1b1b7dc330b64213d9bb50e2bc9d2852298ca92cdd6"
+    },
+    "marsh-leech-dying": {
+      "path": "assets/audio/marsh-leech-dying.wav",
+      "frames": 64320,
+      "sha256": "e1dc407c3666734e83093c82e3bbb91a5395fdb499eccd42a33e9ef65ff6970b",
+      "peak_dbfs": -4.5,
+      "rms_dbfs": -19.74,
+      "inputs": [
+        "marsh-leech-dying"
+      ],
+      "lufs": -14.69,
+      "dBTP": -4.49,
+      "pcm": "2523516bb91bc3da672f29c1577fbc4b7efd9a0ade46db310b885e5445458bf7"
+    },
+    "marsh-leech-dying-v2": {
+      "path": "assets/audio/marsh-leech-dying-v2.wav",
+      "frames": 68640,
+      "sha256": "c6af6a1a323ba7418ef82aa566540a779a375a2a0724d95dd33a5426cb6995e7",
+      "peak_dbfs": -4.502,
+      "rms_dbfs": -20.483,
+      "inputs": [
+        "marsh-leech-dying"
+      ],
+      "lufs": -15.59,
+      "dBTP": -4.5,
+      "pcm": "1a8471b35d940fcb8d9e7e30361a20323ceb233b870411cc0ef77b27cb3be110"
+    },
+    "marsh-leech-dying-v3": {
+      "path": "assets/audio/marsh-leech-dying-v3.wav",
+      "frames": 60848,
+      "sha256": "5125529753e7c36cacd7c2c60ea8a51aa59995b54d35e1be80588ed2aafcb9d9",
+      "peak_dbfs": -4.501,
+      "rms_dbfs": -20.001,
+      "inputs": [
+        "marsh-leech-dying"
+      ],
+      "lufs": -15.27,
+      "dBTP": -4.46,
+      "pcm": "6d2d90c13122c406b54229302178385ba1ab9897bb74a0b47e4a41b01c89382b"
+    },
+    "reed-wisp-attack": {
+      "path": "assets/audio/reed-wisp-attack.wav",
+      "frames": 26880,
+      "sha256": "145052bb3f084c0d1bf4ed8c59bdb961ef739ac87e73cd3d08dca4c05a8dfa6d",
+      "peak_dbfs": -6.699,
+      "rms_dbfs": -21.051,
+      "inputs": [
+        "reed-wisp-attack-alt"
+      ],
+      "lufs": -16.95,
+      "dBTP": -6.7,
+      "pcm": "d8eb1f0603bee2fe0c8386c79a054bfe5b5a9c176ee66d589db58ce341c2db80"
+    },
+    "reed-wisp-attack-v2": {
+      "path": "assets/audio/reed-wisp-attack-v2.wav",
+      "frames": 28688,
+      "sha256": "17689132c710c104d6ef081bff1c1b183bf017481fc1ed149b8ede5f9b8c9338",
+      "peak_dbfs": -6.698,
+      "rms_dbfs": -21.442,
+      "inputs": [
+        "reed-wisp-attack-alt"
+      ],
+      "lufs": -17.11,
+      "dBTP": -6.67,
+      "pcm": "ba25d27f56cafcb18c17e7859cbaa1db078f84477fc4845e1c00843d225877c9"
+    },
+    "reed-wisp-attack-v3": {
+      "path": "assets/audio/reed-wisp-attack-v3.wav",
+      "frames": 25424,
+      "sha256": "e850493cdee87ce4fba0a20d9ceca0a1e028492464db68ab6bd9d4011dd067fe",
+      "peak_dbfs": -6.702,
+      "rms_dbfs": -21.601,
+      "inputs": [
+        "reed-wisp-attack-alt"
+      ],
+      "lufs": -17.55,
+      "dBTP": -6.7,
+      "pcm": "e8d07c85fefd79682c5bbc28e990ef6e0167d418c8f55cf747d57507ccd34ccc"
+    },
+    "reed-wisp-hit": {
+      "path": "assets/audio/reed-wisp-hit.wav",
+      "frames": 17760,
+      "sha256": "d931fc81ecf6abebd2a39b53040bff8b516487bffad7d0c4d088db325c361804",
+      "peak_dbfs": -8.098,
+      "rms_dbfs": -23.659,
+      "inputs": [
+        "reed-wisp-hit"
+      ],
+      "lufs": -19.05,
+      "dBTP": -8.1,
+      "pcm": "01607878437f9c240785a9226c753471ca15632135ed9e46e8f46b37089e5877"
+    },
+    "reed-wisp-hit-v2": {
+      "path": "assets/audio/reed-wisp-hit-v2.wav",
+      "frames": 18960,
+      "sha256": "6491249466d3200c2f9d416c6fafa6bc67a4a0b7554632c72c3bdfbe797d7895",
+      "peak_dbfs": -8.101,
+      "rms_dbfs": -25.666,
+      "inputs": [
+        "reed-wisp-hit"
+      ],
+      "lufs": -20.75,
+      "dBTP": -8.07,
+      "pcm": "e8565548de6ec688b1c30376c82bbc304d9147a980061089efd10d2913766c89"
+    },
+    "reed-wisp-hit-v3": {
+      "path": "assets/audio/reed-wisp-hit-v3.wav",
+      "frames": 16800,
+      "sha256": "e28fe894edbfd12f00895e66f0526c2a897ea90c1dbf021302be3d368705c7d0",
+      "peak_dbfs": -8.1,
+      "rms_dbfs": -22.645,
+      "inputs": [
+        "reed-wisp-hit"
+      ],
+      "lufs": -18.25,
+      "dBTP": -8.06,
+      "pcm": "81548f326cfb1b3bf80d45651a0f93de4daed6bf0b6937027cea4cf3f4613d79"
+    },
+    "reed-wisp-fall": {
+      "path": "assets/audio/reed-wisp-fall.wav",
+      "frames": 26880,
+      "sha256": "f26eb8badc1a4fd29d50b633e94a443144f6c7c5d95a4ec8451a9f2c627c9f95",
+      "peak_dbfs": -9.002,
+      "rms_dbfs": -25.887,
+      "inputs": [
+        "reed-wisp-fall"
+      ],
+      "lufs": -21.33,
+      "dBTP": -8.86,
+      "pcm": "5dca7066cf8200df15a34b1ba88b3dcffd6a77aa622e3f3da11dc734d26a81f0"
+    },
+    "reed-wisp-fall-v2": {
+      "path": "assets/audio/reed-wisp-fall-v2.wav",
+      "frames": 28688,
+      "sha256": "4aaddc637b07e1d53c25ee0ff6a3fcfaca4ec109102557ca7920634cfb1c243e",
+      "peak_dbfs": -8.997,
+      "rms_dbfs": -25.16,
+      "inputs": [
+        "reed-wisp-fall"
+      ],
+      "lufs": -20.11,
+      "dBTP": -8.8,
+      "pcm": "9920e0d7e579b75e2723d68e693a46561db1a9aa98f858519a50929888598067"
+    },
+    "reed-wisp-fall-v3": {
+      "path": "assets/audio/reed-wisp-fall-v3.wav",
+      "frames": 25424,
+      "sha256": "ed21967edd38edbab69fbbac1beae377e6cac3f3c2f2746fa0723c3349ae1ce3",
+      "peak_dbfs": -9.0,
+      "rms_dbfs": -25.182,
+      "inputs": [
+        "reed-wisp-fall"
+      ],
+      "lufs": -20.83,
+      "dBTP": -8.86,
+      "pcm": "99809479a1209091f7a92925d9873aadb6599ab4b4f6e1a5807f423a36f15d8f"
+    },
+    "reed-wisp-dying": {
+      "path": "assets/audio/reed-wisp-dying.wav",
+      "frames": 74960,
+      "sha256": "7a13dd45758aa3e0259c145d0c211da67f9f698af5a5feabffe97c49690d5d1b",
+      "peak_dbfs": -4.5,
+      "rms_dbfs": -17.185,
+      "inputs": [
+        "reed-wisp-dying"
+      ],
+      "lufs": -12.94,
+      "dBTP": -4.49,
+      "pcm": "5a4aa70b3a812895e7861248d8df047916a73dbd814253c09f1281520daf108d"
+    },
+    "reed-wisp-dying-v2": {
+      "path": "assets/audio/reed-wisp-dying-v2.wav",
+      "frames": 80000,
+      "sha256": "25ab1995a14653cc46fb029ef243ebf7ddddcea8ddb4a7550ed9888a9cb41461",
+      "peak_dbfs": -4.501,
+      "rms_dbfs": -17.086,
+      "inputs": [
+        "reed-wisp-dying"
+      ],
+      "lufs": -12.98,
+      "dBTP": -4.5,
+      "pcm": "0dbedf26444f532348923bc6e86a4fbb1477fd85ff99cf6b920e5d1522f4b653"
+    },
+    "reed-wisp-dying-v3": {
+      "path": "assets/audio/reed-wisp-dying-v3.wav",
+      "frames": 70928,
+      "sha256": "9127109cf58596d8bf03392909dac74faf5a634a44b83c3ff3bc38f2f04afb1d",
+      "peak_dbfs": -4.501,
+      "rms_dbfs": -17.388,
+      "inputs": [
+        "reed-wisp-dying"
+      ],
+      "lufs": -12.94,
+      "dBTP": -4.49,
+      "pcm": "873848629438ac27d63825aa97a2a951fbdfd13148001c1aedae2f714203164a"
+    },
+    "bell-keeper-attack": {
+      "path": "assets/audio/bell-keeper-attack.wav",
+      "frames": 33872,
+      "sha256": "9f53ff6ac9f8b86aab30a915726420be9b577d30b977bbc85598f0f9e3003f10",
+      "peak_dbfs": -6.701,
+      "rms_dbfs": -23.087,
+      "inputs": [
+        "bell-keeper-attack"
+      ],
+      "lufs": -21.05,
+      "dBTP": -6.7,
+      "pcm": "b5c15af6a3275f737168676020ea28a6ed5b53efbb0dbb7b697fefb22089e46b"
+    },
+    "bell-keeper-attack-v2": {
+      "path": "assets/audio/bell-keeper-attack-v2.wav",
+      "frames": 36144,
+      "sha256": "f7da4ae12d7753e43f497c6cd98171f9ea03d8b91b73b78576e602c3c496271a",
+      "peak_dbfs": -6.7,
+      "rms_dbfs": -23.077,
+      "inputs": [
+        "bell-keeper-attack"
+      ],
+      "lufs": -20.5,
+      "dBTP": -6.68,
+      "pcm": "9b27a4d249af8a839b4e91ac2fead24a12e1acbde75ffc9211735908d30c8eff"
+    },
+    "bell-keeper-attack-v3": {
+      "path": "assets/audio/bell-keeper-attack-v3.wav",
+      "frames": 32048,
+      "sha256": "6af7243faedd7ac77d53bf3de2cc5a5841c25e82a23e4d82a797a6b0a72d29a0",
+      "peak_dbfs": -6.7,
+      "rms_dbfs": -24.813,
+      "inputs": [
+        "bell-keeper-attack"
+      ],
+      "lufs": -21.91,
+      "dBTP": -6.67,
+      "pcm": "a1559f1828c4784b45362e52735bd5fff253e7da3f41021d4118b8129ca19a5f"
+    },
+    "bell-keeper-hit": {
+      "path": "assets/audio/bell-keeper-hit.wav",
+      "frames": 22384,
+      "sha256": "f7c8d6b4dc6bce4016eebbd34dbb0549232f84840d0344ad41bf22c6d8528794",
+      "peak_dbfs": -8.103,
+      "rms_dbfs": -21.581,
+      "inputs": [
+        "bell-keeper-hit"
+      ],
+      "lufs": -18.45,
+      "dBTP": -8.1,
+      "pcm": "92ea2d24a0b01fad6868e9e69c2a8f20edc2ab4388e61149aac42f54ea9e6886"
+    },
+    "bell-keeper-hit-v2": {
+      "path": "assets/audio/bell-keeper-hit-v2.wav",
+      "frames": 23888,
+      "sha256": "4e73cb83311c45ca5d44d4ecba9620d52ff55bb61badd4df0d19479c65e74186",
+      "peak_dbfs": -8.101,
+      "rms_dbfs": -21.586,
+      "inputs": [
+        "bell-keeper-hit"
+      ],
+      "lufs": -18.25,
+      "dBTP": -8.1,
+      "pcm": "fdfbe98424f40df8a46ac63f85a1772c0a119144b4867c50f4246febf36e4e06"
+    },
+    "bell-keeper-hit-v3": {
+      "path": "assets/audio/bell-keeper-hit-v3.wav",
+      "frames": 21168,
+      "sha256": "37f67212bec362c13151d99469ad39213e7ba6c86580b3a898f6defc773e342f",
+      "peak_dbfs": -8.1,
+      "rms_dbfs": -21.496,
+      "inputs": [
+        "bell-keeper-hit"
+      ],
+      "lufs": -18.55,
+      "dBTP": -8.09,
+      "pcm": "d695d985beb0cbd3b4b7ded52167439629adeceeec710f45aed94f191e6ae6de"
+    },
+    "bell-keeper-fall": {
+      "path": "assets/audio/bell-keeper-fall.wav",
+      "frames": 33872,
+      "sha256": "9d78f75faa2a5b3aa9330284d1929ae3aa62966910b3f081572eadbf65192746",
+      "peak_dbfs": -9.0,
+      "rms_dbfs": -26.494,
+      "inputs": [
+        "bell-keeper-fall"
+      ],
+      "lufs": -24.95,
+      "dBTP": -8.96,
+      "pcm": "6a9dcca76bd00de6d284610f5820c0f759b5ffb5ab3bd0591328df0c4929c510"
+    },
+    "bell-keeper-fall-v2": {
+      "path": "assets/audio/bell-keeper-fall-v2.wav",
+      "frames": 36144,
+      "sha256": "27da13c8854be10dc021f4d4e444aeb9bd485c356fccc3cf3123bbc1c436d970",
+      "peak_dbfs": -9.002,
+      "rms_dbfs": -27.886,
+      "inputs": [
+        "bell-keeper-fall"
+      ],
+      "lufs": -26.02,
+      "dBTP": -8.97,
+      "pcm": "78e17c00ca21d5803ccb1938faccb74e3bb3747f1c3caf98a1eff59b7a1e6433"
+    },
+    "bell-keeper-fall-v3": {
+      "path": "assets/audio/bell-keeper-fall-v3.wav",
+      "frames": 32048,
+      "sha256": "179d618e226a95554852c775e8c9e902587f0dff77bdfdb72d0f0bab64a828dd",
+      "peak_dbfs": -8.998,
+      "rms_dbfs": -25.766,
+      "inputs": [
+        "bell-keeper-fall"
+      ],
+      "lufs": -24.42,
+      "dBTP": -9.0,
+      "pcm": "7b3ced14c8f243294fd62e8cf741857accea3bdd9eea669b3ff8deea6f255f98"
+    },
+    "bell-keeper-dying": {
+      "path": "assets/audio/bell-keeper-dying.wav",
+      "frames": 81040,
+      "sha256": "aabbd9042b4a176d605fdfc67d39c919aaf8b0f5ffbddff59ceabf12a8a5e5b6",
+      "peak_dbfs": -4.5,
+      "rms_dbfs": -19.415,
+      "inputs": [
+        "bell-keeper-dying"
+      ],
+      "lufs": -14.77,
+      "dBTP": -4.5,
+      "pcm": "c6a39753b14f78ef3f48961cd253cec082cb68ad376494f63d6ecdc604effdc2"
+    },
+    "bell-keeper-dying-v2": {
+      "path": "assets/audio/bell-keeper-dying-v2.wav",
+      "frames": 86496,
+      "sha256": "e69e607e85c85d694da23ef03a7885956a20bfb1d6c9bc49ba0557b8e45b6b74",
+      "peak_dbfs": -4.502,
+      "rms_dbfs": -19.861,
+      "inputs": [
+        "bell-keeper-dying"
+      ],
+      "lufs": -15.33,
+      "dBTP": -4.49,
+      "pcm": "00ed8a09404a3b9720b449f26a6635cf5ce072c4d057fbcc79f235d3f0d0ba94"
+    },
+    "bell-keeper-dying-v3": {
+      "path": "assets/audio/bell-keeper-dying-v3.wav",
+      "frames": 76672,
+      "sha256": "ce938fbd4d9f9402609807d5f80751615e0fe12e8da54c11273eb1217c3128a8",
+      "peak_dbfs": -4.499,
+      "rms_dbfs": -18.74,
+      "inputs": [
+        "bell-keeper-dying"
+      ],
+      "lufs": -14.3,
+      "dBTP": -4.5,
+      "pcm": "56fbcc50e3c3c13e72390ad364969c64228a57c7606e7296301bfba2ddb91b9a"
+    },
+    "slate-ibex-attack": {
+      "path": "assets/audio/slate-ibex-attack.wav",
+      "frames": 26880,
+      "sha256": "1a06d573c94ec8f6c7fcb68965424635b5805918e6887b445f735ad972a6e544",
+      "peak_dbfs": -6.7,
+      "rms_dbfs": -22.1,
+      "inputs": [
+        "slate-ibex-attack"
+      ],
+      "lufs": -15.89,
+      "dBTP": -6.67,
+      "pcm": "57c5393ebee0543570b80c6549bd262f6103b441b36a1ff4427b7fa2f36dbde3"
+    },
+    "slate-ibex-attack-v2": {
+      "path": "assets/audio/slate-ibex-attack-v2.wav",
+      "frames": 28688,
+      "sha256": "f7585961cde77ae5967ef14f40c24d51b68fba5525435b3dbc3068f03ac50418",
+      "peak_dbfs": -6.7,
+      "rms_dbfs": -21.728,
+      "inputs": [
+        "slate-ibex-attack"
+      ],
+      "lufs": -15.39,
+      "dBTP": -6.65,
+      "pcm": "ae5cf284f0e36338b8b3b2473025af6a5bdf83021eeb1bdaca57311488fa4042"
+    },
+    "slate-ibex-attack-v3": {
+      "path": "assets/audio/slate-ibex-attack-v3.wav",
+      "frames": 25424,
+      "sha256": "d580bd53f87e6964f66c68385cc839b69867e4d3dc359d4b7d1b04f495a00c01",
+      "peak_dbfs": -6.701,
+      "rms_dbfs": -22.186,
+      "inputs": [
+        "slate-ibex-attack"
+      ],
+      "lufs": -16.24,
+      "dBTP": -6.67,
+      "pcm": "3a6d5944469ab9632b445d79f84d20d5dc65ad43b538a54ab2090ebc1bbb500c"
+    },
+    "slate-ibex-hit": {
+      "path": "assets/audio/slate-ibex-hit.wav",
+      "frames": 17760,
+      "sha256": "7db52e5471534f1740f8c9bf3489e2b5a02850b7132416a6b5326e73f1b65ec4",
+      "peak_dbfs": -8.1,
+      "rms_dbfs": -22.85,
+      "inputs": [
+        "slate-ibex-hit"
+      ],
+      "lufs": -19.85,
+      "dBTP": -8.09,
+      "pcm": "5eac44ba78cb4deba26a42649166f764c6345d39e46a54904cb9171a7e07eb8a"
+    },
+    "slate-ibex-hit-v2": {
+      "path": "assets/audio/slate-ibex-hit-v2.wav",
+      "frames": 18960,
+      "sha256": "f02b64c72257530f5fc80fd3d43768105bef86a59db46d78e2e3998f9cc8573b",
+      "peak_dbfs": -8.099,
+      "rms_dbfs": -22.792,
+      "inputs": [
+        "slate-ibex-hit"
+      ],
+      "lufs": -19.55,
+      "dBTP": -8.1,
+      "pcm": "3deb55d2f71a61990555a7a1f67d0ce2a8080ac67af2b46d7503db863cca1561"
+    },
+    "slate-ibex-hit-v3": {
+      "path": "assets/audio/slate-ibex-hit-v3.wav",
+      "frames": 16800,
+      "sha256": "cfcee1440c11fdc05d0823937dda0cb9f139397c68593002160ff9a4bdb3c5d7",
+      "peak_dbfs": -8.103,
+      "rms_dbfs": -22.471,
+      "inputs": [
+        "slate-ibex-hit"
+      ],
+      "lufs": -19.65,
+      "dBTP": -8.1,
+      "pcm": "0358f48fe0c9cee34abe1b29cba48171e9ffecee2cef2b997b4bd283eb297f42"
+    },
+    "slate-ibex-fall": {
+      "path": "assets/audio/slate-ibex-fall.wav",
+      "frames": 26880,
+      "sha256": "25d9509fd41f5d0a1bca82d80e2d4dbc0b39ec2c7a1014c361048f794246e47e",
+      "peak_dbfs": -9.002,
+      "rms_dbfs": -25.668,
+      "inputs": [
+        "slate-ibex-fall"
+      ],
+      "lufs": -22.05,
+      "dBTP": -8.98,
+      "pcm": "67e474fdc3dfcdee6e0b10635b6abb34b498361f44d375ddf48bc7a77ed3bb15"
+    },
+    "slate-ibex-fall-v2": {
+      "path": "assets/audio/slate-ibex-fall-v2.wav",
+      "frames": 28688,
+      "sha256": "6d84a8dda32b6db512044888ddc3863220b476ed59091bcac03110710124ad5f",
+      "peak_dbfs": -9.001,
+      "rms_dbfs": -26.35,
+      "inputs": [
+        "slate-ibex-fall"
+      ],
+      "lufs": -22.49,
+      "dBTP": -9.0,
+      "pcm": "39a2966ba8bf518068af0f70c7f756bc730ce406a8662fb383da88385be3ec5c"
+    },
+    "slate-ibex-fall-v3": {
+      "path": "assets/audio/slate-ibex-fall-v3.wav",
+      "frames": 25424,
+      "sha256": "b043362b484bfc8290cf86965a1247783892aaab0e01c2e02d70dbb94fccbebb",
+      "peak_dbfs": -9.001,
+      "rms_dbfs": -27.003,
+      "inputs": [
+        "slate-ibex-fall"
+      ],
+      "lufs": -23.55,
+      "dBTP": -8.95,
+      "pcm": "b2549bb778fd72ff5ba6f873960c2182ac278997e7ba4f44f3c0b3882a7ff32c"
+    },
+    "slate-ibex-dying": {
+      "path": "assets/audio/slate-ibex-dying.wav",
+      "frames": 64320,
+      "sha256": "efbbc0d83135c72244f9ec1c0dd164ea8c53fc2b798891fbc359f51ed59392b8",
+      "peak_dbfs": -4.499,
+      "rms_dbfs": -20.574,
+      "inputs": [
+        "slate-ibex-dying"
+      ],
+      "lufs": -14.64,
+      "dBTP": -4.44,
+      "pcm": "93cdf2383686f8e4037051ea463a8011eb63bf546a50ed307d503ed2dba5803b"
+    },
+    "slate-ibex-dying-v2": {
+      "path": "assets/audio/slate-ibex-dying-v2.wav",
+      "frames": 68640,
+      "sha256": "27cd2a3f51c34a8352c9e58e007bd748687fec57f1c09ae62743e3164fff9c1d",
+      "peak_dbfs": -4.501,
+      "rms_dbfs": -20.35,
+      "inputs": [
+        "slate-ibex-dying"
+      ],
+      "lufs": -14.68,
+      "dBTP": -4.49,
+      "pcm": "06aa7c92f8e2de29803653d2bfe1f7338bed30466f206fafd30fec4e25757d54"
+    },
+    "slate-ibex-dying-v3": {
+      "path": "assets/audio/slate-ibex-dying-v3.wav",
+      "frames": 60848,
+      "sha256": "1aa604e46c42c6e7e9a11ddd83f6d6fe0d040520083ad333ed24e48f7ffcabf0",
+      "peak_dbfs": -4.499,
+      "rms_dbfs": -21.091,
+      "inputs": [
+        "slate-ibex-dying"
+      ],
+      "lufs": -15.29,
+      "dBTP": -4.47,
+      "pcm": "5b1c241e600c8668613c4be51867d4320ecc723e8f37405a4e2471185312f7fb"
+    },
+    "eclipse-moth-attack": {
+      "path": "assets/audio/eclipse-moth-attack.wav",
+      "frames": 26880,
+      "sha256": "e99d54bba6c63f4219fca14a2a84e2c9f6605357913a58daf07c0732da7a209d",
+      "peak_dbfs": -6.698,
+      "rms_dbfs": -21.497,
+      "inputs": [
+        "eclipse-moth-attack"
+      ],
+      "lufs": -15.59,
+      "dBTP": -6.7,
+      "pcm": "6e4b21aac8f51facc286a0ebed8dff709e1a50051171f45d2d63fc8bd5d83ead"
+    },
+    "eclipse-moth-attack-v2": {
+      "path": "assets/audio/eclipse-moth-attack-v2.wav",
+      "frames": 28688,
+      "sha256": "8660b6f515fa41e2e1740d66bc3c2aa19131fe0e0d5fd40d16d961d347a7e9a5",
+      "peak_dbfs": -6.699,
+      "rms_dbfs": -21.383,
+      "inputs": [
+        "eclipse-moth-attack"
+      ],
+      "lufs": -15.69,
+      "dBTP": -6.64,
+      "pcm": "ab141d0ecb76fb068815abf3600bbba971c2cb417cf975fad7148c698a756be4"
+    },
+    "eclipse-moth-attack-v3": {
+      "path": "assets/audio/eclipse-moth-attack-v3.wav",
+      "frames": 25424,
+      "sha256": "96eb010c84fbaabaa070677fe0d7d9a41c9e9e1afe78c0e88ae0c8716c6a9df4",
+      "peak_dbfs": -6.699,
+      "rms_dbfs": -21.405,
+      "inputs": [
+        "eclipse-moth-attack"
+      ],
+      "lufs": -15.59,
+      "dBTP": -6.68,
+      "pcm": "a3d81aed661ad11e5214a4e11bd1a8dcd341d9ec1988b3567ae108c8a89896de"
+    },
+    "eclipse-moth-hit": {
+      "path": "assets/audio/eclipse-moth-hit.wav",
+      "frames": 17760,
+      "sha256": "c8e9635021d694ef4cb8fa47df15f92e5f5cb581ce3ffe8513ccd8e3ef5a7d83",
+      "peak_dbfs": -8.101,
+      "rms_dbfs": -24.476,
+      "inputs": [
+        "eclipse-moth-hit"
+      ],
+      "lufs": -19.55,
+      "dBTP": -8.03,
+      "pcm": "732ee40f15bc973b1ff14f93036f2ab1231df66cf448a5847dde27cb7922cd3f"
+    },
+    "eclipse-moth-hit-v2": {
+      "path": "assets/audio/eclipse-moth-hit-v2.wav",
+      "frames": 18960,
+      "sha256": "2264e55e41cac16fc5133f0e34e7173284314e3ec8faf113e429ffce987fcf9d",
+      "peak_dbfs": -8.102,
+      "rms_dbfs": -24.891,
+      "inputs": [
+        "eclipse-moth-hit"
+      ],
+      "lufs": -19.65,
+      "dBTP": -8.02,
+      "pcm": "54f546cfb721fda6bede28aa1e239ab5cfd0346710ab6504f282050c88b4a27d"
+    },
+    "eclipse-moth-hit-v3": {
+      "path": "assets/audio/eclipse-moth-hit-v3.wav",
+      "frames": 16800,
+      "sha256": "1db26040388b8078145204569051109aad586cf2fdec3ad18b205573ea339bd2",
+      "peak_dbfs": -8.101,
+      "rms_dbfs": -24.006,
+      "inputs": [
+        "eclipse-moth-hit"
+      ],
+      "lufs": -19.35,
+      "dBTP": -8.1,
+      "pcm": "7b1e4f05daa0abf0c336113dc22e6aada1282e26d70db571ee0bf2d4284bb292"
+    },
+    "eclipse-moth-fall": {
+      "path": "assets/audio/eclipse-moth-fall.wav",
+      "frames": 26880,
+      "sha256": "70f14e29059d83d6c8f0fd2ca2e5fd752356b123c824d557325ae7119c1893db",
+      "peak_dbfs": -8.999,
+      "rms_dbfs": -26.399,
+      "inputs": [
+        "eclipse-moth-fall"
+      ],
+      "lufs": -23.15,
+      "dBTP": -8.79,
+      "pcm": "b5c6fd32b19f2afb9d2624579a14c5147c6ad2db99a577c71a2bf5c308722938"
+    },
+    "eclipse-moth-fall-v2": {
+      "path": "assets/audio/eclipse-moth-fall-v2.wav",
+      "frames": 28688,
+      "sha256": "26b65c20b4d72cc6f493a9c7a3ce4401271770bce749adc6110397e8244bcfa2",
+      "peak_dbfs": -9.001,
+      "rms_dbfs": -28.125,
+      "inputs": [
+        "eclipse-moth-fall"
+      ],
+      "lufs": -24.33,
+      "dBTP": -8.98,
+      "pcm": "b1124b769032ab1c4a5a1ad94c17a45ce1b1c5784099a62cb8c0eb5ea6d7af1e"
+    },
+    "eclipse-moth-fall-v3": {
+      "path": "assets/audio/eclipse-moth-fall-v3.wav",
+      "frames": 25424,
+      "sha256": "8901d5a75c0a0315a1c2727f94e1b3574c2733fd0ee81b197637e9d7e1a2d841",
+      "peak_dbfs": -9.003,
+      "rms_dbfs": -28.635,
+      "inputs": [
+        "eclipse-moth-fall"
+      ],
+      "lufs": -25.21,
+      "dBTP": -9.0,
+      "pcm": "81e83a893d15a7cff3e6a8c83356fdb2c8408ec1584b03f56eaf1650691e2c77"
+    },
+    "eclipse-moth-dying": {
+      "path": "assets/audio/eclipse-moth-dying.wav",
+      "frames": 78656,
+      "sha256": "896f06b0412c51ef0d0c7e0a59b72bc48520195a9fca8fc37f8fa5f1c94ab4b8",
+      "peak_dbfs": -4.502,
+      "rms_dbfs": -24.3,
+      "inputs": [
+        "eclipse-moth-dying-alt"
+      ],
+      "lufs": -17.84,
+      "dBTP": -4.4,
+      "pcm": "fb8faebfa88395c8b5bb6c89be37d5e01d7ad75c9d79d547f4c301b9fbc971ce"
+    },
+    "eclipse-moth-dying-v2": {
+      "path": "assets/audio/eclipse-moth-dying-v2.wav",
+      "frames": 83952,
+      "sha256": "a0d005e31c41610e29fc02ee4e753b21f8f29f7f2610be517971da65b5729404",
+      "peak_dbfs": -4.5,
+      "rms_dbfs": -24.859,
+      "inputs": [
+        "eclipse-moth-dying-alt"
+      ],
+      "lufs": -18.06,
+      "dBTP": -4.5,
+      "pcm": "30fc55cb3c8a4ae5818ed1e9cda971a5919f20312de3d6df3df121280955c70a"
+    },
+    "eclipse-moth-dying-v3": {
+      "path": "assets/audio/eclipse-moth-dying-v3.wav",
+      "frames": 74416,
+      "sha256": "68c9393cd07df52ecd3aa56fe18e9609e29a5c90c4a98f54af638c27ab8521df",
+      "peak_dbfs": -4.499,
+      "rms_dbfs": -24.995,
+      "inputs": [
+        "eclipse-moth-dying-alt"
+      ],
+      "lufs": -18.83,
+      "dBTP": -4.44,
+      "pcm": "0cd8455e3340db0f39e96744787f48944fe561eb2d6e4a6940c93503efa8fda3"
+    },
+    "copper-owl-hit": {
+      "path": "assets/audio/copper-owl-hit.wav",
+      "frames": 17760,
+      "sha256": "ddd033bb7bff294380b42e7d690dae159af070a3a7a413560a10e5b311c0a000",
+      "peak_dbfs": -8.105,
+      "rms_dbfs": -21.26,
+      "inputs": [
+        "copper-owl-hit"
+      ],
+      "lufs": -17.45,
+      "dBTP": -8.08,
+      "pcm": "81ac569df02459065744db6074efe76bbb46e98f2b47236b41b446d913f22525"
+    },
+    "copper-owl-hit-v2": {
+      "path": "assets/audio/copper-owl-hit-v2.wav",
+      "frames": 18960,
+      "sha256": "515ace4daba499250c1fc8865d576b872a1ac8504c6f7e027f14d718d0f53871",
+      "peak_dbfs": -8.102,
+      "rms_dbfs": -20.302,
+      "inputs": [
+        "copper-owl-hit"
+      ],
+      "lufs": -16.35,
+      "dBTP": -8.1,
+      "pcm": "a8bd88bd537759feecbd3d8a8db52c32ee35e743d3e696be49729441deaa1f3c"
+    },
+    "copper-owl-hit-v3": {
+      "path": "assets/audio/copper-owl-hit-v3.wav",
+      "frames": 16800,
+      "sha256": "a0435036a303328b6dff32d03d9e17b8276ec88d49324a912c43b6f85cee35b5",
+      "peak_dbfs": -8.101,
+      "rms_dbfs": -21.457,
+      "inputs": [
+        "copper-owl-hit"
+      ],
+      "lufs": -17.75,
+      "dBTP": -8.1,
+      "pcm": "cf93c39d718224c0ee85933738301cce07ce4f8d15a68c9af2ebfae4686303c6"
+    },
+    "copper-owl-fall": {
+      "path": "assets/audio/copper-owl-fall.wav",
+      "frames": 26880,
+      "sha256": "c1ade9f76a00a52563ead76de425628d4662560efb226133617da04b03237bb4",
+      "peak_dbfs": -9.0,
+      "rms_dbfs": -27.212,
+      "inputs": [
+        "copper-owl-fall"
+      ],
+      "lufs": -24.39,
+      "dBTP": -8.98,
+      "pcm": "8045568dc7abb4e61bf65e5176890cc40b1fb45bd07dd70be1f90fb285d1be39"
+    },
+    "copper-owl-fall-v2": {
+      "path": "assets/audio/copper-owl-fall-v2.wav",
+      "frames": 28688,
+      "sha256": "f1e74ef5727ea7a2f38cbf1ad20f0cad680590ac7d4cec25c434e5b142ba5415",
+      "peak_dbfs": -9.0,
+      "rms_dbfs": -26.671,
+      "inputs": [
+        "copper-owl-fall"
+      ],
+      "lufs": -23.54,
+      "dBTP": -8.91,
+      "pcm": "c454fd6d28b32fe71a1cfb14c58a7c154544e1400e6b906b3a95739b73de874b"
+    },
+    "copper-owl-fall-v3": {
+      "path": "assets/audio/copper-owl-fall-v3.wav",
+      "frames": 25424,
+      "sha256": "07bc0b0f0098caba8cdba680aa1d51c4f4bfb926af01d6b5294bb8e308964a54",
+      "peak_dbfs": -9.0,
+      "rms_dbfs": -26.584,
+      "inputs": [
+        "copper-owl-fall"
+      ],
+      "lufs": -24.04,
+      "dBTP": -9.0,
+      "pcm": "ffae11f6dea9a882638956f328a57f8c17b6be9642005634bdf652af82d3c989"
+    },
+    "frost-lynx-attack": {
+      "path": "assets/audio/frost-lynx-attack.wav",
+      "frames": 26880,
+      "sha256": "f52791a53fb60d39e8a400ae6bebd21a1ef20fb955a17a123753306c172ac220",
+      "peak_dbfs": -6.7,
+      "rms_dbfs": -20.039,
+      "inputs": [
+        "frost-lynx-attack"
+      ],
+      "lufs": -13.9,
+      "dBTP": -6.66,
+      "pcm": "00b91daa39f38393a9aad10251c782e7d4c4e3d3294a8f101f06f05e227a3e85"
+    },
+    "frost-lynx-attack-v2": {
+      "path": "assets/audio/frost-lynx-attack-v2.wav",
+      "frames": 28688,
+      "sha256": "38d897dc99ea7980a1a6fd73ecc42dc2c41d0af58f9f957c81c11c8034895a7e",
+      "peak_dbfs": -6.698,
+      "rms_dbfs": -19.707,
+      "inputs": [
+        "frost-lynx-attack"
+      ],
+      "lufs": -13.5,
+      "dBTP": -6.5,
+      "pcm": "5a42026d7ce356046b4f4f02be704106a6658781248b7d6e28c361a35095c43e"
+    },
+    "frost-lynx-attack-v3": {
+      "path": "assets/audio/frost-lynx-attack-v3.wav",
+      "frames": 25424,
+      "sha256": "e5a698dbedc1e18194dff6e9d087b02e3e19baa2e62bec20bd6ade280bab9705",
+      "peak_dbfs": -6.7,
+      "rms_dbfs": -20.042,
+      "inputs": [
+        "frost-lynx-attack"
+      ],
+      "lufs": -14.05,
+      "dBTP": -6.63,
+      "pcm": "0962d5a22148d80f51b7b5582133fba9bf8949dcf126d6420e725815fe28174a"
+    },
+    "frost-lynx-hit": {
+      "path": "assets/audio/frost-lynx-hit.wav",
+      "frames": 17760,
+      "sha256": "598354dd51038b2341b41414d7e9ff5ca6cba1d49009a4d4b82266a3fac08e6a",
+      "peak_dbfs": -8.102,
+      "rms_dbfs": -21.374,
+      "inputs": [
+        "frost-lynx-hit"
+      ],
+      "lufs": -16.65,
+      "dBTP": -8.07,
+      "pcm": "611fa3b3bd86199baeaf36806e80bf979b182cc7edccf801ee9f6a1c43439335"
+    },
+    "frost-lynx-hit-v2": {
+      "path": "assets/audio/frost-lynx-hit-v2.wav",
+      "frames": 18960,
+      "sha256": "ba52a1cab132331efa75ae13d21a76e29556d23aaaf5b73470fef8d1fa2ff83b",
+      "peak_dbfs": -8.103,
+      "rms_dbfs": -21.431,
+      "inputs": [
+        "frost-lynx-hit"
+      ],
+      "lufs": -16.55,
+      "dBTP": -8.06,
+      "pcm": "0c6f147e3091522c64d2d75f0cdc8e25228f576ab60437af471bad07a76d48ec"
+    },
+    "frost-lynx-hit-v3": {
+      "path": "assets/audio/frost-lynx-hit-v3.wav",
+      "frames": 16800,
+      "sha256": "baf2f821a1010dfc376b97b38f29277304a1b7461c8f988a45e507d14ac6be02",
+      "peak_dbfs": -8.103,
+      "rms_dbfs": -21.259,
+      "inputs": [
+        "frost-lynx-hit"
+      ],
+      "lufs": -16.75,
+      "dBTP": -8.04,
+      "pcm": "5fed33d08b74c4fc0b74bf625a5cbf888c4759eb2334580b608c55f77f9b9569"
+    },
+    "frost-lynx-fall": {
+      "path": "assets/audio/frost-lynx-fall.wav",
+      "frames": 26880,
+      "sha256": "fa4d6b930fd1ed662522a058420b545347e2b1ba842d5fc9434857ec7001e885",
+      "peak_dbfs": -8.998,
+      "rms_dbfs": -24.796,
+      "inputs": [
+        "frost-lynx-fall"
+      ],
+      "lufs": -20.69,
+      "dBTP": -9.0,
+      "pcm": "f3b1d62acd4a3fda100c60236a86d8c088fc83367aa488c23c9a59679f5e1c95"
+    },
+    "frost-lynx-fall-v2": {
+      "path": "assets/audio/frost-lynx-fall-v2.wav",
+      "frames": 28688,
+      "sha256": "64eee91f610c7f771ddee14e01dd073fa87525aa31a7a9a32bfb5586af3abc00",
+      "peak_dbfs": -9.001,
+      "rms_dbfs": -25.824,
+      "inputs": [
+        "frost-lynx-fall"
+      ],
+      "lufs": -21.26,
+      "dBTP": -9.0,
+      "pcm": "ec31be34b5147c7ec2d5bd2bd35c5a8cc96e1dbc16e99856eaba93324e03db55"
+    },
+    "frost-lynx-fall-v3": {
+      "path": "assets/audio/frost-lynx-fall-v3.wav",
+      "frames": 25424,
+      "sha256": "70859a19cf1e95c9d0021617834d25cda77ffba20e63f6f29d7da99a5de218dd",
+      "peak_dbfs": -9.002,
+      "rms_dbfs": -24.667,
+      "inputs": [
+        "frost-lynx-fall"
+      ],
+      "lufs": -20.83,
+      "dBTP": -8.91,
+      "pcm": "b39892779cda219e64685cd10c5bbb3e70be27539f2faa908b61061f2dad4833"
+    },
+    "frost-lynx-dying": {
+      "path": "assets/audio/frost-lynx-dying.wav",
+      "frames": 67840,
+      "sha256": "6a38e93aa627052fb54c54fb5063caf8022bb11b171f15cb26969b32497deac4",
+      "peak_dbfs": -4.5,
+      "rms_dbfs": -17.935,
+      "inputs": [
+        "frost-lynx-dying"
+      ],
+      "lufs": -13.62,
+      "dBTP": -4.47,
+      "pcm": "fe32b14e2e48125ffc7f1998bb03dc60e1d0859b6996b756f76dfd8024a812ff"
+    },
+    "frost-lynx-dying-v2": {
+      "path": "assets/audio/frost-lynx-dying-v2.wav",
+      "frames": 72400,
+      "sha256": "26f395e93289dd2dfd1d478617fd7dd5f3903bc8817caa792f0cd9f0d18edad1",
+      "peak_dbfs": -4.502,
+      "rms_dbfs": -18.482,
+      "inputs": [
+        "frost-lynx-dying"
+      ],
+      "lufs": -13.94,
+      "dBTP": -4.5,
+      "pcm": "a526dc2c2512784b35fab325f7748906220564fd6367c9b4f14b7dbad4c840eb"
+    },
+    "frost-lynx-dying-v3": {
+      "path": "assets/audio/frost-lynx-dying-v3.wav",
+      "frames": 64176,
+      "sha256": "21b7344432bd4bbd82c4ddfba95724f5e83b068f2caffa57b4cc1959d0d0f3b5",
+      "peak_dbfs": -4.501,
+      "rms_dbfs": -18.304,
+      "inputs": [
+        "frost-lynx-dying"
+      ],
+      "lufs": -13.73,
+      "dBTP": -4.49,
+      "pcm": "56addf418ead4e5d14cce16cc750428d7b720206fdd432249146f63df9b1c8a8"
+    },
+    "shard-hedgehog-attack": {
+      "path": "assets/audio/shard-hedgehog-attack.wav",
+      "frames": 26880,
+      "sha256": "dc39361fdb63aae4401e12d5de823485393b938a1a993867fe6351983a3b238f",
+      "peak_dbfs": -6.701,
+      "rms_dbfs": -24.317,
+      "inputs": [
+        "shard-hedgehog-attack"
+      ],
+      "lufs": -17.43,
+      "dBTP": -6.56,
+      "pcm": "885cbd4faf4efe243045b4da281dfc5a93c0d125a36745cb779e19208ed99413"
+    },
+    "shard-hedgehog-attack-v2": {
+      "path": "assets/audio/shard-hedgehog-attack-v2.wav",
+      "frames": 28688,
+      "sha256": "e853703943e1c07540914ba83df92f637c60a9a14428c0ff9f525b7b9144c6e6",
+      "peak_dbfs": -6.701,
+      "rms_dbfs": -23.542,
+      "inputs": [
+        "shard-hedgehog-attack"
+      ],
+      "lufs": -16.34,
+      "dBTP": -6.65,
+      "pcm": "e5ebaa4672618a8391b7b68512a3c7e2243664795045e1f65796296be4b7c5fa"
+    },
+    "shard-hedgehog-attack-v3": {
+      "path": "assets/audio/shard-hedgehog-attack-v3.wav",
+      "frames": 25424,
+      "sha256": "16187aec78c9eaa61ac428a8e9a260114e1bb68e90eb368dbf7aac7d03c21a13",
+      "peak_dbfs": -6.699,
+      "rms_dbfs": -23.124,
+      "inputs": [
+        "shard-hedgehog-attack"
+      ],
+      "lufs": -16.49,
+      "dBTP": -6.48,
+      "pcm": "22bc546f9766c09da27777c34edd79a4d2cc23d7adc28536c2a17141d8c9fadf"
+    },
+    "shard-hedgehog-hit": {
+      "path": "assets/audio/shard-hedgehog-hit.wav",
+      "frames": 17760,
+      "sha256": "d953a8dce2d6d34fb20a2a677018f3aca3dae3ff2705f5069fd8a5b103816cfd",
+      "peak_dbfs": -8.099,
+      "rms_dbfs": -23.617,
+      "inputs": [
+        "shard-hedgehog-hit"
+      ],
+      "lufs": -18.45,
+      "dBTP": -8.06,
+      "pcm": "2fb1716268d3005675a33ae5c5b0e92db0db6ed8cb822e657a55773244bec372"
+    },
+    "shard-hedgehog-hit-v2": {
+      "path": "assets/audio/shard-hedgehog-hit-v2.wav",
+      "frames": 18960,
+      "sha256": "18e8ccaf5a31791d6fb090160fef6f99200fbd156adb02f0bcf99928c3e4a737",
+      "peak_dbfs": -8.102,
+      "rms_dbfs": -24.037,
+      "inputs": [
+        "shard-hedgehog-hit"
+      ],
+      "lufs": -18.65,
+      "dBTP": -8.09,
+      "pcm": "12208c451f1b58d9b9dd435cfbfe25c84c95e037edf9ca9d098fc003b23de528"
+    },
+    "shard-hedgehog-hit-v3": {
+      "path": "assets/audio/shard-hedgehog-hit-v3.wav",
+      "frames": 16800,
+      "sha256": "cf6409464e8d755b6cba5621e5efd2d052b778efba990d058f0ea8f05a5f04d3",
+      "peak_dbfs": -8.1,
+      "rms_dbfs": -24.419,
+      "inputs": [
+        "shard-hedgehog-hit"
+      ],
+      "lufs": -19.45,
+      "dBTP": -7.93,
+      "pcm": "7c929303c84b3005eabc3f0e8f8972acf36c05f830fdfceff9bf10ed74c593a7"
+    },
+    "shard-hedgehog-fall": {
+      "path": "assets/audio/shard-hedgehog-fall.wav",
+      "frames": 26880,
+      "sha256": "7d8431ec6758af0b23209d5d954c3b0f1c8b6f5423c97ae12a8eff37c14a2879",
+      "peak_dbfs": -8.999,
+      "rms_dbfs": -28.966,
+      "inputs": [
+        "shard-hedgehog-fall"
+      ],
+      "lufs": -24.76,
+      "dBTP": -8.97,
+      "pcm": "642217035af159a6dd066a00837d6475eea8d08360bdd88304262ef744637969"
+    },
+    "shard-hedgehog-fall-v2": {
+      "path": "assets/audio/shard-hedgehog-fall-v2.wav",
+      "frames": 28688,
+      "sha256": "4afa04b838c26cbfdeac312b861efabfafc08e4eb70d1aeb94a7ba0ae6954653",
+      "peak_dbfs": -9.0,
+      "rms_dbfs": -28.056,
+      "inputs": [
+        "shard-hedgehog-fall"
+      ],
+      "lufs": -23.4,
+      "dBTP": -8.96,
+      "pcm": "b395471a1151daf96e663899c1663ef75d7ea4aeb23322dc5caf4d11d6a0d84a"
+    },
+    "shard-hedgehog-fall-v3": {
+      "path": "assets/audio/shard-hedgehog-fall-v3.wav",
+      "frames": 25424,
+      "sha256": "7c0f15036311020d0111df246dc11802298613ad0f86092942148a33fe95af9e",
+      "peak_dbfs": -9.0,
+      "rms_dbfs": -27.999,
+      "inputs": [
+        "shard-hedgehog-fall"
+      ],
+      "lufs": -24.06,
+      "dBTP": -8.73,
+      "pcm": "5fe9c7744d0fd7fcc3123044fd5a9c1c4299d9affef3fa8114c7b1b91c00cb7e"
+    },
+    "shard-hedgehog-dying": {
+      "path": "assets/audio/shard-hedgehog-dying.wav",
+      "frames": 64320,
+      "sha256": "feb127148aa808152a5b709b5db10428b42e2596632c74103d8b017ecd920bbb",
+      "peak_dbfs": -4.499,
+      "rms_dbfs": -21.574,
+      "inputs": [
+        "shard-hedgehog-dying-alt"
+      ],
+      "lufs": -16.9,
+      "dBTP": -4.45,
+      "pcm": "b7a13198cddad6ab57cbe774371b0f5cc174847c4a5637803345bff5ac2a72d4"
+    },
+    "shard-hedgehog-dying-v2": {
+      "path": "assets/audio/shard-hedgehog-dying-v2.wav",
+      "frames": 68640,
+      "sha256": "31fa070ce5e3fd770a3e3834192ca4681f9285ab3eb313b58fbe6f768390c3a3",
+      "peak_dbfs": -4.502,
+      "rms_dbfs": -21.376,
+      "inputs": [
+        "shard-hedgehog-dying-alt"
+      ],
+      "lufs": -16.48,
+      "dBTP": -4.5,
+      "pcm": "e3dcb452394330227ed3aa2ad0e51ad2776ac3ee2a28129e3007efe6da3d7618"
+    },
+    "shard-hedgehog-dying-v3": {
+      "path": "assets/audio/shard-hedgehog-dying-v3.wav",
+      "frames": 60848,
+      "sha256": "dd544106b402da3e2ed115ab6ab266291b679cb46b78258c350f4acc06d0db32",
+      "peak_dbfs": -4.502,
+      "rms_dbfs": -21.339,
+      "inputs": [
+        "shard-hedgehog-dying-alt"
+      ],
+      "lufs": -16.32,
+      "dBTP": -4.49,
+      "pcm": "8bd0da0b62ead4c3d527a99216355fde582a199fe85d63615ae57efb47f5fa53"
+    },
+    "boar-rush": {
+      "path": "assets/audio/boar-rush.wav",
+      "frames": 40320,
+      "sha256": "d0d95559c3dab1f412bcf872d64550b929bac4e0b91c421bdd8e66a5b32b193c",
+      "peak_dbfs": -5.903,
+      "rms_dbfs": -22.847,
+      "inputs": [
+        "boar-rush"
+      ],
+      "lufs": -20.63,
+      "dBTP": -5.89,
+      "pcm": "8d53d6434e730a54a3231a405c10c93dc92573454cc81a427d24ba30ab0be596"
+    },
+    "boar-rush-v2": {
+      "path": "assets/audio/boar-rush-v2.wav",
+      "frames": 43024,
+      "sha256": "bc3a2d94afe58e0a82da7bf4ef2ac91d3e080433fa24b9d9c30ef69a5f0f3898",
+      "peak_dbfs": -5.898,
+      "rms_dbfs": -24.473,
+      "inputs": [
+        "boar-rush"
+      ],
+      "lufs": -22.07,
+      "dBTP": -5.9,
+      "pcm": "4abad04fa7963dad13703ee539e4e1565a0a9e4984ede0216d30e3c1e0b9bd92"
+    },
+    "boar-rush-v3": {
+      "path": "assets/audio/boar-rush-v3.wav",
+      "frames": 38144,
+      "sha256": "3a5ee6531c867ca181656ee4fc324c87b912265eda8a3b388cf065654c340f8d",
+      "peak_dbfs": -5.9,
+      "rms_dbfs": -23.069,
+      "inputs": [
+        "boar-rush"
+      ],
+      "lufs": -20.22,
+      "dBTP": -5.84,
+      "pcm": "cf7991eaef9fa80243552189140768004c6ebfef5a62dd5aa10f17f69456ce47"
+    },
+    "guardian-throw": {
+      "path": "assets/audio/guardian-throw.wav",
+      "frames": 33120,
+      "sha256": "3dea798eb6c4d6aec4c6fff886915b47ff2a827ac981aae43f5e9c6a8bdd594f",
+      "peak_dbfs": -5.7,
+      "rms_dbfs": -21.585,
+      "inputs": [
+        "guardian-throw"
+      ],
+      "lufs": -17.86,
+      "dBTP": -5.7,
+      "pcm": "08b93123588bab2724f4f71382acbd6966473e1f412e8297cb84c89fd7092470"
+    },
+    "guardian-throw-v2": {
+      "path": "assets/audio/guardian-throw-v2.wav",
+      "frames": 35344,
+      "sha256": "2d6a750442744cc67f1a39330d29c30cfc9b0edacd21c295703c31818290874e",
+      "peak_dbfs": -5.7,
+      "rms_dbfs": -21.218,
+      "inputs": [
+        "guardian-throw"
+      ],
+      "lufs": -18.06,
+      "dBTP": -5.7,
+      "pcm": "45f68dd1044c9fad2155a2bd4b0a5e2656018236a3af139fa0ff250c0cafd620"
+    },
+    "guardian-throw-v3": {
+      "path": "assets/audio/guardian-throw-v3.wav",
+      "frames": 31328,
+      "sha256": "4965fe4f8f1cc4b3d1dfb066b668862dd0a7669e8397b4915daa74e41a489abd",
+      "peak_dbfs": -5.7,
+      "rms_dbfs": -21.879,
+      "inputs": [
+        "guardian-throw"
+      ],
+      "lufs": -18.5,
+      "dBTP": -5.7,
+      "pcm": "abfb6c7f02f99c037401b70a2e3e7fc589c7ee5f0b6493221e09d05b60d9bf8a"
+    },
+    "guardian-crash": {
+      "path": "assets/audio/guardian-crash.wav",
+      "frames": 44160,
+      "sha256": "7dfd1e4edfe59b87e08953250e720aa0412f20bce435a0409db7c27678fd8181",
+      "peak_dbfs": -5.599,
+      "rms_dbfs": -25.295,
+      "inputs": [
+        "guardian-crash"
+      ],
+      "lufs": -21.81,
+      "dBTP": -5.55,
+      "pcm": "0fc931a7c07f673f5da7bcb336ba45ff4f8966be69c524aa222f07c90ece6104"
+    },
+    "guardian-crash-v2": {
+      "path": "assets/audio/guardian-crash-v2.wav",
+      "frames": 47136,
+      "sha256": "3237a5026c43366c6b1e4d2dd80af75cc5c44325dddecdc934c1e04ed41527ae",
+      "peak_dbfs": -5.599,
+      "rms_dbfs": -25.521,
+      "inputs": [
+        "guardian-crash"
+      ],
+      "lufs": -22.27,
+      "dBTP": -5.6,
+      "pcm": "57c91bff81f6b92ea60a5c24199c76c5ab69494a80b3c4d708084d095b01cefc"
+    },
+    "guardian-crash-v3": {
+      "path": "assets/audio/guardian-crash-v3.wav",
+      "frames": 41776,
+      "sha256": "c7ca75358ebfa23417cfb38321d32955ac12e13f945711c8fcc932e43d97b38b",
+      "peak_dbfs": -5.6,
+      "rms_dbfs": -25.862,
+      "inputs": [
+        "guardian-crash"
+      ],
+      "lufs": -22.72,
+      "dBTP": -5.59,
+      "pcm": "f716f2a46e4ff7b52897e6ddab261e70e552624f312c30e305b2a78c52e1a661"
+    },
+    "dune-prison": {
+      "path": "assets/audio/dune-prison.wav",
+      "frames": 82560,
+      "sha256": "d290013a004bd1449d18de0cac15d385c0d40ffefb9c8f569e3e2faad2acc74f",
+      "peak_dbfs": -6.1,
+      "rms_dbfs": -23.242,
+      "inputs": [
+        "dune-prison"
+      ],
+      "lufs": -17.3,
+      "dBTP": -5.97,
+      "pcm": "0218ec9f348a38f7542c564fe0f8eae0d57106289a2d529d27f85cf842b0362c"
+    },
+    "dune-prison-v2": {
+      "path": "assets/audio/dune-prison-v2.wav",
+      "frames": 88112,
+      "sha256": "4965bfbbc697a71539f81c2df164a6cf5396e6e9ecc2061e3f11c6694f811176",
+      "peak_dbfs": -6.1,
+      "rms_dbfs": -22.179,
+      "inputs": [
+        "dune-prison"
+      ],
+      "lufs": -16.18,
+      "dBTP": -6.1,
+      "pcm": "7e44cc55f999524eac0da8e1ca9527c1783c20b32d1c3d5366c66dd2c9a90455"
+    },
+    "dune-prison-v3": {
+      "path": "assets/audio/dune-prison-v3.wav",
+      "frames": 78112,
+      "sha256": "ff1dbf3d7126c688c55f8c26a88f6b9867980076d97f45f34105066df8f7ea74",
+      "peak_dbfs": -6.1,
+      "rms_dbfs": -22.907,
+      "inputs": [
+        "dune-prison"
+      ],
+      "lufs": -16.91,
+      "dBTP": -5.93,
+      "pcm": "d65a4f72eb19e73d0849fc71cc9f2285ee5e79158361785eea0e76434c8bce9e"
+    },
+    "varkhor-eruption": {
+      "path": "assets/audio/varkhor-eruption.wav",
+      "frames": 51360,
+      "sha256": "cfc7ae641ff50b7b0d5091e0937749193497d09d5f2084212ab8a0f0e20ed6d8",
+      "peak_dbfs": -5.599,
+      "rms_dbfs": -20.032,
+      "inputs": [
+        "varkhor-eruption"
+      ],
+      "lufs": -16.64,
+      "dBTP": -5.57,
+      "pcm": "23fe280bd0e62324114d87a36addb08d6c2017131b7b8dd84cf92c98b502ec51"
+    },
+    "varkhor-eruption-v2": {
+      "path": "assets/audio/varkhor-eruption-v2.wav",
+      "frames": 54816,
+      "sha256": "8ddce9bcb56f424927cd5f19260acced9f8fbffb626d2a1bfaa7a0a7fdf67dbb",
+      "peak_dbfs": -5.6,
+      "rms_dbfs": -19.735,
+      "inputs": [
+        "varkhor-eruption"
+      ],
+      "lufs": -16.58,
+      "dBTP": -5.59,
+      "pcm": "2d07d95f8160e2237ab333b61b805b4f36ea0f4546dd6e06f7ccdd9625970500"
+    },
+    "varkhor-eruption-v3": {
+      "path": "assets/audio/varkhor-eruption-v3.wav",
+      "frames": 48592,
+      "sha256": "b9ea96aca93c7fc7794e1776a389e25dcacae38f481786c50866085a5421b9fe",
+      "peak_dbfs": -5.601,
+      "rms_dbfs": -19.896,
+      "inputs": [
+        "varkhor-eruption"
+      ],
+      "lufs": -16.76,
+      "dBTP": -5.6,
+      "pcm": "61349d4fd156c8907cc801b3c77763ab67d6e829d1a7c4a6ad9cd9a9b607d621"
+    },
+    "varkhor-fissure": {
+      "path": "assets/audio/varkhor-fissure.wav",
+      "frames": 35520,
+      "sha256": "c30fc61929dca5b41f6508b2eef13f76ab20213e6e950ce402d07d0360260d4a",
+      "peak_dbfs": -7.298,
+      "rms_dbfs": -25.571,
+      "inputs": [
+        "varkhor-fissure"
+      ],
+      "lufs": -21.76,
+      "dBTP": -7.28,
+      "pcm": "a1e779843289027d38805414d3f9dd664a5572ee9da019cc9346d04349a6691b"
+    },
+    "varkhor-fissure-v2": {
+      "path": "assets/audio/varkhor-fissure-v2.wav",
+      "frames": 37904,
+      "sha256": "ca165af376be7f6ef0914749230df0f037f86b274bb96b8094ece9c4b4605e4a",
+      "peak_dbfs": -7.301,
+      "rms_dbfs": -26.129,
+      "inputs": [
+        "varkhor-fissure"
+      ],
+      "lufs": -21.92,
+      "dBTP": -7.3,
+      "pcm": "2863323ab8ee71dbd5188c516b79bc7847afea789e2736a216559292ec9e67f7"
+    },
+    "varkhor-fissure-v3": {
+      "path": "assets/audio/varkhor-fissure-v3.wav",
+      "frames": 33600,
+      "sha256": "dafbb5168eeb8fc8e6857a4a4000dd29ab0673af12a205381ac32f90a3292bc5",
+      "peak_dbfs": -7.3,
+      "rms_dbfs": -25.901,
+      "inputs": [
+        "varkhor-fissure"
+      ],
+      "lufs": -22.38,
+      "dBTP": -7.3,
+      "pcm": "0d5bc410174fc9612717b9ec472a724072c99afab0074f20de7e414ee2af30c7"
+    },
+    "bell-keeper-toll": {
+      "path": "assets/audio/bell-keeper-toll.wav",
+      "frames": 104640,
+      "sha256": "b2123c683ff7d9b408bfce153582f5f9f8bafdba19cdb3bdd183cc7deddff8f9",
+      "peak_dbfs": -5.4,
+      "rms_dbfs": -24.061,
+      "inputs": [
+        "bell-keeper-toll",
+        "bell-keeper-toll-alt"
+      ],
+      "lufs": -21.31,
+      "dBTP": -5.37,
+      "pcm": "189deb84718c4fa27cb8c924f116df3edef33119a794794ac4107da6df6c4f31"
+    },
+    "bell-keeper-toll-v2": {
+      "path": "assets/audio/bell-keeper-toll-v2.wav",
+      "frames": 111680,
+      "sha256": "dd5c3ad85b0eff1967fc0d70a5bfc594e2d30070387386ea97659eda17da72d0",
+      "peak_dbfs": -5.405,
+      "rms_dbfs": -24.292,
+      "inputs": [
+        "bell-keeper-toll",
+        "bell-keeper-toll-alt"
+      ],
+      "lufs": -21.65,
+      "dBTP": -5.38,
+      "pcm": "62a6b45688589c095095a0b314a3a966adc124cd99eb41610dab5f90ab5d78ac"
+    },
+    "bell-keeper-toll-v3": {
+      "path": "assets/audio/bell-keeper-toll-v3.wav",
+      "frames": 98992,
+      "sha256": "8ee760f5b99a62224f4ef2637e3cabc40d7ff674ce0c851ad53956bf9b5603a2",
+      "peak_dbfs": -5.401,
+      "rms_dbfs": -25.298,
+      "inputs": [
+        "bell-keeper-toll",
+        "bell-keeper-toll-alt"
+      ],
+      "lufs": -22.74,
+      "dBTP": -5.39,
+      "pcm": "f771290b56bca2b18160e82d68cb9250759e7923240350d86654888d2b21f966"
+    },
+    "bell-keeper-roots": {
+      "path": "assets/audio/bell-keeper-roots.wav",
+      "frames": 65760,
+      "sha256": "3fd07bc9b657af5515bc4ca54e569f874af0ef14be5e4a1ca0a5062f9392e4f4",
+      "peak_dbfs": -5.901,
+      "rms_dbfs": -24.602,
+      "inputs": [
+        "bell-keeper-roots",
+        "bell-keeper-roots-alt"
+      ],
+      "lufs": -19.8,
+      "dBTP": -5.9,
+      "pcm": "6f6ec0b6042c87ea9aafaf5bc0fd72296c0b488fe425a09e2302800cf2fed79c"
+    },
+    "bell-keeper-roots-v2": {
+      "path": "assets/audio/bell-keeper-roots-v2.wav",
+      "frames": 70176,
+      "sha256": "b34f77ec59e21a73a93c12bfe3b1f280b008785f953697033aa9ecc8ea23cbba",
+      "peak_dbfs": -5.901,
+      "rms_dbfs": -24.646,
+      "inputs": [
+        "bell-keeper-roots",
+        "bell-keeper-roots-alt"
+      ],
+      "lufs": -19.44,
+      "dBTP": -5.9,
+      "pcm": "2b58069cf912e93c52da3a2466c34861c48c2629533c83638529dc9613b2fbe4"
+    },
+    "bell-keeper-roots-v3": {
+      "path": "assets/audio/bell-keeper-roots-v3.wav",
+      "frames": 62208,
+      "sha256": "378acefc0225a2bb75b05e19fc4cd7c497c1ac7f8db376ae3199e9d9bad1c7ff",
+      "peak_dbfs": -5.901,
+      "rms_dbfs": -24.758,
+      "inputs": [
+        "bell-keeper-roots",
+        "bell-keeper-roots-alt"
+      ],
+      "lufs": -19.73,
+      "dBTP": -5.9,
+      "pcm": "d3f9dfcce1dc1799c2792e1786bc0fd7badc2fc52febe22c229530f290a5eca2"
+    },
+    "slate-ibex-rush": {
+      "path": "assets/audio/slate-ibex-rush.wav",
+      "frames": 36960,
+      "sha256": "0e158af9d5669eb7e7ee321d50ae898c2e95a23770ba399a04702f5505feb226",
+      "peak_dbfs": -5.901,
+      "rms_dbfs": -19.057,
+      "inputs": [
+        "slate-ibex-rush"
+      ],
+      "lufs": -15.3,
+      "dBTP": -5.9,
+      "pcm": "3e71f595989d67b2d9e23e46c9901bd40d95f4743aa34ce848519b68af4f5d33"
+    },
+    "slate-ibex-rush-v2": {
+      "path": "assets/audio/slate-ibex-rush-v2.wav",
+      "frames": 39440,
+      "sha256": "5591dd811230bb84a3cc6bd882ca16d7c1178e06e94a88b56d3a09f305ab09ac",
+      "peak_dbfs": -5.901,
+      "rms_dbfs": -20.067,
+      "inputs": [
+        "slate-ibex-rush"
+      ],
+      "lufs": -16.8,
+      "dBTP": -5.89,
+      "pcm": "c1927a4a35e1ca07522c93ce07cd42789abe33ad6254165dc37eed3b40434399"
+    },
+    "slate-ibex-rush-v3": {
+      "path": "assets/audio/slate-ibex-rush-v3.wav",
+      "frames": 34960,
+      "sha256": "4c3fb5275a0943fb1d177b5368d6e896831d14e456095772601d3163a32ad788",
+      "peak_dbfs": -5.899,
+      "rms_dbfs": -21.156,
+      "inputs": [
+        "slate-ibex-rush"
+      ],
+      "lufs": -17.6,
+      "dBTP": -5.88,
+      "pcm": "71f69602ac164bee933794c0323e302d814142fb89abdc48c7de1528ea231160"
+    },
+    "frost-lynx-pounce": {
+      "path": "assets/audio/frost-lynx-pounce.wav",
+      "frames": 33120,
+      "sha256": "c5ca3cd376c321ac4d50725f1d7ef9aad923b3f4e6fbec30a08a0eb032bec4af",
+      "peak_dbfs": -5.9,
+      "rms_dbfs": -21.215,
+      "inputs": [
+        "frost-lynx-pounce"
+      ],
+      "lufs": -16.23,
+      "dBTP": -5.8,
+      "pcm": "11613772561b578e8d5fbbe32c6304e5e4a10658f29080d642cf9fd4a84bad2b"
+    },
+    "frost-lynx-pounce-v2": {
+      "path": "assets/audio/frost-lynx-pounce-v2.wav",
+      "frames": 35344,
+      "sha256": "41c6fec5f6b9891652b780d369866c5ea8e654b14d28eeda84cd29b9ff205526",
+      "peak_dbfs": -5.902,
+      "rms_dbfs": -21.903,
+      "inputs": [
+        "frost-lynx-pounce"
+      ],
+      "lufs": -17.56,
+      "dBTP": -5.8,
+      "pcm": "4e9bd225129af852326945b494f89d187bbd9f98b45ca3fc37fb3bc7244a2eec"
+    },
+    "frost-lynx-pounce-v3": {
+      "path": "assets/audio/frost-lynx-pounce-v3.wav",
+      "frames": 31328,
+      "sha256": "88fa36e2896b2da14a0ab993ab8731e4acc1d567a0f21c2f95cc24741dfe74ae",
+      "peak_dbfs": -5.902,
+      "rms_dbfs": -22.79,
+      "inputs": [
+        "frost-lynx-pounce"
+      ],
+      "lufs": -18.16,
+      "dBTP": -5.78,
+      "pcm": "517723b7f25b44a4ab9def0048a9ef7a1dfcfc2ac79961bddc2185a16d4290a0"
+    },
+    "eclipse-moth-pollen": {
+      "path": "assets/audio/eclipse-moth-pollen.wav",
+      "frames": 52320,
+      "sha256": "cb6e17d912014b6e9df63352423dbb8e5d4eee2e6fb57d82c11c6e993d7b040a",
+      "peak_dbfs": -6.6,
+      "rms_dbfs": -27.793,
+      "inputs": [
+        "eclipse-moth-pollen"
+      ],
+      "lufs": -20.89,
+      "dBTP": -6.29,
+      "pcm": "9406b82e46323215088ed0f94cd4738efc54c6a50d185ad727c1f2ddc518929f"
+    },
+    "eclipse-moth-pollen-v2": {
+      "path": "assets/audio/eclipse-moth-pollen-v2.wav",
+      "frames": 55840,
+      "sha256": "b68563de1c77890821e72ea894ec27096504b30c324654a1cbd30b78355e05be",
+      "peak_dbfs": -6.6,
+      "rms_dbfs": -25.822,
+      "inputs": [
+        "eclipse-moth-pollen"
+      ],
+      "lufs": -18.71,
+      "dBTP": -6.42,
+      "pcm": "cc2ccbde36f1e53ebe882ef283d03dfbcbc64807074195fc7602ef670f1ace53"
+    },
+    "eclipse-moth-pollen-v3": {
+      "path": "assets/audio/eclipse-moth-pollen-v3.wav",
+      "frames": 49504,
+      "sha256": "3fcff5d873402de84901cb22ea4bbc6206ebd2e2b42579000e58e1e13d4b5c27",
+      "peak_dbfs": -6.6,
+      "rms_dbfs": -26.519,
+      "inputs": [
+        "eclipse-moth-pollen"
+      ],
+      "lufs": -19.86,
+      "dBTP": -6.51,
+      "pcm": "5b06ca380e58bb8ded135d802ea382c23be89bae1475fd2cde5af9c67dfc687b"
+    },
+    "shard-hedgehog-volley": {
+      "path": "assets/audio/shard-hedgehog-volley.wav",
+      "frames": 45600,
+      "sha256": "aded7fe33f80826dd533c7eee91debae69fc76ea4fea329460e9c8741b3d24b0",
+      "peak_dbfs": -6.798,
+      "rms_dbfs": -25.432,
+      "inputs": [
+        "shard-hedgehog-volley"
+      ],
+      "lufs": -19.83,
+      "dBTP": -6.52,
+      "pcm": "b25205eb305c8cc45ca8af674e8d2a16bd5396c0800d32df349693644d2ea451"
+    },
+    "shard-hedgehog-volley-v2": {
+      "path": "assets/audio/shard-hedgehog-volley-v2.wav",
+      "frames": 48672,
+      "sha256": "711429364e838da92cbc5ce883a12d6c57bd9cf355c4e34c737024a303ef0e04",
+      "peak_dbfs": -6.8,
+      "rms_dbfs": -25.472,
+      "inputs": [
+        "shard-hedgehog-volley"
+      ],
+      "lufs": -19.91,
+      "dBTP": -6.53,
+      "pcm": "4169ee110d4cf119b7c953d1b6d13e1ef50a5c7db23131a88665363c74048503"
+    },
+    "shard-hedgehog-volley-v3": {
+      "path": "assets/audio/shard-hedgehog-volley-v3.wav",
+      "frames": 43136,
+      "sha256": "4ed62fba62ea37dffa2b06233ac4beef31c8810b7a488e5704332157d492a350",
+      "peak_dbfs": -6.8,
+      "rms_dbfs": -25.241,
+      "inputs": [
+        "shard-hedgehog-volley"
+      ],
+      "lufs": -19.45,
+      "dBTP": -6.4,
+      "pcm": "c6a705d9fcfe49b873db8033e5d4c3a59e7b1dde657a42f09242959819399788"
+    },
+    "copper-owl-storm": {
+      "path": "assets/audio/copper-owl-storm.wav",
+      "frames": 71040,
+      "sha256": "398d76243735ae55d16b3cd5bedefcdc9cc0bdcfad0d11123ffaaef766eb2cd3",
+      "peak_dbfs": -5.399,
+      "rms_dbfs": -20.082,
+      "inputs": [
+        "copper-owl-storm"
+      ],
+      "lufs": -16.8,
+      "dBTP": -5.37,
+      "pcm": "2e2c668d380f26cd55972b8b81b522f3ab8dd354fc2fe20a224aa912cd713333"
+    },
+    "copper-owl-storm-v2": {
+      "path": "assets/audio/copper-owl-storm-v2.wav",
+      "frames": 75824,
+      "sha256": "f0b8fdebf13e6e5b1300727fd8a8c48c01e71c9096f887823814c73f1e344f11",
+      "peak_dbfs": -5.4,
+      "rms_dbfs": -21.714,
+      "inputs": [
+        "copper-owl-storm"
+      ],
+      "lufs": -18.54,
+      "dBTP": -5.39,
+      "pcm": "8be1f121a4c487c73615e07aaca40306b1ec22fd2ae119e3988075906e658e62"
+    },
+    "copper-owl-storm-v3": {
+      "path": "assets/audio/copper-owl-storm-v3.wav",
+      "frames": 67216,
+      "sha256": "155df360db6bc275df13746212bd391db46638bcd1372cd091b8c86566def78e",
+      "peak_dbfs": -5.4,
+      "rms_dbfs": -21.851,
+      "inputs": [
+        "copper-owl-storm"
+      ],
+      "lufs": -18.8,
+      "dBTP": -5.39,
+      "pcm": "7a909444c369bd22716667551638d3a9e8020e2d16a316f44214ca52b19fb68e"
+    },
+    "copper-owl-vortex": {
+      "path": "assets/audio/copper-owl-vortex.wav",
+      "frames": 61440,
+      "sha256": "c0db24cc4ca92a29613371a4d5da8e4a8a1959dda813d9d1c16a5dbd690d0530",
+      "peak_dbfs": -12.2,
+      "rms_dbfs": -29.468,
+      "inputs": [
+        "copper-owl-vortex",
+        "copper-owl-vortex-alt"
+      ],
+      "lufs": -25.21,
+      "dBTP": -12.19,
+      "pcm": "01af855b3e64e2c4ac819237e1c11ea792b97bf6d9d0ed3b84c90482f5adf7d7"
+    },
+    "copper-owl-vortex-v2": {
+      "path": "assets/audio/copper-owl-vortex-v2.wav",
+      "frames": 61440,
+      "sha256": "8a1c655eec45a287dbc4153738fa9cb511b17c6221d244ec8cf82df3e70f218c",
+      "peak_dbfs": -12.202,
+      "rms_dbfs": -28.098,
+      "inputs": [
+        "copper-owl-vortex",
+        "copper-owl-vortex-alt"
+      ],
+      "lufs": -23.97,
+      "dBTP": -12.16,
+      "pcm": "e4ddabe7b3f9cdc9f880e2ed47d446637f363961dbb708920e55f2d3c0a168b8"
+    },
+    "copper-owl-vortex-v3": {
+      "path": "assets/audio/copper-owl-vortex-v3.wav",
+      "frames": 61440,
+      "sha256": "18e1509a6d6ea1983bcffe00c20be9a7eaa0abfceae8aed3c76fb48bdf4f7655",
+      "peak_dbfs": -12.204,
+      "rms_dbfs": -28.095,
+      "inputs": [
+        "copper-owl-vortex",
+        "copper-owl-vortex-alt"
+      ],
+      "lufs": -23.83,
+      "dBTP": -12.2,
+      "pcm": "3f3af73fbf06658623478d378d526253f867071df3ba986bc0bef2a5bcff62ea"
+    },
+    "copper-owl-stagger": {
+      "path": "assets/audio/copper-owl-stagger.wav",
+      "frames": 35520,
+      "sha256": "dbb7520e9b2ace6c71b8a16ed85c5f56eabad501cce929bc2c9f49707d627ef9",
+      "peak_dbfs": -6.699,
+      "rms_dbfs": -25.141,
+      "inputs": [
+        "copper-owl-stagger"
+      ],
+      "lufs": -22.24,
+      "dBTP": -6.69,
+      "pcm": "56b09df26f28461c17822079eab3aabccdcdf93667493a343a20f38e7de76081"
+    },
+    "copper-owl-stagger-v2": {
+      "path": "assets/audio/copper-owl-stagger-v2.wav",
+      "frames": 37904,
+      "sha256": "9ef55930708547e4872169070fe54d5129d7656929e9a714df7e111807876c63",
+      "peak_dbfs": -6.7,
+      "rms_dbfs": -27.101,
+      "inputs": [
+        "copper-owl-stagger"
+      ],
+      "lufs": -23.91,
+      "dBTP": -6.7,
+      "pcm": "bb3f119918f73f4a89a8b1b5906401b7483c647ef3aadb95a5c38ec5cd5119ef"
+    },
+    "copper-owl-stagger-v3": {
+      "path": "assets/audio/copper-owl-stagger-v3.wav",
+      "frames": 33600,
+      "sha256": "69cd7d26dbd17ddd7d2d761b6573c03906a3c8381508242365c9c27bf6d21e21",
+      "peak_dbfs": -6.698,
+      "rms_dbfs": -24.982,
+      "inputs": [
+        "copper-owl-stagger"
+      ],
+      "lufs": -22.37,
+      "dBTP": -6.6,
+      "pcm": "c60cea7274813ca702c63e37333ffcdd026eb5ba923dcea2f1a261005210f2a7"
+    },
+    "imp-burst": {
+      "path": "assets/audio/imp-burst.wav",
+      "frames": 32640,
+      "sha256": "ce9722c181d9cb7d2830b130fa426851255a5ebfdad1ac211c6dfbc5667e0b98",
+      "peak_dbfs": -7.6,
+      "rms_dbfs": -24.513,
+      "inputs": [
+        "imp-burst",
+        "imp-burst-alt"
+      ],
+      "lufs": -21.02,
+      "dBTP": -7.6,
+      "pcm": "9e98175f2f9e35bdc8cde91f60c1a51504712161baa41ac78fc9aea11f1f4055"
+    },
+    "imp-burst-v2": {
+      "path": "assets/audio/imp-burst-v2.wav",
+      "frames": 34832,
+      "sha256": "65e93972ad263231f7f6b81baf9d7a6da87baa615725bd48977a8ddb4d1ab6f7",
+      "peak_dbfs": -7.601,
+      "rms_dbfs": -24.855,
+      "inputs": [
+        "imp-burst",
+        "imp-burst-alt"
+      ],
+      "lufs": -21.9,
+      "dBTP": -7.6,
+      "pcm": "3c2c40d0ab5af7ec8e51021998c9718e9387dc9f158e3a24bc8f9978a3140223"
+    },
+    "imp-burst-v3": {
+      "path": "assets/audio/imp-burst-v3.wav",
+      "frames": 30880,
+      "sha256": "e58ea5b571c0939ccf6d044372e089a75e61d7b3c9c533e02061f2a08700592c",
+      "peak_dbfs": -7.602,
+      "rms_dbfs": -24.795,
+      "inputs": [
+        "imp-burst",
+        "imp-burst-alt"
+      ],
+      "lufs": -21.61,
+      "dBTP": -7.52,
+      "pcm": "da2675f1a3de8921ced4e212941a77115c914a2fba5503e624ace0e88c3fa1dd"
+    },
+    "wraith-burst": {
+      "path": "assets/audio/wraith-burst.wav",
+      "frames": 36000,
+      "sha256": "5f60a4f58b46a2db2d0f4b0e70fde7e861567e03517b1d177bf66fd2266841de",
+      "peak_dbfs": -7.401,
+      "rms_dbfs": -24.286,
+      "inputs": [
+        "wraith-burst"
+      ],
+      "lufs": -17.13,
+      "dBTP": -7.4,
+      "pcm": "f8684795ed0bdacc6288701938d9bea3b84037728c28cfb590b73b8299f97ee2"
+    },
+    "wraith-burst-v2": {
+      "path": "assets/audio/wraith-burst-v2.wav",
+      "frames": 38416,
+      "sha256": "775b3401c2a63ba5744d2c9b5bc13463daa7ebc3d374c5f81ad1a3c4e7308d1a",
+      "peak_dbfs": -7.399,
+      "rms_dbfs": -23.112,
+      "inputs": [
+        "wraith-burst"
+      ],
+      "lufs": -16.33,
+      "dBTP": -7.24,
+      "pcm": "490e4854f4d9ec079bf069844c7b326a807d09dec762728820372842b0a96573"
+    },
+    "wraith-burst-v3": {
+      "path": "assets/audio/wraith-burst-v3.wav",
+      "frames": 34064,
+      "sha256": "666048c98f297f21777b0a0fe4671dfa6d070715bd967bf17da507d3582b4acd",
+      "peak_dbfs": -7.4,
+      "rms_dbfs": -23.081,
+      "inputs": [
+        "wraith-burst"
+      ],
+      "lufs": -16.19,
+      "dBTP": -7.4,
+      "pcm": "78e5d8f6012c083ff9efded0ffff462f9a84ea95ea1ed3e7c9fe3376c19eb5ce"
+    }
+  }
+}

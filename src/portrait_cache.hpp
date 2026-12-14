@@ -5,6 +5,7 @@ inline RenderTexture2D art{};
 inline std::array<Item,EquipSize> equipment{};
 inline float pixelScale=-1;
 inline int arrows=-1;
+inline Kind ammunition=Kind::None;
 inline unsigned builds=0;
 void drawModel(){
  const Rectangle r=portraitRect();
@@ -13,7 +14,8 @@ void drawModel(){
 void unload(){if(art.id)UnloadRenderTexture(art);art={};ready=false;pixelScale=-1;}
 void prepare(){
  if(!enabled)return;
- bool same=ready&&pixelScale==renderScale&&arrows==std::min(3,game.ammoCount());
+ const auto ammo=game.activeAmmo();
+ bool same=ready&&pixelScale==renderScale&&ammunition==ammo.kind&&arrows==std::min(3,ammo.count);
  for(int i=0;i<EquipSize;i++)same&=equipment[i].kind==game.equipment[i].kind&&equipment[i].tier==game.equipment[i].tier&&equipment[i].empty()==game.equipment[i].empty();
  if(same)return;
  if(!canvas.id)return;
@@ -30,7 +32,7 @@ void prepare(){
  DrawRectangleRec(inner,rgb(37,54,51));drawModel();rlDrawRenderBatchActive();
  rlEnableTexture(art.texture.id);copy(0x0DE1,0,0,0,left,canvas.texture.height-top-height,width,height);rlDisableTexture();
  native_world::finishOpaqueBackground();EndScissorMode();EndMode2D();EndTextureMode();actor_art::sceneDepth=depth;
- equipment=game.equipment;arrows=std::min(3,game.ammoCount());pixelScale=renderScale;ready=true;builds++;
+ equipment=game.equipment;ammunition=ammo.kind;arrows=std::min(3,ammo.count);pixelScale=renderScale;ready=true;builds++;
 }
 void draw(){
  if(!enabled||!ready){drawModel();return;}

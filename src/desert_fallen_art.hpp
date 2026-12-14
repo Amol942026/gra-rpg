@@ -335,7 +335,7 @@ inline void dune(Rig& rig,Pose pose){
  const float sway=std::sin(pose.state.idleTime*1.5f)*3*(1-pose.fold)
                   +creature_motion::sample(5,pose.state.phase).sway*walk*4-8*pose.recoil;
  const auto at=[&](P3 p){return sandCollapse(p,collapse,pose.side);};
- sandMound(rig,sway,sand,collapse,pose.side);
+ sandMound(rig,sway,sand,collapse,pose.side,pose.flash);
  // The limbs run into the same sand surface as the moving crest.
  const float sink=pose.lower(.12f,.83f),shrink=1-sink;
  if(shrink>.001f){
@@ -345,12 +345,12 @@ inline void dune(Rig& rig,Pose pose){
    const auto placement=desert_motion::duneFoot(i,step,sink);
    const auto knee=at({side*(43+step*5-19*sink),f,14}),foot=at({placement.right,placement.forward,3});
    rig.rounded(knee,P3{30,25,25}*shrink,sand,111);
-   rig.tapered(knee,foot,21*shrink,18*shrink,dark,.35f);
+   rig.tapered(knee,foot,21*shrink,18*shrink,dark,.35f,pose.flash?-1:creature_paint::SandCell);
   }
   for(float side:{-1.f,1.f}){
    const auto shoulder=at({side*42,6,49+sway});
    const auto hand=at({side*(64-front*29-25*sink),27+front*48-12*sink,16+front*15});
-   rig.tapered(shoulder,hand,28*shrink,23*shrink,sand,.35f);
+   rig.tapered(shoulder,hand,28*shrink,23*shrink,sand,.35f,pose.flash?-1:creature_paint::SandCell);
    for(int i=0;i<4;i++)rig.form(hand+P3{(i-1.5f)*7,10+i*3.f,-4+i%2*3.f}*shrink,
                                P3{6,8,4}*shrink,shade(sand,.83f+i*.08f));
   }

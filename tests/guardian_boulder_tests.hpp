@@ -61,8 +61,10 @@ void guardianKnockbackTests(){
  g=landing({20.3f,20});g.equipment[0]=item(Kind::Bow);g.beginBow({1,0});g.update(.05f,{},false);check(g.knockedBack()&&!g.bowDrawing&&!g.beginBow({1,0}),"impact interrupts drawing the bow and blocks a new draw until recoil ends");
  g=landing({20.3f,20});g.props.push_back({{21.1f,20},6,1});g.update(.05f,{},false);for(int i=0;i<20;i++)g.update(.02f,{},false);
  check(g.player.x<21.1f-propRadius(6)&&g.walkable(g.player),"small collision steps stop knockback on narrow scenery");
- g=landing({20.3f,20});g.chests[0].pos={21.2f,20};g.update(.05f,{},false);for(int i=0;i<20;i++)g.update(.02f,{},false);
- check(g.player.x<21.2f-ChestRadius&&g.walkable(g.player),"knockback respects chest collision");
+ g=landing({20.3f,20});g.chests[0].pos={21.5f,20};start=g.player;
+ check(g.walkable(start),"knockback begins clear of the chest with the whole body");
+ g.update(.05f,{},false);for(int i=0;i<20;i++)g.update(.02f,{},false);
+ check(g.player.x>start.x&&g.player.x<=21.5f-ChestRadius-HeroBodyRadius&&g.walkable(g.player),"knockback stops the hero's feet at the chest");
  g=landing({MapWalkMax-.15f,20});V target{MapWalkMax-.4f,20};g.boulders={{{MapWalkMax-3,20},target,target-V{.3f,0},.45f,.5f,25,70,BoulderDamage,13}};
  g.update(.05f,{},false);for(int i=0;i<20;i++)g.update(.02f,{},false);check(g.player.x<=MapWalkMax&&g.walkable(g.player),"knockback cannot leave map bounds");
  g=landing({20,21.3f});g.props.push_back({{20,20.65f},6,1});start=g.player;g.update(.05f,{},false);

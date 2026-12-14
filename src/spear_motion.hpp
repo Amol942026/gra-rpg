@@ -10,7 +10,7 @@
 namespace ember::spear_motion {
 inline data::Key sample(Kind kind,float progress){
  static_assert(std::size(data::keys)==SpearCount&&std::size(data::keys[0])==SpearFrames+1);
- const auto& keys=data::keys[int(kind)-FirstSpear];
+ const auto& keys=data::keys[int(spearModel(kind))-FirstSpear];
  float frame=std::clamp(progress,0.f,1.f)*SpearFrames;
  int i=std::min(int(frame),SpearFrames-1);float t=frame-i;
  const auto& a=keys[i];const auto& b=keys[i+1];

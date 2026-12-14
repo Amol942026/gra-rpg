@@ -1,6 +1,7 @@
 #pragma once
 // Included after V and WorldLocation. Stable IDs keep loot with its realm.
-constexpr int RidgeVaultChest=10,TreasureCount=11,ChestLootSize=3;
+constexpr int RidgeVaultChest=10,TreasureCount=11,LegacyChestSlots=3;
+constexpr int RegionalChestSlot=LegacyChestSlots,AmmoChestSlot=RegionalChestSlot+1,ChestLootSize=AmmoChestSlot+1;
 constexpr float ChestUseRange=2.5f,ChestRadius=.65f;
 inline constexpr int ForestCircleChestId=1;
 inline constexpr int MarshFerryChestId=8,MarshMillChestId=9;
@@ -25,7 +26,15 @@ inline bool nearTreasure(V p,WorldLocation location,float radius=2.4f){
  for(const auto& chest:TreasureLayout)if(chest.location==location&&distance(p,chest.pos)<radius)return true;
  return false;
 }
-inline std::array<TreasureChest,TreasureCount> makeTreasure(unsigned seed){
+inline Item regionalTreasure(WorldLocation location,std::mt19937& rng,Difficulty difficulty=Difficulty::Normal){
+ const int region=regionIndex(location);
+ if(region<0)return {};
+ const int roll=std::uniform_int_distribution<int>(0,99)(rng);
+ const auto rules=difficultyRules(difficulty);
+ const int grade=roll<100-rules.rareChance(45)?0:roll<100-rules.rareChance(10)?1:2;
+ return item(regionalKind(region,grade,std::uniform_int_distribution<int>(0,SetWidth-1)(rng)));
+}
+inline std::array<TreasureChest,TreasureCount> makeTreasure(unsigned seed,Difficulty difficulty=Difficulty::Normal){
  auto result=TreasureLayout;
  // Separate stream: opening a chest never changes combat, enemy loot or plants.
  std::mt19937 random(seed^0x736b727au);
@@ -36,8 +45,8 @@ inline std::array<TreasureChest,TreasureCount> makeTreasure(unsigned seed){
   Kind::BoneHelmet,Kind::BanditBow,Kind::BanditBoots,Kind::RootShield,Kind::GelAmulet,
   Kind::GuardianHelmet,Kind::StingDagger,Kind::ScarabHelmet,Kind::CobraBoots,
   Kind::DewSword,Kind::SunTrailSword,Kind::BasaltCleaver,Kind::GlassDagger,Kind::OasisBow,Kind::AshBow};
- for(auto& chest:result)for(int slot=0;slot<ChestLootSize;slot++){
-  bool uncommon=std::uniform_int_distribution<int>(0,99)(random)<25;
+ for(auto& chest:result)for(int slot=0;slot<LegacyChestSlots;slot++){
+  bool uncommon=std::uniform_int_distribution<int>(0,99)(random)<difficultyRules(difficulty).rareChance(25);
   const Kind* pool=uncommon?rare:common;int size=uncommon?int(std::size(rare)):int(std::size(common));
   int start=std::uniform_int_distribution<int>(0,size-1)(random);
   for(int step=0;step<size;step++){
@@ -49,5 +58,12 @@ inline std::array<TreasureChest,TreasureCount> makeTreasure(unsigned seed){
  // The cartographers' sealed cache gives one expedition weapon and two supplies.
  auto& cache=result[RidgeVaultChest];
  cache.loot={item((seed&1)?Kind::DawnBow:Kind::DawnSpear),item(Kind::Gold,1,87),item(Kind::RuneStone,1,3)};
+ // Preserve the original three rewards, including the cartographers' cache.
+ std::mt19937 local(seed^0x6a61726du);
+ std::mt19937 ammunition(seed^0x3e84c571u);
+ for(auto& chest:result){
+  chest.loot[RegionalChestSlot]=regionalTreasure(chest.location,local,difficulty);
+  chest.loot[AmmoChestSlot]=rollBonusAmmo(ammunition,difficulty);
+ }
  return result;
 }

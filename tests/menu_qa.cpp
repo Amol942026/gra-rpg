@@ -1,4 +1,3 @@
-#define EMBERFALL_PLAYER_BUILD 1
 #define main emberfallApplicationMain
 #include "../src/main.cpp"
 #include <iostream>
@@ -8,6 +7,9 @@ using MenuFocusCallback=void (*)(GLFWwindow*,int);
 extern "C" MenuKeyCallback glfwSetKeyCallback(GLFWwindow*,MenuKeyCallback);
 extern "C" MenuFocusCallback glfwSetWindowFocusCallback(GLFWwindow*,MenuFocusCallback);
 #include "forest_menu_checks.hpp"
+#include <cstring>
+#include "graphics_quality_qa.hpp"
+#include "display_layout_qa.hpp"
 int main(int argc,char** argv){
  if(argc!=3||std::string(argv[1])!="--no-audio")return 3;
  fs::current_path(fs::absolute(argv[0]).parent_path());fs::path output=fs::absolute(argv[2]);if(fs::exists(output))return 4;fs::create_directories(output);
@@ -19,20 +21,56 @@ int main(int argc,char** argv){
  auto click=[&](int row){Rectangle r=menuRowRect(row);mouse={r.x+r.width*.5f,r.y+r.height*.5f};gameMenuEvent(false,0,false,true);};
  auto key=[&](int vertical=0,bool accept=false,bool escape=false,int horizontal=0){gameMenuEvent(escape,vertical,accept,false,horizontal);};
  auto start=[&]{game=Game{};intro={};towerStory={};clearTransientUi();welcome=true;paused=false;menuPageTo(MenuPage::Home);mouse={0,0};};
- check(!audioSystem.available,"no audio device opened");check(PlayerBuild,"uses actual player edition");start();
+ check(!audioSystem.available,"no audio device opened");start();check(!PlayerBuild&&menuRowCount()==6,"the single game build includes developer mode");
+ {
+  auto pointTo=[](Rectangle button){mouse={button.x+button.width*.5f,button.y+button.height*.5f};return moveMenuPointer();};
+  check(!pointTo(menuRowRect(0)),"the title menu is unchanged by the pause hover cue");
+  welcome=false;openPauseMenu();
+  for(int row=0;row<menuRowCount();row++){
+   check(pointTo(menuRowRect(row))&&menuSelection==row,"entering each pause button requests one tick");
+   mouse.x+=5;check(!moveMenuPointer(),"motion inside a button does not repeat the tick");
+  }
+  mouse={0,0};check(!moveMenuPointer()&&pointTo(menuBackButton()),"leaving a button rearms its hover tick");
+  menuPageTo(MenuPage::Options);
+  check(pointTo(menuScreenChoice(false))&&pointTo(menuScreenChoice(true))&&!pointTo(menuScreenChoice(true)),
+        "distinct fullscreen controls receive separate hover events");
+  start();startIntro();
+  introAction(false,true,0);
+  auto sounds=[](Cue c){return std::count_if(game.sounds.begin(),game.sounds.end(),[c](auto e){return e.cue==c;});};
+  for(int frame=0;frame<110;frame++)introAction(false,false,1.f/60);
+  check(intro.phase==IntroPhase::Departing&&sounds(Cue::TeleportCast)==1&&!sounds(Cue::TeleportArrival),"forest portal begins during the prologue flash");
+  for(int frame=0;frame<90;frame++)introAction(false,false,1.f/60);
+  check(sounds(Cue::TeleportCast)==1&&sounds(Cue::TeleportArrival)==1,"prologue plays one cast and one arrival");
+  for(auto realm:{WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp,WorldLocation::Ridge}){
+   start();welcome=false;game.enterMageTower();game.dawnQuest=DawnQuest::AtTower;
+   game.player=MagePosition;game.collectedFragments=4;game.desertBossDead=true;
+   check(talkToMage(),"travel starts from Eldrin's real dialogue");
+   towerStory.enter(TowerPhase::Choice);game.sounds.clear();
+   auto r=realm==WorldLocation::Desert?desertTravelButton():realm==WorldLocation::Volcano?volcanoTravelButton():
+          realm==WorldLocation::Swamp?marshTravelButton():ridgeTravelButton();
+   mouse={r.x+10,r.y+10};
+   check(clickMageTravelChoice()&&!clickMageTravelChoice()&&sounds(Cue::TeleportCast)==1&&game.sounds.size()==1,
+         "each travel choice starts one portal and ignores repeated clicks");
+   game.sounds.clear();
+   for(int frame=0;frame<90;frame++)towerAction(false,false,1.f/60);
+   check(game.location==realm&&sounds(Cue::TeleportArrival)==1&&!sounds(Cue::TeleportCast),"arrival plays once in the selected realm");
+  }
+  start();
+ }
  // Inject through the existing raylib callbacks, then call production input().
  // This verifies event routing as well as the shared action dispatcher below.
  GLFWwindow* window=glfwGetCurrentContext();auto nativeKey=glfwSetKeyCallback(window,nullptr);glfwSetKeyCallback(window,nativeKey);auto nativeFocus=glfwSetWindowFocusCallback(window,nullptr);glfwSetWindowFocusCallback(window,nativeFocus);
  check(nativeKey&&nativeFocus,"native raylib keyboard and focus callbacks available");
  if(nativeKey&&nativeFocus){auto release=[&](int code){nativeKey(window,code,0,0,0);BeginDrawing();ClearBackground(BLACK);EndDrawing();nativeFocus(window,1);};
-  nativeFocus(window,1);nativeKey(window,KEY_ENTER,0,1,0);input(.016f);check(intro.active()&&!welcome,"real input Enter starts New game");release(KEY_ENTER);
+  nativeFocus(window,1);nativeKey(window,KEY_ENTER,0,1,0);input(.016f);check(welcome&&!intro.active()&&menuPage==MenuPage::Difficulty&&menuSelection==1,"real Enter opens difficulty and highlights Normal");release(KEY_ENTER);
+  nativeKey(window,KEY_ENTER,0,1,0);input(.016f);check(intro.active()&&!welcome&&game.difficulty==Difficulty::Normal,"second Enter confirms Normal and starts the prologue");release(KEY_ENTER);
   nativeKey(window,KEY_ESCAPE,0,1,0);input(.016f);check(paused&&intro.active(),"real input Escape opens pause during prologue");release(KEY_ESCAPE);
   float frozen=intro.time;nativeKey(window,KEY_DOWN,0,1,0);input(.016f);check(paused&&menuSelection==1&&intro.time==frozen,"real Down navigates without advancing story");release(KEY_DOWN);
   nativeKey(window,KEY_ESCAPE,0,1,0);input(.016f);check(!paused&&intro.time==frozen,"real Escape resumes without advancing same frame");release(KEY_ESCAPE);
  }start();
  auto initial=saves::encode({game,intro,towerStory,{}});for(int i=0;i<20;i++)input(.016f);check(welcome&&!intro.active()&&saves::encode({game,intro,towerStory,{}})==initial,"startup menu freezes gameplay before prologue");
- for(float factor:{.8f,1.f,1.2f}){prepareCanvas(factor);mouse={0,0};shot("main-"+std::to_string(int(factor*100)));for(int row=0;row<5;row++){Rectangle r=menuRowRect(row);check(r.x>=0&&r.y>=0&&r.x+r.width<=W&&r.y+r.height<=H,"home hit target inside canvas");check(textWidth(std::array<const char*,5>{"Nowa gra","Wczytaj grę","Opcje","Twórcy","Wyjdź z gry"}[row],22)<r.width-50,"full Polish home label fits");}}
- prepareCanvas(1);key(-1);check(menuSelection==4,"keyboard wraps upward");key(1);check(menuSelection==0,"keyboard wraps downward");key(1);key(0,true);check(menuPage==MenuPage::Load&&welcome,"keyboard opens load at startup");check(!menuSaves[0].exists,"empty save slot metadata");click(0);check(welcome&&menuPage==MenuPage::Load&&!menuNotice.empty(),"empty load preserves startup and gives feedback");shot("load-empty");key(0,false,true);check(menuPage==MenuPage::Home,"Escape returns from submenu");key(0,false,true);check(welcome,"Escape cannot bypass startup menu");
+ for(float factor:{.8f,1.f,1.2f}){prepareCanvas(factor);mouse={0,0};shot("main-"+std::to_string(int(factor*100)));for(int row=0;row<menuRowCount();row++){Rectangle r=menuRowRect(row);check(r.x>=0&&r.y>=0&&r.x+r.width<=W&&r.y+r.height<=H,"home hit target inside canvas");check(textWidth(std::array<const char*,6>{"Nowa gra","Wczytaj grę","Opcje","Twórcy","Wyjdź z gry","Tryb deweloperski"}[row],22)<r.width-50,"full Polish home label fits");}}
+ prepareCanvas(1);key(-1);check(menuSelection==5,"keyboard wraps upward");key(1);check(menuSelection==0,"keyboard wraps downward");key(1);key(0,true);check(menuPage==MenuPage::Load&&welcome,"keyboard opens load at startup");check(!menuSaves[0].exists,"empty save slot metadata");click(0);check(welcome&&menuPage==MenuPage::Load&&!menuNotice.empty(),"empty load preserves startup and gives feedback");shot("load-empty");key(0,false,true);check(menuPage==MenuPage::Home,"Escape returns from submenu");key(0,false,true);check(welcome,"Escape cannot bypass startup menu");
  click(2);check(menuPage==MenuPage::Options,"mouse opens options");float m=audioSystem.musicVolume,e=audioSystem.effectsVolume;bool mute=audioSystem.muted,mm=audioSystem.musicMuted,em=audioSystem.effectsMuted;
  menuSelection=0;key(0,false,false,1);check(audioSystem.musicVolume>m,"keyboard volume adjustment");Rectangle slider=menuOption(0);mouse={800,slider.y+25};gameMenuEvent(false,0,false,true);check(std::abs(audioSystem.musicVolume-.5f)<.001f,"mouse music slider");mouse={410,menuOption(0).y+25};gameMenuEvent(false,0,false,true);check(audioSystem.musicMuted!=mm,"mouse toggles music separately");mouse={410,menuOption(1).y+25};gameMenuEvent(false,0,false,true);check(audioSystem.effectsMuted!=em,"mouse toggles effects separately");click(3);check(audioSystem.muted!=mute,"master mute works");auto windowChoice=menuScreenChoice(false),fullChoice=menuScreenChoice(true);
  check(!fullScreen()&&!CheckCollisionRecs(windowChoice,fullChoice),"hidden test stays windowed and both screen choices are separate");
@@ -47,17 +85,32 @@ int main(int argc,char** argv){
  }
  key(0,false,true);check(welcome&&menuPage==MenuPage::Options&&menuSelection==4,"Controls Escape returns to Options");
  audioSystem.musicVolume=m;audioSystem.effectsVolume=e;audioSystem.muted=mute;audioSystem.musicMuted=mm;audioSystem.effectsMuted=em;prepareCanvas(1);mouse={0,0};shot("options");key(0,false,true);click(3);check(menuPage==MenuPage::Credits,"credits opens");shot("credits");key(0,false,true);click(4);check(menuPage==MenuPage::Exit&&!exitRequested,"exit requires confirmation");shot("exit-startup");click(1);check(menuPage==MenuPage::Home&&!exitRequested,"cancel exit preserves menu");
- game.gold=123;click(0);check(intro.active()&&!welcome&&!paused&&game.gold==0,"new game resets state and starts prologue");intro.phase=IntroPhase::Dialogue;intro.line=4;intro.age=.5f;intro.time=9;
- key(0,false,true);check(paused&&intro.phase==IntroPhase::Dialogue&&intro.line==4,"Escape pauses prologue instead of skipping");auto age=intro.age;for(int i=0;i<20;i++)input(.05f);check(intro.age==age,"dialogue clock frozen under menu");shot("pause-prologue");click(0);check(menuPage==MenuPage::Save,"pause has functioning save action");click(0);check(menuSaves[0].valid&&menuPage==MenuPage::Save,"first slot written through mouse");shot("save-prologue");
+ game.gold=123;click(0);
+ check(welcome&&!intro.active()&&menuPage==MenuPage::Difficulty&&menuRowCount()==4&&game.gold==123,"selection does not reset a run before confirmation");
+ for(float factor:{.8f,1.f,1.2f}){
+  prepareCanvas(factor);shot("difficulty-"+std::to_string(int(factor*100)));
+  for(int row=0;row<3;row++){
+   auto button=menuRowRect(row);
+   check(button.x>0&&button.y+button.height<menuRowRect(row+1).y&&button.x+button.width<=W,"difficulty buttons and Back do not overlap");
+  }
+ }
+ prepareCanvas(1);key(0,false,true);
+ check(welcome&&menuPage==MenuPage::Home&&game.gold==123,"Escape cancels without starting");
+ click(0);click(3);check(menuPage==MenuPage::Home&&game.gold==123,"mouse back cancels without changes");
+ click(0);key(-1);key(0,true);
+ check(intro.active()&&game.difficulty==Difficulty::Easy&&game.gold==0,"keyboard selects Easy");
+ start();click(0);click(2);
+ check(intro.active()&&!welcome&&!paused&&game.difficulty==Difficulty::Hard&&game.gold==0,"mouse starts a clean Hard prologue");intro.phase=IntroPhase::Dialogue;intro.line=4;intro.age=.5f;intro.time=9;
+ key(0,false,true);check(paused&&intro.phase==IntroPhase::Dialogue&&intro.line==4,"Escape pauses prologue instead of skipping");auto age=intro.age;for(int i=0;i<20;i++)input(.05f);check(intro.age==age,"dialogue clock frozen under menu");shot("pause-prologue");click(0);check(menuPage==MenuPage::Save,"pause has functioning save action");click(0);check(menuSaves[0].valid&&menuSaves[0].difficulty==Difficulty::Hard&&menuPage==MenuPage::Save,"first slot stores Hard from prologue");shot("save-prologue");
  click(0);check(menuPage==MenuPage::Overwrite,"overwrite needs confirmation");click(1);check(menuPage==MenuPage::Save,"overwrite cancelled");click(0);game.gold=47;click(0);check(menuSaves[0].valid&&menuStore().load(0).game.gold==47,"confirmed overwrite saved state");
- key(0,false,true);click(1);click(0);check(menuPage==MenuPage::ReplaceSession,"in-game load confirms session replacement");click(1);check(game.gold==47&&menuPage==MenuPage::Load,"load cancel leaves active game untouched");intro.line=8;game.gold=999;click(0);click(0);check(paused&&!welcome&&intro.line==4&&game.gold==47,"load restores dialogue and game atomically");key(0,false,true);check(!paused&&intro.active(),"Escape resumes restored prologue");
+ key(0,false,true);click(1);click(0);check(menuPage==MenuPage::ReplaceSession,"in-game load confirms session replacement");click(1);check(game.gold==47&&menuPage==MenuPage::Load,"load cancel leaves active game untouched");intro.line=8;game=Game(123,Difficulty::Easy);game.gold=999;click(0);click(0);check(paused&&!welcome&&intro.line==4&&game.gold==47&&game.difficulty==Difficulty::Hard,"load restores dialogue and game atomically");key(0,false,true);check(!paused&&intro.active(),"Escape resumes restored prologue");
  intro={};towerStory={};game=Game{};game.player={20,23};game.gold=878;game.chests[0].opened=true;game.chests[0].loot[1]={};game.hit(game.enemies[0],9999);openPauseMenu();click(0);click(1);check(menuSaves[1].valid,"forest saved in second slot");key(0,false,true);shot("pause-forest");
  game.activateField(WorldLocation::Desert);game.player=DesertArrival;game.chests[2].opened=true;game.collectedFragments=1;game.dawnQuest=DawnQuest::AtTower;game.gold=2121;openPauseMenu();click(0);click(2);check(menuSaves[2].valid&&menuStore().load(2).game.inDesert(),"desert saved in third slot");key(0,false,true);shot("pause-desert");
  welcome=true;paused=false;intro={};towerStory={};menuPageTo(MenuPage::Home);click(1);shot("load-populated");click(1);check(!welcome&&paused&&!game.inDesert()&&game.gold==878&&game.player.x==20&&!game.enemies[0].alive&&game.chests[0].loot[1].empty(),"startup load restores actual inventory, enemy, position, chest and gold");
  check(!gameplayInputAllowed(),"world input blocked by pause");V position=game.player;float clock=game.time;for(int i=0;i<40;i++)input(.016f);check(game.player.x==position.x&&game.player.y==position.y&&game.time==clock,"simulation frozen in pause");
  click(2);menuSelection=4;key(0,true);check(paused&&!welcome&&menuPage==MenuPage::Controls,"keyboard opens Controls from pause Options");
  for(float factor:{.8f,1.2f}){prepareCanvas(factor);shot("pause-controls-"+std::to_string(int(factor*100)));}
- click(0);check(paused&&menuPage==MenuPage::Options&&menuSelection==4,"Controls Back preserves paused Options");click(5);
+ click(0);check(paused&&menuPage==MenuPage::Options&&menuSelection==4,"Controls Back preserves paused Options");click(6);
  check(paused&&menuPage==MenuPage::Home,"Options Done returns to pause menu");
  for(float factor:{.8f,1.2f}){prepareCanvas(factor);shot("pause-"+std::to_string(int(factor*100)));click(2);shot("options-"+std::to_string(int(factor*100)));key(0,false,true);}
  prepareCanvas(1);menuSelection=4;key(0,true);check(!paused,"keyboard resume action");
@@ -87,8 +140,10 @@ int main(int argc,char** argv){
  click(3);click(1);check(exitRequested,"mouse Close game also sets the actual application loop condition");exitRequested=false;
  check(IsWindowHidden(),"the menu diagnostic never restores the game window");
  check(!audioSystem.available&&audioSystem.playedEffects==0,"no playback during entire diagnostic");check(!fs::exists(menuSaveRoot/"slot-4.efs"),"only three slots used");
+ graphicsQualityChecks(output,check,click,key,shot,start);
+ displayLayoutChecks(output,check,start);
  forestMenuChecks(output,check);
  menu_scene::unload();
- report<<"Checks: "<<checks<<"\nFailures: "<<failures<<"\nAudio device opened: no\nPlayer edition: yes\n";report.close();
+ report<<"Checks: "<<checks<<"\nFailures: "<<failures<<"\nAudio device opened: no\nIntegrated developer mode: yes\n";report.close();
  audioSystem.shutdown();world_shadows::unload();actor_art::finishShadowFrame();fallen_art::unload();unloadHoverArt();unloadSkillArt();unloadTowerRoomArt();tower_stairs::unload();tower_furniture::unload();desert_art::unload();sand_prison::unload();treasure_art::unload();actor_art::unloadCreatureBatch();hero_paint::unload();creature_paint::unload();for(auto& t:propArt)UnloadRenderTexture(t);UnloadRenderTexture(terrain);UnloadTexture(minimapTerrain);if(canvas.id)UnloadRenderTexture(canvas);if(worldCanvas.id)UnloadRenderTexture(worldCanvas);typography.clear();CloseWindow();std::cout<<"Menu QA: "<<checks<<" checks, "<<failures<<" failures\n";return failures?2:0;
 }

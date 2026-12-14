@@ -32,9 +32,9 @@ void rollTests() {
     Game runRoll=emptyArena();runRoll.startRoll({1,-1});
     float rollTravel=0;for(int i=0;i<8;i++){V before=runRoll.player;runRoll.update(.05f,{},false,true);rollTravel+=runRoll.surfaceDistance(before,runRoll.player);}
     check(std::abs(rollTravel-2.8f)<.002f,"run does not multiply the roll distance along terrain");
-    Game runWall=emptyArena();runWall.props.push_back({{15.7f,15},0,1});
+    Game runWall=emptyArena();runWall.props.push_back({{16.2f,15},0,1});
     for(int i=0;i<20;i++)runWall.update(.05f,{1,0},false,true);
-    check(runWall.walkable(runWall.player)&&runWall.player.x<15.7f,"running respects terrain collisions");
+    check(runWall.walkable(runWall.player)&&runWall.player.x>15&&runWall.player.x<=16.2f-propRadius(0)-HeroBodyRadius,"running respects terrain collisions");
     const float speeds[]={1.85f,2.6f,1.85f,1.35f,2.25f,2.8f,1.85f,1.45f,2.35f,2.1f,2.7f,1.45f,1.9f,2.9f,2.35f,1.75f,1.65f,2.65f,1.3f,2.2f,1.65f,1.95f,2.65f,1.78f,2.15f,2.05f,2.05f,1.38f,2.45f,2.12f,5.4f,2.92f,1.84f};
     static_assert(sizeof(speeds)/sizeof(speeds[0])==EnemyTypeCount);
     for(int type=0;type<EnemyTypeCount;type++){
@@ -77,6 +77,9 @@ void rollTests() {
 
     for(int type=0;type<PropTypeCount;type++){
         Game wall=emptyArena();wall.player={15-std::max(1.f,propRadius(type)+.3f),15};wall.props.push_back({{15,15},type,1});
+        // Some sprites have a solid support on the near side of the main body.
+        for(int i=0;i<24&&!wall.walkable(wall.player);++i)wall.player.x-=.1f;
+        check(wall.walkable(wall.player)&&wall.player.x+RollSpeed*RollDuration>15,"roll starts clear and would pass the centre without collision");
         wall.startRoll({1,0});bool valid=true;
         for(int i=0;i<8;i++){wall.update(.05f,{},false);valid=valid&&wall.walkable(wall.player);}
         check(valid&&wall.player.x<15,"roll cannot tunnel through any scenery type");

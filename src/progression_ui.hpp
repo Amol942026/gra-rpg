@@ -1,6 +1,6 @@
 #pragma once
 
-Rectangle statsButton(){return {1238,ProgressionButtonsY,169,29};}
+Rectangle statsButton(){return {extraWidth()+1238.f,ProgressionButtonsY,169,29};}
 Rectangle statAdjust(int row,bool add){return {add?951.f:878.f,273.f+row*56,add?72.f:68.f,36};}
 Rectangle statAddFive(int row){return {1028,273.f+row*56,84,36};}
 Rectangle statRow(int row){return {330,266.f+row*56,782,54};}
@@ -122,7 +122,7 @@ const std::vector<std::string>& attributeDetailRows(int i){
  return rows[i];
 }
 int attributePreviewValue(int i){switch(Attribute(i)){
- case Attribute::Strength:return game.damage()+statDraft[i]*2;case Attribute::MagicPower:return game.magicDamage()+statDraft[i]*3;
+ case Attribute::Strength:return game.displayedAttack()+statDraft[i]*2;case Attribute::MagicPower:return game.magicDamage()+statDraft[i]*3;
  case Attribute::Defense:return game.defense()+statDraft[i];case Attribute::MagicDefense:return game.magicDefense()+statDraft[i];
  case Attribute::Vitality:return game.maxHp()+statDraft[i]*10;case Attribute::Mana:return game.maxMana()+statDraft[i]*5;default:return 0;}}
 Rectangle attributeTooltipBounds(int i){
@@ -140,7 +140,7 @@ void drawAttributeTooltip(){
  txt(info.five,box.x+16,box.y+box.height-28,15,Green);
 }
 void drawStatsMenu(){
-    rect(0,0,W,H,rgb(6,15,18,215));panel({296,101,848,666},Panel);line(324,122,1116,122,Gold);
+    shadeScreen(rgb(6,15,18,215));panel({296,101,848,666},Panel);line(324,122,1116,122,Gold);
     center(game.allocationRequired?TextFormat("AWANS — POZIOM %d",game.level):"STATYSTYKI BOHATERA",720,147,30,Text,true);
     center("5 punktów za każdy zdobyty poziom",720,193,17,Muted);
     center(game.allocationRequired?TextFormat("Pozostało: %d / %d punktów",draftRemaining(),game.attributePoints):"Kolejne punkty zdobędziesz po awansie.",720,226,19,Gold);
@@ -154,7 +154,7 @@ void drawStatsMenu(){
         }
         if(game.allocationRequired&&draftRemaining()>=5){Rectangle r=statAddFive(i);panel(r,inside(r)?Card:Panel);center("DODAJ 5",r.x+r.width/2,r.y+10,14,Gold);}
     }
-    center(TextFormat("Atak %d   ·   Magia %d   ·   HP %d   ·   Mana %d",game.damage()+statDraft[0]*2,
+    center(TextFormat("Atak %d   ·   Magia %d   ·   HP %d   ·   Mana %d",game.displayedAttack()+statDraft[0]*2,
         game.magicDamage()+statDraft[1]*3,game.maxHp()+statDraft[4]*10,game.maxMana()+statDraft[5]*5),720,630,17,Text);
     Rectangle button=statsConfirm();bool ready=!game.allocationRequired||draftRemaining()==0;
     panel(button,ready&&inside(button)?rgb(53,73,57):Card);
@@ -162,7 +162,7 @@ void drawStatsMenu(){
     if(game.allocationRequired)center("Świat jest zatrzymany. Rozdaj wszystkie punkty i zatwierdź.",720,742,14,Muted);
 }
 void drawSpellBook(){
-    rect(0,0,W,H,rgb(6,15,18,215));panel({252,158,936,600},Panel);line(278,180,1162,180,Gold);
+    shadeScreen(rgb(6,15,18,215));panel({252,158,936,600},Panel);line(278,180,1162,180,Gold);
     center(spellLessonOpen?"ELDRIN — SZTUKA ŻYWIOŁÓW":"KSIĘGA CZARÓW",720,204,29,Text,true);
     center(spellLessonOpen?"Ogień, mróz i burza. Nauka każdego żywiołu wymaga osobnej lekcji.":"Wybierz poznane zaklęcie. Klawisz C rzuca je w kierunku kursora.",720,249,16,Muted);
     for(int i=0;i<int(Spells.size());i++){

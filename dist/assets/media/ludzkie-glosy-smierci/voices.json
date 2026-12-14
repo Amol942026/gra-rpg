@@ -1,0 +1,415 @@
+{
+  "schema": 1,
+  "provenance": {
+    "actor_recordings": {
+      "author": "HaelDB",
+      "title": "Male Grunt/Yelling sounds",
+      "license": "CC0-1.0",
+      "url": "https://opengameart.org/content/male-gruntyelling-sounds",
+      "archive_sha256": "e9100a4e3b9dcd146993089970dc6097dcf9935fa4683b196040012bad65d67a"
+    },
+    "foley": {
+      "engine": "ComfyUI | Stable Audio 3.0 Small SFX",
+      "workflow": {
+        "1": {
+          "class_type": "CheckpointLoaderSimple",
+          "inputs": {
+            "ckpt_name": "stable_audio_3_small_sfx.safetensors"
+          }
+        },
+        "2": {
+          "class_type": "CLIPLoader",
+          "inputs": {
+            "clip_name": "t5gemma_b_b_ul2.safetensors",
+            "type": "stable_audio",
+            "device": "cpu"
+          }
+        },
+        "3": {
+          "class_type": "CLIPTextEncode",
+          "inputs": {
+            "clip": [
+              "2",
+              0
+            ],
+            "text": "Quiet close-miked single weak dying breath exhaled by a man, fading to silence. Short soft raspy airy exhale only, isolated, no words, no music. Length: 1.5 seconds."
+          }
+        },
+        "4": {
+          "class_type": "ConditioningZeroOut",
+          "inputs": {
+            "conditioning": [
+              "3",
+              0
+            ]
+          }
+        },
+        "5": {
+          "class_type": "EmptyLatentAudio",
+          "inputs": {
+            "seconds": 1.5,
+            "batch_size": 1
+          }
+        },
+        "6": {
+          "class_type": "KSampler",
+          "inputs": {
+            "model": [
+              "1",
+              0
+            ],
+            "positive": [
+              "3",
+              0
+            ],
+            "negative": [
+              "4",
+              0
+            ],
+            "latent_image": [
+              "5",
+              0
+            ],
+            "seed": 456241,
+            "steps": 8,
+            "cfg": 1.0,
+            "sampler_name": "lcm",
+            "scheduler": "simple",
+            "denoise": 1.0
+          }
+        },
+        "7": {
+          "class_type": "VAEDecodeAudio",
+          "inputs": {
+            "samples": [
+              "6",
+              0
+            ],
+            "vae": [
+              "1",
+              2
+            ]
+          }
+        },
+        "8": {
+          "class_type": "SaveAudio",
+          "inputs": {
+            "audio": [
+              "7",
+              0
+            ],
+            "filename_prefix": "audio/ludzkie-glosy-20261213-0115/forest-bandit"
+          }
+        },
+        "13": {
+          "class_type": "CLIPTextEncode",
+          "inputs": {
+            "clip": [
+              "2",
+              0
+            ],
+            "text": "Soft glass resonance, one very quiet brittle shimmering crystal chime ringing out in a desert tomb then decaying, isolated foley, no shattering, no music or voice. Length: 1.5 seconds."
+          }
+        },
+        "14": {
+          "class_type": "ConditioningZeroOut",
+          "inputs": {
+            "conditioning": [
+              "13",
+              0
+            ]
+          }
+        },
+        "15": {
+          "class_type": "EmptyLatentAudio",
+          "inputs": {
+            "seconds": 1.5,
+            "batch_size": 1
+          }
+        },
+        "16": {
+          "class_type": "KSampler",
+          "inputs": {
+            "model": [
+              "1",
+              0
+            ],
+            "positive": [
+              "13",
+              0
+            ],
+            "negative": [
+              "14",
+              0
+            ],
+            "latent_image": [
+              "15",
+              0
+            ],
+            "seed": 456242,
+            "steps": 8,
+            "cfg": 1.0,
+            "sampler_name": "lcm",
+            "scheduler": "simple",
+            "denoise": 1.0
+          }
+        },
+        "17": {
+          "class_type": "VAEDecodeAudio",
+          "inputs": {
+            "samples": [
+              "16",
+              0
+            ],
+            "vae": [
+              "1",
+              2
+            ]
+          }
+        },
+        "18": {
+          "class_type": "SaveAudio",
+          "inputs": {
+            "audio": [
+              "17",
+              0
+            ],
+            "filename_prefix": "audio/ludzkie-glosy-20261213-0115/glass-reaper"
+          }
+        },
+        "23": {
+          "class_type": "CLIPTextEncode",
+          "inputs": {
+            "clip": [
+              "2",
+              0
+            ],
+            "text": "Quiet hollow resonance of a heavy steel helmet, a short muted metallic rattle dying away, studio foley, no music, no voice. Length: 1.5 seconds."
+          }
+        },
+        "24": {
+          "class_type": "ConditioningZeroOut",
+          "inputs": {
+            "conditioning": [
+              "23",
+              0
+            ]
+          }
+        },
+        "25": {
+          "class_type": "EmptyLatentAudio",
+          "inputs": {
+            "seconds": 1.5,
+            "batch_size": 1
+          }
+        },
+        "26": {
+          "class_type": "KSampler",
+          "inputs": {
+            "model": [
+              "1",
+              0
+            ],
+            "positive": [
+              "23",
+              0
+            ],
+            "negative": [
+              "24",
+              0
+            ],
+            "latent_image": [
+              "25",
+              0
+            ],
+            "seed": 456243,
+            "steps": 8,
+            "cfg": 1.0,
+            "sampler_name": "lcm",
+            "scheduler": "simple",
+            "denoise": 1.0
+          }
+        },
+        "27": {
+          "class_type": "VAEDecodeAudio",
+          "inputs": {
+            "samples": [
+              "26",
+              0
+            ],
+            "vae": [
+              "1",
+              2
+            ]
+          }
+        },
+        "28": {
+          "class_type": "SaveAudio",
+          "inputs": {
+            "audio": [
+              "27",
+              0
+            ],
+            "filename_prefix": "audio/ludzkie-glosy-20261213-0115/obsidian-sentinel"
+          }
+        }
+      }
+    },
+    "edit": {
+      "tool": "tools/media/human_death_voices.py",
+      "engine": "FFmpeg/Python offline fallback",
+      "master_sha256": "559c026767960452648182eb8db4e243c87341b0336c05177d9a6da873379bc2",
+      "role": "enemy-dying",
+      "format": "WAV PCM16 stereo, 48000 Hz",
+      "path": "assets/audio/<id>.wav",
+      "timing": "Offset and frames in stereo sample frames at 48000 Hz",
+      "level": "EBU R128 LUFS-I, true peak dBTP"
+    }
+  },
+  "files": {
+    "forest-bandit-dying": {
+      "take": "3yell10.wav",
+      "source_sha256": "cc8769e8f2ceac666394ac0b1f519792f6feeef46d09e241b6860951dee11ae3",
+      "start": 0.205,
+      "speed": 1.0,
+      "effect": "forest-bandit.flac",
+      "effect_sha256": "35d8bc601721f623ae1cfd1eae2cdf9553bd45d6f2f20a1edba7623f9f1941a2",
+      "offset": 0,
+      "frames": 82541,
+      "gain_db": -3.22,
+      "LUFS": -15.78,
+      "dBTP": -5.86,
+      "sha256": "705d1c6d35af4bed03234568f8aa70c926212143b05cb66d07648b8188cab93a",
+      "peak": 16613,
+      "onset_ms": 5.69
+    },
+    "forest-bandit-dying-v2": {
+      "take": "3yell15.wav",
+      "source_sha256": "4a4a26e7c717c4c56e9ef8d7d62cebdde5718506064e508fa31b88346545c9d1",
+      "start": 0.075,
+      "speed": 0.98,
+      "effect": "forest-bandit.flac",
+      "effect_sha256": "35d8bc601721f623ae1cfd1eae2cdf9553bd45d6f2f20a1edba7623f9f1941a2",
+      "offset": 87341,
+      "frames": 69732,
+      "gain_db": -4.62,
+      "LUFS": -15.78,
+      "dBTP": -7.3,
+      "sha256": "2be6eda12f0df83af00796f28f3056632da3734b5e3aa4679cea4902ef1fba50",
+      "peak": 14140,
+      "onset_ms": 2.19
+    },
+    "forest-bandit-dying-v3": {
+      "take": "3yell11.wav",
+      "source_sha256": "f8ccec37601dc31bcf4fb326bef158ce713548d6a30df940edbdf37c27450df7",
+      "start": 0.475,
+      "speed": 1.0,
+      "effect": "forest-bandit.flac",
+      "effect_sha256": "35d8bc601721f623ae1cfd1eae2cdf9553bd45d6f2f20a1edba7623f9f1941a2",
+      "offset": 161873,
+      "frames": 72692,
+      "gain_db": -4.95,
+      "LUFS": -15.77,
+      "dBTP": -7.6,
+      "sha256": "57eca96335daee72ba47e1b49f45f18ec01d63aff0ccdc3631414c3e8dc4d52a",
+      "peak": 13612,
+      "onset_ms": 9.19
+    },
+    "glass-reaper-dying": {
+      "take": "2yell5.wav",
+      "source_sha256": "ac7d9933dad827ad105bb6e2b229161631b5b760d90bf4ee1dbf869e8f6f6ec5",
+      "start": 0.315,
+      "speed": 0.966,
+      "effect": "glass-reaper.flac",
+      "effect_sha256": "02f4e5cfeb1d6c4aa1e070acb54bf56906caccf030bd1394dddc08a957c3d36c",
+      "offset": 239365,
+      "frames": 69898,
+      "gain_db": -2.62,
+      "LUFS": -15.78,
+      "dBTP": -5.3,
+      "sha256": "76e747253e1f743cd1b40bf8c0ccd61d6c0d67a058bce7c634e3722859a26c99",
+      "peak": 17801,
+      "onset_ms": 1.75
+    },
+    "glass-reaper-dying-v2": {
+      "take": "2yell8.wav",
+      "source_sha256": "c0e6628c4a548cfd7e5aa9adf1d8f2d6d99b22f73a4884bb20470ff06d7fc7d9",
+      "start": 0.155,
+      "speed": 0.95,
+      "effect": "glass-reaper.flac",
+      "effect_sha256": "02f4e5cfeb1d6c4aa1e070acb54bf56906caccf030bd1394dddc08a957c3d36c",
+      "offset": 314063,
+      "frames": 63808,
+      "gain_db": -3.65,
+      "LUFS": -15.77,
+      "dBTP": -6.32,
+      "sha256": "5492ecfba053ad1da4d86922aac476a1a081b9722e642a488bb2b17722329fbb",
+      "peak": 15811,
+      "onset_ms": 2.02
+    },
+    "glass-reaper-dying-v3": {
+      "take": "2yell11.wav",
+      "source_sha256": "dc42f9af596b189ac3225ffd96c227dbcebb3b7d3d1d11fa60d1417d5431e4d5",
+      "start": 0.325,
+      "speed": 0.968,
+      "effect": "glass-reaper.flac",
+      "effect_sha256": "02f4e5cfeb1d6c4aa1e070acb54bf56906caccf030bd1394dddc08a957c3d36c",
+      "offset": 382671,
+      "frames": 54288,
+      "gain_db": -4.6,
+      "LUFS": -15.77,
+      "dBTP": -7.17,
+      "sha256": "0a49f438788a5fa328f8bf5c51b6deff181095f4e7225839782912e152b924dc",
+      "peak": 14172,
+      "onset_ms": 4.04
+    },
+    "obsidian-sentinel-dying": {
+      "take": "yell2.wav",
+      "source_sha256": "7bd946b5858450313327f2c3c351d2cb79d7e6a82369a93a15be625adcf5cbb3",
+      "start": 0.345,
+      "speed": 0.895,
+      "effect": "obsidian-sentinel.flac",
+      "effect_sha256": "9c2c3a64d19311401202309cf4249037da299619b93f2ac47e418c8c8c335856",
+      "offset": 441759,
+      "frames": 73732,
+      "gain_db": -6.01,
+      "LUFS": -15.75,
+      "dBTP": -8.67,
+      "sha256": "10e5a2f62bcc79f149e00bec9317630adaeaadf78e7759403e753e305f822ebe",
+      "peak": 12049,
+      "onset_ms": 5.02
+    },
+    "obsidian-sentinel-dying-v2": {
+      "take": "yell4.wav",
+      "source_sha256": "399f3bb14cf9a1ac1ab71d66c7931aef537687a03568278a7a49766686d54857",
+      "start": 0.475,
+      "speed": 0.908,
+      "effect": "obsidian-sentinel.flac",
+      "effect_sha256": "9c2c3a64d19311401202309cf4249037da299619b93f2ac47e418c8c8c335856",
+      "offset": 520291,
+      "frames": 58070,
+      "gain_db": -7.15,
+      "LUFS": -15.77,
+      "dBTP": -9.83,
+      "sha256": "c92dd5c25b31daecedad3f3438b33a4f74db4c83fe923db1b076915cae5f0a2f",
+      "peak": 10567,
+      "onset_ms": 12.44
+    },
+    "obsidian-sentinel-dying-v3": {
+      "take": "yell1.wav",
+      "source_sha256": "ce6ddb412e2c562be70f7cd1ca8f5c8cdb8cc321d9f23d596bf796c6d2da1a16",
+      "start": 1.485,
+      "speed": 0.91,
+      "effect": "obsidian-sentinel.flac",
+      "effect_sha256": "9c2c3a64d19311401202309cf4249037da299619b93f2ac47e418c8c8c335856",
+      "offset": 583161,
+      "frames": 65295,
+      "gain_db": -6.84,
+      "LUFS": -15.78,
+      "dBTP": -9.51,
+      "sha256": "37bb844ec5becc33550d16f004807331a444e5c13c54803c19a03d10a776e256",
+      "peak": 10951,
+      "onset_ms": 2.23
+    }
+  }
+}

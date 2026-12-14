@@ -145,7 +145,7 @@ void buildMarsh(){
   const auto clear=[&](V point){
    if(point.x<MapWalkMin+species.radius||point.y<MapWalkMin+species.radius||point.x>MapWalkMax-species.radius||point.y>MapWalkMax-species.radius||marsh::deep(point,species.radius))return false;
    if(nearTreasure(point,WorldLocation::Swamp,species.radius+ChestRadius+.1f)||marsh::nearFountain(point,species.radius+.1f))return false;
-   for(const auto& prop:props)if(distance(point,prop.pos)<species.radius+propRadius(prop.type)+.1f)return false;
+   for(const auto& prop:props)if(propBlocks(prop,point,species.radius+.1f))return false;
    for(const auto& e:enemies)if(distance(point,e.pos)<species.radius+e.radius()+.2f)return false;
    return true;
   };
@@ -157,8 +157,7 @@ void buildMarsh(){
    }
    if(!found)return;
   }
-  const float hp=species.health;
-  enemies.push_back({4000+int(enemies.size()),type,p,p,hp,hp});
+  enemies.push_back(makeEnemy(4000+int(enemies.size()),type,p));
   enemies.back().patrolWait=.65f+float(enemies.size()%7)*.18f;
  };
  props.push_back({marsh::Portal,13,1});
@@ -180,15 +179,16 @@ void buildMarsh(){
  place(marsh::Arrival+V{1,-5},0,1.28f);place(marsh::Arrival+V{-2,-4},1,1.02f);
  for(int y=4;y<MapSize-3;y+=4)for(int x=4;x<MapSize-3;x+=4){
   unsigned seed=hash(x+347,y+491);V p{x+.02f*(seed%139),y+.02f*((seed/139)%137)};
-  float bank=marsh::shore(p),road=marsh::road(p);
-  if(road<2.1f||nearFieldSite(WorldLocation::Swamp,p,2.8f))continue;
+  float bank=marsh::naturalShore(p),road=marsh::road(p);
+  if(bank<-.55f||road<2.1f||nearFieldSite(WorldLocation::Swamp,p,2.8f))continue;
   if(bank<2.5f||seed%7==0)place(p,1,.61f+.07f*(seed%6));
   else if(seed%5==0)place(p,0,1.04f+.08f*(seed%5));
  }
  refreshMarshHuts(props,enemies,marsh::Arrival);
  for(int y=9;y<MapSize-5;y+=13)for(int x=8;x<MapSize-5;x+=13){
   unsigned seed=hash(x,y+835);V p{x+float(seed%5),y+float((seed/7)%5)};
-  if(distance(p,marsh::Arrival)<9||distance(p,marsh::Guardian)<7||marsh::deep(p,1))continue;
+  // Keep the new crossings free and preserve the original spawn sequence.
+  if(distance(p,marsh::Arrival)<9||distance(p,marsh::Guardian)<7||marsh::naturalShore(p)<.45f)continue;
   if(nearTreasure(p,WorldLocation::Swamp,2)||std::any_of(props.begin(),props.end(),[&](const Prop& prop){return distance(prop.pos,p)<2.1f;}))continue;
   encounter(p,PeatToad+int(seed%3));
  }

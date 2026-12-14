@@ -41,7 +41,7 @@ bool towerPanelInput(float dt){
  if(merchant&&!game.merchantReachable()){closeTowerPanel();return true;}
  if(!IsWindowFocused())return true;
  if(merchant)
-  merchantGreetingAge=std::min(merchantGreetingAge+dt,story_speech::duration(MerchantGreeting));
+  merchantGreetingAge=std::min(merchantGreetingAge+dt,story_speech::duration(mironGreeting(game)));
  if(IsKeyPressed(KEY_ESCAPE)||IsKeyPressed(KEY_ENTER)){closeTowerPanel();return true;}
  if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT))clickTowerPanel();return true;
 }
@@ -53,7 +53,7 @@ void towerParagraph(const char* text,float x,float y,float width,Color color=Mut
 void drawTowerPanel(){
  if(!towerPanelOpen)return;const auto& objects=towerFurnishings(game.towerFloor);if(towerPanelObject<0||towerPanelObject>=int(objects.size()))return;
  int type=objects[towerPanelObject].type;if(type==MerchantObjectType){drawMerchantPanel();return;}Color accent=towerAccent(game.towerFloor);
- rect(0,0,W,H,rgb(7,12,22,208));panel({290,148,860,622},rgb(22,29,38));line(325,171,1039,171,accent);
+ shadeScreen(rgb(7,12,22,208));panel({290,148,860,622},rgb(22,29,38));line(325,171,1039,171,accent);
  center(type==7?"PRACOWNIA ALCHEMICZNA":type==10?"NIEBO NAD WIEŻĄ":type==12?"PIĘĆ CZĘŚCI SERCA ŚWITU":"KRONIKI ELDRINA",720,196,28,Text,true);
  center(TowerFloors[game.towerFloor].name,720,239,17,accent);panel(towerCloseButton(),inside(towerCloseButton())?Card:Panel);center("X",1095,173,20,Gold);
  if(type==7){
@@ -75,7 +75,12 @@ void drawTowerPanel(){
   center(towerPage==2?towerConstellationHint(game):"Luneta odkrywa dawne znaki na niebie.",720,611,18,Muted);
  }else{
   static const char* titles[]={"Pęknięta Pieczęć Popiołu","Kamienny Strażnik","Wieża pośród gwiazd"};
-  center(type==12?TextFormat("Odzyskane części: %d / 5",game.recoveredDawnFragments()):titles[towerPage],720,307,24,accent,true);
+  const char* title=titles[towerPage];
+  if(game.recoveredDawnFragments()==5){
+   if(towerPage==0)title="Odnowiona Pieczęć Popiołu";
+   if(towerPage==1)title="Pięciu strażników";
+  }
+  center(type==12?TextFormat("Odzyskane części: %d / 5",game.recoveredDawnFragments()):title,720,307,24,accent,true);
   icon(item(type==12?Kind::DawnShard:Kind::RuneStone),720,382,1.7f);towerParagraph(towerChronicleText(towerPage,game),348,448,743,Text);
  }
  if(type!=7){for(bool next:{false,true}){Rectangle button=towerPageButton(next);panel(button,inside(button)?Card:Panel);center(next?"DALEJ":"WSTECZ",button.x+75,button.y+12,17,accent);}center(TextFormat("%d / 3",towerPage+1),720,681,17,Muted);}

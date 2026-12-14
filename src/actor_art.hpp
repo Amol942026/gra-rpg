@@ -128,7 +128,7 @@ struct Face {
     std::array<Vector2,4> uv{};
 };
 inline bool paintCovers(const Face& face,Vector2 uv){
-    if(creature_paint::opaqueCobraTexture(face.textureId))return true;
+    if(creature_paint::opaqueCobraTexture(face.textureId)||creature_paint::forestTexture(face.textureId))return true;
     if(face.textureId==hero_paint::turn::atlas.id)return hero_paint::turn::opaque(uv,face.color.r);
     return face.textureId==creature_paint::atlas.id?creature_paint::opaque(uv):hero_paint::opaque(uv);
 }
@@ -664,7 +664,7 @@ public:
                 if(cell>=0&&paintTexture&&(creature||normal.f*(back?-1:1)>.001f)&&faces.size()!=before){
                     // Features and hair paint are transparent. Retain the
                     // original skin/hair under every painted pixel.
-                    const bool solidSkin=creature_paint::opaqueCobraTexture(paintTexture);
+                    const bool solidSkin=creature_paint::opaqueCobraTexture(paintTexture)||creature_paint::forestTexture(paintTexture);
                     if(!solidSkin)faces.push_back(faces.back());
                     auto& f=faces.back();f.textureId=paintTexture;
                     const P3 unit[]={sphere[j][i],sphere[j][n],sphere[j+1][n],sphere[j+1][i]};
@@ -732,7 +732,7 @@ public:
                 if(paint&&faces.size()!=before){
                     const float column=float((i+12)%16);
                     const Color la=shade(WHITE,lightA),lb=shade(WHITE,lightB);
-                    wrapCreatureFace(material,column/16,0,(column+step)/16,1,la,lb,lb,la);
+                    wrapCreatureFace(material,column/16,0,(column+step)/16,1,la,lb,lb,la,creature_paint::forestCell(material));
                 }
             }else face(a+radial(i,1),a+radial(n,1),b+radial(n,tipScale),b+radial(i,tipScale),col,surfaceLight(normal));
             face(a,a+radial(n,1),a+radial(i,1),a,col,surfaceLight(axis*-1));
@@ -934,7 +934,7 @@ inline bool draw(int species,float x,float y,float size,const AnimationState& st
                  float attack=0,bool helmet=false,bool shield=false,Kind weapon=Kind::Sword,bool flash=false,
                  Color outline=BLANK,const Vector2* probe=nullptr,float roll=-1,float swingProgress=-1,float bowDraw=-1,int quiverArrows=3,bool empowered=false,const std::array<Item,6>* equipment=nullptr,float guardianThrow=-1,float knockdown=-1,float fallR=0,float fallF=-1,
                  PowerStyle power=PowerStyle::Count,float powerAge=0,float windup=-1,float enemyMelee=-1,Vector2 hitLean={},
-                 Silhouette* fallbackSilhouette=nullptr,HeroReaction reaction={},float special=-1,float bowRelease=-1,float bowPreparation=1.f) {
+                 Silhouette* fallbackSilhouette=nullptr,HeroReaction reaction={},float special=-1,float bowRelease=-1,float bowPreparation=1.f,Kind ammunition=Kind::Arrow) {
     if(species-1==CopperOwl){
         Enemy e{};e.type=CopperOwl;e.animation=state;
         if(attack>0){e.owlFlight=ridge::Flight::Dive;e.owlClock=std::min(1.f,attack)*ridge::Dive;}
@@ -984,7 +984,7 @@ inline bool draw(int species,float x,float y,float size,const AnimationState& st
     rig.setHitLean(hitLean);
 
     if(species==0){
-        buildHero(rig,lift,stride,cycle,tuck,helmet,shield,weapon,flash,rolling,striking,strikeProgress,bowDraw,quiverArrows,run,empowered,state,roll,appearance,knockdown,fallR,fallF,power,powerAge,windup,reaction,bowRelease,bowPreparation);
+        buildHero(rig,lift,stride,cycle,tuck,helmet,shield,weapon,flash,rolling,striking,strikeProgress,bowDraw,quiverArrows,run,empowered,state,roll,appearance,knockdown,fallR,fallF,power,powerAge,windup,reaction,bowRelease,bowPreparation,ammunition);
     } else if(species>=9){
         buildDesert(rig,species-1,state,attack,flash,special);
     } else {
@@ -1033,12 +1033,13 @@ inline bool drawPlayer(const Game& g,float x,float y,float size=1,const Animatio
   const float side=away.x*forward.y-away.y*forward.x;
   reaction={g.hitReactionProgress(),{.35f*side,-1,0}};
  }
+ const auto ammo=g.activeAmmo();
  return draw(0,x,y,size,state,attack,!g.equipment[1].empty(),!g.equipment[2].empty(),archetype(g.equipment[0].kind),
-             false,BLANK,probe,roll,swing,special?-1:g.visibleBowCharge(),g.ammoCount(),!special&&g.empoweredPose(),
+             false,BLANK,probe,roll,swing,special?-1:g.visibleBowCharge(),ammo.count,!special&&g.empoweredPose(),
              &g.equipment,-1,fall,fallR,fallF,special?PowerStyle::Count:g.activePowerVisual(),g.powerVisualAge(),
              special?-1:g.powerWindupProgress(),-1,{},fallbackSilhouette,reaction,-1,
              !special&&g.bowReleaseTime>0?1-g.bowReleaseTime/(g.lastBowPower?powerAttack(PowerStyle::Bow).duration:.18f):-1,
-             special?-1.f:g.bowNockProgress());
+             special?-1.f:g.bowNockProgress(),ammo.kind);
 }
 template<class Draw> bool drawHitSprite(float y,Vector2 lean,const Vector2* probe,Draw draw){
  if(shadowBuilding||(lean.x==0&&lean.y==0))return draw(probe);

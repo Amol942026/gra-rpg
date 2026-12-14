@@ -19,7 +19,11 @@ void applyIntroArrival(){
 void introAction(bool advance,bool skip,float dt,bool focused=true){
     if(!intro.active()||!focused)return;
     if(skip)intro.skip();else if(advance)intro.advance();
-    intro.update(dt);applyIntroArrival();
+    const auto previous=intro.phase;
+    intro.update(dt);
+    if(previous!=IntroPhase::Departing&&intro.phase==IntroPhase::Departing)
+        game.sound(Cue::TeleportCast,game.player);
+    applyIntroArrival();
 }
 void introInput(float dt){
     bool advance=IsKeyPressed(KEY_ENTER)||IsKeyPressed(KEY_SPACE)||IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
@@ -109,19 +113,19 @@ void drawIntroChamber(){
         intro_art::stroke({847-charge*24,373-charge*35},{741,349},{609,379},{510,482-charge*24},
                           2+charge*3,Fade(rgb(191,153,250),charge*.45f));
     }
-    rect(0,0,W,55,rgb(5,8,16));rect(0,860,W,40,rgb(5,8,16));
-    txt("EMBERFALL",79,79,29,Gold,true);txt("PROLOG  /  OSTATNIA PIECZĘĆ",80,121,14,Muted);
-    if(intro.phase==IntroPhase::Opening){center("Obserwatorium na skraju Otchłani",720,581,22,Text,true);center("Gdy gasną pieczęcie, ktoś musi podtrzymać światło.",720,616,16,Muted);}
+    rect(-panelOrigin().x,-panelOrigin().y,viewWidth(),55,rgb(5,8,16));rect(-panelOrigin().x,860+panelOrigin().y,viewWidth(),40,rgb(5,8,16));
+    txt("EMBERFALL",79,79,29,Gold,true);txt("PROLOG  /  PIECZĘĆ POPIOŁU",80,121,14,Muted);
+    if(intro.phase==IntroPhase::Opening){center("Obserwatorium Eldrina",720,581,22,Text,true);center("Nad Doliną Świtu pęka niebo.",720,616,16,Muted);}
     drawIntroDialogue();
     if(intro.phase==IntroPhase::Opening||intro.phase==IntroPhase::Dialogue){
         Rectangle skip=introSkipButton();panel(skip,inside(skip)?Card:rgb(25,24,38));center("POMIŃ PROLOG",skip.x+skip.width/2,skip.y+10,14,Muted);
     }
-    if(intro.fade()>0)rect(0,0,W,H,Fade(intro.phase==IntroPhase::Opening?rgb(5,8,16):rgb(226,214,249),intro.fade()));
+    if(intro.fade()>0)shadeScreen(Fade(intro.phase==IntroPhase::Opening?rgb(5,8,16):rgb(226,214,249),intro.fade()));
 }
 void drawIntroArrival(){
-    Vector2 p=screen(game.player);float energy=1-storyEase(intro.age/IntroSequence::ArrivalTime);
-    rect(0,0,W,H,Fade(rgb(219,233,255),intro.fade()));
+    Vector2 p=screen(game.player);p.x-=panelOrigin().x;p.y-=panelOrigin().y;float energy=1-storyEase(intro.age/IntroSequence::ArrivalTime);
+    shadeScreen(Fade(rgb(219,233,255),intro.fade()));
     intro_art::column({p.x,p.y+4},intro.time,energy);
-    rect(0,0,W,55,rgb(5,8,16));rect(0,860,W,40,rgb(5,8,16));
-    center("LAS MCHU",W*.5f,88,29,Gold,true);center("Pierwszy krok ku Sercu Świtu",W*.5f,127,17,Muted);
+    rect(-panelOrigin().x,-panelOrigin().y,viewWidth(),55,rgb(5,8,16));rect(-panelOrigin().x,860+panelOrigin().y,viewWidth(),40,rgb(5,8,16));
+    center("WIELKA KNIEJA",W*.5f,88,29,Gold,true);center("Pierwszy krok ku Sercu Świtu",W*.5f,127,17,Muted);
 }

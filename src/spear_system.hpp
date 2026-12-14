@@ -8,7 +8,7 @@ void cancelTimedWeaponAttack(){
  if(spearActive()||meleeDuration==AxeAttackDuration||meleeDuration==DaggerAttackDuration||activePowerMelee()!=PowerStyle::Count)swing=0;
 }
 Cue spearSound(bool impact)const{
- return Cue(int(Cue::SpearThrust)+2*(int(equipment[0].kind)-FirstSpear)+int(impact));
+ return Cue(int(Cue::SpearThrust)+2*(int(spearModel(equipment[0].kind))-FirstSpear)+int(impact));
 }
 void faceThrust(){
  if(length(facing)<.001f)facing={0,-1};

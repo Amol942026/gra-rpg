@@ -10,7 +10,7 @@ inline void ridgeStamp(int cell,V ground,float width,float height,bool flip=fals
 inline void astronomicalStairs(){
  const V foot=ridge::StairStart,path=ridge::StairHead-foot;
  const auto a=screen(foot),b=screen(ridge::StairHead);
- if(b.x<-140||a.x>WorldW+140||std::min(a.y,b.y)>H+140||std::max(a.y,b.y)<-140)return;
+ if(b.x<-140||a.x>WorldW+140||std::min(a.y,b.y)>WorldH+140||std::max(a.y,b.y)<-140)return;
  const V dir=normalized(path),side{-dir.y,dir.x};
  for(int i:{0,2})ridgeStamp(0,ridge::stairPost(i),48,51,i==2);
  if(stairFlight.id){
@@ -90,7 +90,7 @@ inline void frozenSeal(int index){
  const auto& lock=ridge::Barriers[index];const V side{-lock.forward.y,lock.forward.x};
  const auto& span=ridge::iceSpan(index);const V far=lock.center+side*(span.lo+span.hi)-(span.front-lock.center);
  const auto a=screen(far),b=screen(span.front);
- if(std::max(a.x,b.x)<-45||std::min(a.x,b.x)>WorldW+45||b.y<-10||a.y>H+90)return;
+ if(std::max(a.x,b.x)<-45||std::min(a.x,b.x)>WorldW+45||b.y<-10||a.y>WorldH+90)return;
  const int intervals=std::max(1,int(std::ceil((span.hi-span.lo)/.94f)));
  for(int band=0;band<=intervals;band++){
   const V at=far+(span.front-far)*(float(band)/intervals);

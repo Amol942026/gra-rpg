@@ -33,7 +33,8 @@ Inspection inspectWorld(WorldHover hit) {
         const auto* c=game.findChest(hit.index);if(!c)return info;
         info.source=hit.kind;info.name="Skrzynia skarbów";info.kind="Pojemnik z wyposażeniem";
         int count=0;for(const auto& value:c->loot)count+=!value.empty();
-        info.detail=c->opened&&!count?"Skrzynia jest pusta.":"3 przedmioty: pospolite lub rzadkie.";
+        info.detail=!c->opened?"W środku znajdziesz też sprzęt z tej krainy.":
+            count?"Pozostało w skrzyni: "+std::to_string(count):"Skrzynia jest pusta.";
         info.secondary=game.chestReachable(c->id)?"E / LPM / PPM: otwórz łup.":"Podejdź bliżej (maks. 2,5 pola).";
     }else if(hit.kind==HoverKind::Prop&&hit.index>=0&&hit.index<int(game.props.size())){
         const auto& prop=propInfo(game.props[hit.index].type);
@@ -59,13 +60,14 @@ void drawInspectionHud() {
     if(hovered.kind==HoverKind::Enemy)return;
     const WorldHover nearbyTarget=nearbyUnderPointer().target;
     const Inspection info=inspectWorld(nearbyTarget.kind==HoverKind::None?hovered:nearbyTarget);
-    panel({1078,705,326,169},rgb(16,26,28));
+    const float sx=extraWidth(),dy=extraHeight()*.5f;
+    panel({sx+1078,705,326,169.f+extraHeight()},rgb(16,26,28));
     if(info.source==HoverKind::None){
-        txt("Najedź na przeciwnika lub obiekt.",1090,750,16,Text);
-        txt("Tutaj zobaczysz informacje o nim.",1090,777,14,Muted);
+        txt("Najedź na przeciwnika lub obiekt.",sx+1090,dy+750,16,Text);
+        txt("Tutaj zobaczysz informacje o nim.",sx+1090,dy+777,14,Muted);
         return;
     }
-    txt(info.name,1090,735,info.name.size()>24?16:22,info.nameColor);
-    txt("Rodzaj: "+info.kind,1090,760,14,Muted);
-    txt(info.detail,1090,796,14,Gold);txt(info.secondary,1090,826,14,Muted);
+    txt(info.name,sx+1090,dy+735,info.name.size()>24?16:22,info.nameColor);
+    txt("Rodzaj: "+info.kind,sx+1090,dy+760,14,Muted);
+    txt(info.detail,sx+1090,dy+796,14,Gold);txt(info.secondary,sx+1090,dy+826,14,Muted);
 }

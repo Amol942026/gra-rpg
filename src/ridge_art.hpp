@@ -100,7 +100,7 @@ inline float mirrorWidth(int index,float row){
 // above the loose snow and stones, which extend in front of this footing.
 inline constexpr float MirrorFoot=192.f,MirrorGlass=115.f,MirrorScale=.96f;
 inline void contact(int slot,Vector2 base,float size){
- if(!footprints.id||base.x+90*size<0||base.x-90*size>WorldW||base.y+34*size<0||base.y-22*size>H)return;
+ if(!footprints.id||base.x+90*size<0||base.x-90*size>WorldW||base.y+34*size<0||base.y-22*size>WorldH)return;
  DrawTexturePro(footprints,{float(slot*360),0,360,112},
                 {base.x-90*size,base.y-22*size,180*size,56*size},{},0,WHITE);
 }
@@ -120,7 +120,7 @@ template<class Paint>inline void mirrorStrips(int index,Vector2 base,float size,
 }
 inline void mirrorContact(V world){
  const auto p=screen(world);
- if(p.x<-65||p.x>WorldW+65||p.y<-20||p.y>H+20)return;
+ if(p.x<-65||p.x>WorldW+65||p.y<-20||p.y>WorldH+20)return;
  if(mirrorFootprint.id)DrawTexturePro(mirrorFootprint,{0,0,320,144},
   {p.x-80*MirrorScale,p.y-32*MirrorScale,160*MirrorScale,72*MirrorScale},{},0,WHITE);
 }
@@ -128,7 +128,7 @@ constexpr int PorchDrawType=21,PorchColumns=16,PorchStrip=27;
 inline void appendPorchWalls(std::vector<DrawObject>& objects){
  if(!game.inRidge()||!porchWalls.id)return;
  const auto base=screen(ridge::Refuge);
- if(base.x<-320||base.x>WorldW+320||base.y<-110||base.y>H+115)return;
+ if(base.x<-320||base.x>WorldW+320||base.y<-110||base.y>WorldH+115)return;
  for(int i=0;i<PorchColumns;i++){
   const float x=272+(i+.5f)*PorchStrip;
   if(x>480&&x<538)continue; // open steps between the parapets
@@ -154,7 +154,7 @@ inline void ground(){
  SetShaderValueV(terrain,iceToesLoc,ends.data(),SHADER_UNIFORM_VEC3,3);
  SetShaderValueTexture(terrain,mineralLoc,rock);SetShaderValueTexture(terrain,skyLoc,panorama);
  SetShaderValueTexture(terrain,weatherLoc,weatherMask);
- DrawTexturePro(field,{0,0,float(field.width),float(field.height)},{0,0,WorldW,H},{},0,WHITE);EndShaderMode();
+ DrawTexturePro(field,backdropCrop(field),{0,0,WorldW,WorldH},{},0,WHITE);EndShaderMode();
 }
 inline void segment(V a,V b,Color c,float width=1,float rise=0){
  auto x=screen(a),y=screen(b);line(x.x,x.y-rise,y.x,y.y-rise,c,width);
@@ -200,7 +200,7 @@ inline void ray(int index,bool atMirror,float opacity=1.f){
  V target;if(!beamTarget(index,target))return;
  auto p=screen(ridge::Mirrors[index]),q=screen(target);
  p.y-=(MirrorFoot-MirrorGlass)*MirrorScale;
- if(std::max(p.x,q.x)<-45||std::min(p.x,q.x)>WorldW+45||std::max(p.y,q.y)<-35||std::min(p.y,q.y)>H+35)return;
+ if(std::max(p.x,q.x)<-45||std::min(p.x,q.x)>WorldW+45||std::max(p.y,q.y)<-35||std::min(p.y,q.y)>WorldH+35)return;
  const float dx=q.x-p.x,dy=q.y-p.y,span=std::hypot(dx,dy);
  if(span<1)return;
  const Vector2 n{-dy/span,dx/span};
@@ -231,21 +231,39 @@ inline void ray(int index,bool atMirror,float opacity=1.f){
  }
  native_world::endBlendMode();
 }
+// Keep the posts in depth order with walkers. The atlas already includes
+// the deck and posts together, so reuse only the upright above each footing.
+constexpr int BridgePostDrawType=22;
+inline void bridgePatch(float x0,float y0,float x1,float y1,unsigned char opacity=255){
+ const auto left=screen(ridge::BridgeA),right=screen(ridge::BridgeB);
+ if(right.x+70<0||left.x-70>WorldW||std::max(left.y,right.y)+140<0||std::min(left.y,right.y)-240>WorldH)return;
+ const float dx=(right.x-left.x)/ridge::BridgePostSpan,dy=(right.y-left.y)/ridge::BridgePostSpan;
+ rlSetTexture(passArt.id);rlBegin(RL_QUADS);rlColor4ub(220,226,233,opacity);
+ for(auto uv:std::array<Vector2,4>{{{x0,y0},{x0,y1},{x1,y1},{x1,y0}}}){
+  rlTexCoord2f(uv.x/1536.f,uv.y/1024.f);
+  rlVertex2f(left.x+(uv.x-ridge::BridgePostX)*dx,left.y+(uv.x-ridge::BridgePostX)*dy+(uv.y-ridge::BridgeDeckRow)*ridge::BridgeArtHeight);
+ }
+ rlEnd();rlSetTexture(0);
+}
+inline void appendBridgePosts(std::vector<DrawObject>& objects){
+ if(!game.inRidge()||!passArt.id)return;
+ int index=0;
+ for(const auto& post:ridge::bridgePosts()){
+  const V foot=post.center;
+  objects.push_back({foot.x+foot.y+game.elevation(foot)*.8f,BridgePostDrawType,index++});
+ }
+}
+inline void paintBridgePost(int index){
+ const auto& post=ridge::bridgePosts()[index];
+ const auto foot=screen(post.center),hero=screen(game.player);
+ const float overlap=hero.y<foot.y?(1-ridge::stairBlend(13,40,std::abs(foot.x-hero.x)))*
+                                   (1-ridge::stairBlend(126,161,foot.y-hero.y)):0;
+ bridgePatch(post.x-24,post.front()?100.f:28.f,post.x+24,post.footRow,static_cast<unsigned char>(255-156*overlap));
+}
 inline void routes(){
  for(const V p:ridge::Mirrors)mirrorContact(p);
- if(passArt.id){
-  // The posts are at x=53 and 1483 on the painted plate. Register them to the abutments.
-  const auto left=screen(ridge::BridgeA),right=screen(ridge::BridgeB);
-  const float dx=(right.x-left.x)/ridge::BridgePostSpan,dy=(right.y-left.y)/ridge::BridgePostSpan;
-  if(right.x+70>=0&&left.x-70<=WorldW&&std::max(left.y,right.y)+120>=0&&std::min(left.y,right.y)-240<=H){
-   rlSetTexture(passArt.id);rlBegin(RL_QUADS);rlColor4ub(220,226,233,255);
-   for(auto uv:std::array<Vector2,4>{{{0,0},{0,375},{1536,375},{1536,0}}}){
-    rlTexCoord2f(uv.x/1536.f,uv.y/1024.f);
-    rlVertex2f(left.x+(uv.x-ridge::BridgePostX)*dx,left.y+(uv.x-ridge::BridgePostX)*dy+(uv.y-ridge::BridgeDeckRow)*ridge::BridgeArtHeight);
-   }
-   rlEnd();rlSetTexture(0);
-  }
- }else fallbackBridge(ridge::BridgeA,ridge::BridgeB,1.58f,28);
+ if(passArt.id)bridgePatch(0,0,1536,375);
+ else fallbackBridge(ridge::BridgeA,ridge::BridgeB,1.58f,28);
  astronomicalStairs();
  const bool open[]={game.ridgeLight.steps,game.ridgeLight.gate,game.ridgeLight.vault};
  for(int i=0;i<3;i++)if(!open[i])frozenSeal(i);

@@ -17,7 +17,7 @@ inline P3 sandCollapse(P3 p,float fall,float side){
  return {p.r*(1+.27f*fall*base)+side*fall*(5+25*z),
          p.f*(1+.17f*fall*base)+fall*(4+15*z),.58f+(p.z-.58f)*(1-.73f*fall)};
 }
-inline void sandMound(Rig& rig,float sway,Color col,float fall=0,float side=1){
+inline void sandMound(Rig& rig,float sway,Color col,float fall,float side,bool flash){
  constexpr int sides=24,bands=32;
  struct Vertex{P3 point,normal;};
  static const auto mesh=[](){
@@ -30,15 +30,24 @@ inline void sandMound(Rig& rig,float sway,Color col,float fall=0,float side=1){
    P3 n{around.f*up.z-around.z*up.f,around.z*up.r-around.r*up.z,around.r*up.f-around.f*up.r};float len=std::sqrt(n.r*n.r+n.f*n.f+n.z*n.z);result[j][i].normal=len>.001f?n*(1/len):P3{0,0,1};
   }return result;
  }();
- std::array<std::array<Color,sides>,bands+1> colors{};
- for(int j=0;j<=bands;j++)for(int i=0;i<sides;i++)colors[j][i]=shade(col,rig.surfaceLight(mesh[j][i].normal)*(1+.018f*std::sin(mesh[j][i].point.z*.32f+i*.25f)));
+ std::array<std::array<float,sides>,bands+1> light{};
+ for(int j=0;j<=bands;j++)for(int i=0;i<sides;i++)light[j][i]=rig.surfaceLight(mesh[j][i].normal)*(1+.018f*std::sin(mesh[j][i].point.z*.32f+i*.25f));
  auto point=[&](int j,int i){
   P3 p=mesh[j][i].point;p.z+=sway*p.z/143.f;
   // The crest runs downslope while the same material bands spread at the foot.
   return sandCollapse(p,fall,side);
  };
- for(int j=0;j<bands;j++)for(int i=0;i<sides;i++){int n=(i+1)%sides;rig.surfaceQuad(point(j,i),point(j,n),point(j+1,n),point(j+1,i),colors[j][i],colors[j][n],colors[j+1][n],colors[j+1][i]);
-  rig.materialQuad(point(j,i),point(j,n),point(j+1,n),point(j+1,i),11,i/24.f,j/32.f,(i+1)/24.f,(j+1)/32.f,Fade(shade(WHITE,rig.surfaceLight(mesh[j][i].normal)),.25f));}
+ // The opaque sand travels with each ring through breathing and collapse.
+ constexpr int repeat=sides/2;
+ const int cell=creature_paint::detailed()&&!flash?11:-1;
+ for(int j=0;j<bands;j++)for(int i=0;i<sides;i++){
+  const int n=(i+1)%sides;
+  const float u=float(i%repeat)/repeat,v=1.f-j/float(bands);
+  const float right=u+1.f/repeat,top=v-1.f/bands;
+  rig.paintedCreatureQuad({point(j,i),point(j,n),point(j+1,n),point(j+1,i)},
+                           {{{u,v},{right,v},{right,top},{u,top}}},
+                           {light[j][i],light[j][n],light[j+1][n],light[j+1][i]},cell,col);
+ }
  // Fine sand ripples follow the same curved skin, just above its surface.
  for(int j:{6,10,14,18,22,26})for(int i=0;i<sides;i++){int n=(i+1)%sides;P3 p=point(j,i)+mesh[j][i].normal*.7f,q=point(j,n)+mesh[j][n].normal*.7f;Color c=shade(col,rig.surfaceLight((mesh[j][i].normal+mesh[j][n].normal)*.5f)*.88f);rig.face(p-P3{0,0,.28f},q-P3{0,0,.28f},q+P3{0,0,.28f},p+P3{0,0,.28f},c);}
  for(int i=0;i<16;i++){int j=8+i%5*4,k=(i*9)%sides;P3 p=point(j,k)+mesh[j][k].normal*.9f;rig.rounded(p,{2.4f,2.4f,1.7f},shade(col,i%2?1.08f:.91f));}

@@ -7,6 +7,8 @@
 #include "power_attack.hpp"
 #include "spell_definitions.hpp"
 #include "entity_info.hpp"
+#include "collision_grid.hpp"
+#include "marsh_footprints.hpp"
 #include "marsh_leech_gait.hpp"
 #include "enemy_death_motion.hpp"
 #include "loot.hpp"
@@ -20,6 +22,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <queue>
 #include <random>
 #include <string>
 #include <vector>
@@ -123,7 +126,7 @@ struct SpearContact {V ray;float height;};
 inline float length(V v){return std::sqrt(v.x*v.x+v.y*v.y);}
 inline float distance(V a,V b){return length(a-b);}
 inline V normalized(V v){float n=length(v);return n>.001f?v*(1/n):V{};}
-inline constexpr float EnemyImpactLife=.24f;
+inline constexpr float EnemyImpactLife=.24f,EnchantedImpactLife=.60f;
 inline constexpr float EnemyHitRecovery=.18f;
 inline constexpr float enemyHitRecovery(int type){
  constexpr float marshHurt[]={.30f,.26f,.32f,.36f};
@@ -183,6 +186,9 @@ struct Enemy {
  float keeperStepPhase=0,keeperStepWeight=0;
  ridge::Flight owlFlight=ridge::Flight::Watch;
  float owlClock=0,owlCooldown=1.f;V owlFrom{},owlTarget{};bool owlWhistled=false;
+ // During the storm owlTarget is the funnel's ground contact, independent of the hero.
+ float owlStormCd=ridge::StormDelay,owlStormHit=0;
+ V owlStormVelocity{};
  float keeperRootsCd=MarshRootsFirstDelay;
  bool keeperRootsCasting=false;
  V keeperRootsTarget{};
@@ -196,10 +202,21 @@ struct Enemy {
  float deathWindup=0,deathStrike=0,deathFlash=0,deathCharge=-1;
  bool deathChargeHit=false;
  marsh_leech::Grip crawlGrip{};
+ // A local turn can be recomputed after loading. The last seen position and
+ // search time use the saved goal and wait clock while behavior is Chase.
+ struct Detour {
+  std::vector<V> turns;
+  V target{};
+  bool unreachable=false;
+ } detour{};
  bool dying()const{return !alive&&deathElapsed>=0;}
  // Body, hover mask and shadow lock on the cue frame. The remaining time
  // is available to ground particles while the corpse stays still.
- float fallTimeScale()const{return type==CopperOwl&&summonedEnemyId(id)?.62f:1.f;}
+ float fallTimeScale()const{
+  if(type==CopperOwl&&summonedEnemyId(id))
+   return copper_owl_motion::FallContactSeconds/enemy_death::groundContactTime(CopperOwl);
+  return 1.f;
+ }
  float contactTime()const{return enemy_death::groundContactTime(type)*fallTimeScale();}
  bool corpseGrounded()const{return !alive&&(!dying()||deathElapsed>=contactTime());}
  float deathProgress()const{return dying()?std::min(1.f,deathElapsed/(enemy_death::duration(type)*fallTimeScale())):1.f;}
@@ -316,7 +333,10 @@ struct Enemy {
   };
   const float t=owlClock/ridge::duration(owlFlight);
   switch(owlFlight){
+  case ridge::Flight::StormRise:
   case ridge::Flight::Rise:return height(Rise,t);
+  case ridge::Flight::Storm:return height(Storm,std::fmod(owlClock,StormSeconds)/StormSeconds);
+  case ridge::Flight::Settle:return height(Settle,t);
   case ridge::Flight::Above:return height(High,t);
   case ridge::Flight::Dive:return height(Dive,t);
   case ridge::Flight::Exposed:
@@ -330,7 +350,7 @@ struct Enemy {
   return 0;
  }
  bool highOwl()const{return type==CopperOwl&&owlFlightHeight()>103.f;}
- bool owlOverhead()const{return type==CopperOwl&&(owlFlight==ridge::Flight::Rise||owlFlight==ridge::Flight::Above||owlFlight==ridge::Flight::Dive||
+ bool owlOverhead()const{return type==CopperOwl&&(ridge::stormPhase(owlFlight)||owlFlight==ridge::Flight::Rise||owlFlight==ridge::Flight::Above||owlFlight==ridge::Flight::Dive||
         (owlFlight==ridge::Flight::Watch&&(behavior==EnemyBehavior::Chase||(owlWhistled&&owlCooldown>ridge::OwlCooldown-ridge::OwlRecovery))));}
  int damage()const{return enemyInfo(type).attack;}
  int defense()const{return type==CopperOwl&&owlFlight==ridge::Flight::Exposed?5:enemyInfo(type).defense;}
@@ -356,7 +376,11 @@ inline constexpr ImpactMaterial impactMaterial(int type){
  default:return ImpactMaterial::Spark;
  }
 }
-struct CombatImpact {V pos,direction;float height,life;DamageType type;bool critical;ImpactMaterial material;};
+struct CombatImpact {
+ V pos,direction;float height,life;DamageType type;bool critical;ImpactMaterial material;
+ int owlId=-1; // Follow the moving breast through recoil and the start of a fall.
+ Kind ammunition=Kind::None; // Captured at launch, independent of the current quiver.
+};
 struct DuneDust {
  V pos,drift;float life;unsigned seed,grains;
  float age()const{return std::clamp(1-life/desert_motion::DuneDustDuration,0.f,1.f);}
@@ -368,6 +392,7 @@ struct Arrow {
  V pos,velocity;float remaining,damage;bool piercing=false;int maxTargets=1;std::vector<int> hitIds{};bool critical=false,power=false;
  struct Launch {float charge=-1,phase=0,moving=0,idleTime=0,facing=0;Kind bow=Kind::Bow;} launch{};
  float risePerTile=0,travelled=0;
+ Kind ammunition=Kind::Arrow;
  float heightAt(float ahead=0)const{return 35.f+(travelled+ahead)*risePerTile;}
 };
 struct PierceFlash {V pos;float life=.26f;};
@@ -398,9 +423,18 @@ inline float segmentCircle(V start,V delta,V center,float radius){
 }
 // Conservative broad phase: keep the original exact circle test near edges.
 inline bool outsideCircleBounds(V delta,float radius){return std::abs(delta.x)>radius+.0001f||std::abs(delta.y)>radius+.0001f;}
+#include "scenery_collision.hpp"
 enum class Place { None,Bag,Equip,Ground,Corpse,Forage,Chest };
 struct Slot { Place place=Place::None; int index=-1; int owner=-1; };
 struct Game {
+ Difficulty difficulty=Difficulty::Normal;
+ Enemy makeEnemy(int id,int type,V pos)const{
+  const float health=difficultyRules(difficulty).health(enemyInfo(type).health);
+  return {id,type,pos,pos,health,health};
+ }
+ int enemyDefense(const Enemy& enemy,DamageType type)const{
+  return difficultyRules(difficulty).defense(type==DamageType::Magic?enemy.magicDefense():enemy.defense());
+ }
  int worldExpansionVersion=WorldExpansionRevision;
  std::array<TreasureChest,TreasureCount> chests{};int openedChest=-1;
  TreasureChest* findChest(int id){for(auto& c:chests)if(c.id==id&&c.location==location)return &c;return nullptr;}
@@ -410,7 +444,8 @@ struct Game {
   auto* chest=findChest(id);
   if(!chest||dead()||allocationRequired||storyBlocked()||rolling()||heroImmobilized())return false;
   if(!chestReachable(id)){say("Podejdź do skrzyni (maks. 2,5 pola).");return false;}
-  cancelBow();openedCorpse=-1;openedChest=id;chest->opened=true;sound(Cue::ChestOpen,chest->pos);
+  if(openedChest!=id)sound(Cue::ChestOpen,chest->pos);
+  cancelBow();openedCorpse=-1;openedChest=id;chest->opened=true;
   say("Skrzynia otwarta. Przeciągnij wyposażenie do plecaka.");return true;
  }
  bool openNearestChest(){
@@ -438,7 +473,7 @@ struct Game {
   auto& drain=inMarsh()?marshFountainDrain:(inVolcano()?volcanoFountainDrain:fountainDrain);
   cancelBow();used[id]=true;drain[id]=FountainDrainDuration;
   if(id==0){mana=float(maxMana());manaRegenTime=0;}else{hp=float(maxHp());healingPulse=HealingDuration;}
-  sound(Cue::Spell,fountains()[id]);
+  sound(id==0?Cue::FountainMana:Cue::FountainHealth,fountains()[id]);
   if(inMarsh())say(id==0?"Fontanna many odnowiła całą manę. Źródło wyschło.":"Fontanna zdrowia odnowiła całe zdrowie. Źródło wyschło.");
   else say(id==0?"Błękitna Pieczęć odnowiła całą manę. Źródło wyschło.":"Szkarłatny Świt odnowił całe zdrowie. Źródło wyschło.");
   return true;
@@ -462,6 +497,7 @@ struct Game {
  std::vector<CombatImpact> combatImpacts;
  std::vector<DuneDust> duneDust;
  std::array<WeaponBinding,WeaponWheelSize> weaponWheel{};
+ Kind selectedAmmo=Kind::Arrow;
  std::vector<Arrow> arrows;bool bowDrawing=false,bowReleaseQueued=false;
  // Negative time covers reaching for and nocking the arrow. Tension starts at zero.
  float bowDrawTime=0,bowReleaseTime=0,lastBowCharge=0,bowRisePerTile=0;V bowAim{0,-1};
@@ -519,7 +555,7 @@ struct Game {
   sandPrisonRemaining=SandPrisonDuration;cancelBow();rollRemaining=0;swing=0;swingStrong=false;
   animation.moving=false;animation.stopSprint();stepDistance=0;
   caster.sandCastPulse=SandCastDuration;caster.animation.face(player.x-caster.pos.x,player.y-caster.pos.y);
-  caster.sandPrisonCasts++;sound(enemyAttackCue(caster.type),caster.pos);
+  caster.sandPrisonCasts++;sound(Cue::DunePrison,player);
   say("Piaskowe więzienie! Ruch i ataki zablokowane na 3 sekundy.");
  }
  int level=1;std::int64_t xp=0;int kills=0,nextGround=1;bool bossDead=false;
@@ -574,12 +610,12 @@ struct Game {
  void finishTowerReturn(){if(inTower()&&dawnQuest==DawnQuest::Returning){dawnQuest=DawnQuest::AtTower;say("Wieża Eldrina. Podejdź do maga i naciśnij E lub PPM, aby porozmawiać.");}}
  int openedCorpse=-1;
  std::string message="Ruiny czekają. PPM na ciele potwora otwiera jego łup.";float messageTime=8;
- explicit Game(unsigned seed=12593):rng(seed),combatRng(seed){
-  chests=makeTreasure(seed);
+ explicit Game(unsigned seed=12593,Difficulty choice=Difficulty::Normal):difficulty(choice),rng(seed),combatRng(seed){
+  chests=makeTreasure(seed,difficulty);
   equipment[0]=item(Kind::Sword);equipment[3]=item(Kind::Armor);
   bag[0]=item(Kind::Health,0,5);bag[1]=item(Kind::Mana,0,3);bag[2]=item(Kind::Shield);bag[3]=item(Kind::Boots);bag[4]=item(Kind::Bow);bag[5]=item(Kind::Arrow,0,20);
   weaponWheel[0]={Kind::Sword,0};weaponWheel[1]={Kind::Bow,0};
-  auto spawn=[&](int id,int type,V pos){float h=enemyInfo(type).health;enemies.push_back({id,type,pos,pos,h,h});enemies.back().patrolWait=.3f+(hash(id,17)%1000)*.0015f;};
+  auto spawn=[&](int id,int type,V pos){enemies.push_back(makeEnemy(id,type,pos));enemies.back().patrolWait=.3f+(hash(id,17)%1000)*.0015f;};
   for(size_t i=0;i<ForestSpawns.size();i++)spawn(i<13?int(i):int(i)+1,ForestSpawns[i].type,ForestSpawns[i].pos);
   spawn(13,3,ForestGuardian);
   for(int x=2;x<MapSize-2;x++)for(int y=2;y<MapSize-2;y++){
@@ -722,7 +758,7 @@ struct Game {
    ((location==WorldLocation::Forest&&body->type==3&&dawnFragments()<1)||(inDesert()&&body->type==DesertBossType&&dawnFragments()<2)||(inVolcano()&&body->type==VolcanoBossType&&dawnFragments()<3)||(inMarsh()&&body->type==BellKeeper&&dawnFragments()<4)||(inRidge()&&body->type==CopperOwl&&dawnFragments()<5));
  }
  void completeDawnFragmentPickup(){
-  collectedFragments=inRidge()?5:inMarsh()?4:inVolcano()?3:inDesert()?2:1;dawnQuest=DawnQuest::Returning;towerReturnPending=true;cancelBow();say(inRidge()?"Piąty odłamek odzyskany. W oknie wieży płonie światło Eldrina.":inMarsh()?"Czwarta część Serca Świtu odzyskana. Eldrin przywołuje cię do wieży…":inVolcano()?"Trzecia część Serca Świtu odzyskana. Eldrin przywołuje cię do wieży...":inDesert()?"Druga część Serca Świtu odzyskana. Eldrin przywołuje cię do wieży...":"Pierwsza część Serca Świtu odzyskana. Eldrin przywołuje cię do wieży...");
+  collectedFragments=inRidge()?5:inMarsh()?4:inVolcano()?3:inDesert()?2:1;dawnQuest=DawnQuest::Returning;towerReturnPending=true;cancelBow();say(inRidge()?"Piąty odłamek odzyskany. W oknie wieży płonie światło Eldrina.":inMarsh()?"Odłamek Dzwonnika odzyskany. Eldrin przywołuje cię do wieży…":inVolcano()?"Odłamek Varkhora odzyskany. Eldrin przywołuje cię do wieży…":inDesert()?"Odłamek Żywej Wydmy odzyskany. Eldrin przywołuje cię do wieży…":"Pierwszy odłamek Serca Świtu odzyskany. Eldrin przywołuje cię do wieży…");
  }
  bool transfer(Slot from,Slot to){
   if(dead()||allocationRequired||storyBlocked()||(from.place==to.place&&from.index==to.index&&from.owner==to.owner)||to.place==Place::Corpse||to.place==Place::Forage||to.place==Place::Chest)return false;
@@ -751,6 +787,7 @@ struct Game {
  bool quickTransfer(Slot source){
   if(dead()||allocationRequired||storyBlocked())return false;
   Item* value=get(source);if(!value||value->empty())return false;
+  if(source.place==Place::Bag&&isAmmo(value->kind))return selectAmmo(value->kind);
   if(source.place==Place::Bag){int slot=gearSlot(value->kind);return slot>=0&&transfer(source,{Place::Equip,slot});}
   if(source.place!=Place::Corpse&&source.place!=Place::Chest)return false;
   if(source.place==Place::Corpse&&openedCorpse!=source.owner)return false;
@@ -810,17 +847,19 @@ struct Game {
   for(int i=0;i<int(bag.size());i++)if(bag[i].kind==k&&!bag[i].empty())return use({Place::Bag,i});
   say("Brak mikstury w plecaku.");return false;
  }
+ bool blockedGround(V p,float radius)const{
+  return (inRidge()&&ridgeLight.blocked(p,radius))||
+         (inMarsh()&&marsh::deep(p,radius))||(inVolcano()&&volcanoLava(p,radius));
+ }
  bool walkable(V p)const{
   if(inTower())return towerWalkable(p,towerFloor);
-  if(inRidge()&&ridgeLight.blocked(p,.16f,HeroBodyRadius))return false;
-  if(inMarsh()&&(marsh::deep(p)||marsh::nearFountain(p)))return false;
-  if(inVolcano()&&(volcanoLava(p)||nearVolcanoFountain(p)))return false;
-  if(inDesert()&&(desertWater(p)||nearDesertFountain(p)))return false;
+  if(blockedGround(p,HeroBodyRadius)||(inDesert()&&desertWater(p,HeroBodyRadius)))return false;
+  if(hasFountains())for(V f:fountains())if(distance(p,f)<FountainRadius+HeroBodyRadius)return false;
   if(p.x<MapWalkMin||p.y<MapWalkMin||p.x>MapWalkMax||p.y>MapWalkMax)return false;
-  for(const auto& c:chests)if(c.location==location&&distance(p,c.pos)<ChestRadius)return false;
+  for(const auto& c:chests)if(c.location==location&&distance(p,c.pos)<ChestRadius+HeroBodyRadius)return false;
   for(const auto& q:props){
    if(q.type==RidgeRefuge&&inRidge())continue;
-   const float radius=propRadius(q.type);if(!outsideCircleBounds(p-q.pos,radius)&&distance(p,q.pos)<radius)return false;
+   if(propBlocks(q,p,HeroBodyRadius))return false;
   }
   return true;
  }
@@ -828,7 +867,8 @@ struct Game {
  float surfaceDistance(V a,V b)const{return terrain_height::surfaceDistance(location,a,b);}
  void move(V delta,bool turn=true,terrain_height::Travel travel=terrain_height::Travel::Surface){
   if(heroImmobilized())return;
-  const int steps=inTower()||inRidge()?std::max(1,int(std::ceil(length(delta)/(inTower()?.08f:.12f)))):1;V step=delta*(1.f/steps);
+  const int steps=std::max(1,int(std::ceil(length(delta)/(inTower()?.08f:.12f))));
+  const V step=delta*(1.f/steps);
   auto pace=[&](V at,V delta){return travel==terrain_height::Travel::Surface?terrain_height::step(location,at,delta):delta;};
   for(int i=0;i<steps;i++){V p=player+pace(player,step);if(walkable(p))player=p;else{p=player+pace(player,{step.x,0});if(walkable(p))player=p;p=player+pace(player,{0,step.y});if(walkable(p))player=p;}}
   if(turn&&length(delta)>.001f&&!combatFacingActive())facing=normalized(delta);
@@ -912,17 +952,19 @@ struct Game {
    for(const auto rim:desert_motion::DuneDustRim)emit(rim,desert_motion::DuneRimGrains);
   }
  }
- void hit(Enemy& e,float amount,DamageType type=DamageType::Physical,bool critical=false,V direction={},HitSource source=HitSource::Ordinary){
+ void hit(Enemy& e,float amount,DamageType type=DamageType::Physical,bool critical=false,V direction={},HitSource source=HitSource::Ordinary,Kind ammunition=Kind::None){
   if(!e.alive||(source!=HitSource::BowArrow&&e.highOwl()))return;
   direction=normalized(length(direction)>.001f?direction:e.pos-player);
   if(length(direction)<.001f)direction=normalized(facing);
   if(length(direction)<.001f)direction={1,0};
   e.hitDirection=direction;
   const float airborne=e.highOwl()?65.f+e.owlFlightHeight():0.f;
+  const Kind arrow=source==HitSource::BowArrow?ammunition:Kind::None;
   addCombatImpact({e.pos-direction*(e.radius()*.34f),direction,airborne>0?airborne:enemyInfo(e.type).visualHeight*.47f,
-                   EnemyImpactLife,type,critical,impactMaterial(e.type)});
+                   specialArrow(arrow)?EnchantedImpactLife:EnemyImpactLife,type,critical,impactMaterial(e.type),
+                   e.type==CopperOwl?e.id:-1,arrow});
   // Multiply the armor-reduced normal hit, so a critical is exactly +150%.
-  amount=damageAfterArmor(amount,type==DamageType::Magic?e.magicDefense():e.defense())*(critical?CriticalMultiplier:1.f);
+  amount=damageAfterArmor(amount,enemyDefense(e,type))*(critical?CriticalMultiplier:1.f);
   const float previousFlash=e.flash;
   e.hp-=amount;e.flash=enemyHitRecovery(e.type);
   float lift=0;for(const auto& effect:effects)if(effect.damageNumber&&distance(effect.pos,e.pos)<.1f)lift=std::max(lift,effect.height-enemyInfo(e.type).visualHeight+24);
@@ -940,7 +982,7 @@ struct Game {
   if(enemyBoss(e.type))sound(Cue::Victory,e.pos);
   kills++;
   if(!developerSession)xp+=enemyInfo(e.type).experience;
-  e.loot=rollEnemyLoot(e.type,rng);
+  e.loot=rollEnemyLoot(e.type,rng,location,difficulty);
   if(testSummon(e.id)){for(auto& drop:e.loot)if(drop.kind==Kind::DawnShard)drop={};}
   else if(e.type==3){bossDead=true;say("Kamienny Strażnik pokonany! PPM na ciele: łup i część Serca Świtu.");}
   else if(e.type==DesertBossType){if(!desertBossDead)merchantArrows=MerchantArrowCapacity;desertBossDead=true;say("Żywa Wydma rozsypała się! PPM: łup i druga część Serca Świtu.");}
@@ -1004,28 +1046,52 @@ struct Game {
    if(allocationRequired)return;
   }
  }
- float incomingDamage(float amount,DamageType type)const{return damageAfterArmor(amount,type==DamageType::Magic?magicDefense():defense());}
+ float incomingDamage(float amount,DamageType type)const{
+  // Resolve once on impact, including saved projectiles, charges and fixed-damage spells.
+  const float mitigated=damageAfterArmor(amount,type==DamageType::Magic?magicDefense():defense());
+  return mitigated*(difficultyRules(difficulty).damagePercent*.01f);
+ }
  #include "enemy_ai.hpp"
  #include "boar_charge.hpp"
  #include "enemy_ability_system.hpp"
  #include "guardian_boulder.hpp"
- float constrainEnemy(Enemy& e){
+ using LocalGrid=CollisionGrid<MapSize>;
+ float constrainEnemy(Enemy& e,const LocalGrid* obstacles=nullptr,const V* lastSafe=nullptr){
   const float radius=e.radius();
   V before=e.pos;
-  e.pos.x=std::clamp(e.pos.x,1.6f+radius,MapWalkMax-radius);
-  e.pos.y=std::clamp(e.pos.y,1.6f+radius,MapWalkMax-radius);
+  e.pos.x=std::clamp(e.pos.x,MapWalkMin+radius,MapWalkMax-radius);
+  e.pos.y=std::clamp(e.pos.y,MapWalkMin+radius,MapWalkMax-radius);
   float correction=distance(before,e.pos);
   if(inDesert()&&desertWater(e.pos,radius)){V d=e.pos-DesertOasis;float n=length(d);float gap=2.45f+radius+.002f;correction=std::max(correction,gap-n);e.pos=DesertOasis+normalized(n>.0001f?d:V{1,0})*gap;}
   if(hasFountains())for(V f:fountains()){V d=e.pos-f;float n=length(d),gap=FountainRadius+radius+.002f;if(n<gap){correction=std::max(correction,gap-n);e.pos=f+normalized(n>.00001f?d:V{1,0})*gap;}}
-  for(const auto& p:props){
+  auto separate=[&](V center,float r){
+   V delta=e.pos-center;const float clearance=radius+r+.002f;
+   if(outsideCircleBounds(delta,clearance))return false;
+   const float d=length(delta);
+   if(d<clearance){
+    correction=std::max(correction,clearance-d);
+    e.pos=center+(d>.00001f?delta*(1/d):V{1,0})*clearance;
+   }
+   return false; // Continue with the remaining supports.
+  };
+  for(const auto& c:chests)if(c.location==location)separate(c.pos,ChestRadius);
+  auto nearby=obstacles?obstacles->at(e.pos.x,e.pos.y):LocalGrid::Cursor{};
+  const V start=e.pos;
+  for(int i=nearby.next(0);i<int(props.size());i=nearby.next(i+1,e.pos.x!=start.x||e.pos.y!=start.y)){
+   const auto& p=props[i];
    if(p.type==RidgeRefuge&&inRidge())continue;
-   V delta=e.pos-p.pos;float clearance=radius+propRadius(p.type)+.002f;if(outsideCircleBounds(delta,clearance))continue;float d=length(delta);
-   if(d<clearance){correction=std::max(correction,clearance-d);V normal=d>.00001f?delta*(1/d):V{1,0};e.pos=p.pos+normal*clearance;}
+   if(!outsideCircleBounds(e.pos-p.pos,radius+propCollisionReach(p)+.002f))anyPropContact(p,separate);
   }
-  if(inRidge())correction=std::max(correction,ridge::separateRefuge(e.pos,radius));
-  if(inVolcano()&&volcanoLava(e.pos,radius)){
-   V at=e.pos;bool found=false;for(int ring=1;ring<=30&&!found;ring++)for(int angle=0;angle<24;angle++){float a=angle*6.2831853f/24;V p=at+V{std::cos(a),std::sin(a)}*(ring*.1f);if(enemyPositionClear(p,radius)){e.pos=p;found=true;break;}}
-   correction=std::max(correction,distance(at,e.pos));
+  if(inRidge()){
+   correction=std::max(correction,ridge::separateRefuge(e.pos,radius));
+   correction=std::max(correction,ridge::separateBridgePosts(e.pos,radius));
+  }
+  if((correction>0||!obstacles)&&blockedGround(e.pos,radius)){
+   // A pier can push the body into water. The pre-correction point may
+   // already overlap that pier, so restore the position BEFORE the move.
+   if(lastSafe&&enemyPositionClear(*lastSafe,radius,0))e.pos=*lastSafe;
+   else repairFooting(e.pos,[&](V at){return enemyPositionClear(at,radius);});
+   correction=std::max(correction,distance(before,e.pos));
   }
   return correction;
  }
@@ -1034,50 +1100,90 @@ struct Game {
   const int steps=std::max(1,int(std::ceil(dt*120)));
   const float step=dt/steps;
   const V heroFrom=heroBefore?*heroBefore:player,heroEnd=player;
+  if(enemies.empty())return;
+  float reach=.004f;
+  for(const auto& e:enemies)if(e.alive)reach=std::max(reach,e.radius()+.004f);
+  LocalGrid obstacles(int(props.size())*3),crowd(int(enemies.size())*3);
+  for(int i=int(props.size())-1;i>=0;--i){
+   const auto& p=props[i];
+   obstacles.insert(i,p.pos.x,p.pos.y,propCollisionReach(p)+reach);
+  }
   for(int sub=0;sub<steps;sub++){
    for(size_t i=0;i<enemies.size();i++){
     auto& e=enemies[i];if(!e.alive)continue;
     V beforeStep=e.pos;
     e.recoil=e.recoil*std::exp(-10.f*step);
     if(e.owlOverhead())continue;
-    if(e.chargeBusy())advanceCharge(e,step,heroFrom+(heroEnd-heroFrom)*(float(sub)/steps),heroFrom+(heroEnd-heroFrom)*(float(sub+1)/steps),wasRolling,rollElapsed+sub*step);
+    const bool charging=e.chargeBusy();
+    if(charging)advanceCharge(e,step,heroFrom+(heroEnd-heroFrom)*(float(sub)/steps),heroFrom+(heroEnd-heroFrom)*(float(sub+1)/steps),wasRolling,rollElapsed+sub*step);
     else e.pos=e.pos+terrain_height::step(location,e.pos,(desired[i]+e.recoil)*step);
-    if((inRidge()&&ridgeLight.blocked(e.pos,e.radius()))||(inMarsh()&&marsh::deep(e.pos,e.radius()))||(inVolcano()&&volcanoLava(e.pos,e.radius())))e.pos=beforeStep;
-    constrainEnemy(e);
+    if(blockedGround(e.pos,e.radius())){
+     const V attempted=e.pos;
+     e.pos=beforeStep;
+     // An airborne actor can touch down somewhere a ground body cannot fit.
+     if(blockedGround(beforeStep,e.radius()))repairFooting(e.pos,[&](V at){return enemyPositionClear(at,e.radius());});
+     else if(!charging&&!e.plantedAttack()&&length(desired[i])>0){
+      // Keep the legal component of a step skimming a bank or a bridge lip.
+      // A substep may touch a corner between two samples of the planned leg.
+      V x{attempted.x,beforeStep.y},y{beforeStep.x,attempted.y};
+      if(std::abs(attempted.y-beforeStep.y)>std::abs(attempted.x-beforeStep.x))std::swap(x,y);
+      if(!blockedGround(x,e.radius()))e.pos=x;
+      else if(!blockedGround(y,e.radius()))e.pos=y;
+     }
+    }
+    constrainEnemy(e,&obstacles,&beforeStep);
    }
    // Resolve the whole crowd, including stationary/winding-up enemies. Recheck
    // scenery on each pass so another monster cannot push a body into a tree.
    for(int pass=0;pass<32;pass++){
     float overlap=0;
-    for(size_t i=0;i<enemies.size();i++)for(size_t j=i+1;j<enemies.size();j++){
-     auto& a=enemies[i];auto& b=enemies[j];if(!a.alive||!b.alive||a.owlOverhead()||b.owlOverhead())continue;
-     V delta=a.pos-b.pos;float clearance=a.radius()+b.radius()+.002f;
-     if(outsideCircleBounds(delta,clearance))continue;
-     float d=length(delta);
-     if(d>=clearance)continue;
-     // Stable fallback also separates creatures spawned at identical positions.
-     float angle=float(hash(std::min(a.id,b.id),std::max(a.id,b.id))%6283)*.001f;
-     V normal=d>.00001f?delta*(1/d):V{std::cos(angle),std::sin(angle)};
-     if(d<=.00001f&&a.id>b.id)normal=normal*-1;
-     // Creatures closing on the same hero press past each other. A planted
-     // attacker yields less, and that contact must not inject repeated recoil.
-     const bool pressing=a.behavior==EnemyBehavior::Chase&&b.behavior==EnemyBehavior::Chase&&
-                         !a.chargeBusy()&&!b.chargeBusy();
-     float invA=(pressing&&a.plantedAttack()?.18f:1.f)/(a.radius()*a.radius());
-     float invB=(pressing&&b.plantedAttack()?.18f:1.f)/(b.radius()*b.radius());
-     float shareA=invA/(invA+invB),shareB=1-shareA,depth=clearance-d;
-     overlap=std::max(overlap,depth);
-     a.pos=a.pos+normal*(depth*shareA);b.pos=b.pos-normal*(depth*shareB);
-     V relative=desired[i]+a.recoil-desired[j]-b.recoil;
-     float closing=relative.x*normal.x+relative.y*normal.y;
-     if(!pressing&&closing<-.05f){
-      const float impulse=-closing*1.18f;
-      a.recoil=a.recoil+normal*(impulse*shareA);
-      b.recoil=b.recoil-normal*(impulse*shareB);
-      for(Enemy* e:{&a,&b}){float speed=length(e->recoil);if(speed>4)e->recoil=e->recoil*(4/speed);}
+    crowd.clear();
+    for(int j=int(enemies.size())-1;j>=0;--j){
+     const auto& b=enemies[j];
+     if(b.alive&&!b.owlOverhead())crowd.insert(j,b.pos.x,b.pos.y,b.radius()+reach);
+    }
+    for(int i=0;i<int(enemies.size());i++){
+     auto& a=enemies[i];if(!a.alive||a.owlOverhead())continue;
+     auto nearby=crowd.at(a.pos.x,a.pos.y);
+     for(int j=nearby.next(i+1,overlap>0);j<int(enemies.size());j=nearby.next(j+1,overlap>0)){
+      auto& b=enemies[j];if(!b.alive||b.owlOverhead())continue;
+      V delta=a.pos-b.pos;float clearance=a.radius()+b.radius()+.002f;
+      if(outsideCircleBounds(delta,clearance))continue;
+      float d=length(delta);
+      if(d>=clearance)continue;
+      // Stable fallback also separates creatures spawned at identical positions.
+      float angle=float(hash(std::min(a.id,b.id),std::max(a.id,b.id))%6283)*.001f;
+      V normal=d>.00001f?delta*(1/d):V{std::cos(angle),std::sin(angle)};
+      if(d<=.00001f&&a.id>b.id)normal=normal*-1;
+      // Creatures closing on the same hero press past each other. A planted
+      // attacker yields less, and that contact must not inject repeated recoil.
+      const bool pressing=a.behavior==EnemyBehavior::Chase&&b.behavior==EnemyBehavior::Chase&&
+                          !a.chargeBusy()&&!b.chargeBusy();
+      float invA=(pressing&&a.plantedAttack()?.18f:1.f)/(a.radius()*a.radius());
+      float invB=(pressing&&b.plantedAttack()?.18f:1.f)/(b.radius()*b.radius());
+      float shareA=invA/(invA+invB),shareB=1-shareA,depth=clearance-d;
+      overlap=std::max(overlap,depth);
+      // The bank can stop either body. Give the other body the remaining
+      // displacement rather than pushing a stationary creature off the map.
+      const V nextA=a.pos+normal*(depth*shareA),nextB=b.pos-normal*(depth*shareB);
+      if(blockedGround(nextA,a.radius())){
+       const V full=b.pos-normal*depth;
+       if(!blockedGround(full,b.radius()))b.pos=full;
+      }else if(blockedGround(nextB,b.radius())){
+       const V full=a.pos+normal*depth;
+       if(!blockedGround(full,a.radius()))a.pos=full;
+      }else{a.pos=nextA;b.pos=nextB;}
+      V relative=desired[i]+a.recoil-desired[j]-b.recoil;
+      float closing=relative.x*normal.x+relative.y*normal.y;
+      if(!pressing&&closing<-.05f){
+       const float impulse=-closing*1.18f;
+       a.recoil=a.recoil+normal*(impulse*shareA);
+       b.recoil=b.recoil-normal*(impulse*shareB);
+       for(Enemy* e:{&a,&b}){float speed=length(e->recoil);if(speed>4)e->recoil=e->recoil*(4/speed);}
+      }
      }
     }
-    for(auto& e:enemies)if(e.alive&&!e.owlOverhead())overlap=std::max(overlap,constrainEnemy(e));
+    for(auto& e:enemies)if(e.alive&&!e.owlOverhead())overlap=std::max(overlap,constrainEnemy(e,&obstacles));
     if(overlap<.0001f)break;
    }
   }
@@ -1188,6 +1294,21 @@ struct Game {
     continue;
    }
    const bool visible=canSeePlayer(e);
+   const bool ranged=(inVolcano()||testSummon(e.id))&&volcanoRanged(e.type);
+   const bool large=e.type==DesertBossType||e.type==VolcanoBossType;
+   const float reach=enemyInfo(e.type).attackReach;
+   const float attackRange=ranged?4.5f:large?1.9f:reach;
+   // Avoid starting the same impossible chase every frame at a narrow gap.
+   // A moving target, an open approach or an attack in range ends the wait.
+   if(e.detour.unreachable&&(distance(player,e.detour.target)>.4f||
+      (visible&&(d<attackRange||clearEnemySegment(e.pos,player,e.radius())))))e.detour={};
+   const bool tracking=visible&&!e.detour.unreachable;
+   if(tracking){
+    if(e.behavior!=EnemyBehavior::Chase){e.detour={};e.patrolBlocked=0;}
+    e.behavior=EnemyBehavior::Chase;
+    e.patrolGoal=player;e.patrolGoalActive=true;
+    e.patrolWait=pursuitMemory(e);
+   }else if(e.behavior==EnemyBehavior::Chase)tick(e.patrolWait);
    // Combat time, including ordinary attack windups, advances this independent cooldown.
    if((inDesert()||testSummon(e.id))&&e.type==DesertBossType&&visible){
     e.sandPrisonCd-=dt;
@@ -1197,9 +1318,6 @@ struct Game {
    if(prepareCharge(e,dt,visible,d))continue;
    if(prepareEruption(e,dt,visible))continue;
    if(prepareEnemyAbility(e,dt,visible,d))continue;
-   const bool ranged=(inVolcano()||testSummon(e.id))&&volcanoRanged(e.type);
-   const bool large=e.type==DesertBossType||e.type==VolcanoBossType;
-   const float reach=enemyInfo(e.type).attackReach;
    const float contactReach=e.type==MarshLeech?marsh_leech::BiteContact:e.type==BellKeeper?reach:
                             large?LargeBossMeleeReach:reach+.35f;
    const bool heavyMelee=e.type==3||e.type==7;
@@ -1234,9 +1352,13 @@ struct Game {
     if(clearEnemySegment(e.pos,e.pos+lunge*dt,e.radius()))desired[i]=lunge;
    }continue;}
    if(e.strike>0)continue;
-   if(visible){
-    e.behavior=EnemyBehavior::Chase;e.patrolGoalActive=false;e.patrolBlocked=0;e.patrolWait=.7f;
-    if(d<(ranged?4.5f:large?1.9f:reach)&&e.attack<=0){
+   // A lake can take the pursuer far away even if the hero stays put.
+   // Abandon the search when the hero leaves the area of the last sighting.
+   const bool searching=e.behavior==EnemyBehavior::Chase&&e.patrolGoalActive&&e.patrolWait>0&&
+                        distance(player,e.patrolGoal)<EnemySightRange+1.5f&&distance(e.pos,e.patrolGoal)>.28f;
+   if(tracking||searching){
+    if(visible&&d<attackRange&&e.attack<=0){
+     e.detour.turns.clear();
      const V toHero=player-e.pos;
      if(e.type==BellKeeper){
       // The isometric camera projects world X - Y onto horizontal screen space.
@@ -1251,7 +1373,10 @@ struct Game {
      faceEnemyTowards(e,toHero);e.attack=enemyInfo(e.type).cooldown;e.windup=meleeWindup(e.type);
      if(e.type==VolcanoBossType)e.varkhorPunch={player,toHero.x-toHero.y<-.08f?4:5};
     }
-    else if(e.sandCastPulse<=0&&d>(ranged?3.5f:large?1.7f:reach-.2f))desired[i]=chaseDirection(e)*enemySpeed(e.type);
+    else if(e.sandCastPulse<=0&&(!visible||d>(ranged?3.5f:large?1.7f:reach-.2f))){
+     desired[i]=pursuitVelocity(e,dt,attackRange,visible);
+     if(e.detour.unreachable)desired[i]=patrolVelocity(e,dt);
+    }
    }else desired[i]=patrolVelocity(e,dt);
   }
   moveEnemies(dt,desired,&before,wasRolling,rollElapsed);
@@ -1266,13 +1391,20 @@ struct Game {
    const bool chasing=e.behavior==EnemyBehavior::Chase;
    const bool planted=e.plantedAttack();
    const bool stepping=length(desired[i])>.00001f||e.boarRush>0||(e.type==CopperOwl&&chasing&&length(movement)>.00001f);
+   if(chasing&&dt>0&&stepping&&!planted&&!e.chargeBusy()&&e.type!=CopperOwl){
+    e.patrolBlocked=length(movement)<length(desired[i])*dt*.15f?e.patrolBlocked+dt:0;
+   }
    const V gait=stepping&&!(e.type==MarshLeech&&e.windup>0.f)?movement:V{};
    const float previousPhase=e.animation.phase;
    // Body separation is not a step or a change of attack direction.
    const bool faceMovement=stepping&&!chasing&&!planted&&!e.chargeBusy();
    if(chasing&&!planted&&!e.chargeBusy()){
     const bool banking=e.type==CopperOwl&&(e.owlFlight==ridge::Flight::Rise||e.owlFlight==ridge::Flight::Above);
-    const V aim=banking&&length(movement)>.001f?movement:e.type==CopperOwl&&e.owlFlight==ridge::Flight::Dive?e.owlTarget-e.owlFrom:player-e.pos;
+    V aim=e.patrolGoalActive&&e.type!=CopperOwl?e.patrolGoal-e.pos:player-e.pos;
+    if(!e.detour.turns.empty()&&stepping&&length(movement)>.00001f)aim=movement;
+    if(banking&&length(movement)>.001f)aim=movement;
+    if(e.type==CopperOwl&&e.owlFlight==ridge::Flight::Dive)aim=e.owlTarget-e.owlFrom;
+    if(e.type==CopperOwl&&e.owlFlight==ridge::Flight::Storm)aim=e.owlTarget-e.pos;
     faceEnemyTowards(e,aim);
    }
    if(e.windup>0&&e.type!=VolcanoBossType&&((e.type!=3&&e.type!=7)||e.windup>.12f))faceEnemyTowards(e,player-e.pos);

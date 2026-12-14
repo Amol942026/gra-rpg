@@ -85,11 +85,11 @@ inline void wolf(Rig& rig,const AnimationState& state,float action,enemy_death::
   const float lift=std::sin(release*AnimationPi)*(restIndex%2?1.5f:3.7f);
   const auto leg=pose.leg({root,joint,wrist,paw},onFlank(WolfLegs[restIndex],side),release,lift);
   const Color shadeFur=shade(Coat,interp(.90f,restIndex%2?.92f:.82f,t));
-  rig.tapered(leg.hip,leg.joint,front?7.7f:10.7f,front?8.5f:11.8f,shadeFur,front?.66f:.52f,1);
-  rig.rounded(leg.joint,interp({front?4.9f:5.45f,5.3f,5.6f},{5.f,5.2f,5.f},t),shadeFur,101,false,-1,true);
-  rig.tapered(leg.joint,leg.hock,front?4.8f:5.1f,interp(front?5.2f:5.5f,5.2f,t),shade(shadeFur,interp(.88f,.89f,t)),interp(.69f,.71f,t),1);
+  rig.tapered(leg.hip,leg.joint,front?7.7f:10.7f,front?8.5f:11.8f,shadeFur,front?.66f:.52f,Hair);
+  rig.rounded(leg.joint,interp({front?4.9f:5.45f,5.3f,5.6f},{5.f,5.2f,5.f},t),shadeFur,100+Hair,false,-1,true);
+  rig.tapered(leg.joint,leg.hock,front?4.8f:5.1f,interp(front?5.2f:5.5f,5.2f,t),shade(shadeFur,interp(.88f,.89f,t)),interp(.69f,.71f,t),Hair);
   if(t<1)rig.rounded(leg.hock,P3{3.45f,3.7f,3.5f}*(1-t),shade(shadeFur,.85f));
-  rig.tapered(leg.hock,leg.paw,interp(3.4f,3.55f,t),3.8f,shade(shadeFur,.85f),interp(1.06f,1.05f,t),1);
+  rig.tapered(leg.hock,leg.paw,interp(3.4f,3.55f,t),3.8f,shade(shadeFur,.85f),interp(1.06f,1.05f,t),Hair);
   const hero_motion::Transform toes{asVector(leg.paw),hero_motion::mix(axisAngle({1,0,0},pitch),
       axisAngle({0,0,1},side*(restIndex%2?72.f:105.f)),release)};
   rig.setAttachment(&toes);
@@ -103,10 +103,10 @@ inline void wolf(Rig& rig,const AnimationState& state,float action,enemy_death::
  const P3 root=pose.carried(live.root,{2.8f*side,-23.5f,10.4f}),curve=pose.carried(live.curve,{6.2f*side,-32.8f,5.7f});
  const P3 brush=pose.carried(live.brush,{13.9f*side,-40.2f,3.8f}),tip=pose.carried(live.end,{22.2f*side,-42.9f,2.6f});
  const P3 tailEnd=pose.carried(live.tailTip,{25.3f*side,-44.25f,1.95f});
- rig.tapered(root,curve,6.65f,7.55f,shade(Charcoal,1.18f),1.11f,1);
- rig.tapered(curve,brush,7.38f,8.4f,shade(Charcoal,1.12f),.88f,1);
- rig.rounded(brush,{6.5f,7.8f,6.4f},shade(Charcoal,1.06f),101,false,-1,true);
- rig.tapered(brush,tip,6.5f,7.35f,Charcoal,.29f,1);
+ rig.tapered(root,curve,6.65f,7.55f,shade(Charcoal,1.18f),1.11f,Hair);
+ rig.tapered(curve,brush,7.38f,8.4f,shade(Charcoal,1.12f),.88f,Hair);
+ rig.rounded(brush,{6.5f,7.8f,6.4f},shade(Charcoal,1.06f),100+Hair,false,-1,true);
+ rig.tapered(brush,tip,6.5f,7.35f,Charcoal,.29f,Hair);
  rig.spike(tip,tailEnd,2.5f,2.5f,Charcoal);
 }
 
@@ -137,8 +137,8 @@ inline void boar(Rig& rig,const AnimationState& state,float attack,float action,
   const float width=i<2?9.65f:7.4f;
   const Color shin=shade(Bristle,1.3f);
   const Color upper=shade(Flank,interp(step.front?.92f:1.f,restIndex%2?.92f:.84f,t));
-  rig.tapered(leg.hip,leg.joint,width,width*1.06f,upper,.66f,4);
-  rig.rounded(leg.joint,{width*.63f,width*.69f,width*.64f},ColorLerp(upper,shade(Flank,.91f),t),t<.12f?-1:104,false,-1,t>=.12f);
+  rig.tapered(leg.hip,leg.joint,width,width*1.06f,upper,.66f,Bristles);
+  rig.rounded(leg.joint,{width*.63f,width*.69f,width*.64f},ColorLerp(upper,shade(Flank,.91f),t),100+Bristles,false,-1,true);
   rig.tapered(leg.joint,leg.hock,interp(step.front?4.6f:5.25f,4.95f,t),interp(step.front?4.7f:5.2f,5.05f,t),shin,.71f);
   rig.rounded(leg.hock,{3.65f,4.05f,3.85f},shin);
   rig.tapered(leg.hock,leg.paw,3.65f,4.05f,shade(Bristle,1.15f),.97f);

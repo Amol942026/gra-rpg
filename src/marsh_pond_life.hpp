@@ -152,7 +152,7 @@ inline void ripples(Vector2 spot,float age){
 }
 
 inline bool onView(Vector2 at,float margin){
- return at.x>=-margin&&at.x<=WorldW+margin&&at.y>=-margin&&at.y<=H+margin;
+ return at.x>=-margin&&at.x<=WorldW+margin&&at.y>=-margin&&at.y<=WorldH+margin;
 }
 
 inline void drawSurface(){
