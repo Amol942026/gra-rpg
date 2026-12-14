@@ -1,6 +1,7 @@
 #pragma once
 #include "hero_motion.hpp"
 #include "hero_quiver.hpp"
+#include "generated/shield_guard_data.hpp"
 #include "sword_pose.hpp"
 namespace ember::hero_carry {
 // Equipment needs a carrying grip: a free wrist swing can put an upright
@@ -30,7 +31,15 @@ inline void grip(hero_motion::Pose& pose,bool left,float width,hero_motion::Quat
  placeGrip(pose,left,pose.point(data::Spine,local),pose.vector(data::Spine,elbowPole),orientation);
 }
 inline constexpr float ShieldOffset=7.f,ShieldRimDepth=3.2f;
-inline void shield(hero_motion::Pose& pose){
+template<size_t N>inline shield_guard::Key guardKey(const shield_guard::Key (&keys)[N],float phase){
+ const float frame=std::clamp(phase,0.f,1.f)*(N-1);
+ const auto i=std::min(size_t(frame),N-2);
+ const float t=frame-i;
+ const auto a=keys[i],b=keys[i+1];
+ return {a.right+(b.right-a.right)*t,a.forward+(b.forward-a.forward)*t,
+         a.height+(b.height-a.height)*t,a.pitch+(b.pitch-a.pitch)*t};
+}
+inline void shield(hero_motion::Pose& pose,float raise=0,float recoil=0){
  using namespace hero_motion;
  auto pelvis=pose.skin[data::Pelvis].q;
  Vec swing=rotate(conjugate(pelvis),pose.world[data::HandL].p-pose.world[data::Pelvis].p)+restHead(data::Pelvis);
@@ -39,6 +48,14 @@ inline void shield(hero_motion::Pose& pose){
  Vec guard{-19.f+std::clamp((swing.x+19)*.25f,-2.f,2.f),
            17.5f+std::clamp(swing.y*.27f,-2.5f,3.f),
            42.f+std::clamp((swing.z-37)*.45f,-3.f,4.f)};
+ if(raise>0){
+  // Dampen the walking swing as the arm braces. Keep the handle attached to the wrist.
+  const auto lift=guardKey(shield_guard::lift,raise),hit=guardKey(shield_guard::recoil,1-recoil);
+  const float brace=ease(raise);
+  guard=guard*(1-brace)+Vec{-19,17.5f,42}*brace
+        +Vec{lift.right,lift.forward,lift.height}+Vec{hit.right,hit.forward,hit.height}*brace;
+  pelvis=mul(pelvis,mul(axisAngle({0,0,1},-6*brace),axisAngle({1,0,0},lift.pitch+hit.pitch*brace)));
+ }
  placeGrip(pose,true,pose.point(data::Pelvis,guard),pose.vector(data::Pelvis,{-.85f,-1,.1f}),pelvis);
 }
 inline hero_motion::Quat bladeOrientation(hero_motion::Vec axis,hero_motion::Vec across){

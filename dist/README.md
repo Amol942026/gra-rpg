@@ -2,6 +2,14 @@
 
 Walka i wyposażenie mają pięć stopni progresji. W lesie, na pustyni, w Kalderze, na Mokradłach i na Grani Zaćmienia rosną wytrzymałość przeciwników, siła ich ciosów oraz szansa na rzadszy sprzęt. W obrębie krainy szanse zależą od statystyk danego gatunku. Bossowie mają osobne pule nagród. [Szanse dla każdego przeciwnika](LOOT.md).
 
+## Obrona tarczą
+
+Załóż tarczę, wskaż przeciwnika lub wolne miejsce na mapie i **przytrzymaj PPM**. Możesz chodzić i obracać się w stronę kursora. Puść PPM, żeby zaatakować, rzucić czar lub pobiec. Kliknięcie PPM na przedmiocie, skrzyni lub ciele wciąż służy do interakcji.
+
+Garda zatrzymuje ciosy, pociski i ataki specjalne zwykłych przeciwników ze wszystkich stron. Nie zadaje obrażeń zwrotnych. Ataki bossów i zagrożenia terenu omijają gardę i nie zużywają tarczy.
+
+Każde zablokowane trafienie zużywa jeden punkt wytrzymałości. Tarcza pospolita wytrzymuje **10** trafień, rzadka **20**, bardzo rzadka **30**, a niezwykle rzadka **40**. Ostatnie trafienie zostaje zablokowane i tarcza pęka. Najedź na tarczę w plecaku lub na jej polu w wyposażeniu, aby sprawdzić, ile bloków pozostało.
+
 ## Grafika i płynność
 
 Domyślnie gra korzysta z najwyższej jakości **Ultra** i pełnej rozdzielczości świata (100%). Dynamiczna rozdzielczość jest wyłączona. Własne ustawienia wybierzesz w **Opcje → Grafika** w menu głównym lub po naciśnięciu **Esc**. Gra zapamięta je przy kolejnych uruchomieniach.

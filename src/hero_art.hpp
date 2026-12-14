@@ -152,7 +152,11 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
     const Color leather=paint(0x744b38),pants=paint(0x5d5746);
     if(rolling||knockdown>=0){power=PowerStyle::Count;windup=-1;}
     const bool extraStow=weapon_stow::supported(weapon);
-    const float stowPhase=(weapon==Kind::Sword||extraStow)&&!striking?(rolling?1.f:state.motionInitialized?state.swordStow:std::clamp(run,0.f,1.f)):0;
+    const float guard=shield&&!rolling&&!striking&&knockdown<0?state.shieldRaise:0.f;
+    const float carry=state.motionInitialized?state.swordStow:std::clamp(run,0.f,1.f);
+    // The spear normally needs both hands. Seat it on the existing back mount before bracing.
+    const float stowPhase=(weapon==Kind::Sword||extraStow)&&!striking?
+        (rolling?1.f:weapon==Kind::Spear?std::max(carry,guard):carry):0;
     const bool charging=windup>=0;
     if(charging)power=powerStyle(weapon);
     const bool overhead=power_motion::usesOverheadGrip(power);
@@ -216,11 +220,11 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
     if(extraStow&&stowPhase>0)extra=weapon_stow::apply(pose,natural,weapon,stowPhase,spearSlide,backDepth);
     float exposedBlade=weapon==Kind::Sword?sword_stow::visibleFraction(stow):extra.daggerVisible;
     if(archer&&!rolling&&knockdown<0)hero_bow::apply(pose,bowShot,brace);
-    const bool shieldFixed=archer||spearing||rolling;
-    const float shieldPhase=shieldFixed?1.f:(state.motionInitialized?state.swordStow:std::clamp(run,0.f,1.f));
+    const bool shieldFixed=(archer||spearing||rolling)&&guard<=0;
+    const float shieldPhase=shieldFixed?1.f:(archer||spearing?1.f:carry)*(1-guard);
     hero_motion::Transform shieldMount{};
     if(shield)shieldMount=shield_stow::apply(pose,weapon,shieldPhase,backDepth,!shieldFixed&&knockdown<0,
-                                           weapon==Kind::Sword&&knockdown<0?&natural:nullptr);
+                                           weapon==Kind::Sword&&knockdown<0?&natural:nullptr,guard,state.shieldRecoil);
     auto rest=[](int bone){auto p=hero_motion::restHead(bone);return P3{p.x,p.y,p.z};};
     auto world=[](hero_motion::Vec p){return P3{p.x,p.y,p.z};};
     lift=0;stride*=moving;

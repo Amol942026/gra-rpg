@@ -137,7 +137,7 @@ void buildDesert(){
 }
 bool activateField(WorldLocation next){
  if(next!=WorldLocation::Forest&&next!=WorldLocation::Desert&&next!=WorldLocation::Volcano&&next!=WorldLocation::Swamp&&next!=WorldLocation::Ridge)return false;
- if(location!=next){settleEnemyDeaths();cancelBoulderAttacks();}
+ if(location!=next){resetShieldGuard();settleEnemyDeaths();cancelBoulderAttacks();}
  if(next!=fieldLocation){
   auto& saved=storedField(fieldLocation);
   saved.enemies=std::move(enemies);saved.props=std::move(props);saved.forage=std::move(forage);

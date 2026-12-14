@@ -226,7 +226,8 @@ constexpr ControlBinding expeditionControls[]={
  {"F5","Otwórz menu zapisu gry"}
 };
 constexpr ControlBinding interfaceControls[]={
- {"PPM","Otwórz ciało / użyj przedmiotu"},{"2× LPM","Zbierz łup / załóż wyposażenie"},
+ {"PPM","Otwórz ciało / użyj przedmiotu"},{"Trzymaj PPM","Broń się założoną tarczą"},
+ {"2× LPM","Zbierz łup / załóż wyposażenie"},
  {"2× LPM","Kup / sprzedaj w sklepie"},{"LPM + ruch","Przeciągnij przedmiot"},
  {"U / P","Umiejętności / statystyki"},{"Esc","Pauza / powrót"},{"F1 / F2","Pomoc / głośność"},
  {"M / F11","Wyciszenie / tryb ekranu"},

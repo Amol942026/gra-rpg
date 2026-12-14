@@ -151,7 +151,7 @@ void steerOwlStorm(Enemy& owl,float dt,bool dodge){
  owl.owlStormHit=std::max(0.f,owl.owlStormHit-dt);
  if(clear&&!dodge&&owl.owlStormHit<.00001f&&distance(owl.owlTarget,player)<=ridge::StormRadius){
   const V away=distance(owl.owlTarget,player)>.02f?player-owl.owlTarget:player-owl.pos;
-  takeMonsterDamage(incomingDamage(ridge::StormDamage,DamageType::Magic),player,.2f,away,DamageType::Magic);
+  takeMonsterDamage(incomingDamage(ridge::StormDamage,DamageType::Magic),player,.2f,away,DamageType::Magic,DamageSource::Boss);
   owl.owlStormHit=ridge::StormHitInterval;
  }
 }
@@ -258,7 +258,7 @@ bool updateRidgeOwl(Enemy& owl,float dt,bool dodge,V velocity={}){
  if(current==Flight::Dive){
   const V approach=owl.owlTarget-owl.owlFrom;
   if(!dodge&&ridge::withinTalons(player,owl.owlTarget,approach))
-   takeMonsterDamage(incomingDamage(float(owl.damage()),DamageType::Physical),player,.25f,normalized(approach),DamageType::Physical);
+   takeMonsterDamage(incomingDamage(float(owl.damage()),DamageType::Physical),player,.25f,normalized(approach),DamageType::Physical,DamageSource::Boss);
   owl.owlCooldown=ridge::OwlCooldown;
  }else{owl.owlCooldown=.85f;owl.owlWhistled=false;}
  phase(Flight::Watch);return true;

@@ -310,11 +310,11 @@ inline void marshActorShadow(const Enemy& enemy,Vector2 base){
  const auto pose=marsh_art::actorFrame(enemy,marsh_art::fallPhase(enemy));
  if(marsh_art::rigs[pose.species].marks.empty())return;
  if(enemy.type==MarshLeech&&marsh_art::leech::ready()&&footprintReady()){
-  leechGroundShadow(enemy,pose,fractionalActorAnchor(enemy.pos,base));
+  leechGroundShadow(enemy,pose,enemy.alive?base:fractionalActorAnchor(enemy.pos,base));
   return;
  }
  if(enemy.alive&&enemy.type==MarshLight&&footprintReady()){
-  softFootprint(fractionalActorAnchor(enemy.pos,base),wispShadowFootprint(pose));
+  softFootprint(base,wispShadowFootprint(pose));
   return;
  }
  const auto& mesh=marsh_art::surface(pose);
@@ -462,8 +462,7 @@ inline void prepare(bool chamber=false){
   }
   for(const auto& e:game.enemies){
    if(!view.actor(e))continue;
-   Vector2 p=screen(e.pos);
-   if(!e.alive)p=corpseDrawPoint(e,p);
+   Vector2 p=e.alive?livingEnemyScreen(e):corpseDrawPoint(e,screen(e.pos));
    const bool simple=graphicsQuality.detail().contactShadows&&e.alive&&!enemyBoss(e.type);
    if(simple){
     if(!near(p,210))continue;
@@ -492,7 +491,7 @@ inline void prepare(bool chamber=false){
     continue;
    }
    if(ridgeResident(e.type)){
-    p=fractionalActorAnchor(e.pos,p);
+    if(!e.alive)p=fractionalActorAnchor(e.pos,p);
     if(near(p,175)){billboard(p.y,[&]{ridge_residents::draw(e,p.x,p.y,BLANK,nullptr,true);});visibleCasters++;}
     continue;
    }

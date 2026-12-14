@@ -46,7 +46,8 @@ void drawStoryPortal(float x,float y,float size,float time,float energy){
     }
 }
 void drawStoryMage(float x,float y,float size,float time,float casting){
-    intro_art::mage(x,y,size,time,casting);
+    const auto paint=[&]{intro_art::mage(x,y,size,time,casting);};
+    if(!actor_art::drawWithEdgeCoverage(BLANK,{x-68*size,y-156*size},{x+43*size,y+10*size},paint))paint();
 }
 std::vector<std::string> storyRows(const std::string& text,float width,float size){
     std::istringstream words(text);std::string word,row;std::vector<std::string> rows;

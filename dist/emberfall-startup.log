@@ -11,47 +11,46 @@
 7 ms:     > rtext:..... loaded (optional)
 7 ms:     > rmodels:... loaded (optional)
 7 ms:     > raudio:.... loaded (optional)
-265 ms: DISPLAY: Trying to enable VSYNC
-265 ms: DISPLAY: Device initialized successfully
-265 ms:     > Display size: 1920 x 1080
-265 ms:     > Screen size:  1440 x 900
-265 ms:     > Render size:  1440 x 900
-265 ms:     > Viewport offsets: 0, 0
-278 ms: GLAD: OpenGL extensions loaded successfully
-278 ms: GL: Supported extensions count: 241
-278 ms: GL: OpenGL device information:
-278 ms:     > Vendor:   Intel
-278 ms:     > Renderer: Intel(R) UHD Graphics
-278 ms:     > Version:  3.3.0 - Build 30.0.100.9864
-278 ms:     > GLSL:     3.30 - Build 30.0.100.9864
-278 ms: GL: VAO extension detected, VAO functions loaded successfully
-278 ms: GL: NPOT textures extension detected, full NPOT textures supported
-278 ms: GL: DXT compressed textures supported
-278 ms: GL: ETC2/EAC compressed textures supported
-278 ms: PLATFORM: DESKTOP (GLFW - Win32): Initialized successfully
-278 ms: TEXTURE: [ID 1] Texture loaded successfully (1x1 | R8G8B8A8 | 1 mipmaps)
-278 ms: TEXTURE: [ID 1] Default texture loaded successfully
-279 ms: SHADER: [ID 1] Vertex shader compiled successfully
-279 ms: SHADER: [ID 2] Fragment shader compiled successfully
-294 ms: SHADER: [ID 3] Program shader loaded successfully
-294 ms: SHADER: [ID 3] Default shader loaded successfully
-294 ms: RLGL: Render batch vertex buffers loaded successfully in RAM (CPU)
-295 ms: RLGL: Render batch vertex buffers loaded successfully in VRAM (GPU)
-295 ms: RLGL: Default OpenGL state initialized successfully
-300 ms: TEXTURE: [ID 2] Texture loaded successfully (128x128 | GRAY_ALPHA | 1 mipmaps)
-300 ms: FONT: Default font loaded successfully (224 glyphs)
-300 ms: SYSTEM: Working Directory: C:\Users\Amol\Documents\GitHub\gra-rpg\dist
-301 ms: Graphics window ready; native Windows cursor enabled
-312 ms: Generating world graphics
-10523 ms: World graphics ready
-10526 ms: Opening audio device
-11020 ms: Audio device ready
-11386 ms: Sound effects ready; loading music
-11398 ms: Audio initialization complete
-11525 ms: First scene rendered
-12877 ms: First frame presented
-12877 ms: OpenGL V-sync
-12877 ms: GPU sharing pixel validation failed (0x80004005)
-22961 ms: Developer session: forest-ford / new character
-81084 ms: Developer session: desert-caravan-crossing / new character
-205920 ms: Shutting down
+175 ms: DISPLAY: Trying to enable VSYNC
+175 ms: DISPLAY: Device initialized successfully
+175 ms:     > Display size: 1920 x 1080
+175 ms:     > Screen size:  1440 x 900
+175 ms:     > Render size:  1800 x 1055
+175 ms:     > Viewport offsets: 0, 0
+184 ms: GLAD: OpenGL extensions loaded successfully
+184 ms: GL: Supported extensions count: 286
+184 ms: GL: OpenGL device information:
+184 ms:     > Vendor:   ATI Technologies Inc.
+184 ms:     > Renderer: AMD Radeon (TM) Graphics
+184 ms:     > Version:  3.3.0 Core Profile Context 23.19.10.04.240321
+184 ms:     > GLSL:     4.60
+184 ms: GL: VAO extension detected, VAO functions loaded successfully
+184 ms: GL: NPOT textures extension detected, full NPOT textures supported
+184 ms: GL: DXT compressed textures supported
+184 ms: GL: ETC2/EAC compressed textures supported
+184 ms: PLATFORM: DESKTOP (GLFW - Win32): Initialized successfully
+184 ms: TEXTURE: [ID 1] Texture loaded successfully (1x1 | R8G8B8A8 | 1 mipmaps)
+184 ms: TEXTURE: [ID 1] Default texture loaded successfully
+218 ms: SHADER: [ID 1] Vertex shader compiled successfully
+219 ms: SHADER: [ID 2] Fragment shader compiled successfully
+220 ms: SHADER: [ID 3] Program shader loaded successfully
+220 ms: SHADER: [ID 3] Default shader loaded successfully
+220 ms: RLGL: Render batch vertex buffers loaded successfully in RAM (CPU)
+220 ms: RLGL: Render batch vertex buffers loaded successfully in VRAM (GPU)
+220 ms: RLGL: Default OpenGL state initialized successfully
+221 ms: TEXTURE: [ID 2] Texture loaded successfully (128x128 | GRAY_ALPHA | 1 mipmaps)
+221 ms: FONT: Default font loaded successfully (224 glyphs)
+221 ms: SYSTEM: Working Directory: C:\Users\Amadeusz\Documents\GitHub\gra-rpg\dist
+221 ms: Graphics window ready; native Windows cursor enabled
+232 ms: Generating world graphics
+9280 ms: World graphics ready
+9281 ms: Opening audio device
+9376 ms: Audio device ready
+9893 ms: Sound effects ready; loading music
+9903 ms: Audio initialization complete
+9983 ms: First scene rendered
+10131 ms: First frame presented
+10131 ms: DXGI flip / V-sync
+70835 ms: Developer session: forest-old-growth / new character
+93462 ms: Developer session: ridge-fork / new character
+107410 ms: Shutting down

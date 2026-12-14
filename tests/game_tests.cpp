@@ -60,7 +60,9 @@ int total(const Game&g){int n=0;for(auto&i:g.bag)if(!i.empty())n+=i.count;for(au
 #include "enemy_death_tests.hpp"
 #include "realm_balance_tests.hpp"
 #include "difficulty_tests.hpp"
+#include "shield_guard_tests.hpp"
 int main(int argc,char** argv){
+ shieldGuardTests();
  std::ofstream balanceReport;
  for(int i=1;i<argc;i++)if(std::string(argv[i])=="--balance-report"&&i+1<argc){
   balanceReport.open(argv[++i]);check(balanceReport.good(),"open realm balance report");

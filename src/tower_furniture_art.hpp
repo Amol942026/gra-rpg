@@ -230,8 +230,10 @@ Parts parts(int type,float time,int floor){
 void drawSprite(int id,Vector2 base,float scale=1,Color tint=WHITE,bool hover=false,float time=0){
  const auto& s=sprites[id];if(!s.art.id)return;Rectangle target{base.x-s.ox*scale,base.y-s.oy*scale,s.w*.5f*scale,s.h*.5f*scale};
  if(s.animated){
-  if(hover)tower_idle::draw(tower_idle_data::Miron,s.outline,target,false,time,Gold);
-  tower_idle::draw(tower_idle_data::Miron,s.art.texture,target,true,time,tint);
+  tower_idle::drawFiltered(tower_idle_data::Miron,s.art.texture,target,time,hover,[&]{
+   if(hover)tower_idle::draw(tower_idle_data::Miron,s.outline,target,false,time,Gold);
+   tower_idle::draw(tower_idle_data::Miron,s.art.texture,target,true,time,tint);
+  });
   return;
  }
  if(hover)DrawTexturePro(s.outline,{0,0,float(s.w),float(s.h)},target,{0,0},0,Gold);

@@ -35,6 +35,23 @@ inline const Pose& pose(const Rig& rig,float time){
  return result;
 }
 
+// Use the deformed grid so unused transparent margins in the large merchant
+// texture do not raise the cost of the filter. Resolve the hover outline once.
+template<class Paint>
+inline void drawFiltered(const Rig& rig,Texture2D texture,Rectangle target,float time,bool hover,Paint&& paint){
+ const auto& skin=pose(rig,time);
+ Vector2 low=skin.points[0],high=low;
+ for(int i=1;i<rig.rows*rig.cols;i++){
+  const auto p=skin.points[i];
+  low.x=std::min(low.x,p.x);low.y=std::min(low.y,p.y);
+  high.x=std::max(high.x,p.x);high.y=std::max(high.y,p.y);
+ }
+ const auto screenPoint=[&](Vector2 p){
+  return Vector2{target.x+p.x*target.width/texture.width,target.y+p.y*target.height/texture.height};
+ };
+ if(!actor_art::drawWithEdgeCoverage(hover?Gold:BLANK,screenPoint(low),screenPoint(high),paint))paint();
+}
+
 inline void draw(const Rig& rig,Texture2D texture,Rectangle target,bool inverted,float time,Color tint){
  const auto& skin=pose(rig,time);
  const float du=1.f/texture.width,dv=1.f/texture.height;

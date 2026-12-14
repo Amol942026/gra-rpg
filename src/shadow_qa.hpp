@@ -233,10 +233,27 @@ bool runShadowQA(){
  Arrow flying{};flying.pos=toWorld({135,85});flying.velocity={6,0};
  begin();world_shadows::arrow(flying);Image arrowShadow=end();
  Color* arrowPixels=LoadImageColors(arrowShadow);
- auto impact=shadow_math::ground(135,85,35);
- Vector2 flightDirection{40,20};float flightLength=std::hypot(flightDirection.x,flightDirection.y);
- int sx=int(impact.x-flightDirection.x/flightLength*13),sy=int(impact.y-flightDirection.y/flightLength*13);
- check(arrowPixels[sy*Width+sx].a>200,"flying arrow casts its shaft, head and feathers from its physical height");
+ // The projected shaft is narrower than one pixel. At fractional display
+ // scales screen(toWorld(p)) also snaps to a different sampling phase.
+ // Check coverage along the projected axis, including both ends.
+ const Vector2 anchor=screen(flying.pos);
+ const auto impact=shadow_math::ground(anchor.x,anchor.y,flying.heightAt());
+ const float flightLength=std::hypot(40.f,20.f);
+ const float span=hero_quiver::ArrowLength*flightLength/std::hypot(40.f,20.f/ActorGroundSquash);
+ int headPixels=0,tailPixels=0,shaftPixels=0,strayPixels=0;
+ unsigned shaftBands=0;
+ for(int y=0;y<Height;y++)for(int x=0;x<Width;x++)if(arrowPixels[y*Width+x].a>200){
+  const float dx=impact.x-(x+.5f),dy=impact.y-(y+.5f);
+  const float back=(40*dx+20*dy)/flightLength,side=std::abs(20*dx-40*dy)/flightLength;
+  if(back<-.5f||back>span+1||side>2.5f)strayPixels++;
+  else if(back<4)headPixels++;
+  else if(back>span-7)tailPixels++;
+  else if(side<.65f){shaftPixels++;shaftBands|=1u<<(back<10?0:back<16?1:2);}
+ }
+ report<<"Arrow shadow at "<<anchor.x<<","<<anchor.y<<" head/shaft/tail/outside "
+       <<headPixels<<"/"<<shaftPixels<<"/"<<tailPixels<<"/"<<strayPixels<<'\n';
+ check(headPixels>0&&tailPixels>2&&shaftPixels>=6&&shaftBands==7&&strayPixels==0,
+       "flying arrow casts its shaft, head and feathers from its physical height");
  UnloadImageColors(arrowPixels);UnloadImage(arrowShadow);
  // Static mesh shadows are already prepared; no mesh work is needed in combat.
  for(int type=0;type<tower_furniture::ObjectCount;type++){

@@ -248,7 +248,7 @@ void updateVolcanoAttacks(float dt,V heroBefore,bool wasRolling,float rollAge){
     if(wasRolling&&rollAge+dt*t<RollProtection){sound(Cue::Dodge,at);effects.push_back({at,"UNIK",.65f,3});}
     else{
      const V away=at-f.pos;
-     takeMonsterDamage(incomingDamage(f.damage,DamageType::Magic),at,.3f,length(away)>.001f?away:facing*-1,DamageType::Magic);
+     takeMonsterDamage(incomingDamage(f.damage,DamageType::Magic),at,.3f,length(away)>.001f?away:facing*-1,DamageType::Magic,DamageSource::Boss);
     }
    }sound(Cue::VarkhorFissure,f.pos);
   }

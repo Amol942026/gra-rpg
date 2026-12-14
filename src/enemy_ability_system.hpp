@@ -35,10 +35,10 @@ bool prepareEnemyAbility(Enemy& e,float dt,bool visible,float range){
  e.abilityAge=0;e.abilityMask=0;e.abilityCasts++;e.behavior=EnemyBehavior::Chase;e.patrolGoalActive=false;e.patrolBlocked=0;e.recoil={};
  faceEnemyAbility(e);return true;
 }
-void enemyAbilityDamage(float amount,DamageType type,V at,bool wasRolling,float rollAge,float impactTime,V away={}){
+void enemyAbilityDamage(float amount,DamageType type,V at,bool wasRolling,float rollAge,float impactTime,V away={},DamageSource source=DamageSource::Monster){
  if(dead())return;
  if(wasRolling&&!heroImmobilized()&&rollAge+impactTime<RollProtection){sound(Cue::Dodge,at);effects.push_back({at,"UNIK",.65f,3});return;}
- takeMonsterDamage(incomingDamage(amount,type),at,.25f,away,type);
+ takeMonsterDamage(incomingDamage(amount,type),at,.25f,away,type,source);
 }
 void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasRolling,float rollAge){
  if(e.abilityAge<0||!e.alive||dt<=0)return;
@@ -74,7 +74,7 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
   }
   if(earliest<=1){
    e.abilityMask=1;enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,heroA+(heroB-heroA)*earliest,
-                                      wasRolling,rollAge,(a-before)+(b-a)*earliest,e.abilityDirection);
+                                      wasRolling,rollAge,(a-before)+(b-a)*earliest,e.abilityDirection,enemyAttackSource(e.type));
   }
  }
  if(kind==EnemyAbility::LunarPollen&&!e.abilityMask&&after+.000001f>=spec.windup){
@@ -85,7 +85,7 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
    V center=origin+e.abilityDirection*patch.ahead;
    if(distance(hero,center)<=patch.radius&&clearEnemySegment(origin,hero,.04f)){
     enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,hero,wasRolling,rollAge,
-                       std::clamp(spec.windup-before,0.f,dt),e.abilityDirection);
+                       std::clamp(spec.windup-before,0.f,dt),e.abilityDirection,enemyAttackSource(e.type));
     break;
    }
   }
@@ -98,13 +98,13 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
  if(kind==EnemyAbility::ObsidianCleave&&!(e.abilityMask&1)&&after+.000001f>=spec.windup){
   e.abilityMask|=1;auto [origin,hero]=point(spec.windup);
   if(insideEnemyCleave(hero-origin,e.abilityDirection)&&clearEnemySegment(origin,hero,.04f))
-   enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,hero,wasRolling,rollAge,std::clamp(spec.windup-before,0.f,dt),hero-origin);
+   enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,hero,wasRolling,rollAge,std::clamp(spec.windup-before,0.f,dt),hero-origin,enemyAttackSource(e.type));
   sound(Cue::ObsidianCleave,e.pos);
  }
  if(kind==EnemyAbility::EmberBreath)for(int pulse=0;pulse<3;pulse++){
   float event=spec.windup+pulse*.35f;if((e.abilityMask&(1<<pulse))||after+.000001f<event)continue;e.abilityMask|=1<<pulse;auto [origin,hero]=point(event);
   if(insideEmberBreath(hero-origin,e.abilityDirection)&&clearEnemySegment(origin,hero,.04f))
-   enemyAbilityDamage(e.damage()*spec.damageScale/3,spec.damageType,hero,wasRolling,rollAge,std::clamp(event-before,0.f,dt),e.abilityDirection);
+   enemyAbilityDamage(e.damage()*spec.damageScale/3,spec.damageType,hero,wasRolling,rollAge,std::clamp(event-before,0.f,dt),e.abilityDirection,enemyAttackSource(e.type));
   if(pulse==0)sound(Cue::FireBreath,origin);
  }
  if(kind==EnemyAbility::CopperWave&&!(e.abilityMask&1)&&after>=spec.windup&&before<spec.windup+spec.active){
@@ -113,7 +113,7 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
   const float radius=copperWaveRadius((a-spec.windup)/spec.active);
   const float growth=copperWaveRadius((b-spec.windup)/spec.active)-radius;
   float t=expandingWaveContact(heroA-centerA,(heroB-heroA)-(centerB-centerA),radius,growth,.16f+HeroBodyRadius);
-  if(t<=1){V at=heroA+(heroB-heroA)*t,origin=centerA+(centerB-centerA)*t;if(clearEnemySegment(origin,at,.04f)){e.abilityMask|=1;enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,at,wasRolling,rollAge,(a-before)+(b-a)*t,at-origin);}}
+  if(t<=1){V at=heroA+(heroB-heroA)*t,origin=centerA+(centerB-centerA)*t;if(clearEnemySegment(origin,at,.04f)){e.abilityMask|=1;enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,at,wasRolling,rollAge,(a-before)+(b-a)*t,at-origin,enemyAttackSource(e.type));}}
   if(before<spec.windup)sound(e.type==BellKeeper?Cue::KeeperToll:Cue::CopperWave,e.pos);
  }
  e.abilityAge=after;

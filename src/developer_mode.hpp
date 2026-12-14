@@ -145,7 +145,7 @@ inline bool jumpToDeveloperSite(Game& g,const FieldSite& site){
  const int destination=developerDestination(site.id);
  V landing{};
  if(destination<0||!findDeveloperLanding(g,DeveloperDestinations[destination].spawn,&site,landing,32))return false;
- g.cancelBow();g.cancelMeleeHold();g.clearHeroKnockback();g.clearHeroHitReaction();g.clearSandPrison();g.clearMarshRoots();
+ g.resetShieldGuard();g.cancelBow();g.cancelMeleeHold();g.clearHeroKnockback();g.clearHeroHitReaction();g.clearSandPrison();g.clearMarshRoots();
  g.closeCorpse();g.rollRemaining=g.swing=g.stepDistance=0;
  g.animation.stopSprint();g.animation.moving=false;g.animation.moveBlend=0;
  g.player=landing;
@@ -190,7 +190,7 @@ inline bool developerStart(Game& current,int destination,bool reset,unsigned see
  if(!findDeveloperLanding(candidate,target.spawn,site,spawn))return false;
  candidate.cancelBoulderAttacks();candidate.clearSandPrison();
  candidate.player=spawn;candidate.facing={0,-1};candidate.animation={};candidate.animation.face(0,-1);
- candidate.cancelBow();candidate.closeCorpse();candidate.openedChest=-1;candidate.towerReturnPending=false;
+ candidate.resetShieldGuard();candidate.cancelBow();candidate.closeCorpse();candidate.openedChest=-1;candidate.towerReturnPending=false;
  candidate.rollRemaining=candidate.rollCd=candidate.swing=candidate.attackCd=candidate.spellCd=candidate.potionCd=candidate.strongCutCd=candidate.piercingArrowCd=candidate.healingCd=candidate.healingPulse=candidate.hurt=candidate.stepDistance=0;
  candidate.meleeDuration=SwingDuration;candidate.swingStrong=candidate.lastBowPiercing=false;candidate.manaRegenTime=0;
  candidate.weaponSkillCds={};

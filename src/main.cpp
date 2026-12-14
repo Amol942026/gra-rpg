@@ -114,6 +114,9 @@ Vector2 fractionalActorAnchor(V pos,Vector2 snapped){
  const double y=((double(pos.x)+pos.y)*20-(flatGroundProjection?0:terrain_height::pixels(game.location,pos)))*renderScale;
  return {snapped.x+float((x-std::round(x))/renderScale),snapped.y+float((y-std::round(y))/renderScale)};
 }
+// Living actors move between pixel centers. Keep the same fractional anchor
+// for the colored silhouette, pointer test and ground projection.
+Vector2 livingEnemyScreen(const Enemy& e){return fractionalActorAnchor(e.pos,screen(e.pos));}
 V toWorld(Vector2 p){
  Vector2 camera=cameraPixels();
  double x=(double(p.x)*renderScale-std::round(WorldW*.5*renderScale)+camera.x)/(40*renderScale),
@@ -648,7 +651,7 @@ void drawWorld(){
  }
   else if(obj.type==ridge_art::PorchDrawType)ridge_art::paintPorchWall(obj.index);
   else if(obj.type==ridge_art::BridgePostDrawType)ridge_art::paintBridgePost(obj.index);
-  else if(obj.type==1){auto&e=game.enemies[obj.index];Vector2 q=screen(e.pos);if(q.x<-140||q.x>WorldW+140||q.y<-20||q.y>WorldH+160)continue;monster(e,q.x,q.y);}
+  else if(obj.type==1){auto&e=game.enemies[obj.index];Vector2 q=livingEnemyScreen(e);if(q.x<-140||q.x>WorldW+140||q.y<-20||q.y>WorldH+160)continue;monster(e,q.x,q.y);}
   else if(obj.type==4){
    const auto& e=game.enemies[obj.index];const auto q=screen(e.pos);
    if(e.corpseGrounded()&&fallen_art::cachedBody(e.type)){
@@ -745,6 +748,15 @@ void slotDraw(Slot s,Rectangle r,std::string label=""){
  }
  if(p&&!p->empty()&&!same){rect(r.x+1,r.y+r.height-3,r.width-2,2,Fade(rarity(*p),.85f));icon(*p,r.x+r.width*.5f,r.y+r.height*.48f,.78f);if(p->count>1)txt(std::to_string(p->count),r.x+r.width-20,r.y+r.height-18,12,Text);}
  else if(!label.empty())center(label,r.x+r.width/2,r.y+r.height/2-7,11,Muted);
+ if(s.place==Place::Equip&&s.index==2&&p&&!p->empty()&&!same){
+  if(game.guarding())DrawRectangleLinesEx(r,2,Gold);
+  if(p->shieldWear>0){
+   const float fraction=float(shieldDurability(*p))/shieldCapacity(p->kind);
+   const float h=r.height-14;
+   rect(r.x+r.width-9,r.y+6,3,h,Ink);
+   rect(r.x+r.width-9,r.y+6+h*(1-fraction),3,h*fraction,fraction<=.2f?rgb(231,104,75):Gold);
+  }
+ }
 }
 Vector2 fieldMinimapPoint(Rectangle map,V p,WorldLocation realm=game.location){
  if(realm==WorldLocation::Ridge){const auto q=ridge_art::mapPoint(p);return {map.x+q.x,map.y+37+q.y};}
@@ -973,6 +985,10 @@ ItemTooltipText itemTooltipText(Item value,Slot source){
  else if(value.kind==Kind::Mana)text.stat="Odnawia 35 punktów many";
  else if(material(value.kind))text.stat=materialDescription(value.kind);
  else text.stat="Skarb znaleziony w ruinach";
+ if(shape==Kind::Shield){
+  text.stat+=" · "+shieldCondition(value);
+  text.instruction="Przytrzymaj PPM, aby blokować. Nie działa na bossów.";
+ }
  if(shape==Kind::Bow)text.stat+=" · zasięg zależy od naciągu";
  if(shape==Kind::Spear||shape==Kind::Dagger)text.stat+=" · pchnięcie w linii";
  if(regionalGear(value.kind))text.label+=std::string(" · ")+RegionNames[regionalRealm(value.kind)];
@@ -1008,7 +1024,7 @@ void overlay(){
  if(game.dead()){center("ŻAR PRZYGASŁ",720,274,39,Text,true);center("Ruiny zatrzymały twoją wyprawę.",720,347,18,Muted);center("Naciśnij ENTER, aby rozpocząć od nowa.",720,411,17,Gold);center("Spróbuj zakładać lepszy sprzęt i unikać zamachów.",720,462,15,Muted);return;}
  center(welcome?"WITAJ W EMBERFALL":help?"PRZEWODNIK WĘDROWCA":"CHWILA ODDECHU",720,258,32,Text,true);
  center("Echa zapomnianych ruin",720,307,19,Gold);line(420,348,1020,348,Line);
- const char* keys[]={"W S A D","SHIFT","SPACJA","LPM","C","PPM","1 / 2","PRZECIĄGNIJ"};const char* desc[]={"W — góra, S — dół, A — lewo, D — prawo.","Przytrzymaj z WSAD, aby biec 50% szybciej.","Przeturlaj się w kierunku ruchu lub ustawienia.","Miecz: kliknij. Łuk: przytrzymaj i puść.","Rzuć wybrany czar w stronę kursora (10 many).","Otwórz ciało; użyj mikstury / grzyba w plecaku.","Wypij przypisaną miksturę. LPM na kafelku: wybór.","Zbierz łup lub grzyb do plecaka."};
+ const char* keys[]={"W S A D","SHIFT","SPACJA","LPM","C","PPM","1 / 2","PRZECIĄGNIJ"};const char* desc[]={"W — góra, S — dół, A — lewo, D — prawo.","Przytrzymaj z WSAD, aby biec 50% szybciej.","Przeturlaj się w kierunku ruchu lub ustawienia.","Miecz: kliknij. Łuk: przytrzymaj i puść.","Rzuć wybrany czar w stronę kursora (10 many).","Użyj lub otwórz. Przytrzymaj, by bronić się tarczą.","Wypij przypisaną miksturę. LPM na kafelku: wybór.","Zbierz łup lub grzyb do plecaka."};
  for(int i=0;i<8;i++){txt(keys[i],384,363+i*29,15,Gold);txt(desc[i],554,360+i*29,19,Text);}
  Rectangle b{540,613,360,57};panel(b,inside(b)?rgb(73,82,61):rgb(49,62,51));center(welcome?"WYRUSZ":"WRÓĆ DO GRY",720,629,21,Text);center("Z / X / V — przypisane umiejętności  /  U — umiejętności  /  Q — broń  /  F2 — dźwięk  /  ESC — pauza",720,687,14,Muted);
 }
@@ -1025,6 +1041,7 @@ bool centeredPanelOpen(){
 }
 void input(float dt){
  PanelPointer pointer(mouse,centeredPanelOpen());
+ updateShieldInput(IsMouseButtonDown(MOUSE_BUTTON_RIGHT),IsWindowFocused());
  if(!gameplayInputAllowed()||!IsWindowFocused()){inventoryClicks.clear();waypointClicks.site=nullptr;game.cancelMeleeHold();}
  else {inventoryClicks.moved(mouse.x,mouse.y);waypointClicks.moved(mouse);}
  if(!welcome&&IsWindowFocused()&&IsKeyPressed(KEY_F5)){
@@ -1067,12 +1084,12 @@ void input(float dt){
  const bool running=IsKeyDown(KEY_LEFT_SHIFT)||IsKeyDown(KEY_RIGHT_SHIFT);
  if(IsKeyPressed(KEY_ONE))activatePotionSlot(0);
  if(IsKeyPressed(KEY_TWO))activatePotionSlot(1);
+ if(IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))rightClickWorldOrInventory();
+ if(towerStory.active()||towerPanelOpen)return;
  if(IsKeyPressed(KEY_C))castGameplaySpell();
  if(IsKeyPressed(KEY_Z))activateSkillSlot(Skill::StrongCut);
  if(IsKeyPressed(KEY_X))activateSkillSlot(Skill::PiercingArrow);
  if(IsKeyPressed(KEY_V))activateSkillSlot(Skill::Healing);
- if(IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))rightClickWorldOrInventory();
- if(towerStory.active()||towerPanelOpen)return;
  if(mouse.x>WorldW&&mouse.y>=594&&mouse.y<702){float wheel=GetMouseWheelMove();if(wheel!=0){if(game.findCorpse(game.openedCorpse)){syncCorpsePage();corpsePage=std::clamp(corpsePage+(wheel<0?1:-1),0,corpsePages()-1);}else nearbyPage+=wheel<0?1:-1;}}
  if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT))leftClickGameplay(move);
  if(developerMenuOpen||towerStory.active()||towerPanelOpen||quickPickerSlot>=0)return;
@@ -1137,6 +1154,8 @@ void integrationTests(){
 #include "developer_qa.hpp"
 #endif
 #include "critical_healing_qa.hpp"
+#include "hero_aa_qa.hpp"
+#include "actor_aa_qa.hpp"
 #include "tower_stairs_qa.hpp"
 #include "tower_furniture_qa.hpp"
 #include "tower_scenery_qa.hpp"
@@ -1309,7 +1328,13 @@ int main(int argc,char**argv) {
         towerArtPassed=runDialoguePortraitQA(review)&&towerArtPassed;
     }
     if(stairsQA)stairsPassed=runTowerStairsQA();
-    if(combatQA)combatPassed=runCriticalHealingQA();
+    if(combatQA){
+        combatPassed=runCriticalHealingQA();
+        if(backgroundTest&&noAudio)if(const char* review=std::getenv("EMBERFALL_HERO_AA_REVIEW"))
+            combatPassed=runHeroEdgeQA(review)&&combatPassed;
+        if(backgroundTest&&noAudio)if(const char* review=std::getenv("EMBERFALL_ACTOR_AA_REVIEW"))
+            combatPassed=runActorEdgeQA(review)&&combatPassed;
+    }
 #ifndef EMBERFALL_PLAYER_BUILD
     if(developerQA)developerPassed=runDeveloperQA(backgroundTest&&noAudio?std::getenv("EMBERFALL_DEV_REVIEW"):nullptr);
 #endif

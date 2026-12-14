@@ -25,7 +25,7 @@
 namespace ember::saves {
 namespace fs=std::filesystem;
 constexpr size_t MaxBytes=4*1024*1024,MaxEntries=8192;
-constexpr int CurrentVersion=52;
+constexpr int CurrentVersion=53;
 struct Error:std::runtime_error {using std::runtime_error::runtime_error;};
 inline void require(bool ok){if(!ok)throw Error("Nieprawidłowy lub niezgodny zapis gry.");}
 struct Snapshot {Game game;IntroSequence intro;TowerSequence tower;std::string date;};
@@ -59,7 +59,11 @@ struct Archive {
 };
 #define EF_SAVE(Type,...) inline void visit(Archive& a,Type& v){a(__VA_ARGS__);}
 EF_SAVE(V,v.x,v.y)
-EF_SAVE(Item,v.kind,v.tier,v.count) 
+inline void visit(Archive& a,Item& v){
+ a(v.kind,v.tier,v.count);
+ if(a.version>=53)a(v.shieldWear);
+ else if(a.reading)v.shieldWear=0;
+}
 EF_SAVE(AnimationState,v.direction,v.phase,v.idleTime,v.moving,v.sprinting,v.runBlend,v.swordStow,v.moveBlend,v.facingAngle,v.targetAngle,v.motionInitialized,v.facingInitialized)
 EF_SAVE(Ground,v.id,v.value,v.pos,v.location,v.floor)
 EF_SAVE(Prop,v.pos,v.type,v.size)
@@ -202,7 +206,10 @@ EF_SAVE(Snapshot,v.game,v.intro,v.tower,v.date)
 #undef EF_SAVE
 
 template<class E>inline bool range(E value,int count){return int(value)>=0&&int(value)<count;}
-inline void validateItem(const Item& i){require(range(i.kind,int(Kind::Count))&&i.tier>=0&&i.tier<=100&&i.count>=0&&i.count<=1000000);}
+inline void validateItem(const Item& i){
+ require(range(i.kind,int(Kind::Count))&&i.tier>=0&&i.tier<=100&&i.count>=0&&i.count<=1000000);
+ require(i.shieldWear==0||(i.shieldWear>0&&!i.empty()&&i.shieldWear<shieldCapacity(i.kind)));
+}
 inline void validateAnimation(const AnimationState& a){require(range(a.direction,8)&&a.phase>=0&&a.phase<=1&&a.runBlend>=0&&a.runBlend<=1&&a.swordStow>=0&&a.swordStow<=1&&a.moveBlend>=0&&a.moveBlend<=1);}
 inline void validatePos(V p){require(p.x>=-10&&p.x<=MapSize+10&&p.y>=-10&&p.y<=MapSize+10);}
 inline void validateGround(const std::vector<Ground>& list,bool unique=true){std::set<int> ids;for(auto& g:list){validateItem(g.value);validatePos(g.pos);require(range(g.location,6)&&g.floor>=0&&g.floor<5&&g.id>=0);if(unique)require(ids.insert(g.id).second);}}

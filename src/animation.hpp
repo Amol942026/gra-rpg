@@ -34,6 +34,7 @@ struct AnimationState {
     bool sprinting = false;
     float runBlend = 0;
     float swordStow = 0; // Saved melee carry timeline: 0 in hand, 1 stored.
+    float shieldRaise = 0, shieldRecoil = 0; // Transient, driven by live guard input and blocked impacts.
     float moveBlend = 0, facingAngle = AnimationPi/4, targetAngle = AnimationPi/4;
     bool motionInitialized = false, facingInitialized = false;
     ActorFacing travelAxis{}; // Transient locomotion direction in unsquashed screen coordinates.

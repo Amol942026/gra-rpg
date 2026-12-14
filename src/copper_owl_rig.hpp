@@ -496,9 +496,23 @@ inline bool owlActor(const Enemy& e,float x,float y,Color outline,const Vector2*
  const auto state=owlState(e);const auto drawing=owlDrawing(state);
  const float center=y-drawing.anchorY*size;
  if(probe)return owlProbe(drawing,{(probe->x-x)/size,(probe->y-center)/size});
- if(outline.a&&!shadow)for(Vector2 off:std::array<Vector2,4>{{{-2,0},{2,0},{0,-2},{0,2}}})
-  paintOwl(drawing,x+off.x,center+off.y,size,outline);
- paintOwl(drawing,x,center,size,shadow?WHITE:BLANK);
+ const auto paint=[&]{
+  if(outline.a&&!shadow)for(Vector2 off:std::array<Vector2,4>{{{-2,0},{2,0},{0,-2},{0,2}}})
+   paintOwl(drawing,x+off.x,center+off.y,size,outline);
+  paintOwl(drawing,x,center,size,shadow?WHITE:BLANK);
+ };
+ if(shadow)paint();
+ else{
+  // Use the wing tips in this pose, not the owl's position on the ground.
+  Vector2 low{x,center},high=low;
+  for(int i=0;i<drawing.count;i++)for(auto p:drawing.parts[i].xy){
+   const float u=x+p.x*size,v=center+p.y*size;
+   low.x=std::min(low.x,u);low.y=std::min(low.y,v);
+   high.x=std::max(high.x,u);high.y=std::max(high.y,v);
+  }
+  high.x+=4*size;high.y+=15*size; // Soft foot shadow.
+  if(!actor_art::drawWithEdgeCoverage(outline,low,high,paint))paint();
+ }
  if(!shadow&&!e.alive&&!summonedEnemyId(e.id)&&game.inRidge()&&e.loot[QuestLootSlot].kind==Kind::DawnShard){
   const float progress=e.deathProgress();
   if(progress>.73f){

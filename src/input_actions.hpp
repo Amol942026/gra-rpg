@@ -86,10 +86,19 @@ bool rightClickWorldOrInventory(){
         if(hit.kind==HoverKind::Corpse)return game.openCorpse(hit.index);
         if(hit.kind==HoverKind::Forage)return game.use({Place::Forage,hit.index});
         if(hit.kind==HoverKind::Ground)return game.use({Place::Ground,hit.index});
-        return false;
+        return game.holdShield(combatAimFromPointer());
     }
     const auto target=nearbyUnderPointer().target;
     return target.kind==HoverKind::None?game.use(hoverSlot()):openNearbyTarget(target);
+}
+// Capture RMB only on a world press. Holding a click from the inventory never starts a guard.
+void updateShieldInput(bool down,bool focused){
+    if(!game.shieldHeld)return;
+    if(!down||!focused||!gameplayInputAllowed()||dragging.place!=Place::None){
+        game.shieldHeld=false;
+        return;
+    }
+    if(game.guarding()&&worldPointerAllowed(mouse))game.aimMelee(combatAimFromPointer());
 }
 bool castGameplaySpell(){return gameplayInputAllowed()&&dragging.place==Place::None&&castSelectedSpell();}
 bool activateGameplaySkill(Skill skill){

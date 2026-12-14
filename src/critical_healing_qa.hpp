@@ -7,6 +7,66 @@ bool runCriticalHealingQA(){
  auto seed=[](bool wanted){for(unsigned s=0;s<1000;s++){std::mt19937 rng(s);if((std::uniform_int_distribution<int>(1,100)(rng)<=CriticalChancePercent)==wanted){game.combatRng.seed(s);return;}}};
  auto shot=[](const char* name){std::string path=std::string("qa-v30/")+name+".png";renderScene();saveTexture(canvas,path.c_str());};
  reset();refreshDisplayLayout();check(!audioSystem.available,"diagnostic opens no audio device");
+ {
+  const auto aim=[](){mouse=screen(game.player+V{2.3f,.32f});mouse.y-=35;};
+  aim();check(!rightClickWorldOrInventory()&&!game.guarding(),"no RMB guard with shield in backpack");
+  game.quickTransfer({Place::Bag,2});game.hp=45;point(bagRect(0));
+  check(rightClickWorldOrInventory()&&game.hp>45&&!game.guarding(),"RMB still consumes items over the backpack");
+  game.effects.clear();game.messageTime=0;
+  aim();updateShieldInput(true,true);
+  check(!game.guarding(),"dragging an inventory press onto the world does not start guarding");
+  check(rightClickWorldOrInventory()&&game.guarding(),"RMB on the field raises an equipped shield");
+  for(int n=0;n<12;n++){updateShieldInput(true,true);game.update(1.f/60,{},false);}
+  const float hp=game.hp;
+  game.takeMonsterDamage(50,game.player);
+  point(equipRect(2));auto slot=hoverSlot();auto shield=game.get(slot);
+  check(game.hp==hp&&slot.place==Place::Equip&&shield&&
+        itemTooltipText(*shield,slot).stat.find("Wytrzymałość 9/10")!=std::string::npos,"real equipment hover reports the remaining blocks");
+  shot("shield-equipped");
+  updateShieldInput(false,true);game.takeMonsterDamage(1,game.player);
+  check(!game.guarding()&&game.hp==hp-1&&game.equipment[2].shieldWear==1,"releasing RMB immediately drops guard");
+  aim();rightClickWorldOrInventory();updateShieldInput(true,false);
+  check(!game.guarding(),"losing focus clears a held shield");
+  game.transfer({Place::Equip,2},{Place::Bag,2});point(bagRect(2));slot=hoverSlot();shield=game.get(slot);
+  check(slot.place==Place::Bag&&shield&&itemTooltipText(*shield,slot).stat.find("9/10")!=std::string::npos,
+        "backpack tooltip retains the used shield's wear");
+  shot("shield-bag");
+  for(auto weapon:{Kind::Sword,Kind::Spear,Kind::Bow}){
+   reset();game.equipment[0]=item(weapon);game.equipment[2]=item(Kind::ObsidianRoundshield);
+   aim();rightClickWorldOrInventory();
+   for(int n=0;n<18;n++)game.update(1.f/60,{},false);
+   check(game.guarding()&&game.animation.shieldRaise==1,"full guard pose with equipped weapon");
+   shot(weapon==Kind::Sword?"shield-sword":weapon==Kind::Spear?"shield-spear":"shield-bow");
+  }
+  reset();game.quickTransfer({Place::Bag,2});game.messageTime=0;
+  auto enemy=game.makeEnemy(801,6,game.player+V{1.13f,.14f});enemy.attack=.42f;
+  game.enemies.push_back(enemy);
+  const auto* review=std::getenv("EMBERFALL_SHIELD_REVIEW");
+  if(review)fs::create_directories(fs::path(review)/"frames");
+  int frames=0;double seconds=0;bool exported=true;
+  for(int n=0;n<96;n++){
+   mouse=screen(game.enemies[0].pos);mouse.y-=38;
+   if(n==10)check(rightClickWorldOrInventory()&&game.guarding(),"RMB guard while pointing at an enemy");
+   updateShieldInput(n<77,true);game.update(1.f/60,{},false);
+   if(!review||n%2)continue;
+   const auto start=std::chrono::steady_clock::now();
+   mouse={-100,-100};renderScene();
+   Image frame=LoadImageFromTexture(canvas.texture);
+   if(!frame.data){exported=false;break;}
+   ImageFlipVertical(&frame);
+   seconds+=std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count();
+   const auto p=screen(game.player);
+   ImageCrop(&frame,{(p.x-92)*renderScale,(p.y-152)*renderScale,240*renderScale,192*renderScale});
+   exported&=ExportImage(frame,(fs::path(review)/"frames"/TextFormat("%03d.png",frames++)).string().c_str());
+   UnloadImage(frame);
+  }
+  if(review){
+   report<<"ShieldRenderSeconds "<<seconds<<" Frames "<<frames<<'\n';
+   check(exported&&frames==48,"guard gameplay frames rendered and exported");
+  }
+  check(game.hp==100&&game.equipment[2].shieldWear==1&&!game.guarding(),"one real bandit strike deflected without damage");
+  reset();
+ }
  game.xp=experienceForLevel(1)-1;Enemy victim{900,0,game.player,game.player,1,1};game.hit(victim,10);syncAdvancement();check(statsOpen&&game.attributePoints==5&&game.skillPoints==1,"real advancement opens mandatory attributes and awards a skill point");
  for(int i=0;i<5;i++){point(statAdjust(0,true));clickProgression();}point(statsConfirm());clickProgression();check(skillsOpen&&game.skillAllocationPending(),"attributes confirmation opens skills while retaining pause");point(skillCard(2));clickProgression();check(skillDraft==SkillRanks{0,0,1}&&game.skillRank(Skill::Healing)==0,"healing card selects draft without learning before confirmation");
  for(float scale:{.8f,1.f,1.2f}){

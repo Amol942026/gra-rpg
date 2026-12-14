@@ -222,7 +222,7 @@ WorldHover pickWorld(Vector2 point) {
             touched=propContains(prop,point);kind=HoverKind::Prop;
         }else if(it->type==1){
             const Enemy& e=game.enemies[it->index];position=e.pos;
-            Vector2 p=screen(e.pos);kind=HoverKind::Enemy;id=e.id;
+            Vector2 p=livingEnemyScreen(e);kind=HoverKind::Enemy;id=e.id;
             float half=enemyBoss(e.type)?125:e.type==EmberDrakeType?90:75;
             if(e.type==VolcanoBossType&&(e.windup>0||e.strike>0))half=163;
             const bool raisedBlade=e.type==ObsidianSentinelType&&(e.volcanoAction()>=0||e.abilityBusy());

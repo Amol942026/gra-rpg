@@ -379,6 +379,38 @@ int main(int argc,char** argv){
   }
   auto envelope=[](saves::Snapshot snapshot,int version){saves::Archive payload(false,{},std::min(version,saves::CurrentVersion));payload(snapshot);saves::Archive file(false);std::string magic="EMBERFALL-SAVE";size_t size=payload.bytes.size();uint64_t hash=saves::checksum(payload.bytes);file(magic,version,size,hash);return file.bytes+payload.bytes;};
   {
+   saves::Snapshot guarded;
+   auto& g=guarded.game;
+   g.equipment[2]=item(Kind::Shield);
+   g.holdShield({0,1});g.takeMonsterDamage(50,g.player);
+   g.bag[2].shieldWear=8;
+   g.addGround(g.bag[2],g.player);
+   const auto loadedGuard=saves::decode(saves::encode(guarded));
+   const auto& restored=loadedGuard.game;
+   check(shieldDurability(restored.equipment[2])==9&&shieldDurability(restored.bag[2])==2&&
+         restored.ground.back().value.shieldWear==8&&!restored.shieldHeld,"shield wear persists, mouse input does not");
+   const auto old=saves::decode(envelope(guarded,52));
+   check(shieldDurability(old.game.equipment[2])==10&&shieldDurability(old.game.bag[2])==10,
+         "old saves grant full durability to existing shields");
+   g.equipment[2].shieldWear=10;
+   rejects([&]{saves::encode(guarded);},"a broken shield cannot stay equipped");
+   g.equipment[2]={};g.bag[2].shieldWear=-1;
+   rejects([&]{saves::encode(guarded);},"negative shield wear rejected");
+   g.bag[2]={};g.bag[0].shieldWear=1;
+   rejects([&]{saves::encode(guarded);},"wear on a potion rejected");
+  }
+  {
+   saves::Snapshot guardDev;
+   auto& g=guardDev.game;
+   check(developerStart(g,0,true)&&g.quickTransfer({Place::Bag,2}),"equip shield in DEV");
+   g.holdShield({1,0});g.takeMonsterDamage(900,g.player);
+   check(g.hp==g.maxHp()&&shieldDurability(g.equipment[2])==9,"DEV still spends shield durability");
+   check(developerStart(g,1,false)&&!g.shieldHeld,"developer travel clears shield input");
+   auto restored=saves::decode(saves::encode(guardDev));
+   refreshDeveloperLoadout(restored.game);
+   check(shieldDurability(restored.game.equipment[2])==9,"developer travel and catalogue refresh preserve wear");
+  }
+  {
    saves::Snapshot previous;
    auto& g=previous.game;
    g.difficulty=Difficulty::Hard;g.chests[1].opened=true;g.chests[1].loot[0]={};

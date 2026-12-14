@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <string>
 #include <array>
 namespace ember {
@@ -228,7 +229,20 @@ static_assert([]{
 inline constexpr const char* rarityName(Rarity r){switch(r){case Rarity::Common:return "Pospolity";case Rarity::Rare:return "Rzadki";case Rarity::VeryRare:return "Bardzo rzadki";case Rarity::ExtremelyRare:return "Niezwykle rzadki";}return "";}
 inline constexpr int rarityDropChance(Rarity r){switch(r){case Rarity::Common:return 60;case Rarity::Rare:return 15;case Rarity::VeryRare:return 4;case Rarity::ExtremelyRare:return 1;}return 0;}
 
-struct Item { Kind kind=Kind::None; int tier=0,count=0; bool empty()const{return kind==Kind::None||count<=0;} };
+struct Item {
+ Kind kind=Kind::None;
+ int tier=0,count=0,shieldWear=0;
+ bool empty()const{return kind==Kind::None||count<=0;}
+};
+inline int shieldCapacity(Kind kind){
+ return archetype(kind)==Kind::Shield?10*(1+int(itemRarity(kind))):0;
+}
+inline int shieldDurability(Item value){
+ return value.empty()?0:std::max(0,shieldCapacity(value.kind)-value.shieldWear);
+}
+inline std::string shieldCondition(Item value){
+ return "Wytrzymałość "+std::to_string(shieldDurability(value))+"/"+std::to_string(shieldCapacity(value.kind));
+}
 inline Item item(Kind k,int tier=0,int count=1){return{k,tier,count};}
 inline bool material(Kind k){return (k>=Kind::WolfFang&&k<=Kind::RuneStone)||(k>=Kind::ScorpionSting&&k<=Kind::SandEssence);}
 inline int gearSlot(Kind k){switch(archetype(k)){case Kind::Sword:case Kind::Axe:case Kind::Dagger:case Kind::Bow:case Kind::Spear:return 0;case Kind::Helmet:return 1;case Kind::Shield:return 2;case Kind::Armor:case Kind::Cloak:return 3;case Kind::Boots:return 4;case Kind::Ring:case Kind::Amulet:return 5;default:return -1;}}

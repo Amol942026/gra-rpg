@@ -23,14 +23,15 @@ inline Vec socket(Kind weapon,float backDepth){
  const float depth=weapon==Kind::Axe||weapon==Kind::Spear?std::max(16.f,backDepth+3.4f):15.f;
  return {side,-depth,weapon==Kind::Bow?42.f:45.f};
 }
-inline Transform apply(Pose& pose,Kind weapon,float phase,float backDepth,bool moveArm,const Pose* untwisted=nullptr){
+inline Transform apply(Pose& pose,Kind weapon,float phase,float backDepth,bool moveArm,const Pose* untwisted=nullptr,
+                       float raise=0,float recoil=0){
  const Vec rest=socket(weapon,backDepth);
  const Quat spine=pose.skin[bone::Spine].q;
  const auto turn=[](float yaw){return axisAngle({0,0,1},yaw);};
  const Transform stored{pose.point(bone::Spine,rest),mul(spine,turn(180))};
  if(phase>=1)return stored;
  Pose guard=pose;
- if(moveArm)hero_carry::shield(guard);
+ if(moveArm)hero_carry::shield(guard,raise,recoil);
  const Transform held{guard.point(bone::HandL,restHead(bone::HandL)+HeldOffset),guard.skin[bone::HandL].q};
  if(phase<=0){
   if(moveArm)pose=guard;

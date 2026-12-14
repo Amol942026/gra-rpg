@@ -1,7 +1,7 @@
 #pragma once
 // Included inside Game.
 bool canHoldAttack()const{
- return !dead()&&!heroImmobilized()&&!knockedBack()&&!allocationRequired&&!storyBlocked()&&!inTower()&&!rolling()&&attackCd<=0;
+ return !guarding()&&!dead()&&!heroImmobilized()&&!knockedBack()&&!allocationRequired&&!storyBlocked()&&!inTower()&&!rolling()&&attackCd<=0;
 }
 bool holdingMelee()const{
  return heldAttackWeapon.count>0&&equipment[0].kind==heldAttackWeapon.kind&&equipment[0].tier==heldAttackWeapon.tier;

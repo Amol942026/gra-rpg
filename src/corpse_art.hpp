@@ -130,6 +130,7 @@ inline bool restingCorpseArt(const Enemy& e,float x,float y,Color outline=BLANK,
 inline bool sharedFallenRig(int type){return type==1||type==BoarType;}
 inline bool articulatedFallenRig(int type){return type>=6&&type<LegacyEnemyTypeCount;}
 inline void buildDeathRig(actor_art::Rig& rig,const Enemy& e,float progress){
+ rig.setEdgeCoverage();
  if(sharedFallenRig(e.type))actor_art::fallen_quadrupeds::death(rig,e,progress);
  else if(e.type>=8)actor_art::buildDesertDeath(rig,e,progress);
  else actor_art::buildLegacyDeath(rig,e,progress);
@@ -231,12 +232,19 @@ inline bool corpseArt(const Enemy& e,float x,float y,Color outline=BLANK,const V
  if(ridgeResident(e.type)){const auto p=corpseDrawPoint(e,fractionalActorAnchor(e.pos,{x,y}));return ridge_residents::draw(e,p.x,p.y,outline,probe,false);}
  const auto p=corpseDrawPoint(e,{x,y});x=p.x;y=p.y;
  if(e.type==CopperOwl)return ridge_art::owlActor(e,x,y,outline,probe,false);
+ if(e.type>=VolcanoFirstType){
+  const auto paint=[&]{
+   if(e.corpseGrounded())return restingCorpseArt(e,x,y,outline,probe);
+   if(marshEnemy(e.type))return marsh_art::actor(e,x,y,outline,probe,false,1,marsh_art::fallPhase(e));
+   if(regionalEnemy(e.type))return regionalCorpse(e,x,y,outline,probe);
+   return volcano_actors::death(e,x,y,e.deathProgress(),outline,probe);
+  };
+  // The legacy two-pose handoff already uses its own fixed-size targets.
+  if(e.type==CinderhornType&&!volcano_actors::cinderhorn_turn::ready()&&!e.corpseGrounded())return paint();
+  return actor_art::drawLayeredActor(e,x,y,1,outline,probe,paint);
+ }
  if(e.corpseGrounded())return restingCorpseArt(e,x,y,outline,probe);
- const float progress=e.deathProgress();
- if(marshEnemy(e.type))return marsh_art::actor(e,x,y,outline,probe,false,1,marsh_art::fallPhase(e));
- if(regionalEnemy(e.type))return regionalCorpse(e,x,y,outline,probe);
- if(e.type>=VolcanoFirstType)return volcano_actors::death(e,x,y,progress,outline,probe);
- return animatedLegacyCorpse(e,x,y,progress,outline,probe);
+ return animatedLegacyCorpse(e,x,y,e.deathProgress(),outline,probe);
 }
 
 namespace fallen_art {

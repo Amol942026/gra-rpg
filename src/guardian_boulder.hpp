@@ -100,7 +100,7 @@ void updateBoulders(float dt,V playerBefore,bool wasRolling=false,float rollElap
      if(length(away)<.001f)away=incoming;
      if(length(away)<.001f)away={1,0};
      if(proximity<=BoulderImpactRadius)
-      takeMonsterDamage(incomingDamage(amount,DamageType::Physical),heroAtImpact,0,away);
+      takeMonsterDamage(incomingDamage(amount,DamageType::Physical),heroAtImpact,0,away,DamageType::Physical,DamageSource::Boss);
      if(!dead()){
       clearHeroHitReaction();
       heroKnockback=normalized(away)*(BoulderKnockbackDistance*(1-.6f*std::clamp(proximity/BoulderKnockbackRadius,0.f,1.f)));

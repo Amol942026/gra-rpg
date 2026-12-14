@@ -426,6 +426,9 @@ inline bool outsideCircleBounds(V delta,float radius){return std::abs(delta.x)>r
 #include "scenery_collision.hpp"
 enum class Place { None,Bag,Equip,Ground,Corpse,Forage,Chest };
 struct Slot { Place place=Place::None; int index=-1; int owner=-1; };
+enum class DamageSource { Monster, Boss };
+inline DamageSource enemyAttackSource(int type){return enemyBoss(type)?DamageSource::Boss:DamageSource::Monster;}
+
 struct Game {
  Difficulty difficulty=Difficulty::Normal;
  Enemy makeEnemy(int id,int type,V pos)const{
@@ -603,7 +606,7 @@ struct Game {
  void enterMageTower(){
   settleEnemyDeaths();
   cancelBoulderAttacks();
-  clearSandPrison();duneDust.clear();location=WorldLocation::MageTower;towerFloor=0;player=TowerArrival;facing=normalized(MagePosition-player);animation={};animation.face(facing.x,facing.y);
+  resetShieldGuard();clearSandPrison();duneDust.clear();location=WorldLocation::MageTower;towerFloor=0;player=TowerArrival;facing=normalized(MagePosition-player);animation={};animation.face(facing.x,facing.y);
   cancelBow();closeCorpse();rollRemaining=rollCd=swing=attackCd=spellCd=hurt=stepDistance=0;
   arrows.clear();fireballs.clear();explosions.clear();effects.clear();combatImpacts.clear();pierceFlashes.clear();sounds.clear();healingPulse=0;
  }
@@ -670,8 +673,48 @@ struct Game {
   if(combatImpacts.size()==64)combatImpacts.erase(combatImpacts.begin());
   combatImpacts.push_back(impact);
  }
- void takeMonsterDamage(float damage,V at,float hurtDuration=0,V away={},DamageType type=DamageType::Physical){
+ bool shieldHeld=false;
+ bool guarding()const{
+  return shieldHeld&&shieldDurability(equipment[2])>0&&!dead()&&!inTower()&&!storyBlocked()&&!allocationRequired&&
+         !rolling()&&!knockedBack()&&!heroImmobilized()&&swing<=0&&!bowDrawing;
+ }
+ void resetShieldGuard(){
+  shieldHeld=false;
+  animation.shieldRaise=animation.shieldRecoil=0;
+ }
+ bool holdShield(V aim){
+  if(!shieldDurability(equipment[2])||dead()||inTower()||storyBlocked()||allocationRequired)return false;
+  if(!shieldHeld)cancelBow();
+  shieldHeld=true;
+  if(guarding())aimMelee(aim);
+  return true;
+ }
+ void advanceShieldGuard(float dt){
+  if(dead()||inTower()||!shieldDurability(equipment[2])){resetShieldGuard();return;}
+  animation.shieldRaise=std::clamp(animation.shieldRaise+(guarding()?dt/.17f:-dt/.14f),0.f,1.f);
+  animation.shieldRecoil=std::max(0.f,animation.shieldRecoil-dt/.20f);
+  if(swing>0||bowDrawing||rolling()||knockedBack())animation.shieldRaise=animation.shieldRecoil=0;
+ }
+ void deflectStrike(V at){
+  Item& shield=equipment[2];
+  const bool broken=++shield.shieldWear>=shieldCapacity(shield.kind);
+  animation.shieldRecoil=1;
+  addCombatImpact({at+facing*.42f,facing,53.f,hero_impact::data::Duration,DamageType::Physical,false,ImpactMaterial::Armor});
+  sound(broken?Cue::StoneHit:Cue::ChitinHit,at);
+  // Keep the text above the raised rim and the head, also on rapid multi-hit attacks.
+  constexpr int guardColor=5;
+  auto previous=std::find_if(effects.begin(),effects.end(),[](const Effect& fx){return fx.color==guardColor;});
+  Effect notice{at,broken?"TARCZA PĘKŁA":"BLOK",.95f,guardColor,false,false,114.f};
+  if(previous==effects.end())effects.push_back(std::move(notice));
+  else *previous=std::move(notice);
+  if(broken){
+   shield={};resetShieldGuard();
+   say("Tarcza pękła po ostatnim bloku.");
+  }
+ }
+ void takeMonsterDamage(float damage,V at,float hurtDuration=0,V away={},DamageType type=DamageType::Physical,DamageSource source=DamageSource::Monster){
   if(dead()||damage<=0)return;
+  if(source==DamageSource::Monster&&guarding()){deflectStrike(at);return;}
   if(!developerSession){
    hp=std::max(0.f,hp-damage);
    if(hurtDuration>0)hurt=hurtDuration;
@@ -720,7 +763,7 @@ struct Game {
  }
  bool dead()const{return hp<=0;}
  bool rolling()const{return rollRemaining>0;}
- bool combatFacingActive()const{return holdingMelee()||bowDrawing||bowReleaseTime>0||swing>0;}
+ bool combatFacingActive()const{return guarding()||holdingMelee()||bowDrawing||bowReleaseTime>0||swing>0;}
  void aimMelee(V aim){
   if(length(aim)<.001f)return;
   facing=normalized(aim);
@@ -778,6 +821,7 @@ struct Game {
   }
   else if(stackable(a->kind)&&a->kind==b->kind&&a->tier==b->tier){int n=std::min(a->count,99-b->count);if(n<=0)return false;b->count+=n;a->count-=n;if(a->count==0)*a={};}
   else std::swap(*a,*b);
+  if((from.place==Place::Equip&&from.index==2)||(to.place==Place::Equip&&to.index==2))resetShieldGuard();
   const bool weaponChanged=(to.place==Place::Equip&&to.index==0)||(from.place==Place::Equip&&from.index==0);
   if(weaponChanged){cancelBow();swing=0;swingStrong=false;}
   sound(weaponChanged?Cue::WeaponEquip:to.place==Place::Equip||from.place==Place::Equip?Cue::Equip:to.place==Place::Ground?Cue::Drop:Cue::Pickup,player);
@@ -820,7 +864,7 @@ struct Game {
    if(stackable(value->kind))for(auto& target:result)if(!target.empty()&&target.kind==value->kind&&target.tier==value->tier&&target.count<99){
     int added=std::min(remaining,99-target.count);target.count+=added;remaining-=added;
    }
-   for(auto& target:result)if(target.empty()&&remaining>0){int added=stackable(value->kind)?std::min(remaining,99):1;target=item(value->kind,value->tier,added);remaining-=added;}
+   for(auto& target:result)if(target.empty()&&remaining>0){int added=stackable(value->kind)?std::min(remaining,99):1;target=*value;target.count=added;remaining-=added;}
    if(remaining>0)return reject("Brak miejsca w plecaku na cały łup. Zwolnij miejsce i spróbuj ponownie.");
   }
   if(!any){say("Nie ma już nic do zebrania.");return false;}
@@ -829,7 +873,7 @@ struct Game {
   if(fragment)completeDawnFragmentPickup();else say("Zebrano cały łup do plecaka.");
   return true;
  }
- bool drop(Slot from,V p){Item* a=get(from);if(a&&a->kind==Kind::DawnShard){say("Serce Świtu jest zbyt cenne, by je porzucić.");return false;}if((from.place==Place::Corpse||from.place==Place::Forage||from.place==Place::Chest)||dead()||allocationRequired||storyBlocked()||!a||a->empty()||!reachable(from)||distance(player,p)>2.5f||!walkable(p))return false;if(from.place==Place::Equip&&from.index==0){cancelBow();swing=0;swingStrong=false;}Item copy=*a;*a={};addGround(copy,p);sound(Cue::Drop,p);say("Przedmiot odłożony na ziemię.");return true;}
+ bool drop(Slot from,V p){Item* a=get(from);if(a&&a->kind==Kind::DawnShard){say("Serce Świtu jest zbyt cenne, by je porzucić.");return false;}if((from.place==Place::Corpse||from.place==Place::Forage||from.place==Place::Chest)||dead()||allocationRequired||storyBlocked()||!a||a->empty()||!reachable(from)||distance(player,p)>2.5f||!walkable(p))return false;if(from.place==Place::Equip&&from.index==0){cancelBow();swing=0;swingStrong=false;}if(from.place==Place::Equip&&from.index==2)resetShieldGuard();Item copy=*a;*a={};addGround(copy,p);sound(Cue::Drop,p);say("Przedmiot odłożony na ziemię.");return true;}
  bool use(Slot s){if(s.place==Place::Forage){say("Najpierw zbierz grzyb do plecaka.");return false;}Item* a=get(s);if(s.place==Place::Corpse||s.place==Place::Chest||dead()||allocationRequired||storyBlocked()||potionCd>0||!a||a->empty()||!reachable(s))return false;
   bool mushroom=a->kind==Kind::Mushroom;
   if(mushroom){if(hp>=maxHp()){say("Zdrowie jest już pełne.");return false;}float restored=std::min(float(MushroomHealing),float(maxHp())-hp);hp+=restored;effects.push_back({player,"+"+std::to_string(int(restored))+" HP",1.3f,1});}
@@ -992,6 +1036,7 @@ struct Game {
   while(xp>=experienceForLevel(level)){xp-=experienceForLevel(level);level++;attributePoints+=PointsPerLevel;skillPoints+=SkillPointsPerLevel;allocationRequired=true;cancelBow();hp=float(maxHp());mana=float(maxMana());manaRegenTime=0;sound(Cue::LevelUp,player);effects.push_back({player,"NOWY POZIOM",2,3});}
  }
  bool attack(V aim={}){
+  if(guarding())return false;
   if(heroImmobilized()||knockedBack()||dead()||allocationRequired||storyBlocked()||inTower()||rolling()||attackCd>0||archetype(equipment[0].kind)==Kind::Bow)return false;
   aimMelee(aim);
   const Kind weapon=archetype(equipment[0].kind);
@@ -1012,6 +1057,7 @@ struct Game {
   }
  }
  bool spell(V aim={}){
+  if(guarding())return false;
   if(heroImmobilized()||knockedBack()||dead()||allocationRequired||storyBlocked()||inTower()||rolling()||spellCd>0||bowDrawing)return false;
   if(!knowsSpell(selectedSpell)){say("Najpierw poznaj zaklęcie u Eldrina. K otwiera księgę czarów.");sound(Cue::Reject,player);return false;}
   const auto& definition=spellDefinition(selectedSpell);
@@ -1196,6 +1242,7 @@ struct Game {
   dt=std::clamp(dt,0.f,.05f);time+=dt;auto tick=[dt](float&v){v=std::max(0.f,v-dt);};tick(attackCd);tick(spellCd);tick(potionCd);tick(hurt);tick(messageTime);tick(rollCd);tick(bowReleaseTime);tick(strongCutCd);tick(piercingArrowCd);tick(healingCd);tick(healingPulse);
   for(float& cd:weaponSkillCds)tick(cd);
   swing=std::max(0.f,swing-dt*powerAttackRate(activePowerMelee()));
+  advanceShieldGuard(dt);
   for(auto& flash:pierceFlashes)flash.life-=dt;pierceFlashes.erase(std::remove_if(pierceFlashes.begin(),pierceFlashes.end(),[](const auto& flash){return flash.life<=0;}),pierceFlashes.end());
   for(auto&e:effects)e.life-=dt;effects.erase(std::remove_if(effects.begin(),effects.end(),[](auto&e){return e.life<=0;}),effects.end());
   for(auto& impact:combatImpacts)tick(impact.life);
@@ -1234,7 +1281,7 @@ struct Game {
    for(int i=0;i<steps;i++)move(rollDirection*(stepTime*RollSpeed/steps));
    rollRemaining=std::max(0.f,rollRemaining-stepTime);if(rollRemaining<.00001f)rollRemaining=0;
   }
-  const bool canSprint=!bowDrawing&&!holdingMelee()&&!spearActive();
+  const bool canSprint=!guarding()&&!bowDrawing&&!holdingMelee()&&!spearActive();
   const bool sprinting=running&&canSprint;
   const float pace=canSprint?animation.sprintStep(sprinting,walkTime).average:0.f;
   const float speed=(equipment[4].empty()?WalkSpeed:BootsSpeed)*(1+(RunMultiplier-1)*pace)
@@ -1339,7 +1386,7 @@ struct Game {
     else if(!dead()){
      const V away=player-e.pos;
      const auto type=e.attackType();
-     takeMonsterDamage(incomingDamage(float(e.damage()),type),player,.2f,length(away)>.001f?away:facing*-1,type);
+     takeMonsterDamage(incomingDamage(float(e.damage()),type),player,.2f,length(away)>.001f?away:facing*-1,type,enemyAttackSource(e.type));
     }
    }}else if(e.type==MarshLeech&&dt>0.f&&e.windup<marsh_leech::BiteBurst&&visible){
     const float active=std::min(dt,marsh_leech::BiteBurst-e.windup);
