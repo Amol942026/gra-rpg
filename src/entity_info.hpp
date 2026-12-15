@@ -97,6 +97,13 @@ inline const EnemyInfo& enemyInfo(int type) {
 }
 inline float enemySpeed(int type){return enemyInfo(type).speed;}
 inline float damageAfterArmor(float amount,float defense){return std::max(2.f,amount-defense*.45f);}
+inline float encounterRating(int type){
+ const auto& e=enemyInfo(type);
+ // HP against equal physical and magical 40-power hits, plus burst and sustained attack.
+ constexpr float hit=40;
+ const float endurance=.5f*e.health*(hit/damageAfterArmor(hit,e.defense)+hit/damageAfterArmor(hit,e.magicDefense));
+ return endurance+2.f*e.attack+1.5f*e.attack/e.cooldown;
+}
 struct PropInfo {const char* name;const char* kind;};
 inline const PropInfo& propInfo(int type) {
     static constexpr PropInfo entries[]={

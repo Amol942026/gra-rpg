@@ -57,9 +57,10 @@ Inspection inspectWorld(WorldHover hit) {
     }else if(hit.kind==HoverKind::Ground){
         const Item* value=game.get({Place::Ground,hit.index});if(!value||value->empty())return info;
         info.source=hit.kind;info.name=itemName(*value);info.nameColor=rarity(*value);
-        info.kind=value->kind==Kind::Mushroom?"Grzyb jadalny":gearSlot(value->kind)>=0?"Wyposażenie":material(value->kind)?"Materiał / trofeum":value->kind==Kind::Health||value->kind==Kind::Mana?"Mikstura":"Skarb";
+        info.kind=value->kind==Kind::Mushroom?"Grzyb jadalny":gearSlot(value->kind)>=0?"Wyposażenie":isTrophy(value->kind)?"Trofeum na sprzedaż":material(value->kind)?"Materiał":value->kind==Kind::Health||value->kind==Kind::Mana?"Mikstura":"Skarb";
         info.detail=std::string(rarityName(itemRarity(*value)))+"  ·  Ilość: "+std::to_string(value->count);
         if(shieldCapacity(value->kind))info.detail=std::string(rarityName(itemRarity(*value)))+" · "+shieldCondition(*value);
+        if(isTrophy(value->kind))info.detail="Miron zapłaci "+std::to_string(itemStackValue(*value))+" złota za "+std::to_string(value->count)+" szt.";
         info.secondary=game.reachable({Place::Ground,hit.index})?"Przeciągnij łup do plecaka.":"Podejdź bliżej, aby podnieść.";
     }
     return info;

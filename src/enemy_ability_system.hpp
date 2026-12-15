@@ -121,19 +121,22 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
 }
 void updateVenomGlobs(float dt,V heroBefore,bool wasRolling,float rollAge){
  if(venomGlobs.empty()||dt<=0)return;
- for(size_t i=0;i<venomGlobs.size();){auto& glob=venomGlobs[i];V delta=glob.velocity*dt;float obstacle=2;
-  for(const auto& p:props)obstacle=std::min(obstacle,segmentCircle(glob.pos,delta,p.pos,propRadius(p.type)+.12f));
-  obstacle=std::min(obstacle,shrineContact(glob.pos,delta,.12f));
-  for(const auto& chest:chests)if(chest.location==location)obstacle=std::min(obstacle,segmentCircle(glob.pos,delta,chest.pos,ChestRadius+.12f));
-  if(hasFountains())for(V fountain:fountains())obstacle=std::min(obstacle,segmentCircle(glob.pos,delta,fountain,FountainRadius+.12f));
-  float contact=segmentCircle(glob.pos-heroBefore,delta-(player-heroBefore),{},.42f);bool hit=contact<=1&&contact<=obstacle;
+ for(size_t i=0;i<venomGlobs.size();){
+  auto& glob=venomGlobs[i];
+  // Only test the part of the hero's motion before the fan runs out of range.
+  const float speed=length(glob.velocity);
+  const float step=speed>0?std::min(dt,glob.remaining/speed):0;
+  const V delta=glob.velocity*step,heroTravel=(player-heroBefore)*(step/dt);
+  const float obstacle=solidContact(glob.pos,delta,.12f);
+  const float contact=dead()?2:segmentCircle(glob.pos-heroBefore,delta-heroTravel,{},.42f);
+  const bool hit=contact<=1&&contact<=obstacle;
   if(hit){
-   enemyAbilityDamage(glob.damage,DamageType::Magic,heroBefore+(player-heroBefore)*contact,wasRolling,rollAge,dt*contact,glob.velocity);
+   enemyAbilityDamage(glob.damage,DamageType::Magic,heroBefore+heroTravel*contact,wasRolling,rollAge,step*contact,glob.velocity);
    // A fan is one attack: overlapping bolts at melee range cannot triple-hit.
    int owner=glob.owner;size_t next=0;for(size_t j=0;j<i;j++)next+=venomGlobs[j].owner!=owner;
    venomGlobs.erase(std::remove_if(venomGlobs.begin(),venomGlobs.end(),[&](const auto& shot){return shot.owner==owner;}),venomGlobs.end());i=next;continue;
   }
-  glob.pos=glob.pos+delta;glob.remaining-=length(delta);
-  if(obstacle<=1||glob.remaining<=0||glob.pos.x<MapWalkMin||glob.pos.y<MapWalkMin||glob.pos.x>MapWalkMax||glob.pos.y>MapWalkMax)venomGlobs.erase(venomGlobs.begin()+i);else i++;
+  glob.pos=glob.pos+delta;glob.remaining-=speed*step;
+  if(obstacle<=1||glob.remaining<=.00001f||glob.pos.x<MapWalkMin||glob.pos.y<MapWalkMin||glob.pos.x>MapWalkMax||glob.pos.y>MapWalkMax)venomGlobs.erase(venomGlobs.begin()+i);else i++;
  }
 }

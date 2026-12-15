@@ -39,6 +39,7 @@ int total(const Game&g){int n=0;for(auto&i:g.bag)if(!i.empty())n+=i.count;for(au
 #include "shadow_tests.hpp"
 #include "rarity_loot_tests.hpp"
 #include "trade_tests.hpp"
+#include "trophy_tests.hpp"
 #include "sword_pose_tests.hpp"
 #include "hero_motion_tests.hpp"
 #include "walk_tests.hpp"
@@ -74,6 +75,7 @@ int main(int argc,char** argv){
  realmBalanceTests(results,Difficulty::Hard);
  difficultyTests(results);
  forestLootTests(results);
+ trophyTests(results);
  if(results)balanceReport.close();
  spellLearningTests();
  enemyAbilityTests();

@@ -1,8 +1,54 @@
 #pragma once
+#include <tuple>
 #include "../src/music_blend.hpp"
 
 int cueCount(const Game& g,Cue cue){return int(std::count_if(g.sounds.begin(),g.sounds.end(),[cue](auto e){return e.cue==cue;}));}
+void spellSoundTests(){
+    using S=Spell;
+    for(auto [spell,cast]:{std::pair{S::Fireball,Cue::FireballCast},{S::IceShard,Cue::IceCast},
+                           {S::LightningOrb,Cue::LightningCast},{S::FireRain,Cue::FireRainCast},
+                           {S::StoneSkin,Cue::StoneSkinCast},{S::Fury,Cue::FuryCast}}){
+        Game g=emptyArena();g.learnedSpells=AllSpells;g.chooseSpell(spell);g.mana=0;
+        check(!g.spell({3,0})&&g.sounds.size()==1&&cueCount(g,Cue::Reject)==1,"no cast cue without enough mana");
+        g.sounds.clear();g.mana=100;
+        check(g.spell({3,0})&&g.sounds.size()==1&&cueCount(g,cast)==1,"each spell has its own sound at cast time");
+        check(!g.spell({3,0})&&g.sounds.size()==1,"cooldown cannot replay a cast");
+    }
+    for(auto [spell,burst,contact]:{std::tuple{S::Fireball,Cue::FireballImpact,Cue::FireballHit},
+                                   {S::IceShard,Cue::IceImpact,Cue::IceHit},
+                                   {S::LightningOrb,Cue::LightningImpact,Cue::LightningHit}}){
+        Game g=emptyArena();g.learnedSpells=AllSpells;g.chooseSpell(spell);
+        g.enemies.push_back({1,0,{18,15},{18,15},1000,1000});
+        check(g.spell({4,0})&&g.chooseSpell(S::Fury),"switch selection while projectile is airborne");
+        g.updateFireballs(2);
+        check(g.enemies.front().hp<1000&&cueCount(g,burst)==1&&cueCount(g,contact)==1,
+              "projectile keeps its element through impact");
+        g.sounds.clear();
+        g.explode({27,15},25,false,spell);
+        check(g.sounds.size()==1&&cueCount(g,burst)==1,"empty terrain plays only the detonation");
+        g.sounds.clear();
+        g.enemies.push_back({2,0,{18.4f,15},{18.4f,15},1,1});
+        g.explode({18.4f,15},25,false,spell);
+        check(!g.enemies[1].alive&&cueCount(g,contact)==1&&g.sounds.back().cue==contact&&g.sounds.back().x==18.4f,
+              "one contact accent for the group at the closest victim, including lethal damage");
+    }
+    Game g=emptyArena();g.learnedSpells=AllSpells;g.chooseSpell(S::FireRain);g.mana=100;
+    g.enemies.push_back({3,CopperOwl,{18,15},{18,15},1000,1000});
+    g.enemies[0].owlFlight=ridge::Flight::Storm;g.enemies[0].owlTarget=g.player;
+    check(g.enemies[0].highOwl()&&g.spell({3,0}),"rain above an immune owl");
+    g.advanceAdvancedMagic(.49f);
+    check(g.sounds.size()==1&&cueCount(g,Cue::FireRainCast)==1,"rain has no early impact");
+    g.advanceAdvancedMagic(.02f);
+    check(cueCount(g,Cue::FireRainWave)==1&&!cueCount(g,Cue::FireRainHit),"immune targets do not confirm a hit");
+    g.enemies.push_back({4,0,{18,15},{18,15},1000,1000});
+    g.enemies.push_back({5,0,{19,15},{19,15},1000,1000});
+    g.advanceAdvancedMagic(1.2f);
+    g.enemies.clear();g.advanceAdvancedMagic(1.f);
+    check(cueCount(g,Cue::FireRainWave)==4&&cueCount(g,Cue::FireRainHit)==2&&!cueCount(g,Cue::FireballImpact),
+          "rain plays four waves, with one contact for each wave that damaged enemies");
+}
 void audioEventTests() {
+    spellSoundTests();
     Game g=emptyArena();check(g.sounds.empty(),"new expedition does not play phantom loot sounds");
     g.attack();check(cueCount(g,Cue::Swing)==1,"swing emits even when attack misses");
     g.attack();check(cueCount(g,Cue::Swing)==1,"cooldown does not repeat swing audio");

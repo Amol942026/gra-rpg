@@ -22,15 +22,6 @@ inline void gearPlate(Rig& rig,const std::array<equipment_shape::Point,N>& outli
   rig.face(a,b,c,d,color,.85f);rig.face(d,c,b,a,color,.85f);
  }
 }
-inline void gearInlay(Rig& rig,const GearAppearance& look,P3 center,float width,float height,bool back=false){
-    if(!look.present())return;
-    for(auto s:equipmentInlay(look.value.kind)){
-        float left=(s.x-8)*width/16,right=(s.x+s.width-8)*width/16,top=(8-s.y)*height/16,bottom=(7-s.y)*height/16;
-        P3 a=center+P3{left,0,top},b=center+P3{right,0,top},c=center+P3{right,0,bottom},d=center+P3{left,0,bottom};
-        if(back)rig.face(d,c,b,a,equipment_art::color(look.paint.accent));
-        else rig.face(a,b,c,d,equipment_art::color(look.paint.accent));
-    }
-}
 inline int armorMaterial(Kind kind){
     switch(kind){
         case Kind::Armor:return hero_paint::Steel;
@@ -53,7 +44,7 @@ inline void fittedGarment(Rig& rig,P3 bottom,P3 top,const std::array<Vector2,4>&
     const P3 right=flat>.001f?P3{axis.f/flat,-axis.r/flat,0}:P3{1,0,0};
     const P3 front{axis.f*right.z-axis.z*right.f,axis.z*right.r-axis.r*right.z,
                    axis.r*right.f-axis.f*right.r};
-    const bool paint=cell>=0&&hero_paint::atlas.id&&hero_paint::opaque(hero_paint::uv(cell,.5f,.5f));
+    const bool paint=cell>=0&&!hero_paint::pattern(cell)&&hero_paint::atlas.id&&hero_paint::opaque(hero_paint::uv(cell,.5f,.5f));
     constexpr int sides=12;
     constexpr float levels[]={0,.26f,.69f,1};
     std::array<std::array<P3,sides>,4> points;
@@ -74,6 +65,11 @@ inline void fittedGarment(Rig& rig,P3 bottom,P3 top,const std::array<Vector2,4>&
         for(int row=0;row<3;row++){
             const P3 a=points[row][i],b=points[row][next],c=points[row+1][next],d=points[row+1][i];
             const Color left=shade(cloth,lights[i]),rightColor=shade(cloth,lights[next]);
+            if(hero_paint::pattern(cell)){
+                rig.attireQuad(a,b,c,d,left,rightColor,rightColor,left,cell,
+                               .5f+.5f*ring[i].r,1-levels[row],.5f+.5f*ring[next].r,1-levels[row+1]);
+                continue;
+            }
             rig.surfaceQuad(a,b,c,d,left,rightColor,rightColor,left);
             if(frontCell>=0&&(ring[i].f+ring[next].f)>0){
                 rig.decal(a,b,c,d,frontCell,.5f+.5f*ring[i].r,1-levels[row],
@@ -89,6 +85,7 @@ inline void fittedGarment(Rig& rig,P3 bottom,P3 top,const std::array<Vector2,4>&
         }
     }
 }
+#include "hero_boots.hpp"
 inline void travelPauldron(Rig& rig,P3 shoulder,float side,Color shell,Color lining,
                            Color bronze,int shellCell,bool flash){
     // Three overlapping lames slope from the shoulder joint toward the
@@ -138,14 +135,13 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
     const bool trailMantle=travelCoat||armor.value.kind==Kind::Armor;
     const bool cape=trailMantle||armor.shape==Kind::Cloak;
     const int material=armorMaterial(armorCut);
-    const bool hide=material==hero_paint::Hide,bone=material==hero_paint::Bone,scales=material==hero_paint::Scales;
     const Color skin=flash?Text:rgb(202,158,121),skinLight=flash?Text:rgb(227,186,148);
     const Color metal=plated?paint(armor.paint.primary):paint(0x657f79);
     const Color cloth=travelCoat?paint(0x354c62):armor.present()?paint(armor.paint.secondary):paint(0x454c55);
     const Color mantle=trailMantle?paint(0x387172):armor.present()?paint(armor.paint.primary):cloth,clothLight=shade(cloth,1.25f);
     const Color trim=armor.present()?paint(armor.paint.trim):paint(0xa49370);
-    const hero_armor_variants::Finish realmFinish{metal,cloth,trim,paint(armor.paint.accent),
-        !realmArmor||flash?-1:hero_paint::NewArmorFirstCell+int(armorCut)-FirstAdditionalArmor};
+    const hero_armor_variants::Finish armorFinish{plated?metal:mantle,cloth,trim,paint(armor.paint.accent),
+        flash?-1:hero_armor_variants::fabric(armorCut)};
     const Color weaponTrim=held.present()?paint(held.paint.trim):Gold;
     const Color weaponGrip=held.present()?paint(held.paint.secondary):paint(0x60452e);
     const auto weaponFinish=hero_weapon_art::finish(held,flash);
@@ -295,6 +291,7 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
         rig.setBone(thigh);
         fittedGarment(rig,knee,hip,{{{7.3f,7.4f},{9,9.6f},{10.7f,11.5f},{9.9f,10.5f}}},pants,flash?-1:9);
         rig.rounded(knee,{7.5f,7.8f,7.8f},pants);
+        if(plated&&!trailMantle)hero_armor_variants::tasset(rig,armorCut,hip,knee,armorFinish);
         if(trailMantle||robe){
             // The two coat panels follow their thighs, clearing the knees and
             // scabbard as the feet trade places.
@@ -311,31 +308,24 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
             }
             for(int i=0;i<4;i++)rig.tapered(hem(i/4.f,1),hem((i+1)/4.f,1),.7f,.7f,trim);
         }
-        Color bootColor=boots.present()?paint(boots.paint.secondary):pants;
-        Color bootTrim=boots.present()?paint(boots.paint.trim):leather;
         rig.setBone(shin);
-        fittedGarment(rig,foot,knee,{{{6.5f,7.2f},{7.2f,8},{8.6f,9},{7.7f,7.6f}}},
-                      boots.present()?bootColor:pants,flash?-1:boots.present()?5:9);
-        if(boots.present())rig.rounded(knee+P3{0,0,-1},{9,9,3},bootTrim);
         if(boots.present()){
-            panel({foot.r,4.6f,foot.z+11},7.5f,15,5,5,11,shade(bootColor,1.25f));
-            gearInlay(rig,boots,foot+P3{0,4,12},6,9);
-            for(int i=0;i<4;i++)rig.tapered(foot+P3{-2.4f,4.8f,7+i*3.f},foot+P3{2.4f,4.8f,9+i*3.f},.55f,.55f,bootTrim);
+            hero_boots::draw(rig,boots,foot,knee,ankle,side?1.f:-1.f,flash);
+            continue;
         }
-        const Color hide=boots.present()?bootColor:leather;
-        rig.setBone(shin);
+        fittedGarment(rig,foot,knee,{{{6.5f,7.2f},{7.2f,8},{8.6f,9},{7.7f,7.6f}}},pants,flash?-1:9);
         fittedGarment(rig,foot+P3{0,0,.2f},foot+P3{0,1.6f,9.0f},
                       {{{6.4f,7.1f},{7.2f,7.7f},{7.7f,8.0f},{8.2f,8.5f}}},
-                      hide,flash?-1:5);
+                      leather,flash?-1:5);
         for(int row=0;row<2;row++){
             const float z=4.6f+2.7f*row;
             rig.tapered(foot+P3{-3.2f,3.2f,z-.8f},foot+P3{2.9f,4.6f,z+1.3f},
-                        .85f,1.10f,boots.present()?bootTrim:shade(leather,1.24f));
+                        .85f,1.10f,shade(leather,1.24f));
         }
         rig.setBone(ankle);
         fittedGarment(rig,foot+P3{0,-3.8f,0},foot+P3{0,10.7f,-1.1f},
                       {{{6.2f,6.5f},{7.4f,8.2f},{8.2f,5.4f},{3.8f,2.7f}}},
-                      boots.present()?paint(boots.paint.primary):hide,flash?-1:5,true);
+                      leather,flash?-1:5,true);
         fittedGarment(rig,foot+P3{0,-3.9f,-2.9f},foot+P3{0,10.8f,-2.8f},
                       {{{6.1f,1.3f},{7.6f,1.7f},{8.1f,1.65f},{3.6f,1.1f}}},
                       shade(leather,.49f),-1,true);
@@ -343,57 +333,12 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
     rig.setBone(hero_motion::data::Pelvis);
     rig.rounded({0,0,31+lift},{24,17,15},cloth);
     rig.setBone(hero_motion::data::Spine);
-    if(realmArmor){
-        hero_armor_variants::torso(rig,armorCut,realmFinish);
-    }else if(travelCoat){
+    if(travelCoat){
         rig.rounded({0,0,46},{25,17,27},cloth);
         panel({0,8.6f,46},23,25,3,12.5f,14,clothLight);
         panel({0,-8.6f,46},23,25,3,12.5f,14,clothLight,true);
     }else{
-        const int cell=flash?-1:material;
-        const Color outer=plated?metal:mantle;
-        if(armor.value.kind==Kind::Armor){
-            // The starter cuirass narrows at the waist and neck; the widest
-            // part is over the ribs, leaving the hinged pauldrons free.
-            fittedGarment(rig,{0,0,32},{0,0,59},
-                          {{{19.6f,14.8f},{22.5f,18.2f},{28.1f,21.1f},{17.4f,13.9f}}},metal,cell,
-                          false,hero_paint::cuirassLoaded&&!flash?18:-1);
-            if(!hero_paint::cuirassLoaded)for(float side:{-1.f,1.f}){
-                const P3 throat{side*3.0f,8.8f,55.6f},ridge{side*6.9f,9.1f,50.4f};
-                const P3 waist{side*3.1f,9.0f,40.7f};
-                rig.tapered(throat,ridge,1.2f,.80f,shade(metal,1.22f));
-                rig.tapered(ridge,waist,1.15f,.77f,shade(metal,1.22f),.60f);
-            }
-        }else{
-            rig.rounded({0,0,47},{plated?27.f:25.f,plated?21.f:18.f,28},outer,cell,false,cell,false,true);
-        }
-        // Follow the shell curvature so neck binding and shoulder seams sit
-        // against the material as the torso twists.
-        for(float side:{-1.f,1.f})for(float facing:{-1.f,1.f}){
-            const float f=facing*(plated?1.f:.86f);
-            rig.tapered({0,8.2f*f,54},{side*5,7.5f*f,56.5f},1.2f,1.2f,trim);
-            rig.tapered({side*5,7.5f*f,56.5f},{side*8,6.2f*f,56},1.2f,1.2f,trim);
-            rig.tapered({side*8,6.2f*f,56},{side*11,6.5f*f,51},1.1f,1.1f,trim);
-            if(plated){
-                rig.rounded({side*9.8f,7.5f*f,51},{1.8f,1.8f,1.8f},trim);
-                rig.rounded({side*10.3f,7.3f*f,43},{1.5f,1.7f,1.5f},trim);
-            }
-        }
-    }
-    if(plated&&!realmArmor){
-        const int rows=scales||bone?4:armor.value.kind==Kind::Armor?2:3;
-        for(float facing:{-1.f,1.f})for(int row=0;row<rows;row++){
-            float z=35+row*3.1f,halfWidth=8.f+row*.63f,front=(6.7f+row*.8f)*facing;
-            Color finish=shade(metal,.86f+.07f*row);
-            rig.rounded({0,front,z},{halfWidth*2+2,5,4.8f},finish);
-            for(float side:{-1.f,1.f}){
-                rig.tapered({0,front+2.4f*facing,z-.9f},
-                            {side*halfWidth,front-.4f*facing,z+.6f},.72f,.72f,shade(trim,.78f+.055f*row));
-            }
-        }
-        if(armor.value.kind!=Kind::Armor||!hero_paint::cuirassLoaded)
-            gearInlay(rig,armor,{0,10.7f,50.1f},7,7);
-        gearInlay(rig,armor,{0,-10.7f,50.1f},7,7,true);
+        hero_armor_variants::torso(rig,armorCut,armorFinish);
     }
     rig.setBone(hero_motion::data::Pelvis);
     rig.rounded({0,0,32+lift},{25,18,4},leather);
@@ -406,7 +351,7 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
         rig.tapered({1.1f,chest+.23f,44.6f},{3.6f,chest-.5f,46.6f},.96f,1.0f,trim);
     }
     P3 clasp=travelCoat?P3{-2,10.3f,50}:P3{0,plated?11.f:9.4f,54};
-    if(!realmArmor&&(travelCoat||armor.value.kind!=Kind::Armor||!hero_paint::cuirassLoaded)){
+    if(!plated){
         rig.rounded(clasp,{travelCoat?7.f:5.f,2,travelCoat?7.f:6.f},trim);
         rig.rounded(clasp+P3{0,1.2f,0},{3.2f,1,3.2f},travelCoat?paint(0x263b45):cloth);
     }
@@ -481,27 +426,23 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
         if(travelCoat){
             travelPauldron(rig,shoulder,side,paint(0x995d36),leather,trim,6,flash);
         }
-        if(realmArmor){
-            hero_armor_variants::shoulder(rig,armorCut,shoulder,side,realmFinish);
-        }else if(plated&&armor.value.kind==Kind::Armor){
-            travelPauldron(rig,shoulder,side,metal,shade(metal,.76f),paint(0xbd9460),material,flash);
-            if(armor.value.tier>=2)hero_armor_variants::legacyCrest(rig,armor.value.kind,shoulder+P3{side*.7f,0,1.8f},side,realmFinish);
-        }else if(plated){
-            const float width=hide?11.f:13.f;
-            P3 shell=shoulder+P3{side*.9f,.4f,1.7f};
-            const int cell=flash?-1:material;
-            rig.rounded(shell,{width,15.4f,8},metal,cell,false,cell,false,true);
-            rig.rounded(shell+P3{side*.6f,0,-3.5f},{width-.6f,14.2f,4.1f},shade(trim,.87f));
-            if(scales||bone)rig.rounded(shell+P3{side*.9f,0,-6},{width-1.8f,11.8f,4.7f},metal);
-            for(float f:{-1.f,1.f})rig.rounded(shell+P3{side*2.2f,f*6.9f,-.3f},{2,2,2},trim);
-            if(itemRarity(armor.value)>=Rarity::Rare||(armor.value.kind==Kind::Armor&&armor.value.tier>=2))
-                hero_armor_variants::legacyCrest(rig,armor.value.kind,shell,side,realmFinish);
+        if(plated){
+            hero_armor_variants::shoulder(rig,armorCut,shoulder,side,armorFinish);
+            if(!realmArmor&&(itemRarity(armor.value)>=Rarity::Rare||(armorCut==Kind::Armor&&armor.value.tier>=2)))
+                hero_armor_variants::legacyCrest(rig,armorCut,shoulder+P3{side*.7f,0,1.8f},side,armorFinish);
         }
         rig.setBone(fore);
         rig.tapered(hand,elbow,6,7,cloth,1.15f);
         rig.rounded(elbow,{8,9,8},plated?metal:cloth);
         P3 cuff=hand+(elbow-hand)*.42f;
-        rig.rounded(cuff,{7.4f,8.2f,9.6f},leather,flash?-1:4,false,flash?-1:4,true);
+        if(plated){
+            const auto band=[&](float t){return hand+(elbow-hand)*t;};
+            fittedGarment(rig,band(.13f),band(.72f),
+                          {{{6.8f,7.2f},{7.25f,7.68f},{8.08f,8.4f},{8.52f,8.82f}}},
+                          ColorLerp(metal,leather,.21f),armorFinish.cell,true);
+            rig.tapered(band(.15f),band(.23f),7.64f,7.65f,trim);
+            rig.tapered(band(.63f),band(.72f),8.94f,9.05f,trim);
+        }else rig.rounded(cuff,{7.4f,8.2f,9.6f},leather,flash?-1:4,false,flash?-1:4,true);
         rig.setBone(handBone);
         const auto wrist=!archer&&!rolling?hand+(elbow-hand)*.18f:hand+P3{0,-.6f,3.8f};
         rig.rounded(wrist,{5.25f,5.7f,4.8f},shade(leather,.77f));

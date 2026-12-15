@@ -469,7 +469,7 @@ Na mapie jest **46 przeciwników, 8 gatunków**. Do szlamów, wilków, szkielet�
 
 Dodano **12 materiałów**: kieł i sierść wilka, kieł i skórę dzika, pajęczą nić, woreczek jadu, fragment kości, śluz szlama, prastarą korę, esencję kniei, odznakę rozbójnika oraz kamień runiczny. Nowy sprzęt to **sztylet, płaszcz i amulet** — razem 15 nowych rodzajów przedmiotów. Materiały mają własne ikony i opisy, łączą się w stosy do 99 sztuk i na razie służą jako trofea.
 
-Każdy gatunek ma własną tabelę dropów. Materiały losują się niezależnie. **Kieł i sierść wilka mają po 60% szansy**, więc oba mogą wypaść z jednego zabójstwa. Łup pozostaje w ciele otwieranym PPM i jest przeciągany do plecaka. Pełna tabela: [LOOT.md](LOOT.md).
+Każdy gatunek ma własną tabelę łupów. **Wilk zawsze zostawia jeden kieł**, a w 60% przypadków także sierść. Otwórz ciało PPM i przeciągnij łup do plecaka lub kliknij go dwukrotnie. [Pełna tabela łupów i ceny trofeów](LOOT.md).
 
 ## Wersja 0.19 — synchronizacja wyświetlania
 
@@ -564,6 +564,8 @@ Po pokonaniu Kamiennego Strażnika porozmawiaj z Eldrinem w wieży. Wybierz lekc
 | 4 | Ognisty deszcz | 5200 | 55 | 10 s | Cztery fale po 42 bazowe obrażenia w promieniu 3,2 pola |
 | 5 | Kamienna Skóra | 3600 | 30 | 45 s | +20% pancerza fizycznego przez 15 s |
 | 6 | Furia | 4200 | 35 | 45 s | +20% obrażeń fizycznych przez 15 s, także od strzał i umiejętności broni |
+
+Każdy czar ma własny dźwięk rzucenia. Gdy wybuch lub fala deszczu zrani przeciwnika, usłyszysz dodatkowy odgłos trafienia odpowiadający zaklęciu. Przy trafieniu grupy odgłos dobiega od przeciwnika najbliższego środka wybuchu.
 
 Pociski celują w stronę kursora, zatrzymują się na przeszkodach i współdzielą odnowienie. Ognisty deszcz spada na zaznaczone koło w zasięgu 10 pól. Każda fala trafia wrogów znajdujących się w nim w chwili uderzenia. Moc magiczna zwiększa obrażenia pocisków i deszczu. Trafienia uwzględniają obronę magiczną przeciwnika.
 
@@ -660,7 +662,8 @@ Klikalne przyciski akcji na dole pozwalają wybierać czar, przypisywać mikstur
 
 ## Loot i ekwipunek
 
-- PPM na ciele potwora otwiera jego łup w HUD. Przeciągnij przedmioty z panelu do plecaka; potem można je założyć lub użyć. Ciała można ponownie otwierać.
+- PPM na ciele potwora otwiera jego łup w HUD. Przeciągnij przedmioty z panelu do plecaka lub kliknij je dwukrotnie LPM. Ciała można ponownie otwierać.
+- Każdy pokonany przeciwnik, w tym boss, zostawia dokładnie jedno własne trofeum. Im groźniejszy gatunek, tym więcej złota płaci za trofeum Miron w wieży. W sklepie kliknij dwukrotnie LPM na trofeum w plecaku, aby sprzedać jedną sztukę. Aby sprzedać cały stos, wybierz go, kliknij **MAX** i **Sprzedaj**. Trofea służą wyłącznie do sprzedaży.
 - Podejdź do łupu na maksymalnie 2,5 pola. Przeciągnij przedmiot bezpośrednio z mapy lub z sekcji **Na ziemi** do plecaka albo na pasujące miejsce sprzętu.
 - 25 pól plecaka; 6 miejsc wyposażenia: broń, hełm, tarcza, zbroja, buty, pierścień. Ekwipunek znajduje się stale po prawej stronie.
 - Przeciąganie na zajęte miejsce zamienia przedmioty. Nieprawidłowe przeniesienie pozostawia przedmiot na swoim miejscu. Mikstury, skarby i materiały łączą się w stosy do 99 sztuk; reszta zostaje w źródle.

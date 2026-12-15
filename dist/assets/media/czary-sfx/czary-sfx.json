@@ -1,0 +1,471 @@
+{
+  "schema": 1,
+  "provenance": {
+    "model": "Stable Audio 3.0 Small SFX",
+    "license": "Stability AI Community License",
+    "terms": "https://kb.stability.ai/knowledge-base/stable-audio-commerical-and-usage-licensing",
+    "render": "ComfyUI 0.44.2",
+    "template": "tools/media/presets/stable_audio_3_small_sfx_api.json",
+    "edit": "tools/media/spell_sfx.py, Audacity 3.7.9",
+    "master": "eb4c2eb0e3a642cd97ab5859370b230439a0478501ea09a11f03cc5293064c16"
+  },
+  "cues": {
+    "FireRainCast": "fire-rain-cast",
+    "FireRainWave": "fire-rain-wave",
+    "StoneSkinCast": "stone-skin-cast",
+    "FuryCast": "fury-cast",
+    "FireballHit": "fireball-hit",
+    "IceHit": "ice-hit",
+    "LightningHit": "lightning-hit",
+    "FireRainHit": "fire-rain-hit"
+  },
+  "format": "stereo WAV PCM16 48000 Hz",
+  "sources": {
+    "rain-summon": {
+      "seed": 12615071,
+      "prompt": "An isolated fantasy spell cast, a rising rush of searing air and swirling embers sucked upwards, a short resonant fiery whoosh with a bright ignition at the end, airy and wide. Isolated game sound effect on silence. No music, speech or background ambience. Length: 2 seconds.",
+      "sha256": "15bff71f02522d952cb55907b6261a83f6b6566736b89ace7901a8773bf61609",
+      "frames": 98082
+    },
+    "rain-streak": {
+      "seed": 12615114,
+      "prompt": "Close game effect of a cluster of small burning meteors falling from the sky, quick descending whistling trails and short fizzing spits of fire, an abrupt stop. Isolated game sound effect on silence. No music, speech or background ambience. Length: 2 seconds.",
+      "sha256": "8edf7555b9c85c9b675b5af99a401d206e6d72814052a8de6b34d9f7e77002de",
+      "frames": 98082
+    },
+    "rain-crater": {
+      "seed": 12615157,
+      "prompt": "Three quick staggered impacts of burning coals on rocky ground, a rounded low fire burst rolling into a crackling ember tail. Dry, textured, compact. Isolated game sound effect on silence. No music, speech or background ambience. Length: 2 seconds.",
+      "sha256": "dcbbae46bad884dcc22333a488656bc3ca2c05b8f73f73197b41231072b5bf7b",
+      "frames": 98082
+    },
+    "fire-snap": {
+      "seed": 12615200,
+      "prompt": "A single close hot fireball smacking a solid surface, sharp punchy whump followed by a hiss and flying sparks. Crisp attack, short tail. Isolated game sound effect on silence. No music, speech or background ambience. Length: 2 seconds.",
+      "sha256": "5ea8f31727f00f72b0b4c6fd16688720e0df633bc4e341435feab1d0e25fa1c6",
+      "frames": 98082
+    },
+    "fire-crackle": {
+      "seed": 12615243,
+      "prompt": "Close-up burst of a hot bonfire, a fast flurry of bright popping sparks and fine crackle. Dry foley, no wind. Isolated game sound effect on silence. No music, speech or background ambience. Length: 2 seconds.",
+      "sha256": "ba1ee507494d9f5443f86f65c9f4ca595d189645dfac5f611be28f51f24b4c88",
+      "frames": 98082
+    },
+    "stone-rise": {
+      "seed": 12615286,
+      "prompt": "An earth magic spell encrusting armor with stone, rough heavy slabs grinding upward and snapping into place, a short tactile crescendo with low rumble. Isolated game sound effect on silence. No music, speech or background ambience. Length: 2 seconds.",
+      "sha256": "176589f7279618fe38e0295e010fc928a85d668416e377bf5fc5a48aacefb375",
+      "frames": 98082
+    },
+    "stone-lock": {
+      "seed": 12615329,
+      "prompt": "A single weighty granite clack, two solid stone plates locking together with a satisfying low thud and tiny gravel chips falling. Isolated game sound effect on silence. No music, speech or background ambience. Length: 2 seconds.",
+      "sha256": "5403099cdbd7b54e60741d67228b8dcf4f2272c42cf01af12b51ad935138033f",
+      "frames": 98082
+    },
+    "stone-rune": {
+      "seed": 12615372,
+      "prompt": "A short resonant magical shimmer, a deep hollow struck stone bell with a bright glass harmonic fading into a short airy tail. Single strike, no melody. Isolated game sound effect on silence. No music, speech or background ambience. Length: 2 seconds.",
+      "sha256": "c18b3eafb0742fe736152059661b1c53e260326fa77498e16f005aa50889ca23",
+      "frames": 98082
+    },
+    "fury-breath": {
+      "seed": 12615415,
+      "prompt": "Sudden powerful surge of red magic energy, deep swelling growling filtered air rush with a short sharp tearing sound, riveting low end. Non vocal. Isolated game sound effect on silence. No music, speech or background ambience. Length: 2 seconds.",
+      "sha256": "86c61bd6d68ece68056b7795af5cecb1c9345cb80328f494938e774da65a0b24",
+      "frames": 98082
+    },
+    "fury-pulse": {
+      "seed": 12615458,
+      "prompt": "Two emphatic resonating heartbeats, closely spaced dry bass thumps with a clear punch and a short low tail. Close perspective sound design. Isolated game sound effect on silence. No music, speech or background ambience. Length: 2 seconds.",
+      "sha256": "3a4658b7d1ae6ececf8bf49a14fd26ac3880c5f2c6ec0e7b57b37d1c30f25218",
+      "frames": 98082
+    },
+    "fury-metal": {
+      "seed": 12615501,
+      "prompt": "A short metallic singing rasp with a rising whoosh and a quick bright ring, high energy fantasy power up sound. Isolated game sound effect on silence. No music, speech or background ambience. Length: 2 seconds.",
+      "sha256": "b7c9aa473eb049b702d40f80804e1564562e5fd3251e7e02f5229ad356d0ca32",
+      "frames": 98082
+    },
+    "ice-core": {
+      "seed": 12615544,
+      "prompt": "Single sharp solid impact of a thick piece of frozen lake ice suddenly cracking, a substantial dry crunch at the start with a short tail. Close foley. Isolated game sound effect on silence. No music, speech or background ambience. Length: 2 seconds.",
+      "sha256": "d4763783a8003a1d15d0148126596bc073ced3c6e8106ace4b32f4ab3559a48b",
+      "frames": 98082
+    },
+    "ice-shards": {
+      "seed": 12615587,
+      "prompt": "A handful of brittle ice shards bursting into tiny glassy fragments with a delicate crystalline tinkling tail, short high frequency sparkle. Isolated game sound effect on silence. No music, speech or background ambience. Length: 2 seconds.",
+      "sha256": "db94d8340e168608e6adbf63e2a2fcb551b937832f98a10ef890c696130be036",
+      "frames": 98082
+    },
+    "lightning-arc": {
+      "seed": 12615630,
+      "prompt": "A single bright snapping electrical arc, short high voltage zap followed by a moment of sizzling static. Sharp, dry, close and punchy. Isolated game sound effect on silence. No music, speech or background ambience. Length: 2 seconds.",
+      "sha256": "1eb9f4550d8c7a12acb4280f06b122d6c273b03e0a167d42ec288e00a0d4f8d6",
+      "frames": 98082
+    },
+    "thunder-clap": {
+      "seed": 12615673,
+      "prompt": "One sudden compact thunderclap, a low punch and immediately decaying rumbly tail, a dry fantasy lightning strike impact. Close and sharp. Isolated game sound effect on silence. No music, speech or background ambience. Length: 2 seconds.",
+      "sha256": "b7281949556c3a08c5ccb5f04e46b9b02e8c0ca140cdfd8717ae84dd12f2dd81",
+      "frames": 98082
+    },
+    "rain-strike": {
+      "seed": 12615716,
+      "prompt": "A dense volley of short fiery impacts with three sizzling sparks, dusty thumps and a hot extinguishing hiss, punchy bright transients. Isolated game sound effect on silence. No music, speech or background ambience. Length: 2 seconds.",
+      "sha256": "125064e98c57a93a1c80958a688fd5969511efec6fb09d9fa3180f2cfb500ef6",
+      "frames": 98082
+    }
+  },
+  "files": {
+    "fire-rain-cast.wav": {
+      "frames": 28320,
+      "LUFS": -17.84,
+      "dBTP": -11.88,
+      "peak": 7464,
+      "rms": 0.059108,
+      "onset_ms": 5.44,
+      "sha256": "cb7bd75653fea88ffa21b1445d4b143117972c053346075f0f3c3375ba9bf625",
+      "pcm_sha256": "9c5b1aa7f3d443068cd23cc9b92a5a5e295626150dd97dca0c17cb24b20b5170",
+      "sources": [
+        "fire-crackle",
+        "rain-streak",
+        "rain-summon"
+      ]
+    },
+    "fire-rain-cast-v2.wav": {
+      "frames": 28320,
+      "LUFS": -17.85,
+      "dBTP": -11.95,
+      "peak": 7646,
+      "rms": 0.061055,
+      "onset_ms": 3.69,
+      "sha256": "c2e92c58526018064d618abefec0a25f8552d455185690eccd3dbf0db6876990",
+      "pcm_sha256": "9dd660e66f3505a36bab9da5b188987757786493eb8941e0f357d142a76979d2",
+      "sources": [
+        "fire-crackle",
+        "rain-streak",
+        "rain-summon"
+      ]
+    },
+    "fire-rain-cast-v3.wav": {
+      "frames": 28320,
+      "LUFS": -17.88,
+      "dBTP": -12.09,
+      "peak": 7225,
+      "rms": 0.057977,
+      "onset_ms": 5.17,
+      "sha256": "885c8a2aadf08ce5bd7d22992dd919e570a3d41c45b54d8a5bd3c9dd83eb8f3d",
+      "pcm_sha256": "1a167a9e0a2cd201ef5989d13be2857e8c430c1630443dea2fe8962ca55a51db",
+      "sources": [
+        "fire-crackle",
+        "rain-streak",
+        "rain-summon"
+      ]
+    },
+    "fire-rain-wave.wav": {
+      "frames": 24720,
+      "LUFS": -19.89,
+      "dBTP": -8.34,
+      "peak": 12371,
+      "rms": 0.055269,
+      "onset_ms": 0.94,
+      "sha256": "e30314b25bf83aea583bbf28c439a9fc284907bfec9f4292c46a5976638fe424",
+      "pcm_sha256": "60de8ed5b3198ec5c3572cea74a69f3be31cbad471df7c30999d8510c2fb9280",
+      "sources": [
+        "fire-crackle",
+        "rain-crater",
+        "rain-streak"
+      ]
+    },
+    "fire-rain-wave-v2.wav": {
+      "frames": 24720,
+      "LUFS": -19.81,
+      "dBTP": -9.49,
+      "peak": 10925,
+      "rms": 0.057173,
+      "onset_ms": 1.01,
+      "sha256": "56c993c4670dd08ebc9d2356e587e2a304832d5e51b0429063e1190867dffd54",
+      "pcm_sha256": "fba99a012bf3e8854ed82f6f52bd7bfc4e2c7ad5851e9ad4268e185fdf8a0a7a",
+      "sources": [
+        "fire-crackle",
+        "rain-crater",
+        "rain-streak"
+      ]
+    },
+    "fire-rain-wave-v3.wav": {
+      "frames": 24720,
+      "LUFS": -19.83,
+      "dBTP": -9.11,
+      "peak": 11466,
+      "rms": 0.056416,
+      "onset_ms": 0.9,
+      "sha256": "29b0c542feb0a3e285d9a7e8867e96fc8962a54bb326285f15d86457e47b5115",
+      "pcm_sha256": "ab7fa2467799e82c0f419e0f6b9bdc665ada502d6e871cbfad9a9bb446189b6f",
+      "sources": [
+        "fire-crackle",
+        "rain-crater",
+        "rain-streak"
+      ]
+    },
+    "stone-skin-cast.wav": {
+      "frames": 55680,
+      "LUFS": -17.83,
+      "dBTP": -7.95,
+      "peak": 13090,
+      "rms": 0.082416,
+      "onset_ms": 3.27,
+      "sha256": "ad2e9a78b5668726a701aa8f0a4fd0610b4ef5438661278b018388c8cd11a32c",
+      "pcm_sha256": "7c4b46bb16b34973e269e00ab1ab912395af5df32ecfa39864399db87c557de6",
+      "sources": [
+        "stone-lock",
+        "stone-rise",
+        "stone-rune"
+      ]
+    },
+    "stone-skin-cast-v2.wav": {
+      "frames": 55680,
+      "LUFS": -17.84,
+      "dBTP": -7.66,
+      "peak": 13552,
+      "rms": 0.084038,
+      "onset_ms": 3.46,
+      "sha256": "b2910625172b42519fcdded7fd97438825d47ab96a01deafe4c641445984ee82",
+      "pcm_sha256": "f50da542909bc5905f3eb407f5529ba74d43ad3819bb715bf7910a1cd0b82291",
+      "sources": [
+        "stone-lock",
+        "stone-rise",
+        "stone-rune"
+      ]
+    },
+    "stone-skin-cast-v3.wav": {
+      "frames": 55680,
+      "LUFS": -17.86,
+      "dBTP": -7.82,
+      "peak": 13319,
+      "rms": 0.081734,
+      "onset_ms": 3.17,
+      "sha256": "5c05624b6e98124b57e8bebc869860e87aac9a0d9c97d2b72ac2f70c2a696afd",
+      "pcm_sha256": "c4bfb41fb0adf7a7805b9616926954811898b2e508a03e2c345f4bb17a10a126",
+      "sources": [
+        "stone-lock",
+        "stone-rise",
+        "stone-rune"
+      ]
+    },
+    "fury-cast.wav": {
+      "frames": 50400,
+      "LUFS": -17.86,
+      "dBTP": -10.18,
+      "peak": 10151,
+      "rms": 0.080346,
+      "onset_ms": 6.06,
+      "sha256": "49fa07a693955143f36e50a38971e0adb78237977075d1a89c8735bf0dcd66e7",
+      "pcm_sha256": "031c1de9910565ffe66fd55798417a6d79de88e042cfb76cdb6dc4f7fe9ea06c",
+      "sources": [
+        "fury-breath",
+        "fury-metal",
+        "fury-pulse"
+      ]
+    },
+    "fury-cast-v2.wav": {
+      "frames": 50400,
+      "LUFS": -17.86,
+      "dBTP": -10.69,
+      "peak": 9571,
+      "rms": 0.081589,
+      "onset_ms": 6.48,
+      "sha256": "0949bf44b1b622057f7c1544bea80ce738822ba39e850e1d0935bd866765611e",
+      "pcm_sha256": "1565a659e89c832225c0beea00d46ecb43544249359adcb040cd72c5f6d6414c",
+      "sources": [
+        "fury-breath",
+        "fury-metal",
+        "fury-pulse"
+      ]
+    },
+    "fury-cast-v3.wav": {
+      "frames": 50400,
+      "LUFS": -17.82,
+      "dBTP": -10.33,
+      "peak": 9976,
+      "rms": 0.080182,
+      "onset_ms": 5.75,
+      "sha256": "487062c26b839fa692e91399b1041924a7563482cfeb359e6378861d4e4e3c7f",
+      "pcm_sha256": "44b4985a0aa304ca463506f75924355c2425114827cb05e2acf42c805b77f581",
+      "sources": [
+        "fury-breath",
+        "fury-metal",
+        "fury-pulse"
+      ]
+    },
+    "fireball-hit.wav": {
+      "frames": 15840,
+      "LUFS": -19.35,
+      "dBTP": -9.29,
+      "peak": 11233,
+      "rms": 0.092609,
+      "onset_ms": 0.48,
+      "sha256": "b8b96e71a8afb1ed1eec1d54dc3aa1ea79999c5b83c5db08f2324e91644c230e",
+      "pcm_sha256": "d201a0395234fec39224835a83346bb4e450fab8d2fb6384d153c336aa0a92aa",
+      "sources": [
+        "fire-crackle",
+        "fire-snap"
+      ]
+    },
+    "fireball-hit-v2.wav": {
+      "frames": 15840,
+      "LUFS": -19.35,
+      "dBTP": -9.89,
+      "peak": 10484,
+      "rms": 0.092183,
+      "onset_ms": 0.5,
+      "sha256": "0d38f894c4753c7fec9317b9e939c0d9afb90e2c6e2a899e2ce8fa7c333327f1",
+      "pcm_sha256": "ad52f9e95ad155f8ba601cfea178e6f6dcb9d3b3d555b1429ae7a74b0e51a450",
+      "sources": [
+        "fire-crackle",
+        "fire-snap"
+      ]
+    },
+    "fireball-hit-v3.wav": {
+      "frames": 15840,
+      "LUFS": -19.35,
+      "dBTP": -9.4,
+      "peak": 11105,
+      "rms": 0.092013,
+      "onset_ms": 0.46,
+      "sha256": "bca2ab010e0220bb82fa76d7ff15dad22b56969ddde9db16078520887a3e3b07",
+      "pcm_sha256": "139bbd21ae9ff6b95fcb1f94f8094ac0df6f43d4bc35c913693b97493546bc41",
+      "sources": [
+        "fire-crackle",
+        "fire-snap"
+      ]
+    },
+    "ice-hit.wav": {
+      "frames": 18960,
+      "LUFS": -19.35,
+      "dBTP": -3.97,
+      "peak": 19747,
+      "rms": 0.059392,
+      "onset_ms": 3.08,
+      "sha256": "4a88629ff2194925b25e36bfaa051b98a4f128ed4a6d6ab4bede5660e6b0d8f2",
+      "pcm_sha256": "13a11f0fcde61dce7c0dda309148223f30ddb5e58426291c30617a3e86c12d69",
+      "sources": [
+        "ice-core",
+        "ice-shards"
+      ]
+    },
+    "ice-hit-v2.wav": {
+      "frames": 18960,
+      "LUFS": -19.35,
+      "dBTP": -4.18,
+      "peak": 19745,
+      "rms": 0.060124,
+      "onset_ms": 3.29,
+      "sha256": "d192484afc7ad4c28542803e19f385f31487d09b85f8732c240b0e5e53c38942",
+      "pcm_sha256": "0ac3e1f4bf0085ea175e62c42fb6d2d1f88e284bce60a38c63a6d22f2ba15245",
+      "sources": [
+        "ice-core",
+        "ice-shards"
+      ]
+    },
+    "ice-hit-v3.wav": {
+      "frames": 18960,
+      "LUFS": -19.35,
+      "dBTP": -3.14,
+      "peak": 22668,
+      "rms": 0.060209,
+      "onset_ms": 2.92,
+      "sha256": "3a48e9b5670cae29e07d9182b54bdc8b7696c2a58e56bff03fe5c831effabe9f",
+      "pcm_sha256": "bb44bb6c2ec88a211467513d9762d3461f19906f2716043a964d40c3520e9d6a",
+      "sources": [
+        "ice-core",
+        "ice-shards"
+      ]
+    },
+    "lightning-hit.wav": {
+      "frames": 17520,
+      "LUFS": -19.35,
+      "dBTP": -9.88,
+      "peak": 10128,
+      "rms": 0.063264,
+      "onset_ms": 2.79,
+      "sha256": "86bbd1da1d078c3b1384b78ad5624af597603e131f8ba1ce063022775a4a20d1",
+      "pcm_sha256": "d1bf04128bd5bc6bf500821739329531d4b27d5c10e7ef8b720ad74dbb81f5d6",
+      "sources": [
+        "lightning-arc",
+        "thunder-clap"
+      ]
+    },
+    "lightning-hit-v2.wav": {
+      "frames": 17520,
+      "LUFS": -19.35,
+      "dBTP": -10.07,
+      "peak": 10246,
+      "rms": 0.063614,
+      "onset_ms": 1.33,
+      "sha256": "a2005905f8a3f31513f8bfb44c9e34e5f38a032bbb14020e3aa304de3834006d",
+      "pcm_sha256": "d2661379f8f799b65f7685039462100d2786e2d3a74a43f3fbb89a55a7fb67f4",
+      "sources": [
+        "lightning-arc",
+        "thunder-clap"
+      ]
+    },
+    "lightning-hit-v3.wav": {
+      "frames": 17520,
+      "LUFS": -19.35,
+      "dBTP": -9.46,
+      "peak": 10483,
+      "rms": 0.062543,
+      "onset_ms": 1.17,
+      "sha256": "5dafd8c8bf2413b29050148cd4ca58dad7d3b28ef08d88a92dfcf8d016fe5008",
+      "pcm_sha256": "51ca04fd6fd3a402d353f3635c8ab890326f7a6401a82502972df37e0f99b2ad",
+      "sources": [
+        "lightning-arc",
+        "thunder-clap"
+      ]
+    },
+    "fire-rain-hit.wav": {
+      "frames": 12720,
+      "LUFS": -20.35,
+      "dBTP": -7.88,
+      "peak": 13045,
+      "rms": 0.061325,
+      "onset_ms": 0.73,
+      "sha256": "c898940f0d5f15c03c9586e7d4a54e67edfd24c98a3e56dce7e6d1b167a9d894",
+      "pcm_sha256": "1736a5b1c0da5601e2932ebffe95a885eedaff53b68f3e2247c9da676e9ecc17",
+      "sources": [
+        "fire-crackle",
+        "rain-strike"
+      ]
+    },
+    "fire-rain-hit-v2.wav": {
+      "frames": 12720,
+      "LUFS": -20.35,
+      "dBTP": -8.14,
+      "peak": 12604,
+      "rms": 0.062039,
+      "onset_ms": 0.75,
+      "sha256": "e4f55045c9c1943f255297ff27f3cf8fa718fbe903be3876f4e25f786f1144e7",
+      "pcm_sha256": "29fa96d0b46214c21a965faff966caeb8b62b25dd909e6bed099fcdf04fe867b",
+      "sources": [
+        "fire-crackle",
+        "rain-strike"
+      ]
+    },
+    "fire-rain-hit-v3.wav": {
+      "frames": 12720,
+      "LUFS": -20.35,
+      "dBTP": -7.53,
+      "peak": 13353,
+      "rms": 0.061768,
+      "onset_ms": 0.69,
+      "sha256": "4de328413bda77cfc0512d17b39bc454ed2d54878994cf80f5272a4dda9c3b9f",
+      "pcm_sha256": "06f115f4a20d767d84a1c119a98f92ee145427597dbab388238ad61da4291053",
+      "sources": [
+        "fire-crackle",
+        "rain-strike"
+      ]
+    }
+  }
+}

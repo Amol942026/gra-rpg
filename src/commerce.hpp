@@ -8,20 +8,33 @@ inline constexpr int MerchantArrowCapacity=20;
 inline bool merchantSellable(Item value){
  return !value.empty()&&value.kind>Kind::None&&value.kind<Kind::Count&&value.kind!=Kind::DawnShard;
 }
+// Use the same encounter strength as gear drops, including bosses. The rank
+// term keeps even similarly rated enemies distinct when prices round to gold.
+inline int trophyPrice(int type){
+ static const auto prices=[]{
+  std::array<float,EnemyTypeCount> rating{};
+  std::array<int,EnemyTypeCount> price{};
+  for(int t=0;t<EnemyTypeCount;++t)rating[t]=encounterRating(t);
+  for(int t=0;t<EnemyTypeCount;++t){
+   const auto weaker=std::count_if(rating.begin(),rating.end(),[&](float v){return v<rating[t];});
+   price[t]=3+int(weaker)+int(rating[t]/22.f);
+  }
+  return price;
+ }();
+ return type>=0&&type<EnemyTypeCount?prices[type]:0;
+}
 // Values are per unit; stack size never changes a unit's price.
 inline int itemSellValue(Item value){
  if(value.empty()||value.kind<=Kind::None||value.kind>=Kind::Count||value.kind==Kind::DawnShard)return 0;
+ if(isTrophy(value.kind))return trophyPrice(trophyOwner(value.kind));
  if(value.kind==Kind::Gold||value.kind==Kind::Arrow)return 1;
  int slot=gearSlot(value.kind),base=0;
  if(slot>=0){constexpr int gearBase[]={40,30,35,55,25,45};base=gearBase[slot]+std::max(0,power(value))*4;}
  else switch(value.kind){
   case Kind::Health:base=12;break;case Kind::Mana:base=14;break;case Kind::Mushroom:base=3;break;
-  case Kind::Crystal:base=20;break;case Kind::WolfFang:base=8;break;case Kind::WolfFur:base=6;break;
-  case Kind::BoarTusk:base=10;break;case Kind::BoarHide:base=9;break;case Kind::SpiderSilk:base=7;break;
-  case Kind::VenomSac:base=12;break;case Kind::BoneShard:base=4;break;case Kind::SlimeGel:base=4;break;
-  case Kind::AncientBark:base=10;break;case Kind::ForestEssence:base=16;break;case Kind::BanditBadge:base=12;break;
-  case Kind::RuneStone:base=24;break;case Kind::ScorpionSting:base=12;break;case Kind::ScarabShell:base=14;break;
-  case Kind::CobraScale:base=10;break;case Kind::SandEssence:base=30;break;default:base=1;break;
+  case Kind::Crystal:base=20;break;case Kind::WolfFur:base=6;break;case Kind::BoarHide:base=9;break;
+  case Kind::VenomSac:base=12;break;case Kind::SlimeGel:base=4;break;case Kind::ForestEssence:base=16;break;
+  case Kind::RuneStone:base=24;break;case Kind::SandEssence:base=30;break;default:base=1;break;
  }
  constexpr int multiplier[]={1,2,4,8};
  return base*multiplier[int(itemRarity(value))];

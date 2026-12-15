@@ -63,6 +63,8 @@ enum class Cue {
     WraithBurst,
     FountainHealth, FountainMana, TowerRenewal, StairsUp, StairsDown,
     MerchantBuy, MerchantSell, TeleportCast, PauseHover,
+    FireRainCast, FireRainWave, StoneSkinCast, FuryCast,
+    FireballHit, IceHit, LightningHit, FireRainHit,
     Count
 };
 // Keep the cue IDs read from previous saves. The first 22 species used two
@@ -112,6 +114,7 @@ inline constexpr unsigned enemySoundRole(Cue cue){
     return unsigned(cue)<enemySoundRoles.size()?enemySoundRoles[int(cue)]:0;
 }
 inline constexpr bool enemyDyingCue(Cue cue){return enemySoundRole(cue)==3;}
+inline constexpr bool spellHitCue(Cue cue){return cue>=Cue::FireballHit&&cue<=Cue::FireRainHit;}
 inline constexpr bool enemyAttackSound(Cue cue){return enemySoundRole(cue)==1;}
 inline constexpr bool enemyLandingCue(Cue cue){
     return cue==Cue::EnemyFall||(cue>=Cue::LandSlime&&cue<=Cue::LandEmber)||enemySoundRole(cue)==2;

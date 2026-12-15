@@ -79,7 +79,9 @@ public:
         "copper-owl-storm","copper-owl-vortex","copper-owl-stagger","imp-burst",
         "wraith-burst",
         "fountain-health","fountain-mana","tower-renewal","stairs-up","stairs-down",
-        "merchant-buy","merchant-sell","teleport-cast","pause-hover"
+        "merchant-buy","merchant-sell","teleport-cast","pause-hover",
+        "fire-rain-cast","fire-rain-wave","stone-skin-cast","fury-cast",
+        "fireball-hit","ice-hit","lightning-hit","fire-rain-hit"
     };
     static constexpr int ScoreCount=MusicBlend::Count;
     inline static constexpr const char* ScoreNames[ScoreCount]={"echoes-of-the-ruins","desert","volcano","tower","marsh","ridge"};
@@ -171,10 +173,11 @@ public:
         float attenuation=1,pan=.5f;
         if(spatial){
             const ember::V delta=position-listener;
-            const float d=ember::length(delta),range=dying?17.f:12.f;
+            // The edge of the rain can hit targets beyond the normal 12-unit falloff.
+            const bool longRange=dying||ember::spellHitCue(cue)||cue==ember::Cue::FireRainWave;
+            const float d=ember::length(delta),range=longRange?17.f:12.f;
             if(d>=range)return;
-            // Keep the cry legible at bow range, then fade it towards the edge.
-            attenuation=dying?1.f-(d/range)*(d/range):std::clamp(1-d/range,.05f,1.f);
+            attenuation=longRange?1.f-(d/range)*(d/range):std::clamp(1-d/range,.05f,1.f);
             // raylib's pan=0 is right; isometric screen X increases with x-y.
             pan=std::clamp(.5f-(delta.x-delta.y)*.045f,.1f,.9f);
         }
@@ -222,7 +225,7 @@ public:
             for(const auto& event:world.sounds){
                 const bool fanfare=event.cue==ember::Cue::LevelUp||event.cue==ember::Cue::Victory;
                 const bool deathSound=ember::enemyDyingCue(event.cue)||ember::enemyLandingCue(event.cue);
-                const bool gameplaySound=!blocked&&(!world.allocationRequired||deathSound);
+                const bool gameplaySound=!blocked&&(!world.allocationRequired||deathSound||ember::spellHitCue(event.cue));
                 // The two overlays freeze combat, but their own actions still have sound.
                 const bool portal=cinematic&&(event.cue==ember::Cue::TeleportCast||event.cue==ember::Cue::TeleportArrival);
                 const bool trade=merchantOpen&&(event.cue==ember::Cue::MerchantBuy||event.cue==ember::Cue::MerchantSell);

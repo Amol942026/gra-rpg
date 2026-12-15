@@ -45,12 +45,7 @@ SpearContact spearContact(bool charged)const{
  return {{x/80+y/40,-x/80+y/40},tip.z};
 }
 float weaponContactBlock(V delta,float padding)const{
- float block=2.f;
- auto stopAt=[&](V center,float radius){block=std::min(block,segmentCircle(player,delta,center,radius+padding));};
- for(const auto& prop:props)stopAt(prop.pos,propRadius(prop.type));
- for(int k=0;k<ShrineCount;k++)if(const auto* shrine=this->shrine(k))stopAt(shrine->pos,ShrineRadius);
- for(const auto& chest:chests)if(chest.location==location)stopAt(chest.pos,ChestRadius);
- if(hasFountains())for(V center:fountains())stopAt(center,FountainRadius);
+ float block=solidContact(player,delta,padding);
  const V end=player+delta;
  if(end.x<MapWalkMin||end.x>MapWalkMax)block=std::min(block,(std::clamp(end.x,MapWalkMin,MapWalkMax)-player.x)/delta.x);
  if(end.y<MapWalkMin||end.y>MapWalkMax)block=std::min(block,(std::clamp(end.y,MapWalkMin,MapWalkMax)-player.y)/delta.y);

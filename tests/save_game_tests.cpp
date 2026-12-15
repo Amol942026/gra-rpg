@@ -48,6 +48,33 @@ int main(int argc,char** argv){
  if(argc<2||std::string(argv[1])!="--no-audio")return 3;
  try{
   dialogueSaveTests();
+  {
+   saves::Snapshot trophyRun;
+   auto& g=trophyRun.game;
+   check(developerStart(g,0,true),"start a DEV inventory with trophies");
+   for(auto kind:EnemyTrophies)check(g.bagCount(kind)==1,"initial DEV trophy catalogue is complete");
+   check(developerStart(g,13,false),"move the DEV character to another realm");
+   auto devLoad=saves::decode(saves::encode(trophyRun));
+   for(auto kind:EnemyTrophies)check(devLoad.game.bagCount(kind)==1,"DEV travel and reload keep every trophy exactly once");
+   saves::Snapshot ordinary;
+   ordinary.game.bag[14]=item(Kind::OwlFeather,0,17);
+   auto& enemies=ordinary.game.enemies;
+   auto wolf=std::find_if(enemies.begin(),enemies.end(),[](const Enemy& e){return e.type==1;});
+   check(wolf!=enemies.end(),"the forest contains a wolf for the trophy test");
+   const auto wolfId=wolf->id;
+   ordinary.game.hit(*wolf,10000);
+   while(wolf->dying())ordinary.game.advanceEnemyDeaths(.05f);
+   roundtrip(ordinary);
+   auto restored=saves::decode(saves::encode(ordinary));
+   const auto* body=restored.game.findCorpse(wolfId);
+   check(restored.game.bagCount(Kind::OwlFeather)==17&&body&&std::count_if(body->loot.begin(),body->loot.end(),
+         [](Item drop){return drop.kind==Kind::WolfFang&&drop.count==1;})==1,"save keeps a trophy stack and the uncollected fang on the wolf");
+   wolf->loot={};
+   auto looted=saves::decode(saves::encode(ordinary));
+   const auto* oldBody=looted.game.findCorpse(wolfId);
+   check(oldBody&&std::all_of(oldBody->loot.begin(),oldBody->loot.end(),[](Item drop){return drop.empty();}),
+         "loading a previously empty corpse does not add a new trophy");
+  }
   fs::path root=argc>2?fs::path(argv[2]):fs::path("dist")/("qa-save-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
   for(int mode=0;mode<3;++mode){
    saves::Snapshot scene;auto& g=scene.game;

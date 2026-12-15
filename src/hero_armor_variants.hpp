@@ -12,115 +12,152 @@ inline constexpr std::array<Cut,AdditionalArmorCount> cuts{{
 inline void seam(Rig& rig,P3 a,P3 b,float width,Color color){
     rig.tapered(a,b,width,width,color);
 }
-inline void facet(Rig& rig,P3 a,P3 b,P3 c,Color color){
-    rig.face(a,b,c,c,color);
-    rig.face(c,b,a,a,color);
-}
-inline void layeredPlates(Rig& rig,int count,float sign,float depth,float width,const Finish& f){
-    for(int row=0;row<count;row++){
-        const float z=36.f+row*3.35f,y=(depth*.36f+row*.58f)*sign;
-        const float w=width+row*.83f;
-        rig.rounded({0,y,z},{w,4.2f,4.6f},shade(f.shell,.80f+row*.08f));
-        for(float side:{-1.f,1.f})
-            seam(rig,{0,y+2.f*sign,z-1.f},{side*w*.44f,y+.65f*sign,z+.3f},.85f,f.trim);
+inline int fabric(Kind kind){
+    using namespace hero_paint;
+    switch(kind){
+        case Kind::Armor:case Kind::GuardianArmor:return Fluted;
+        case Kind::BoarArmor:case Kind::BanditJack:case Kind::AshBrigandine:return Quilt;
+        case Kind::GroveBarkArmor:return Veined;
+        case Kind::ScarabArmor:case Kind::ScorpionCarapace:case Kind::CobraCloak:return Scutes;
+        case Kind::BoneArmor:case Kind::RiftCarapace:return Chevrons;
+        case Kind::SunwardCuirass:return Sunburst;
+        case Kind::DuneLamellar:case Kind::CinderhornMail:return Lamellar;
+        case Kind::SporeHarness:return Leaves;
+        case Kind::ObsidianPlate:return Facets;
+        case Kind::WolfCloak:return Pelt;
+        default:return Weave;
     }
+}
+// One continuous strip per joint. Positive drop gives a pointed lower edge
+// at the centre, so each lip casts a narrow dark line over the next plate.
+struct Edge {
+    P3 center;
+    float width,depth,drop=0;
+    P3 at(P3 n) const {
+        return center+P3{width*n.r,depth*n.f,-drop*(1-std::abs(n.r))};
+    }
+};
+inline void strip(Rig& rig,Edge bottom,Edge top,Color color,int cell=-1,float lower=1,float upper=0){
+    constexpr int count=16;
+    const auto& ring=Rig::unitSphere<count,2>()[1];
+    const float slope=std::clamp((bottom.width-top.width)/std::max(.65f,top.center.z-bottom.center.z),-.62f,.9f);
+    auto lit=[&](P3 n){return shade(color,rig.surfaceLight({n.r,n.f,slope}));};
+    for(int i=0;i<count;i++){
+        const auto a=ring[i],b=ring[(i+1)%count];
+        Color ca=lit(a),cb=lit(b);
+        rig.attireQuad(bottom.at(a),bottom.at(b),top.at(b),top.at(a),ca,cb,cb,ca,
+                       cell,.5f+.5f*a.r,lower,.5f+.5f*b.r,upper,
+                       bottom.width>0?1.f:0.f,top.width>0?1.f:0.f);
+    }
+}
+inline void piping(Rig& rig,Edge edge,Color rim,float height){
+    Edge lip=edge,top=edge;
+    lip.center.z+=height*.35f;lip.width+=.25f;lip.depth+=.25f;
+    top.center.z+=height;
+    strip(rig,edge,lip,shade(rim,.46f));
+    strip(rig,lip,top,shade(rim,1.26f));
+}
+inline void badge(Rig& rig,P3 pivot,float w,float h,const Finish& f){
+    const P3 r{w,0,0},z{0,0,h};
+    const P3 a=pivot+z,b=pivot+r,c=pivot-z,d=pivot-r;
+    const P3 tip=pivot+P3{0,1.1f,0};
+    rig.face(a,b,c,d,shade(f.trim,1.22f));
+    const auto inset=[&](P3 p){return p*.70f+tip*.30f;};
+    rig.face(inset(a),inset(b),tip,tip,shade(f.accent,1.15f));
+    rig.face(inset(b),inset(c),tip,tip,shade(f.accent,.56f));
+    rig.face(inset(c),inset(d),tip,tip,shade(f.accent,.79f));
+    rig.face(inset(d),inset(a),tip,tip,ColorLerp(f.accent,WHITE,.49f));
 }
 inline void torso(Rig& rig,Kind kind,const Finish& f){
-    const auto cut=cuts[int(kind)-FirstAdditionalArmor];
-    rig.rounded({0,0,46.7f},{cut.width,cut.depth,28},f.shell,f.cell,false,f.cell,false,true);
-    for(float facing:{1.f,-1.f}){
-        const float front=facing*cut.depth*.5f;
-        const P3 heart{0,front+facing*.8f,49};
-        switch(kind){
-        case Kind::BanditJack:
-            seam(rig,{-8,front*.68f,56},{-3,front*.99f,51},3.6f,f.trim);
-            seam(rig,{-3,front*.99f,51},{7,front*.77f,39},3.6f,f.trim);
-            rig.rounded(heart+P3{-3,0,1.1f},{3.5f,1.8f,3.2f},f.accent);
-            break;
-        case Kind::SporeHarness:
-            for(float side:{-1.f,1.f})for(int row=0;row<3;row++){
-                float z=42+row*4.3f;
-                rig.rounded({side*(4.f+row*.9f),front*.86f,z},{6.3f,3.1f,4.6f},shade(f.trim,.72f+row*.12f));
-                rig.rounded({side*(4.f+row*.9f),front+facing*.1f,z+1},{1.9f,1.0f,1.7f},f.accent);
-            }
-            break;
-        case Kind::GroveBarkArmor:
-            for(float side:{-1.f,1.f}){
-                P3 a{side*2,front,40},b{side*10.5f,front*.68f,47},c{side*6.3f,front*.73f,56};
-                facet(rig,a,b,c,shade(f.shell,side>0?1.23f:.84f));
-                seam(rig,b,c,1.55f,f.trim);
-            }
-            rig.rounded(heart,{4.7f,2.9f,6.6f},f.accent);
-            break;
-        case Kind::DuneLamellar:
-            layeredPlates(rig,5,facing,cut.depth,16,f);
-            for(float side:{-1.f,1.f})
-                seam(rig,{side*4,front*.76f,55},{side*8,front*.86f,43},1.55f,f.accent);
-            break;
-        case Kind::ScorpionCarapace:
-            layeredPlates(rig,4,facing,cut.depth,19,f);
-            for(float side:{-1.f,1.f}){
-                seam(rig,heart+P3{0,0,-2},{side*7,front*.91f,53},2.35f,f.trim);
-                seam(rig,{side*7,front*.91f,53},{side*10,front*.61f,57},1.75f,f.trim);
-            }
-            break;
-        case Kind::SunwardCuirass:
-            for(int ray=0;ray<8;ray++){
-                const float angle=ray*PI/4;
-                const P3 radial{std::cos(angle),0,std::sin(angle)};
-                seam(rig,heart+radial*2.2f,heart+radial*(ray%2?5.f:6.1f)+P3{0,-1.3f*facing,0},1.35f,f.trim);
-            }
-            rig.rounded(heart,{5.7f,2.2f,5.7f},f.trim);
-            rig.rounded(heart+P3{0,1.05f*facing,0},{3.7f,1.9f,3.7f},f.accent);
-            break;
-        case Kind::AshBrigandine:
-            for(float side:{-1.f,1.f})for(int row=0;row<4;row++){
-                const float z=39+row*4.f,y=front*(.86f+std::min(row,2)*.045f);
-                rig.rounded({side*4.5f,y,z},{1.8f,1.8f,1.8f},f.accent);
-                rig.rounded({side*8.4f,y*.85f,z+1.1f},{1.65f,1.5f,1.65f},f.trim);
-            }
-            seam(rig,heart+P3{0,0,-9},heart+P3{0,-facing,7},1.28f,f.cloth);
-            break;
-        case Kind::CinderhornMail:
-            layeredPlates(rig,4,facing,cut.depth,20,f);
-            for(float side:{-1.f,1.f})
-                seam(rig,{side*2,front,49},{side*7,front*.79f,55},2.1f,f.accent);
-            break;
-        case Kind::ObsidianPlate:
-            for(float side:{-1.f,1.f}){
-                const P3 a{side*11,front*.70f,50},b{side*6,front*.79f,57},c{0,front+facing,50},d{side*4.5f,front*.92f,40};
-                facet(rig,a,b,c,shade(f.shell,side>0?1.38f:1.16f));
-                facet(rig,a,c,d,shade(f.shell,side>0?.92f:1.14f));
-                seam(rig,c,d,.8f,f.trim);
-            }
-            break;
-        case Kind::RiftCarapace:
-            for(float side:{-1.f,1.f})for(int row=0;row<3;row++){
-                P3 rib=heart+P3{side*2,0,(row-1)*3.9f};
-                P3 bend{side*6,front+.3f*facing,rib.z+1.8f},tip{side*(10+row*.4f),front*.69f,rib.z+4.f};
-                seam(rig,rib,bend,2.f,f.trim);seam(rig,bend,tip,1.65f,shade(f.trim,.84f));
-            }
-            rig.form(heart+P3{0,.55f*facing,0},{4.7f,2.6f,7.5f},f.accent);
-            break;
-        default:break;
+    const auto cut=additionalArmor(kind)?cuts[int(kind)-FirstAdditionalArmor]:Cut{27.f,21.f,13.f};
+    const bool soft=kind==Kind::BanditJack||kind==Kind::BoarArmor||kind==Kind::AshBrigandine;
+    const bool robe=kind==Kind::SandRobe||kind==Kind::WebRobe||archetype(kind)==Kind::Cloak;
+    const float w=robe?12.4f:cut.width*.5f,d=robe?9.0f:cut.depth*.5f;
+    const int cell=f.cell;
+    const Color rim=ColorLerp(f.trim,f.shell,.17f);
+    const Edge waist{{0,0,32},10.6f,8.35f},rib{{0,0,41},w*.90f,d*.87f};
+    const Edge chest{{0,0,49},w,d},shoulders{{0,0,55},w*.94f,d*.86f};
+    const Edge collar{{0,0,59},8.3f,6.6f,1.3f};
+    strip(rig,waist,rib,f.shell,cell,1,.72f);
+    strip(rig,rib,chest,f.shell,cell,.72f,.41f);
+    strip(rig,chest,shoulders,f.shell,cell,.41f,.15f);
+    strip(rig,shoulders,collar,f.shell,cell,.15f,0);
+    if(!robe){
+        Edge gorget{{0,0,56.9f},w*.84f,d*.82f,1.6f};
+        strip(rig,gorget,collar,shade(f.shell,.78f));
+        piping(rig,gorget,rim,.95f);
+    }
+    if(!soft&&!robe){
+        const int rows=kind==Kind::DuneLamellar||kind==Kind::BoneArmor||kind==Kind::ScorpionCarapace?3:2;
+        for(int i=0;i<rows;i++){
+            const float t=float(i)/rows;
+            Edge lip{{0,0,35.6f+t*8},11.45f+(w-11)*.87f*t,9.12f+(d-8.4f)*t,1.55f+t};
+            Edge bevel=lip;bevel.center.z+=8.f/rows+.9f;
+            bevel.width-=.18f;bevel.depth-=.38f;
+            strip(rig,lip,bevel,shade(f.shell,.82f+i*.08f),cell,.98f,.77f);
+            piping(rig,lip,rim,.86f);
         }
     }
+    // A fitted pair of closures on the outer ribs, clear of the pendant.
+    for(float side:{-1.f,1.f}){
+        P3 a{side*w*.67f,d*.65f,55},b{side*w*.77f,d*.68f,50},c{side*w*.71f,d*.64f,44};
+        if(!robe){
+            seam(rig,a,b,soft?2.45f:1.04f,soft?shade(f.cloth,.67f):rim);
+            seam(rig,b,c,soft?1.9f:.84f,soft?shade(f.cloth,.75f):rim);
+            const P3 offset{side*.20f,soft?1.12f:.55f,0};
+            rig.rounded(b+offset,{1.9f,1.7f,1.9f},shade(f.trim,1.23f));
+            rig.rounded(c+offset,{1.53f,1.45f,1.53f},rim);
+        }
+        if(kind==Kind::SporeHarness||kind==Kind::RiftCarapace){
+            for(int j=0;j<3;j++){
+                P3 inner{side*1.35f,d+.12f-j*.37f,48.5f-j*2.9f};
+                P3 outer{side*(8.9f-j*.42f),d*.76f-j*.21f,52.4f-j*2.9f};
+                rig.tapered(inner,outer,1.45f,1.25f,f.trim,.68f);
+                if(kind==Kind::SporeHarness)rig.rounded(outer,{2.7f,2.1f,2.7f},f.accent);
+            }
+        }
+    }
+    if(kind==Kind::BanditJack||kind==Kind::BoarArmor){
+        P3 buckle{-1,d+.32f,48};
+        seam(rig,{-9,d*.64f,55},buckle,3.35f,f.cloth);
+        seam(rig,buckle,{8,d*.65f,38},3.3f,f.cloth);
+        badge(rig,buckle+P3{0,1.4f,0},2.1f,2.8f,f);
+    }else if(!robe&&kind!=Kind::DuneLamellar&&kind!=Kind::AshBrigandine){
+        badge(rig,{0,d+.24f,49},kind==Kind::SunwardCuirass?3.1f:2.1f,kind==Kind::RiftCarapace?4.6f:2.95f,f);
+    }
+}
+// Each skirt panel rides its own thigh, so the two can separate on a long step.
+inline void tasset(Rig& rig,Kind kind,P3 hip,P3 knee,const Finish& f){
+    const bool soft=kind==Kind::BoarArmor||kind==Kind::BanditJack||kind==Kind::AshBrigandine;
+    const P3 thigh=knee-hip;
+    const Edge belt{hip+P3{0,.4f,.55f},5.65f,7.85f,.86f};
+    const Edge seamEdge{hip+thigh*.29f,6.12f,7.4f,1.44f};
+    const Edge hem{hip+thigh*(soft?.40f:.55f),6.02f,6.98f,1.74f};
+    strip(rig,hem,seamEdge,shade(f.shell,.73f),f.cell,.93f,.62f);
+    strip(rig,seamEdge,belt,shade(f.shell,.89f),f.cell,.62f,.35f);
+    piping(rig,hem,ColorLerp(f.trim,f.shell,.30f),.92f);
+    if(!soft)piping(rig,seamEdge,shade(f.trim,.73f),.77f);
 }
 inline void shoulder(Rig& rig,Kind kind,P3 pivot,float side,const Finish& f){
-    const float width=cuts[int(kind)-FirstAdditionalArmor].shoulder;
-    const P3 p=pivot+P3{side*.95f,.25f,1.9f};
+    const float width=additionalArmor(kind)?cuts[int(kind)-FirstAdditionalArmor].shoulder:kind==Kind::BoarArmor?11.2f:13.f;
+    const P3 p=pivot+P3{side*.65f,.25f,1.8f};
+    const bool soft=kind==Kind::BanditJack||kind==Kind::BoarArmor;
     const Color shell=kind==Kind::SporeHarness?f.trim:kind==Kind::AshBrigandine?f.cloth:f.shell;
-    if(kind==Kind::ObsidianPlate){
-        rig.form(p,{width,13.5f,8.4f},shell);
-        seam(rig,p+P3{side*5,4.4f,0},p+P3{side,5.9f,3.8f},1.12f,f.trim);
-    }else{
-        rig.rounded(p,{width,kind==Kind::BanditJack?12.f:15.f,kind==Kind::BanditJack?5.f:8.f},
-                    shell,f.cell,false,f.cell,false,true);
-    }
-    if(kind!=Kind::BanditJack)
-        rig.rounded(p+P3{side*.8f,0,-3.1f},{width-.7f,13.5f,3.4f},shade(f.trim,.88f));
-    if(kind==Kind::DuneLamellar||kind==Kind::ScorpionCarapace||kind==Kind::CinderhornMail)
-        rig.rounded(p+P3{side*1.25f,0,-5.7f},{width-1.7f,11.1f,4.1f},f.shell);
+    const int cell=f.cell;
+    const float w=width*.51f,d=soft?6.6f:7.7f;
+    const Edge base{p+P3{side*1.45f,0,-5.7f},w-.52f,d-.52f,1.2f};
+    const Edge lip{p+P3{side*.82f,0,-2.62f},w+.22f,d,1.95f};
+    const Edge ridge{p+P3{0,0,1.18f},w,d-.52f,.8f};
+    const Edge crown{p+P3{-side*.78f,0,4.35f},w*.50f,d*.49f};
+    const Edge tip{p+P3{-side*1.2f,0,4.93f},0,0};
+    strip(rig,base,lip,shade(shell,.78f),cell,.99f,.64f);
+    piping(rig,base,ColorLerp(f.trim,shell,.54f),.88f);
+    strip(rig,lip,ridge,shell,cell,.88f,.52f);
+    strip(rig,ridge,crown,shell,cell,.52f,.08f);
+    strip(rig,crown,tip,shell,cell,.08f,0);
+    piping(rig,lip,f.trim,1.22f);
+    for(float facing:{-1.f,1.f})
+        rig.rounded(p+P3{side*1.55f,facing*(d-.18f),-1.6f},{1.76f,1.6f,1.76f},shade(f.trim,1.33f));
     switch(kind){
     case Kind::SporeHarness:
         for(int i=0;i<3;i++){

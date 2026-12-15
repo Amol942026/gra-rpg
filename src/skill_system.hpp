@@ -67,8 +67,9 @@ bool preparePiercingArrow(){
 
 bool heal(){
  if(!skillAllowed(Skill::Healing))return false;
- cancelBow();float restored=std::min(HealingAmount,float(maxHp())-hp);
- mana-=HealingCost;hp+=restored;healingCd=HealingCooldown;healingPulse=HealingDuration;
- effects.push_back({player,"+"+std::to_string(int(std::round(restored)))+" HP",1.3f,1,false,false,110});
- sound(Cue::Potion,player);say("Leczenie — odzyskano "+std::to_string(int(std::round(restored)))+" HP.");return true;
+ cancelBow();const int before=int(hp);
+ mana-=HealingCost;hp=std::min(float(maxHp()),hp+HealingAmount);healingCd=HealingCooldown;healingPulse=HealingDuration;
+ const auto restored=std::to_string(int(hp)-before);
+ effects.push_back({player,"+"+restored+" HP",1.3f,1,false,false,110});
+ sound(Cue::Potion,player);say("Leczenie — odzyskano "+restored+" HP.");return true;
 }

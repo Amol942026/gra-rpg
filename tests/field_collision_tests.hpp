@@ -1,5 +1,70 @@
 #pragma once
+void combatObstacleTests(){
+ // Isolate each fixture at its authored position, including already looted chests.
+ for(auto realm:FieldRealms){
+  Game g;g.activateField(realm);g.enemies.clear();g.props.clear();g.ridgeLight={true,true,true};
+  auto shoot=[&](V center,float radius){
+   V start=center-V{2,0};
+   for(bool piercing:{false,true}){
+    g.arrows.push_back({start,{12,0},8,10,piercing,piercing?3:1});g.updateArrows(.34f);
+    check(g.arrows.empty(),"solid scenery stops ordinary and piercing arrows even in a long step");
+   }
+   for(auto spell:{Spell::Fireball,Spell::IceShard,Spell::LightningOrb}){
+    g.explosions.clear();g.fireballs.push_back({start,{12,0},8,10,false,spell});g.updateFireballs(.34f);
+    check(g.fireballs.empty()&&g.explosions.size()==1&&std::abs(g.explosions.front().pos.x-(center.x-radius-.18f))<.001f,
+          "projectile spell explodes at the near side of the solid");
+   }
+   g.player=center+V{1.6f,0};
+   g.venomGlobs.push_back({start,{6,0},7,10,700});g.updateVenomGlobs(.67f,g.player,false,0);
+   g.cinders.push_back({start,{7.5f,0},7,10,701});g.updateVolcanoAttacks(.54f,g.player,false,0);
+   check(g.hp==g.maxHp()&&g.venomGlobs.empty()&&g.cinders.empty(),"the same cover protects against venom and cinders");
+  };
+  for(auto& c:g.chests)if(c.location==realm){
+   shoot(c.pos,ChestRadius);c.opened=true;shoot(c.pos,ChestRadius);
+  }
+  if(g.hasFountains())for(V f:g.fountains())shoot(f,FountainRadius);
+  if(g.inRidge()){
+   for(int k=0;k<3;k++){
+    const auto& b=ridge::Barriers[k];
+    for(bool open:{false,true}){
+     g.ridgeLight={open,open,open};
+     g.arrows.clear();g.arrows.push_back({b.center-b.forward*2,b.forward*10,8,7});g.updateArrows(.4f);
+     check(g.arrows.empty()!=open,"ridge ice stops arrows only until melted");
+    }
+   }
+   check(g.solidContact(ridge::refugePoint(66,737),{.5f,0},.06f)==0,"refuge wall at the outer corner blocks shots");
+   check(g.solidContact(ridge::bridgePosts().front().center,{.5f,0},.06f)==0,"the bridge post is solid for projectiles");
+  }
+ }
+ Game g;g.props.clear();g.enemies.clear();g.player={20,20};
+ const V chest=g.chests[2].pos;
+ check(g.solidContact(chest-V{2,0},{4,0},.06f)>1,"a chest on another map cannot stop a shot");
+ g.props.push_back({{20.9f,20},1,1});
+ g.enemies.push_back(g.makeEnemy(700,0,{21.92f,20}));
+ auto& e=g.enemies.front();const float health=e.hp;
+ check(g.walkable(g.player)&&g.enemyPositionClear(e.pos,e.radius())&&!g.canSeePlayer(e),"both fighters fit on opposite sides of the rock");
+ check(g.attack({1,0})&&e.hp==health,"ordinary sword swing cannot cross rock");
+ g.skillRanks={1,1,1};g.attackCd=0;
+ check(g.strongCut({1,0})&&e.hp==health,"strong cut cannot cross rock");
+ g.props.clear();g.attackCd=0;
+ check(g.attack({1,0})&&e.hp<health,"the same swing lands without cover");
+}
+
+void venomRangeTests(){
+ for(bool guarding:{false,true})for(bool moving:{false,true})for(bool inRange:{false,true}){
+  Game g;g.props.clear();g.enemies.clear();g.equipment[2]=item(Kind::Shield);
+  const V before={20,20};g.player=before-V{moving?.21f:0.f,0};
+  if(guarding)check(g.holdShield({-1,0}),"guard before venom impact");
+  g.venomGlobs.push_back({before-V{.6f,0},{6,0},inRange?.21f:.02f,10,700});
+  g.updateVenomGlobs(.05f,before,false,0);
+  check(g.venomGlobs.empty()&&(g.hp<g.maxHp())==(inRange&&!guarding),"venom only hits during its remaining flight");
+  check(shieldDurability(g.equipment[2])==10-int(guarding&&inRange),"expired venom never costs a shield use");
+ }
+}
+
 void fieldCollisionTests(){
+ combatObstacleTests();
+ venomRangeTests();
  for(auto realm:{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp,WorldLocation::Ridge}){
   Game field;field.activateField(realm);
   for(const auto& e:field.enemies)for(const auto& chest:field.chests)if(chest.location==realm){
@@ -46,6 +111,7 @@ void fieldCollisionTests(){
      const float u=(f.x-90)*scale/40,v=(f.y-208)*scale/20;
      const V foot=p.pos+V{u+v,v-u}*.5f;
      check(!field.walkable(foot)&&!field.enemyPositionClear(foot,.4f),"painted piles and net posts are solid at ground level");
+     check(field.solidContact(foot,{.1f,0},.06f)==0,"offset marsh support also blocks projectiles");
     }
    }
    const V dir=normalized({1,-1});

@@ -1,5 +1,15 @@
 # Zależności i zasoby
 
+- Atlas 24 ikon w `assets/media/trofea/trophies.png` powstał dla Emberfall
+  z użyciem wbudowanego generatora obrazów, DreamShaper 8 Lykona i LCM-LoRA SD 1.5
+  w lokalnym ComfyUI oraz Krity. Źródła i opis są w `art/loot/trofea`,
+  a sumy kontrolne w `assets/media/trofea/import-receipt.json`.
+- Materiały zbroi, butów i nakryć głowy w `assets/media/hero-attire/hero-attire.png`
+  przygotowano dla Emberfall wbudowanym generatorem obrazów, w lokalnym ComfyUI
+  z DreamShaper 8 Lykona i LCM-LoRA SD 1.5 oraz w Kricie.
+  Źródła znajdują się w `art/hero/attire`, a pochodzenie i sumy kontrolne
+  w `assets/media/hero-attire/import-receipt.json`.
+
 - „Skarby pięciu krain” obejmują 15 ilustracji amuletów wykonanych dla Emberfall wbudowanym generatorem GPT Image i przygotowanych w Kricie. Plik `assets/media/skarby-krain/import-receipt.json` zawiera pochodzenie i sumę kontrolną atlasu. Pozostałe ikony powstają w silniku gry z własnych wzorów, palet i dotychczasowych materiałów bohatera.
 
 - Grafikę Grani Zaćmienia, atlas Miedzianej Sowy oraz dźwięk nalotu przygotowano dla Emberfall z użyciem Sunburst, lokalnego ComfyUI, Krity, Blendera i Audacity. Pochodzenie, role i sumy kontrolne grafiki przechowuje `assets/media/gran-zacmienia/import-receipt.json`.
@@ -72,7 +82,10 @@
 - Pozostałe ikony przedmiotów `assets/sprites/loot-icons.png` są własnymi
   warstwowymi ilustracjami 2D Emberfall z Krity, wykończonymi lokalnie
   w ComfyUI / DreamShaper 8 (Lykon, warunki autora wymienione niżej).
-  Źródła i workflow: `art/items/loot-20261109/`. Trzy warianty przeturlania
+  Pierwsze źródła znajdują się w `art/items/loot-20261109/`.
+  Dziewięć ikon trofeów zaktualizowano z użyciem wbudowanego generatora
+  obrazów, DreamShaper 8 Lykona i LCM-LoRA SD 1.5 w lokalnym ComfyUI oraz
+  Krity. Zobacz `art/loot/trofea/klasyczne/`. Trzy warianty przeturlania
   wykorzystują nagrania CC0 Kenney (tkanina, skóra i kontakt z podłożem),
   zmontowane lokalnie w Csound/Audacity. Licencje: `assets/licenses/audio-foley-CC0.txt`.
   Można rozprowadzać z grą. Mastery i wagi pozostają poza paczką gracza.
@@ -83,6 +96,12 @@
   [Katalog efektów](assets/media/interakcje/interakcje.json) zawiera źródła,
   parametry modelu, odsyłacz do licencji i sumy kontrolne 30 nagrań.
   Dla trzech plików `chest-open` są to aktualne dane.
+
+- Efekty Ognistego deszczu, Kamiennej Skóry, Furii i trafień czarami
+  powstały z 16 nagrań Stable Audio 3.0 Small SFX w lokalnym ComfyUI.
+  Montaż wykonano w Pythonie, FFmpeg i Audacity 3.7.9.
+  [Katalog czarów](assets/media/czary-sfx/czary-sfx.json) zawiera źródła,
+  odsyłacz do licencji i sumy kontrolne 24 plików WAV.
 
 - Krzyki śmierci Leśnego rozbójnika, Szklanego żniwiarza i Obsydianowego wojownika
   pochodzą z nagrań [Male Grunt/Yelling sounds autorstwa HaelDB](https://opengameart.org/content/male-gruntyelling-sounds)

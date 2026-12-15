@@ -15,7 +15,10 @@ void audioSaveTests(){
  for(auto cue:{Cue::BellKeeperDying,Cue::KeeperRoots,Cue::OwlVortex,Cue::WraithBurst})s.game.sound(cue,s.game.player);
  roundtrip(s);auto voices=saves::decode(saves::encode(s)).game.sounds;
  check(int(Cue::OwlRelease)==163&&voices.size()==18&&voices.back().cue==Cue::WraithBurst,"enemy sounds append to the existing save file cue table");
- for(int i=int(Cue::FountainHealth);i<int(Cue::Count);i++)s.game.sound(Cue(i),s.game.player);
+ for(int i=int(Cue::FountainHealth);i<=int(Cue::PauseHover);i++)s.game.sound(Cue(i),s.game.player);
  roundtrip(s);voices=saves::decode(saves::encode(s)).game.sounds;
  check(int(Cue::WraithBurst)==222&&voices.size()==27&&voices.back().cue==Cue::PauseHover,"new interaction cues preserve old IDs and survive serialization");
+ for(int i=int(Cue::FireRainCast);i<=int(Cue::FireRainHit);i++)s.game.sound(Cue(i),s.game.player);
+ roundtrip(s);voices=saves::decode(saves::encode(s)).game.sounds;
+ check(int(Cue::PauseHover)==231&&voices.size()==35&&voices.back().cue==Cue::FireRainHit,"spell cues append after the existing interactions");
 }

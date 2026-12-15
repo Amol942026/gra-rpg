@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\trofea-20261215-5e0423\\pack.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\trofea",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\trofea\\trophies.png",
+      "sha256": "18dc60395ff5650c87629ba3109574df1dbf499e457fc8600f9e2a57838a4753",
+      "bytes": 648207,
+      "role": "trophy-icon-atlas"
+    }
+  ],
+  "provenance": {
+    "authoring": "Original Emberfall art, built-in image generation, local ComfyUI DreamShaper 8 + LCM-LoRA, Krita",
+    "source_sha256": "648e6bd1c88ff3a900fe72e2c66ef8d0625424291a4a2d6d25edbe35559a9a8b",
+    "comfy_sha256": "e0ee7bb3444978a60e9bced8314d905d9b256c819539bba18baad6a9d197c5b2",
+    "master_sha256": "051d09a0b70981caeef2944865d2b8911d3b2886e9a719b8a15f47765f3c3d40",
+    "cell_px": 128,
+    "grid": [
+      6,
+      4
+    ]
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

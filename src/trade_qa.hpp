@@ -45,6 +45,40 @@ bool runTradeQA(){
   check(textWidth(text.value,14)<=box.width-34&&textWidth(text.label,14)<=box.width-34,"value and rarity text fit without clipping");
  }
  mouse={0,0};shot("merchant-shop");
+ check(inventory_icons::trophyAtlas.id&&inventory_icons::lootAtlas.id,"new and legacy trophy atlases are loaded");
+ std::array<int,EnemyTypeCount> types{};
+ for(int type=0;type<EnemyTypeCount;type++){
+  types[type]=type;
+  const auto details=itemTooltipText(item(EnemyTrophies[type],0,2),{Place::Bag,10});
+  check(details.description==std::string("Źródło: ")+enemyInfo(type).name&&
+        details.stat.find("Mirona")!=std::string::npos&&details.instruction.empty(),
+        "sale-only tooltip with the right source for "+details.name);
+ }
+ std::sort(types.begin(),types.end(),[](int a,int b){return trophyPrice(a)<trophyPrice(b);});
+ constexpr int rows=(EnemyTypeCount+2)/3,column=400;
+ auto board=LoadRenderTexture(3*column+36,rows*60+100);
+ BeginTextureMode(board);ClearBackground(Ink);
+ txt("Trofea",24,18,29,Gold,true);
+ const std::string legend="Cena za sztukę u Mirona  ·  złoto";
+ txt(legend,3*column+12-textWidth(legend,18),27,18,Muted);
+ for(int i=0;i<EnemyTypeCount;i++){
+  const int type=types[i];const Item trophy=item(EnemyTrophies[type]);
+  const float x=18+column*(i/rows),y=76+60*(i%rows);
+  rect(x,y,column-6,58,i%rows%2?Panel:Card);
+  if(i%rows==0)line(x,y-5,x+column-6,y-5,Gold);
+  icon(trophy,x+30,y+29,1.08f);
+  merchantTextFit(itemName(trophy),x+64,y+7,270,18,Text);
+  merchantTextFit(enemyInfo(type).name,x+64,y+32,270,15,Muted);
+  const auto price=std::to_string(itemSellValue(trophy));
+  txt(price,x+column-20-textWidth(price,20),y+17,20,Gold);
+ }
+ EndTextureMode();saveTexture(board,"qa-v42/trofea.png");UnloadRenderTexture(board);
+ game.bag[10]=item(Kind::WolfFang,0,2);const auto beforeSale=game.goldBalance();
+ point(merchantBagRect(10));clickMerchantPanel(5.0);shot("trofeum");
+ check(game.goldBalance()==beforeSale&&game.bag[10].count==2,"first click only selects the trophy");
+ clickMerchantPanel(5.1);
+ check(game.goldBalance()==beforeSale+itemSellValue(item(Kind::WolfFang))&&game.bag[10].count==1,
+       "double click sells exactly one wolf fang at the quoted price");
  game.bag[10]=item(Kind::CobraScale,0,8);point(merchantBagRect(10));clickTowerPanel();
  check(!merchantBuying&&merchantSale.place==Place::Bag&&merchantSale.index==10,"clicking a backpack item selects a monster material for sale");
  point(merchantMaxRect());clickTowerPanel();check(merchantQuantity==8,"MAX selects the whole owned stack");

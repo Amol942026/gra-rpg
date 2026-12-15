@@ -101,7 +101,7 @@ inline void draw(const GearAppearance& look,Texture2D amulets){
     case Kind::Armor:{
         const auto cut=gearCut(k);
         const actor_art::hero_armor_variants::Finish finish{p.main,p.lining,p.rim,p.gem,
-            hero_paint::NewArmorFirstCell+int(cut)-FirstAdditionalArmor};
+            actor_art::hero_armor_variants::fabric(cut)};
         actor_art::Rig rig(64,64+48*2.15f,2.15f,Direction::S);
         rig.setSmoothSurfaces();
         actor_art::hero_armor_variants::torso(rig,cut,finish);

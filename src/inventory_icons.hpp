@@ -5,7 +5,9 @@
 // Preloaded 2D item illustrations. Each atlas follows stable Kind ordering;
 // the equipment cells stay fixed as the remaining item art is introduced.
 namespace inventory_icons {
-inline Texture2D atlas{},lootAtlas{},ammoAtlas{};
+inline Texture2D atlas{},lootAtlas{},ammoAtlas{},trophyAtlas{};
+inline constexpr int TrophyColumns=6,TrophyRows=4;
+static_assert(TrophyColumns*TrophyRows==ember::TrophyIconCount);
 inline constexpr int AmmoCell=192;
 inline RenderTexture2D weaponAtlas{},gearAtlas{};
 inline constexpr int WeaponCell=96,WeaponColumns=8;
@@ -59,6 +61,13 @@ inline void loadAtlas(Texture2D& texture,const char* path,int width,int height){
 inline void load(){
     loadAtlas(atlas,"assets/sprites/equipment-icons.png",Width,Height);
     loadAtlas(lootAtlas,"assets/sprites/loot-icons.png",LootWidth,LootHeight);
+    if(!trophyAtlas.id){
+        loadAtlas(trophyAtlas,"assets/media/trofea/trophies.png",Cell*TrophyColumns,Cell*TrophyRows);
+        if(trophyAtlas.id){
+            GenTextureMipmaps(&trophyAtlas);
+            SetTextureFilter(trophyAtlas,TEXTURE_FILTER_TRILINEAR);
+        }
+    }
     loadAtlas(ammoAtlas,"assets/media/enchanted-arrows/arrows.png",AmmoCell*(int(ember::AmmoTypes.size())-1),AmmoCell);
     if(ammoAtlas.id){GenTextureMipmaps(&ammoAtlas);SetTextureFilter(ammoAtlas,TEXTURE_FILTER_TRILINEAR);}
 }
@@ -88,7 +97,9 @@ inline bool draw(ember::Item value,float x,float y,float scale,float alpha){
     }
     if(ember::regionalGear(value.kind))return false;
     int index=cell(value.kind),columns=Columns;Texture2D texture=atlas;
-    if(index<0){index=lootCell(value.kind);columns=LootColumns;texture=lootAtlas;}
+    if(ember::hasTrophyIcon(value.kind)){
+        index=int(value.kind)-ember::FirstTrophyIcon;columns=TrophyColumns;texture=trophyAtlas;
+    }else if(index<0){index=lootCell(value.kind);columns=LootColumns;texture=lootAtlas;}
     if(!texture.id||index<0)return false;
     Rectangle source{float(index%columns*Cell),float(index/columns*Cell),float(Cell),float(Cell)};
     DrawTexturePro(texture,source,{x-24*scale,y-24*scale,48*scale,48*scale},{0,0},0,Fade(WHITE,alpha));
@@ -97,9 +108,10 @@ inline bool draw(ember::Item value,float x,float y,float scale,float alpha){
 inline void unload(){
     if(atlas.id)UnloadTexture(atlas);
     if(lootAtlas.id)UnloadTexture(lootAtlas);
+    if(trophyAtlas.id)UnloadTexture(trophyAtlas);
     if(ammoAtlas.id)UnloadTexture(ammoAtlas);
     if(weaponAtlas.id)UnloadRenderTexture(weaponAtlas);
     if(gearAtlas.id)UnloadRenderTexture(gearAtlas);
-    atlas={};lootAtlas={};ammoAtlas={};weaponAtlas={};gearAtlas={};
+    atlas={};lootAtlas={};ammoAtlas={};trophyAtlas={};weaponAtlas={};gearAtlas={};
 }
 }

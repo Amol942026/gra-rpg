@@ -887,9 +887,14 @@ struct Game {
  bool drop(Slot from,V p){Item* a=get(from);if(a&&a->kind==Kind::DawnShard){say("Serce Świtu jest zbyt cenne, by je porzucić.");return false;}if((from.place==Place::Corpse||from.place==Place::Forage||from.place==Place::Chest)||dead()||allocationRequired||storyBlocked()||!a||a->empty()||!reachable(from)||distance(player,p)>2.5f||!walkable(p))return false;if(from.place==Place::Equip&&from.index==0){cancelBow();swing=0;swingStrong=false;}if(from.place==Place::Equip&&from.index==2)resetShieldGuard();Item copy=*a;*a={};addGround(copy,p);sound(Cue::Drop,p);say("Przedmiot odłożony na ziemię.");return true;}
  bool use(Slot s){if(s.place==Place::Forage){say("Najpierw zbierz grzyb do plecaka.");return false;}Item* a=get(s);if(s.place==Place::Corpse||s.place==Place::Chest||dead()||allocationRequired||storyBlocked()||potionCd>0||!a||a->empty()||!reachable(s))return false;
   bool mushroom=a->kind==Kind::Mushroom;
-  if(mushroom){if(hp>=maxHp()){say("Zdrowie jest już pełne.");return false;}float restored=std::min(float(MushroomHealing),float(maxHp())-hp);hp+=restored;effects.push_back({player,"+"+std::to_string(int(restored))+" HP",1.3f,1});}
-  else if(a->kind==Kind::Health){if(hp>=maxHp()){say("Zdrowie jest już pełne.");return false;}hp=std::min(float(maxHp()),hp+50);effects.push_back({player,"+50 HP",1.3f,1});}
-  else if(a->kind==Kind::Mana){if(mana>=maxMana()){say("Mana jest już pełna.");return false;}mana=std::min(float(maxMana()),mana+35);effects.push_back({player,"+35 MP",1.3f,2});}else return false;
+  const bool magic=a->kind==Kind::Mana;
+  if(!mushroom&&!magic&&a->kind!=Kind::Health)return false;
+  float& resource=magic?mana:hp;
+  const float cap=magic?maxMana():maxHp();
+  if(resource>=cap){say(magic?"Mana jest już pełna.":"Zdrowie jest już pełne.");return false;}
+  const int before=int(resource);
+  resource=std::min(cap,resource+(mushroom?MushroomHealing:magic?35:50));
+  effects.push_back({player,"+"+std::to_string(int(resource)-before)+(magic?" MP":" HP"),1.3f,magic?2:1});
   if(--a->count<=0)*a={};potionCd=.65f;sound(Cue::Potion,player);say(mushroom?"Zjedzono borowika. Odzyskano zdrowie.":"Wypito miksturę.");return true;
  }
  #include "tower_system.hpp"
@@ -901,6 +906,44 @@ struct Game {
  bool potion(Kind k){
   for(int i=0;i<int(bag.size());i++)if(bag[i].kind==k&&!bag[i].empty())return use({Place::Bag,i});
   say("Brak mikstury w plecaku.");return false;
+ }
+ // First solid contact along the whole step. Water, lava and gaps affect
+ // footing only. Keep the same obstacle footprints for both sides of combat.
+ float solidContact(V start,V delta,float pad)const{
+  if(inTower())return 2.f;
+  float first=shrineContact(start,delta,pad);
+  auto visit=[&](V at,float radius){
+   first=std::min(first,segmentCircle(start,delta,at,radius+pad));
+   return first==0.f;
+  };
+  for(const auto& chest:chests)if(chest.location==location)visit(chest.pos,ChestRadius);
+  if(hasFountains())for(V at:fountains())visit(at,FountainRadius);
+  const V middle=start+delta*.5f;
+  const V half={std::abs(delta.x)*.5f+pad,std::abs(delta.y)*.5f+pad};
+  for(const auto& prop:props){
+   if(prop.type==RidgeRefuge&&inRidge())continue;
+   const float reach=propCollisionReach(prop);
+   if(std::abs(prop.pos.x-middle.x)>half.x+reach||std::abs(prop.pos.y-middle.y)>half.y+reach)continue;
+   if(anyPropContact(prop,visit))return 0.f;
+  }
+  if(inRidge()){
+   // The ridge uses composite footprints. Subdivide long frames, then
+   // refine the first crossing so an impact stays on the near face.
+   const float end=std::min(1.f,first);
+   const int steps=std::max(1,int(std::ceil(length(delta)*end/.08f)));
+   for(int i=0;i<=steps;i++){
+    float hi=end*i/steps;
+    if(!ridgeLight.structureBlocked(start+delta*hi,pad))continue;
+    if(!i)return 0.f;
+    float lo=end*(i-1)/steps;
+    for(int j=0;j<7;j++){
+     float t=(lo+hi)*.5f;
+     if(ridgeLight.structureBlocked(start+delta*t,pad))hi=t;else lo=t;
+    }
+    return hi;
+   }
+  }
+  return first;
  }
  bool blockedGround(V p,float radius)const{
   return (inRidge()&&ridgeLight.blocked(p,radius))||
@@ -1066,7 +1109,7 @@ struct Game {
   for(auto& enemy:enemies)if(enemy.alive){
    const V offset=enemy.pos-player;
    if(forwardOnly&&offset.x*axis.x+offset.y*axis.y<0)continue;
-   if(length(offset)<=MeleeRange+.00001f)hit(enemy,amount,DamageType::Physical,critical);
+   if(length(offset)<=MeleeRange+.00001f&&weaponContactBlock(offset,.04f)>1)hit(enemy,amount,DamageType::Physical,critical);
   }
  }
  bool spell(V aim={}){
@@ -1084,18 +1127,16 @@ struct Game {
   sound(selectedSpell==Spell::IceShard?Cue::IceCast:selectedSpell==Spell::LightningOrb?Cue::LightningCast:Cue::FireballCast,player);return true;
  }
  void explode(V position,float amount,bool critical=false,Spell spell=Spell::Fireball){
-  sound(spell==Spell::IceShard?Cue::IceImpact:spell==Spell::LightningOrb?Cue::LightningImpact:Cue::FireballImpact,position);
+  const bool ice=spell==Spell::IceShard,lightning=spell==Spell::LightningOrb;
+  sound(ice?Cue::IceImpact:lightning?Cue::LightningImpact:Cue::FireballImpact,position);
   explosions.push_back({position,spellDefinition(spell).impactLife,spell});
-  for(auto& e:enemies)if(e.alive&&distance(e.pos,position)<=spellDefinition(spell).radius+e.radius())hit(e,amount,DamageType::Magic,critical,e.pos-position);
+  damageSpellArea(spell,position,amount,critical,ice?Cue::IceHit:lightning?Cue::LightningHit:Cue::FireballHit);
  }
  void updateFireballs(float dt){
   for(size_t i=0;i<fireballs.size();){
    auto& ball=fireballs[i];ball.age+=dt;float travel=std::min(ball.remaining,length(ball.velocity)*dt);
-   V delta=normalized(ball.velocity)*travel;float first=2;
+   V delta=normalized(ball.velocity)*travel;float first=solidContact(ball.pos,delta,.18f);
    for(const auto& e:enemies)if(e.alive&&!e.highOwl())first=std::min(first,segmentCircle(ball.pos,delta,e.pos,e.radius()+.18f));
-   first=std::min(first,shrineContact(ball.pos,delta,.18f));
-   if(hasFountains())for(V f:fountains())first=std::min(first,segmentCircle(ball.pos,delta,f,FountainRadius+.18f));
-   for(const auto& p:props)first=std::min(first,segmentCircle(ball.pos,delta,p.pos,propRadius(p.type)+.18f));
    V end=ball.pos+delta;
    for(int axis=0;axis<2;axis++){
     float start=axis==0?ball.pos.x:ball.pos.y,finish=axis==0?end.x:end.y;

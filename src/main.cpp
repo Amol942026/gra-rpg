@@ -1027,6 +1027,7 @@ ItemTooltipText itemTooltipText(Item value,Slot source){
  else if(value.kind==Kind::Health)text.stat="Odnawia 50 punktów zdrowia";
  else if(value.kind==Kind::Mushroom)text.stat="Po zjedzeniu odnawia 10 HP";
  else if(value.kind==Kind::Mana)text.stat="Odnawia 35 punktów many";
+ else if(isTrophy(value.kind))text.stat="Trofeum · tylko na sprzedaż u Mirona";
  else if(material(value.kind))text.stat=materialDescription(value.kind);
  else text.stat="Skarb znaleziony w ruinach";
  if(shape==Kind::Shield){
@@ -1036,7 +1037,8 @@ ItemTooltipText itemTooltipText(Item value,Slot source){
  if(shape==Kind::Bow)text.stat+=" · zasięg zależy od naciągu";
  if(shape==Kind::Spear||shape==Kind::Dagger)text.stat+=" · pchnięcie w linii";
  if(regionalGear(value.kind))text.label+=std::string(" · ")+RegionNames[regionalRealm(value.kind)];
- text.description=gearDescription(value.kind);
+ if(isTrophy(value.kind))text.description=std::string("Źródło: ")+enemyInfo(trophyOwner(value.kind)).name;
+ else text.description=gearDescription(value.kind);
  text.value="Wartość: "+std::to_string(itemSellValue(value))+" złota";
  if(value.count>1)text.value+=" / szt. · stos: "+std::to_string(itemStackValue(value))+" złota";
  return text;

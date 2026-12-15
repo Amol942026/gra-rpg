@@ -5,7 +5,7 @@ void rarityLootTests(){
  for(int k=1;k<ItemKindCount;k++){
   Kind kind=static_cast<Kind>(k);Item value=item(kind);
   check(!itemName(value).empty()&&std::string(rarityName(itemRarity(value))).size()>0,"every item has a readable name and one of the four rarity labels");
-  if(gearSlot(kind)<0)check(supplyDropChance(kind)==(kind==Kind::DawnShard?100:expected[int(itemRarity(value))]),"supply and story chances retain their established rates");
+  if(gearSlot(kind)<0)check(supplyDropChance(kind)==(kind==Kind::DawnShard||isTrophy(kind)?100:expected[int(itemRarity(value))]),"trophies and story drops are certain while supplies retain their rates");
   check(itemRarity(item(kind,3))==itemRarity(value),"equipment upgrade tier cannot change rarity");
   rarityCounts[int(itemRarity(value))]++;
  }
@@ -15,7 +15,7 @@ void rarityLootTests(){
    int k=int(rule.kind);check(!seen[k],"a species table contains each possible item only once");seen[k]=reachable[k]=true;
    const double chance=lootChance(type,item(rule.kind,rule.tier));
    check(chance>0&&chance<=100,"every entry in the species pool is attainable");
-   check(rule.kind==Kind::DawnShard||chance<100,"coins, consumables and all gear are random rather than guaranteed");
+   check((rule.kind==Kind::DawnShard||isTrophy(rule.kind))?chance==100:chance<100,"only story fragments and trophies are guaranteed");
    check(rule.minCount>0&&rule.minCount<=rule.maxCount,"all loot quantity ranges are valid");
   }
  }
@@ -41,12 +41,13 @@ void rarityLootTests(){
  }
  for(bool available:slots)check(available,"new loot covers all six equipment slots");
  for(int count:rarityCounts)check(count>0,"the item catalogue contains every rarity");
- std::mt19937 rng(90210);bool coinsMissing=false,emptyBody=false;
+ std::mt19937 rng(90210);bool coinsMissing=false,trophyOnly=false;
  for(int n=0;n<3000;n++){
-  auto loot=rollEnemyLoot(0,rng);bool gold=false,any=false;for(const auto& value:loot){gold|=value.kind==Kind::Gold;any|=!value.empty();}
-  coinsMissing|=!gold;emptyBody|=!any;
+  auto loot=rollEnemyLoot(0,rng);bool gold=false;int items=0;
+  for(const auto& value:loot){gold|=value.kind==Kind::Gold;items+=!value.empty();}
+  coinsMissing|=!gold;trophyOnly|=items==1&&loot[0].kind==Kind::SlimePearl;
  }
- check(coinsMissing&&emptyBody,"random coins can fail and an ordinary corpse may legitimately contain no loot");
+ check(coinsMissing&&trophyOnly,"the trophy remains even when every optional roll misses");
  for(int boss:{StoneGuardianType,DesertBossType,VolcanoBossType,BellKeeper})for(int n=0;n<200;n++){
   auto loot=rollEnemyLoot(boss,rng);int shards=0;for(const auto& value:loot)shards+=value.kind==Kind::DawnShard;
   check(shards==1&&loot[QuestLootSlot].kind==Kind::DawnShard,"each boss always leaves exactly one fragment independently of all random rewards");

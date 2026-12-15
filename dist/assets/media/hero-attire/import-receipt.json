@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\stroj-20261215-979481\\pack.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\hero-attire",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\hero-attire\\hero-attire.png",
+      "sha256": "c8cb676214a8b684e417e3881f9a31b772a54d17188744675770a0f555cfdcaa",
+      "bytes": 149486,
+      "role": "hero-attire-atlas"
+    }
+  ],
+  "provenance": {
+    "authoring": "Original Emberfall art, built-in image generation, local ComfyUI DreamShaper 8 + LCM-LoRA, Krita",
+    "source_sha256": "963bab41596e8ebd8c23ad0b1c87db76234f30b339a3531004a9bc9c4877c61a",
+    "comfy_sha256": "df7c2768111c2e9375b9462c59062d8e3f8cca8bc814cb5fbd16d1399850657a",
+    "master_sha256": "ff7ae2206c7772ab5a872bd9446b77b9ba0ca934564003051a3aca1968ff11fb",
+    "cell_px": 64,
+    "grid": [
+      4,
+      4
+    ]
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\czary-sfx-20261215-627219\\pack.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\czary-sfx",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\czary-sfx\\czary-sfx.json",
+      "sha256": "5f04149b09824739a061412368d7444f93e74d3ff5f1fa7b542af28a77c160a5",
+      "bytes": 18169,
+      "role": "audio-catalog"
+    }
+  ],
+  "provenance": {
+    "model": "Stable Audio 3.0 Small SFX",
+    "license": "Stability AI Community License",
+    "terms": "https://kb.stability.ai/knowledge-base/stable-audio-commerical-and-usage-licensing",
+    "render": "ComfyUI 0.44.2",
+    "template": "tools/media/presets/stable_audio_3_small_sfx_api.json",
+    "edit": "tools/media/spell_sfx.py, Audacity 3.7.9",
+    "master": "eb4c2eb0e3a642cd97ab5859370b230439a0478501ea09a11f03cc5293064c16"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

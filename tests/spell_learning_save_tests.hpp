@@ -28,7 +28,7 @@ void spellLearningSaveTests(){
        loaded.selectedSpell==Spell::FireRain&&loaded.rainAge()==mage.rainAge(),"rain phase and enchantments survive reloading");
  loaded.sounds.clear();loaded.advanceAdvancedMagic(.33f);
  check(loaded.sounds.empty(),"no repeated hit on loading mid-rain");
- loaded.advanceAdvancedMagic(.2f);check(!loaded.sounds.empty()&&loaded.sounds.front().cue==Cue::FireballImpact,"next wave resumes correctly");
+ loaded.advanceAdvancedMagic(.2f);check(!loaded.sounds.empty()&&loaded.sounds.front().cue==Cue::FireRainWave,"next wave resumes correctly");
  saves::Snapshot bad;bad.game.learnedSpells=AllSpells+1;rejects([&]{saves::encode(bad);},"unknown ownership bits are rejected");
  bad={};bad.game.advancedCooldowns[2]=25;rejects([&]{saves::encode(bad);},"reject active unowned Fury");
  bad={};bad.game.learnedSpells=AllSpells;bad.game.advancedCooldowns[1]=46;rejects([&]{saves::encode(bad);},"reject out-of-range cooldown");

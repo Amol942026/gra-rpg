@@ -1,5 +1,88 @@
 # Raport konfiguracji — 19.10.2026
 
+**Odświeżone ikony dziewięciu starszych trofeów, 15.12.2026**
+
+[Źródła i składanie arkusza](../loot/trofea/klasyczne/README.md).
+Wbudowany generator obrazów, lokalny DreamShaper 8 z LCM-LoRA SD 1.5
+i dwa projekty Krity. Lokalny render trwał 130,18 s, obróbka alfy 0,12 s.
+Każda z dziewięciu ikon ma jeden spójny obrys oraz co najmniej 8 px
+marginesu. Pozostałe 14 ikon i puste pole w `assets/sprites/loot-icons.png`
+są identyczne piksel po pikselu. Bez zmian rozmiaru tekstury i kodu gry.
+
+Wyniki w `C:\AI2D\pipeline\runs\trofea-klasyczne-20261215-96b433`.
+Ukryty test handlu bez dźwięku trwał 17,22 s łącznie ze startem i zapisem
+podglądów. Wszystkie 754 kontrole przeszły. Nie mierzono FPS na pierwszym planie.
+Plik `przed-i-po.png` zestawia widoki z renderera gry w oryginalnej skali.
+
+**Trofea przeciwników, 15.12.2026**
+
+Wszystkie 33 gatunki, w tym pięciu bossów, dają po jednym własnym trofeum
+do sprzedaży u Mirona. Ceny od 5 do 135 złota wynikają z siły gatunku.
+Dziewięć pozycji zachowało dawne ikony i identyfikatory. Pozostałe 24
+pochodzą z [nowego atlasu](../loot/trofea/README.md) przygotowanego
+wbudowanym generatorem obrazów, w lokalnym ComfyUI i Kricie.
+Tekstura RGBA8 ma 768 × 512 px i zajmuje 2 MiB wraz z mipmapami.
+Lokalny render ComfyUI trwał 165,24 s, a oczyszczenie alfy 0,11 s.
+
+Wyniki w `C:\AI2D\pipeline\runs\trofea-20261215-5e0423` obejmują 3 300 000
+losowań oraz 49 500 prób we wszystkich kombinacjach krain i trudności.
+Przeszły testy gry, zapisów, katalogu DEV, importu, diagnostyki narzędzi
+i 754 kontrole w oknie Mirona. Ukryty test gry bez audio trwał 18,80 s
+łącznie ze startem i eksportem podglądów. Nie mierzono FPS na pierwszym planie.
+Grafika `qa-v42/trofea.png` przedstawia ikony i ceny z renderera gry.
+
+**Strój Wędrowca, 15.12.2026**
+
+Zbroje otrzymały profilowane napierśniki, naramienniki, karwasze i ruchome
+osłony ud. Krój obuwia zależy od przedmiotu. Cholewy i sprzączki podążają
+za golenią, a noski, zapiętki i podeszwy za stopą. Hełmy mają dopasowane
+osłony policzków. Wykończenie kapturów uwzględnia splot tkaniny i futro.
+Pozostają dotychczasowe palety, statystyki przedmiotów i animacje.
+
+[Źródła i opis wykonania](../hero/attire/README.md) obejmują oryginalną planszę
+z generatora obrazów, graf ComfyUI i projekty Krity. Lokalny render
+DreamShaper 8 z LCM-LoRA trwał 239,40 s. Arkusz 256 × 256 px zawiera
+16 wzorów. Przy wczytywaniu gry zajmują cztery wolne pola dotychczasowego
+atlasu 512 × 2048 px po zarezerwowaniu masek twarzy.
+
+Test wyposażenia sprawdził zakładanie i zdejmowanie 296 przedmiotów,
+w tym 29 nakryć głowy, 51 elementów na tułów i 25 par butów. Cztery
+komplety przeszły próby w ośmiu kierunkach i pięciu pozach. Render plansz
+wraz z 1737 kontrolami zajął 43,50 s. W zbudowanym pliku gry sprawdzono
+walkę, ruch i wygładzanie krawędzi. Te 107 kontroli zajęło 33,13 s.
+Render 60 ujęć rozgrywki z wygładzaniem wraz z odczytem obrazu trwał 1,29 s.
+Próby wykonano w ukrytych oknach bez dźwięku. Nie mierzono wyświetlanego FPS.
+Po uruchomieniu Audacity w tle pełny test narzędzi przeszedł pomyślnie.
+
+[Porównanie](C:/AI2D/pipeline/runs/stroj-20261215-979481/final/porownanie-stroj.png)
+oraz [wyniki kontroli](C:/AI2D/pipeline/runs/stroj-20261215-979481/report.json).
+
+**Rzucanie czarów i trafienia, 15.12.2026**
+
+Ognisty deszcz ma osobne brzmienie przy rzuceniu i przy każdej z czterech
+fal. Kamienna Skóra i Furia mają własne efekty aktywacji. Kula ognia,
+Sopel lodu, Kulisty piorun i Ognisty deszcz sygnalizują utratę zdrowia
+przez cel. Jeden wybuch lub jedna fala daje najwyżej jeden taki sygnał,
+z pozycji trafionego przeciwnika najbliższego środkowi. Dotychczasowe
+numery zdarzeń w zapisach gry zachowano.
+
+Z 16 ujęć Stable Audio 3.0 Small SFX w lokalnym ComfyUI przez MCP powstały
+24 różne WAV stereo PCM16 48 kHz. Generowanie trwało 145,29 s, render
+montażu 6,19 s, a obróbka w Audacity 25,79 s. Najwyższy szczyt wyniósł
+−3,14 dBTP. Początek sygnału występuje w pierwszych 6,5 ms każdego pliku.
+[Skrypt](../../tools/media/spell_sfx.py) przyjmuje `--no-audio`, etap
+`render`, `master` lub `split`, katalog FLAC z nazwami źródeł z
+[katalogu czarów](../../assets/media/czary-sfx/czary-sfx.json), osobny katalog
+montażu i katalog raportów. W lokalnym `C:\AI2D\audio\scripts\audacity_process.py`
+uzupełniono obsługę `--no-audio`. Kopia sprzed zmiany znajduje się obok
+raportu. Zapisany [projekt Audacity](C:/AI2D/audio/czary-sfx-20261215-627219/mix/Czary.aup3)
+pozostał otwarty.
+
+Testy bez odsłuchu objęły 3003 kontrole miksera, dekodowanie 720 wariantów WAV
+i sześciu utworów, 101 kontroli EXE, rozgrywkę oraz zapisy. Render i odczyt
+281 klatek w tle trwał 3,76 s. Nie mierzono FPS na pierwszym planie.
+[Raport i czasy](C:/AI2D/pipeline/runs/czary-sfx-20261215-627219/report.json)
+
 **Wybuchy Ognistego deszczu i narzędzia multimedialne, 15.12.2026**
 
 W oknie odzyskiwania przenośnego Audacity wybrano „Pomiń”. Przedtem

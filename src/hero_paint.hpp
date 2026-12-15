@@ -17,6 +17,14 @@ inline constexpr int Height=HeadTop+128;
 inline std::array<int,HeadViews> headMaskCells{};
 inline constexpr int Steel=12,Hide=13,Stone=14,Scales=15,Bone=16,Cloth=17;
 inline constexpr int Forged=20,Bronze=21,Wood=22,Binding=23,Obsidian=24,Ivory=25;
+// Four 64 px swatches per vacant cell. Head masks have first choice of space.
+enum Pattern {
+ Fluted=64,Quilt,Scutes,Veined,Chevrons,Lamellar,Sunburst,Facets,
+ Crown,Leaves,Stitch,Weave,Straps,Greave,Lacing,Pelt,PatternEnd
+};
+inline std::array<int,4> patternCells{};
+inline bool patternsLoaded=false;
+inline constexpr bool pattern(int cell){return cell>=Fluted&&cell<PatternEnd;}
 inline bool weaponsLoaded=false,realmWeaponsLoaded=false,spearsLoaded=false,headsLoaded=false,cuirassLoaded=false;
 inline bool weaponCellAvailable(int cell){
  return cell>=0&&(cell>=SpearFirstCell?spearsLoaded:cell>=RealmWeaponFirstCell?realmWeaponsLoaded:weaponsLoaded);
@@ -62,6 +70,52 @@ inline bool addSheet(Image& atlasImage,const char* path,int top,int height){
  if(sheet.data)UnloadImage(sheet);
  return valid;
 }
+inline bool vacant(const Color* pixels,int cell){
+ const int x0=cell%4*128,y0=cell/4*128;
+ for(int y=0;y<128;y++)for(int x=0;x<128;x++)
+  if(pixels[(y0+y)*Width+x0+x].a)return false;
+ return true;
+}
+inline bool addPatterns(Image& target){
+ const char* path="assets/media/hero-attire/hero-attire.png";
+ if(!FileExists(path))return false;
+ auto* pixels=static_cast<Color*>(target.data);
+ int slots=0;
+ for(int i=BaseHeight/128*4;i<HeadTop/128*4&&slots<4;i++)
+  if(vacant(pixels,i))patternCells[slots++]=i;
+ if(slots<4)return false;
+ Image sheet=LoadImage(path);
+ if(!sheet.data)return false;
+ bool valid=sheet.width==256&&sheet.height==256;
+ if(valid){
+  ImageFormat(&sheet,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  auto* source=static_cast<Color*>(sheet.data);
+  // The patterned skin replaces its solid underlay. No cutouts in this sheet.
+  for(int i=0;i<256*256;i++)if(source[i].a!=255){valid=false;break;}
+  // Remove the baked base value of each material once, keeping the relief
+  // and warm edge reflections. The item palette supplies the base dye.
+  if(valid)for(int y=0;y<256;y+=64)for(int x=0;x<256;x+=64){
+   auto pixel=[&](int i)->Color&{return source[(y+i/64)*256+x+i%64];};
+   auto luma=[](Color p){return (54*p.r+183*p.g+19*p.b)/256.f;};
+   float mean=0;
+   for(int i=0;i<4096;i++)mean+=luma(pixel(i));
+   mean/=4096;
+   for(int i=0;i<4096;i++){
+    Color& p=pixel(i);
+    const float y0=luma(p),relief=166+(y0-mean)*1.32f;
+    auto channel=[&](int c){return static_cast<unsigned char>(std::clamp(relief+(c-y0)*.79f,20.f,255.f));};
+    p={channel(p.r),channel(p.g),channel(p.b),255};
+   }
+  }
+  if(valid)for(int i=0;i<4;i++){
+   int cell=patternCells[i];
+   ImageDraw(&target,sheet,{float(i%2*128),float(i/2*128),128,128},
+             {float(cell%4*128),float(cell/4*128),128,128},WHITE);
+  }
+ }
+ UnloadImage(sheet);
+ return valid;
+}
 inline bool addHeads(Image& target){
  const char* path="assets/sprites/hero-heads.png";
  if(!FileExists(path))return false;
@@ -73,11 +127,7 @@ inline bool addHeads(Image& target){
   auto* pixels=static_cast<Color*>(target.data);
   int masks=0;
   for(int cell=HeadTop/128*4-1;cell>=BaseHeight/128*4&&masks<HeadViews;cell--){
-   const int x0=cell%4*128,y0=cell/4*128;
-   bool empty=true;
-   for(int y=0;y<128&&empty;y++)for(int x=0;x<128;x++)
-    if(pixels[(y0+y)*Width+x0+x].a){empty=false;break;}
-   if(empty)headMaskCells[masks++]=cell;
+   if(vacant(pixels,cell))headMaskCells[masks++]=cell;
   }
   for(int i=masks;i<HeadViews;i++)headMaskCells[i]=-1;
   for(int i=0;i<HeadViews;i++){
@@ -108,15 +158,23 @@ inline void load(){
  realmWeaponsLoaded=addSheet(image,"assets/sprites/hero-realm-weapons.png",RealmWeaponTop,RealmWeaponHeight);
  spearsLoaded=addSheet(image,"assets/sprites/hero-spear-paints.png",SpearTop,SpearHeight);
  headsLoaded=addHeads(image);
+ patternsLoaded=addPatterns(image);
  Color* pixels=LoadImageColors(image);for(size_t i=0;i<alpha.size();i++)alpha[i]=pixels[i].a;
  UnloadImageColors(pixels);atlas=LoadTextureFromImage(image);UnloadImage(image);
  if(atlas.id){SetTextureFilter(atlas,TEXTURE_FILTER_BILINEAR);turn::load(Text);}
 }
-inline void unload(){turn::unload();if(atlas.id)UnloadTexture(atlas);atlas={};weaponsLoaded=realmWeaponsLoaded=spearsLoaded=headsLoaded=cuirassLoaded=false;alpha.fill(0);}
+inline void unload(){turn::unload();if(atlas.id)UnloadTexture(atlas);atlas={};patternsLoaded=weaponsLoaded=realmWeaponsLoaded=spearsLoaded=headsLoaded=cuirassLoaded=false;alpha.fill(0);}
 inline bool opaque(Vector2 uv){
  int x=int(uv.x*Width),y=int(uv.y*Height);return x>=0&&x<Width&&y>=0&&y<Height&&alpha[y*Width+x]>64;
 }
 inline Vector2 uv(int cell,float u,float v){
+ if(pattern(cell)){
+  const int tile=cell-Fluted,col=tile%4,row=tile/4;
+  const int slot=patternCells[row/2*2+col/2];
+  // Inset beyond the painted join so bilinear filtering cannot fetch a neighbour.
+  return {(slot%4*128+col%2*64+1.5f+61.f*u)/Width,
+          (slot/4*128+row%2*64+1.5f+61.f*v)/Height};
+ }
  constexpr float inset=.5f/128;
  return {(cell%4+std::clamp(u,inset,1-inset))/4.f,
          (cell/4+std::clamp(v,inset,1-inset))/(Height/128.f)};

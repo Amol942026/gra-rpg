@@ -32,10 +32,25 @@ void castAdvanced(Spell spell,V aim){
   // A fixed patch of ground. Creatures may leave it or step into later waves.
   if(length(aim)>.001f){facing=normalized(aim);animation.face(facing.x,facing.y);}
   rain={rainTarget(aim),float(spellDamage(spell))/RainWaves,rollCritical()};
-  sound(Cue::FireballCast,player);
+  sound(Cue::FireRainCast,player);
  }else{
-  sound(spell==Spell::StoneSkin?Cue::LandStone:Cue::PowerAxe,player);
+  sound(spell==Spell::StoneSkin?Cue::StoneSkinCast:Cue::FuryCast,player);
  }
+}
+void damageSpellArea(Spell spell,V center,float amount,bool critical,Cue contact){
+ // One accent per burst, panned towards the nearest creature that actually lost HP.
+ const float radius=spellDefinition(spell).radius;
+ float nearest=-1;
+ V target{};
+ for(auto& enemy:enemies){
+  if(!enemy.alive)continue;
+  const float d=distance(enemy.pos,center);
+  if(d>radius+enemy.radius())continue;
+  const float before=enemy.hp;
+  hit(enemy,amount,DamageType::Magic,critical,enemy.pos-center);
+  if(enemy.hp<before&&(nearest<0||d<nearest)){nearest=d;target=enemy.pos;}
+ }
+ if(nearest>=0)sound(contact,target);
 }
 void advanceAdvancedMagic(float dt){
  const double before=rainAge();
@@ -49,10 +64,8 @@ void advanceAdvancedMagic(float dt){
  for(int wave=0;wave<RainWaves;wave++){
   const double strike=rainHitTime(wave);
   if(before>=strike||now<strike)continue;
-  sound(Cue::FireballImpact,rain.center);
-  for(auto& enemy:enemies)
-   if(enemy.alive&&distance(enemy.pos,rain.center)<=spellDefinition(Spell::FireRain).radius+enemy.radius())
-    hit(enemy,rain.waveDamage,DamageType::Magic,rain.critical,enemy.pos-rain.center);
+  sound(Cue::FireRainWave,rain.center);
+  damageSpellArea(Spell::FireRain,rain.center,rain.waveDamage,rain.critical,Cue::FireRainHit);
  }
  if(now>=RainEnd)rain={};
 }

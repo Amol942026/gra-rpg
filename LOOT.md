@@ -1,5 +1,47 @@
 # Łup z przeciwników — Emberfall
 
+## Trofea i ceny skupu u Mirona
+
+Za każdego pokonanego przeciwnika, również bossa, dostajesz **jedno trofeum ze 100% szansą**. Zabierz je z ciała do plecaka. Trofea służą wyłącznie do sprzedaży. Ich cena zależy od siły gatunku i jest taka sama na każdym poziomie trudności.
+
+W oknie handlu u Mirona kliknij dwukrotnie LPM na trofeum, żeby sprzedać jedną sztukę. Aby sprzedać cały stos, wybierz przedmiot, a potem **MAX** i **SPRZEDAJ**.
+
+| Przeciwnik | Trofeum | Złoto za sztukę |
+| --- | --- | ---: |
+| Szlam | Perła szlama | 5 |
+| Wilk | Kieł wilka | 8 |
+| Leśny pająk | Pajęcza nić | 9 |
+| Zarodnik kniei | Zarodnia kniei | 10 |
+| Szkielet | Kość szkieletu | 12 |
+| Dzik | Kieł dzika | 14 |
+| Leśny rozbójnik | Odznaka rozbójnika | 16 |
+| Ożywione drzewo | Prastara kora | 17 |
+| Skorpion bursztynowy | Żądło skorpiona | 19 |
+| Szakal wydmowy | Ogon szakala | 20 |
+| Kobra piaskowa | Łuska kobry | 22 |
+| Skarabeusz miedziany | Pancerz skarabeusza | 24 |
+| Oko Wydm | Soczewka Oka Wydm | 25 |
+| Szklany żniwiarz | Odłamek sierpa żniwiarza | 27 |
+| Ognisty chochlik | Różek chochlika | 28 |
+| Salamandra lawowa | Łuska salamandry | 30 |
+| Żużlowy pełzacz | Płytka żużlowego pełzacza | 32 |
+| Popielny upiór | Całun upiora | 34 |
+| Żarowy drak | Szpon żarowego draka | 36 |
+| Rogacz Żaru | Poroże Rogacza Żaru | 37 |
+| Obsydianowy wojownik | Maska obsydianowego wojownika | 39 |
+| Kamienny Strażnik | Rdzeń Kamiennego Strażnika | 40 |
+| Pijawka denna | Przyssawka pijawki | 42 |
+| Ropucha torfowa | Skóra ropuchy | 45 |
+| Błędnik trzcinowy | Latarenka błędnika | 48 |
+| Kozioróg łupkowy | Róg kozioroga | 53 |
+| Ryś szronny | Kępka futra rysia | 57 |
+| Jeż odłamkowy | Kolce jeża odłamkowego | 59 |
+| Ćma zaćmieniowa | Skrzydło ćmy zaćmieniowej | 60 |
+| Żywa Wydma | Róża Żywej Wydmy | 62 |
+| Varkhor, Serce Kaldery | Serce Varkhora | 82 |
+| Dzwonnik Topieli | Pęknięty dzwon Dzwonnika | 100 |
+| Miedziana Sowa | Pióro Miedzianej Sowy | 135 |
+
 ## Poziom trudności
 
 Wybór przy rozpoczęciu gry obowiązuje we wszystkich pięciu krainach. Wartości w tabelach gatunków dotyczą poziomu normalnego. Każda kolejna kraina ma silniejszych zwykłych wrogów i silniejszego strażnika.
@@ -26,7 +68,7 @@ Po pokonaniu przeciwnika możesz znaleźć **jedną sztukę wyposażenia**. Gra 
 | Mokradła | 237–291 | 35,5–44,5% | 11,3–15,5% | 3,3–4,8% | 94% |
 | Grań Zaćmienia | 340–394 | 46,1–49,5% | 16,5–18,5% | 5,2–6,4% | 99% |
 
-Procent oznacza szansę za jedno zabójstwo, również wtedy, gdy ciało pozostaje puste. Kolumny obejmują wyższe rzadkości i nie sumują się. Monety, materiały, mikstury i strzały losują się oddzielnie. Kieł i sierść wilka mają po 60% szansy, więc w 36% przypadków wypadną razem. Każdy z pięciu strażników zostawia właściwą część Serca Świtu w piątym polu pierwszej strony. Na Grani Zaćmienia odłamek wypada z piór uwolnionej Sowy, gdy ta osiądzie przy kopule. Zabranie fragmentu rozpoczyna powrót do wieży.
+Procent oznacza szansę za jedno zabójstwo. Kolumny obejmują wyższe rzadkości i nie sumują się. Monety, pozostałe materiały, mikstury i strzały losują się oddzielnie. Wilk zawsze zostawia jeden kieł, a w 60% przypadków także sierść. Każdy z pięciu strażników zostawia właściwą część Serca Świtu w piątym polu pierwszej strony. Na Grani Zaćmienia odłamek wypada z piór uwolnionej Sowy, gdy ta osiądzie przy kopule. Zabranie fragmentu rozpoczyna powrót do wieży.
 
 Ciało otworzysz PPM z odległości do 2,5 pola. Przedmioty można przeciągać do plecaka lub zbierać podwójnym LPM. Strony zmienia się strzałkami albo rolką nad oknem ciała. Zawartość powstaje przy śmierci. Wcześniejsze zapisy zachowują łup pokonanych przeciwników, a żywi zachowują taki sam procent zdrowia.
 
@@ -205,6 +247,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 4–15 |
+| Perła szlama | Pospolity | 100% | 1 |
 | Śluz szlama | Pospolity | 60% | 1–3 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
 | Odłamek echa | Rzadki | 15% | 1–2 |
@@ -232,7 +275,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 4–15 |
-| Kieł wilka | Pospolity | 60% | 1–2 |
+| Kieł wilka | Pospolity | 100% | 1 |
 | Sierść wilka | Pospolity | 60% | 1–2 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
 | Sztylet wilczego kła | Rzadki | 0,95% | 1 |
@@ -260,7 +303,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 4–15 |
-| Pajęcza nić | Pospolity | 60% | 1–3 |
+| Pajęcza nić | Pospolity | 100% | 1 |
 | Woreczek jadu | Rzadki | 15% | 1 |
 | Mikstura many | Pospolity | 60% | 1 |
 | Buty pajęczego szlaku | Rzadki | 0,97% | 1 |
@@ -288,6 +331,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 5–16 |
+| Zarodnia kniei | Pospolity | 100% | 1 |
 | Borowik | Pospolity | 60% | 1–2 |
 | Esencja kniei | Rzadki | 15% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
@@ -315,7 +359,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 4–15 |
-| Fragment kości | Pospolity | 60% | 1–3 |
+| Kość szkieletu | Pospolity | 100% | 1 |
 | Sztylet łowcy | Rzadki | 1% | 1 |
 | Mikstura many | Pospolity | 60% | 1 |
 | Hełm kościanej straży | Rzadki | 1% | 1 |
@@ -344,7 +388,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 4–15 |
-| Kieł dzika | Pospolity | 60% | 1–2 |
+| Kieł dzika | Pospolity | 100% | 1 |
 | Skóra dzika | Pospolity | 60% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
 | Pancerz dziczej skóry | Rzadki | 1,39% | 1 |
@@ -371,7 +415,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 4–15 |
-| Odznaka rozbójnika | Rzadki | 15% | 1 |
+| Odznaka rozbójnika | Rzadki | 100% | 1 |
 | Sztylet łowcy | Rzadki | 1,17% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1–2 |
 | Łuk leśnego rozbójnika | Rzadki | 1,17% | 1 |
@@ -402,7 +446,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 4–15 |
-| Prastara kora | Pospolity | 60% | 1–3 |
+| Prastara kora | Pospolity | 100% | 1 |
 | Esencja kniei | Rzadki | 15% | 1 |
 | Kamień runiczny | Bardzo rzadki | 4% | 1 |
 | Tarcza prastarych korzeni | Rzadki | 1,08% | 1 |
@@ -432,6 +476,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 25–45 |
+| Rdzeń Kamiennego Strażnika | Rzadki | 100% | 1 |
 | Runiczne ostrze strażnika | Bardzo rzadki | 2,86% | 1 |
 | Zbroja kamiennego strażnika | Bardzo rzadki | 2,86% | 1 |
 | Hełm mchu i kamienia | Rzadki | 7,33% | 1 |
@@ -462,7 +507,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 10–24 |
-| Żądło skorpiona | Pospolity | 60% | 1–2 |
+| Żądło skorpiona | Pospolity | 100% | 1 |
 | Woreczek jadu | Rzadki | 15% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
 | Mikstura many | Pospolity | 60% | 1 |
@@ -493,6 +538,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 9–24 |
+| Ogon szakala | Pospolity | 100% | 1 |
 | Esencja piasku | Bardzo rzadki | 4% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
 | Buty piaskowej kobry | Rzadki | 1,91% | 1 |
@@ -518,7 +564,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 8–20 |
-| Łuska kobry | Pospolity | 60% | 1–3 |
+| Łuska kobry | Pospolity | 100% | 1 |
 | Woreczek jadu | Rzadki | 15% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
 | Buty piaskowej kobry | Rzadki | 1,84% | 1 |
@@ -547,7 +593,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 8–22 |
-| Pancerz skarabeusza | Pospolity | 60% | 1–3 |
+| Pancerz skarabeusza | Pospolity | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 1 |
 | Hełm miedzianego skarabeusza | Rzadki | 2,31% | 1 |
 | Strzały | Pospolity | 60% | 5–10 |
@@ -577,6 +623,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 10–26 |
+| Soczewka Oka Wydm | Pospolity | 100% | 1 |
 | Esencja piasku | Bardzo rzadki | 4% | 1–2 |
 | Odłamek echa | Rzadki | 15% | 1 |
 | Mikstura many | Pospolity | 60% | 1 |
@@ -605,6 +652,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 14–29 |
+| Odłamek sierpa żniwiarza | Pospolity | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 1 |
 | Mikstura many | Pospolity | 60% | 1 |
 | Sztylet szklistego żaru | Rzadki | 2,77% | 1 |
@@ -630,6 +678,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 60–110 |
+| Róża Żywej Wydmy | Rzadki | 100% | 1 |
 | Ostrze żywej wydmy | Niezwykle rzadki | 1,75% | 1 |
 | Esencja piasku | Bardzo rzadki | 4% | 2–4 |
 | Mikstura many | Pospolity | 60% | 1–3 |
@@ -660,6 +709,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 18–32 |
+| Różek chochlika | Pospolity | 100% | 1 |
 | Mikstura many | Pospolity | 60% | 1–2 |
 | Odłamek echa | Rzadki | 15% | 1 |
 | Pierścień żaru | Bardzo rzadki | 0,99% | 1 |
@@ -684,6 +734,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 14–28 |
+| Łuska salamandry | Pospolity | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
 | Buty podróżnika | Pospolity | 4,38% | 1 |
@@ -709,6 +760,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 16–30 |
+| Płytka żużlowego pełzacza | Pospolity | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 1 |
 | Kamień runiczny | Bardzo rzadki | 4% | 1 |
 | Zbroja zwiadowcy | Pospolity | 2,65% | 1 |
@@ -736,6 +788,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 18–34 |
+| Całun upiora | Pospolity | 100% | 1 |
 | Mikstura many | Pospolity | 60% | 1 |
 | Kamień runiczny | Bardzo rzadki | 4% | 1 |
 | Żelazny hełm | Rzadki | 3,47% | 1 |
@@ -761,6 +814,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 20–36 |
+| Szpon żarowego draka | Pospolity | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 1–2 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
 | Łuk podróżnika | Pospolity | 3,38% | 1 |
@@ -786,6 +840,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 18–36 |
+| Poroże Rogacza Żaru | Pospolity | 100% | 1 |
 | Kamień runiczny | Bardzo rzadki | 4% | 1 |
 | Odłamek echa | Rzadki | 15% | 1–2 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
@@ -814,6 +869,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 22–40 |
+| Maska obsydianowego wojownika | Pospolity | 100% | 1 |
 | Miecz wędrowca | Pospolity | 3,25% | 1 |
 | Zbroja zwiadowcy | Pospolity | 3,25% | 1 |
 | Żelazny hełm | Rzadki | 3,92% | 1 |
@@ -842,6 +898,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 120–190 |
+| Serce Varkhora | Rzadki | 100% | 1 |
 | Topór przebudzonej skały | Niezwykle rzadki | 2,2% | 1 |
 | Zbroja kamiennego strażnika | Bardzo rzadki | 5,29% | 1 |
 | Mikstura many | Pospolity | 60% | 2–3 |
@@ -872,6 +929,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 18–38 |
+| Przyssawka pijawki | Pospolity | 100% | 1 |
 | Śluz szlama | Pospolity | 60% | 1–3 |
 | Pierścień jadowitego splotu | Bardzo rzadki | 1,6% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
@@ -896,6 +954,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 20–42 |
+| Skóra ropuchy | Pospolity | 100% | 1 |
 | Woreczek jadu | Rzadki | 15% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
 | Tarcza prastarych korzeni | Rzadki | 4,51% | 1 |
@@ -921,6 +980,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 26–48 |
+| Latarenka błędnika | Pospolity | 100% | 1 |
 | Mikstura many | Pospolity | 60% | 1–2 |
 | Esencja kniei | Rzadki | 15% | 1 |
 | Pierścień pradawnego echa | Niezwykle rzadki | 4,8% | 1 |
@@ -946,6 +1006,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 140–220 |
+| Pęknięty dzwon Dzwonnika | Rzadki | 100% | 1 |
 | Kamień runiczny | Bardzo rzadki | 4% | 2–4 |
 | Krąg żelaznego drewna | Rzadki | 6,4% | 1 |
 | Pierścień pradawnego echa | Niezwykle rzadki | 5,33% | 1 |
@@ -971,6 +1032,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 32–55 |
+| Róg kozioroga | Pospolity | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 1–3 |
 | Kamień runiczny | Bardzo rzadki | 4% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
@@ -999,6 +1061,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 36–64 |
+| Skrzydło ćmy zaćmieniowej | Pospolity | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 1–2 |
 | Mikstura many | Pospolity | 60% | 1 |
 | Włócznia jesionowa | Pospolity | 3,8% | 1 |
@@ -1026,6 +1089,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 34–60 |
+| Kępka futra rysia | Pospolity | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 1–2 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
 | Buty podróżnika | Pospolity | 3,59% | 1 |
@@ -1055,6 +1119,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 37–66 |
+| Kolce jeża odłamkowego | Pospolity | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 2–4 |
 | Kamień runiczny | Bardzo rzadki | 4% | 1 |
 | Mikstura many | Pospolity | 60% | 1 |
@@ -1084,6 +1149,7 @@ nowych tabel po pokonaniu.
 | Przedmiot | Rzadkość | Szansa za zabójstwo | Liczba sztuk |
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 180–270 |
+| Pióro Miedzianej Sowy | Rzadki | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 2–4 |
 | Kamień runiczny | Bardzo rzadki | 4% | 2–3 |
 | Łuk ostatniej jutrzenki | Niezwykle rzadki | 4,2% | 1 |

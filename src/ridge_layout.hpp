@@ -252,13 +252,17 @@ inline float separateRefuge(V& p,float radius){
 struct Light {
  bool steps=false,gate=false,vault=false;
  int fork=0,arena=0;
- bool blocked(V p,float pad=0,float bodyRadius=-1)const{
+ // A projectile can cross the void, but not a wall, a post or unmelted ice.
+ bool structureBlocked(V p,float pad,float bodyRadius=-1)const{
   const float radius=bodyRadius<0?pad:bodyRadius;
   if(bridgePostBlocked(p,radius)||refugeFoundation(p,radius))return true;
   if(p.x>35&&p.x<52&&p.y>81&&p.y<102)
    for(int i=0;i<4;i++)if(distance(p,stairPost(i))<.32f+pad)return true;
-  return margin(p)<.12f+pad||(!steps&&across(p,0,pad))||
+  return (!steps&&across(p,0,pad))||
          (!gate&&across(p,1,pad))||(!vault&&across(p,2,pad));
+ }
+ bool blocked(V p,float pad=0,float bodyRadius=-1)const{
+  return structureBlocked(p,pad,bodyRadius)||margin(p)<.12f+pad;
  }
  V beamEnd()const{
   constexpr V directions[]={{1,0},{0,-1},{-1,0},{0,1}};

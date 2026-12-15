@@ -1,0 +1,40 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\trofea-klasyczne-20261215-96b433\\pack.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\dist\\qa-local\\trofea-klasyczne-20261215-96b433\\validated",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\dist\\qa-local\\trofea-klasyczne-20261215-96b433\\validated\\loot-icons.png",
+      "sha256": "addd7585a370d1c03a8feae6d02e0340fb1c65ee7794aa36897c26be139e025a",
+      "bytes": 378613,
+      "role": "loot-icon-atlas"
+    }
+  ],
+  "provenance": {
+    "authoring": "Original Emberfall art, built-in image generation, local ComfyUI DreamShaper 8 + LCM-LoRA SD1.5, Krita",
+    "source_sha256": "7b4a8a635c22c486e33a915d3350f44e06b25a3db1227a20f7f2027a20addedd",
+    "comfy_sha256": "cab3119adfda5429f79fe1a3e87e433581e30b532a32a3f0fd5f2d1408378d1f",
+    "master_sha256": "8488cd044094b8a92788256a534a13f1bf5ff604a0ccbc2d7397f2ac3cc990f4",
+    "prior_atlas_sha256": "665f20f6d7e32ab7d922e87055bb33585fe3164278c9493db2a6023344898136",
+    "new_icons_sha256": "1e67d45e5aa6ae46dd53fd611a22e941aa0c7f98c597dde1fa8b3699c1e7c291",
+    "cell_px": 128,
+    "grid": [
+      8,
+      3
+    ],
+    "changed_slots": [
+      4,
+      6,
+      8,
+      10,
+      12,
+      14,
+      19,
+      20,
+      21
+    ],
+    "runtime_path": "assets/sprites/loot-icons.png"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

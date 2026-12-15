@@ -21,16 +21,17 @@ void forestLootTests(std::ostream* report=nullptr){
   const auto& table=enemyLootTable(type);
   std::array<int,4> atLeast{};
   for(int n=0;n<trials;n++){
-   auto loot=rollEnemyLoot(type,rng);bool fang=false,fur=false;int gear=0;
+   auto loot=rollEnemyLoot(type,rng);bool fang=false,fur=false;int gear=0,trophies=0;
    for(const auto& value:loot)if(!value.empty()){
     int match=-1;for(int j=0;j<LootTableSize;j++)if(value.kind==table[j].kind&&value.tier==table[j].tier)match=j;
     if(match<0){valid=false;continue;}occurrences[match]++;const auto& rule=table[match];valid&=value.count>=rule.minCount&&value.count<=rule.maxCount;
     fang|=value.kind==Kind::WolfFang;fur|=value.kind==Kind::WolfFur;
+    if(isTrophy(value.kind)){++trophies;valid&=trophyOwner(value.kind)==type&&value.count==1&&value.tier==0;}
     if(gearSlot(value.kind)>=0){++gear;for(int r=0;r<=int(itemRarity(value));++r)++atLeast[r];}
    }
-   wolfBoth+=fang&&fur;valid&=gear<=1;
+   wolfBoth+=fang&&fur;valid&=gear<=1&&trophies==1;
   }
-  check(valid,"all rolled loot belongs to its own species table with valid tier and quantity");
+  check(valid,"every kill yields exactly one native trophy, at most one equipment drop and valid bonus rewards");
   for(int j=0;j<LootTableSize;j++){
    double chance=lootChance(type,item(table[j].kind,table[j].tier))/100.0,observed=occurrences[j]/double(trials);
    double tolerance=5*std::sqrt(chance*(1-chance)/trials)+1.0/trials;
@@ -42,7 +43,7 @@ void forestLootTests(std::ostream* report=nullptr){
    check(std::abs(atLeast[r]-trials*target)<5*std::sqrt(trials*target*(1-target))+1,"per-kill quality distribution meets its target including no-gear corpses");
   }
   if(report)*report<<"loot\t"<<type<<'\t'<<trials<<'\t'<<atLeast[0]<<'\t'<<atLeast[1]<<'\t'<<atLeast[2]<<'\t'<<atLeast[3]<<'\n';
-  if(type==1)check(std::abs(wolfBoth/double(trials)-.60*.60)<.02,"wolf fangs and fur roll independently and can drop together");
+  if(type==1)check(std::abs(wolfBoth/double(trials)-.60)<.02,"each wolf drops a fang and fur keeps its separate 60 percent chance");
  }
  for(int k=int(Kind::WolfFang);k<=int(Kind::RuneStone);k++){
   Kind kind=static_cast<Kind>(k);Game g=emptyArena();g.bag[6]=item(kind,0,98);

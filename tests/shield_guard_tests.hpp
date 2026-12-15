@@ -1,6 +1,43 @@
 #pragma once
 
+// Start with an actual AI cast. Change the guard while the same shot is in
+// flight to distinguish a block on impact from protection at launch time.
+void projectileGuardTests(){
+ for(int type:{FireImpType,AshWraithType,SandCobraType}){
+  auto shot=type==SandCobraType?enemyAbilityArena(type):volcanoArena(type);
+  shot.equipment[2]=item(Kind::Shield);
+  const auto flying=[](const Game& arena){return !arena.cinders.empty()||!arena.venomGlobs.empty();};
+  for(int n=0;n<120&&!flying(shot);n++)shot.update(1.f/60,{},false);
+  check(flying(shot)&&shot.hp==100&&shieldDurability(shot.equipment[2])==10,"enemy launches a real shot before guard is raised");
+  for(int fps:{30,60,120}){
+   auto resolve=[&](Game& arena){
+    for(int n=0;n<fps&&flying(arena);n++)arena.update(1.f/fps,{},false);
+    check(!flying(arena),"the projectile or venom fan is consumed on impact");
+   };
+   Game arena=shot;
+   check(arena.holdShield({-1,0})&&arena.guarding(),"shield can be raised in flight");
+   resolve(arena);
+   check(arena.hp==100&&arena.hurt==0&&shieldDurability(arena.equipment[2])==9,
+         "blocking a live caster costs one durability without HP loss or a second hit from the burst");
+   arena=shot;
+   arena.holdShield({-1,0});arena.update(1.f/fps,{},false);arena.shieldHeld=false;
+   resolve(arena);
+   check(arena.hp<100&&shieldDurability(arena.equipment[2])==10,"releasing before impact takes damage without wear");
+   arena=shot;
+   arena.equipment[2].shieldWear=9;arena.holdShield({-1,0});
+   resolve(arena);
+   check(arena.hp==100&&arena.equipment[2].empty()&&!arena.guarding(),"the last block absorbs the whole shot before breaking");
+  }
+ }
+ auto boss=guardianArena();
+ boss.equipment[2]=item(Kind::Shield);boss.holdShield({-1,0});
+ for(int n=0;n<180&&boss.hp==100;n++)boss.update(1.f/60,{},false);
+ check(boss.knockedBack()&&boss.hp<100&&shieldDurability(boss.equipment[2])==10,
+       "the guardian's boulder bypasses guard and does not wear the shield");
+}
+
 void shieldGuardTests(){
+ projectileGuardTests();
  Game g;
  g.enemies.clear();g.props.clear();g.ground.clear();g.player={15,15};
  check(!g.holdShield({1,0})&&!g.guarding(),"shield in backpack does not block");

@@ -1,5 +1,4 @@
 // Actual player inventory and renderer integration. All diagnostics are silent.
-#define EMBERFALL_PLAYER_BUILD 1
 #define main emberfallApplicationMain
 #include "../src/main.cpp"
 #undef main
@@ -11,8 +10,26 @@ int main(int argc,char** argv){
  SetTraceLogLevel(LOG_ERROR);SetConfigFlags(FLAG_WINDOW_HIDDEN);sync_present::useOpenGL();InitWindow(W,H,"Emberfall equipment QA --no-audio");
  if(!IsWindowReady())return 4;audioSystem.init(false,false);
  makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();prepareCanvas(1);
- check(PlayerBuild&&!audioSystem.available,"equipment QA runs real player code without an audio device");
+ check(!game.developerSession&&!audioSystem.available&&IsWindowState(FLAG_WINDOW_HIDDEN),"equipment QA runs ordinary gameplay in a hidden window without an audio device");
  check(hero_paint::headsLoaded&&hero_paint::cuirassLoaded,"directional head paintings and starter breastplate are preloaded");
+ {
+  using namespace hero_paint;
+  check(patternsLoaded,"all armour, boot and headwear swatches load into the existing hero atlas");
+  std::array<bool,Width/64*Height/64> used{};
+  for(int tile=Fluted;tile<PatternEnd;tile++){
+   const auto start=uv(tile,0,0),end=uv(tile,1,1);
+   const int x=int(start.x*Width),y=int(start.y*Height);
+   bool valid=x>=0&&y>=BaseHeight&&x+62<Width&&y+62<HeadTop&&
+              x%64==1&&y%64==1&&int(end.x*Width)==x+61&&int(end.y*Height)==y+61;
+   for(int mask:headMaskCells)valid&=mask!=y/128*4+x/128;
+   if(valid){
+    const int index=y/64*(Width/64)+x/64;
+    valid=!used[index];used[index]=true;
+    for(int py=y;py<=y+61;py++)for(int px=x;px<=x+61;px++)valid&=alpha[py*Width+px]==255;
+   }
+   check(valid,"opaque attire tile has inset UVs and occupies a unique slot clear of head masks");
+  }
+ }
  {
   namespace turn=hero_paint::turn;
   const bool loaded=turn::atlas.id&&turn::coverage.size()==turn::Size*turn::Size;
@@ -37,6 +54,35 @@ int main(int argc,char** argv){
  }
  game=Game{};intro={};towerStory={};clearStoryMenus();welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=weaponWheelOpen=false;dragging={};
  game.props.clear();game.enemies.clear();game.forage.clear();game.player={20,20};game.messageTime=0;
+ // Review the same cuts in the world renderer at both natural and inspection size.
+ {
+  using K=Kind;
+  const auto saved=game.equipment;
+  const std::array<K,3> kits[]={
+   {K::Helmet,K::Armor,K::Boots},{K::BoarHelm,K::BoarArmor,K::BoarBoots},
+   {K::GuardianHelmet,K::GuardianArmor,K::GuardianBoots},{K::BoneHelmet,K::BoneArmor,K::WolfBoots},
+   {K::ScarabHelmet,K::ScarabArmor,K::ScarabBoots},{K::BanditHelm,K::BanditJack,K::BanditBoots},
+   {K::SlimeCowl,K::SporeHarness,K::SilkBoots},{K::BarkHelm,K::GroveBarkArmor,K::RootBoots},
+   {K::DuneHelmet,K::DuneLamellar,K::DuneBoots},{K::ScarabHelmet,K::ScorpionCarapace,K::CobraBoots},
+   {K::SunwardHelm,K::SunwardCuirass,K::DuneBoots},{K::RivetedGreathelm,K::AshBrigandine,K::GuardianBoots},
+   {K::BoarHelm,K::CinderhornMail,K::BoarBoots},{K::AshenVisor,K::ObsidianPlate,K::ScarabBoots},
+   {K::AshenVisor,K::RiftCarapace,K::CobraBoots},{K::WebCowl,K::WebRobe,K::SilkBoots},
+   {K::WolfHood,K::WolfCloak,K::WolfBoots},{K::DuneHelmet,K::SandRobe,K::DuneBoots}
+  };
+  for(int view=0;view<4;view++){
+   const int s=view==3?1:3;
+   RenderTexture2D overview=LoadRenderTexture(6*84*s,3*103*s);
+   BeginTextureMode(overview);ClearBackground({57,65,66,255});
+   for(int i=0;i<int(std::size(kits));i++){
+    game.equipment={{Item{},item(kits[i][0]),Item{},item(kits[i][1]),item(kits[i][2]),Item{}}};
+    game.animation={};game.animation.direction=view==0?Direction::S:view==2?Direction::NW:Direction::SE;
+    if(view==1){game.animation.moving=true;game.animation.moveBlend=1;game.animation.phase=.22f;}
+    actor_art::finishShadowFrame();hero((42+i%6*84)*s,(93+i/6*103)*s,float(s),false);
+   }
+   EndTextureMode();saveTexture(overview,TextFormat("qa-equipment/wardrobe-%d.png",view));UnloadRenderTexture(overview);
+  }
+  game.equipment=saved;game.animation={};
+ }
  RenderTexture2D sample=LoadRenderTexture(400,300);
  auto capture=[&](bool portrait=false){
   actor_art::finishShadowFrame();BeginTextureMode(sample);ClearBackground(BLANK);hero(200,245,2.1f,portrait);EndTextureMode();
@@ -53,9 +99,19 @@ int main(int argc,char** argv){
   UnloadImageColors(x);UnloadImageColors(y);return n;
  };
  RenderTexture2D sheet=LoadRenderTexture(1500,2000);BeginTextureMode(sheet);ClearBackground(Ink);EndTextureMode();
- int index=0;
+ int index=0,page=0;
+ std::array<int,6> perSlot{};
+ auto savePage=[&](){
+  saveTexture(sheet,TextFormat("qa-equipment/equipment-%02d.png",++page));
+  index=0;
+ };
  for(int k=1;k<ItemKindCount;k++){
   Kind kind=Kind(k);int slot=gearSlot(kind);if(slot<0)continue;
+  ++perSlot.at(slot);
+  if(index==40){
+   savePage();
+   BeginTextureMode(sheet);ClearBackground(Ink);EndTextureMode();
+  }
   game.equipment={};game.equipment[3]=item(Kind::Armor);game.animation={};game.animation.direction=Direction::SE;game.swing=game.bowReleaseTime=0;game.bowDrawing=false;
   Kind baseline=archetype(kind);game.equipment[slot]=kind==baseline?Item{}:item(baseline);Image before=capture();Image portraitBefore=capture(true);
   game.equipment[slot]={};game.bag[10]=item(kind);game.bag[11]={};
@@ -70,7 +126,9 @@ int main(int argc,char** argv){
   Image removed=capture();check(different(after,removed)>3,"removing equipment visibly removes it from the hero");
   UnloadImage(before);UnloadImage(after);UnloadImage(removed);UnloadImage(portraitBefore);UnloadImage(portraitAfter);
  }
- saveTexture(sheet,"qa-equipment/all-39-items.png");UnloadRenderTexture(sheet);
+ if(index)savePage();
+ UnloadRenderTexture(sheet);
+ report<<"Headwear "<<perSlot[1]<<" Body "<<perSlot[3]<<" Footwear "<<perSlot[4]<<" Pages "<<page<<'\n';
  const std::array<Item,6> outfits[]={
   {item(Kind::GuardianSword),item(Kind::GuardianHelmet),item(Kind::RootShield),item(Kind::GuardianArmor),item(Kind::SilkBoots),item(Kind::EchoRing)},
   {item(Kind::DuneBlade),item(Kind::ScarabHelmet),item(Kind::DuneShield),item(Kind::ScarabArmor),item(Kind::CobraBoots),item(Kind::SunAmulet)},

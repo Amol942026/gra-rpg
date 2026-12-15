@@ -62,33 +62,9 @@ def source_audio(path):
     return array("f", raw)
 
 
-def compose(source, name, variant):
-    duration, _, room = MIX[name]
+def arrange_interaction(add, name, variant):
     speed = (1, .956, 1.041)[variant]
     delta = (0, 13, -9)[variant]
-    frames = duration * 48
-    stereo = array("d", [0.]) * (frames * 2)
-    layers = []
-
-    def add(stem, at, start, length, gain, rate=1., pan=0., attack=2):
-        """Wytnij pojedynczy gest i zakotwicz go w czasie niezależnie od tempa."""
-        path = source/(stem+".flac")
-        data = source_audio(path)
-        first = start*48
-        count = min((duration-at)*48, int(length*48/rate), int((len(data)-first-1)/rate))
-        clip = array("f")
-        for i in range(count):
-            x = first + i*rate
-            j = int(x)
-            fade = min(1., i/(attack*48), (count-1-i)/min(2600, count*.24))
-            clip.append((data[j]+(data[j+1]-data[j])*(x-j))*fade)
-        scale = gain/max(map(abs, clip))
-        for i, sample in enumerate(clip):
-            k = 2*(at*48+i)
-            stereo[k] += scale*sample*(1-pan)
-            stereo[k+1] += scale*sample*(1+pan)
-        layers.append(dict(stem=stem, at=at, start=start, length=length, gain=gain, rate=rate, pan=pan, attack=attack))
-
     if name == "chest-open":
         add("latch", 0, 3, 224, 1, speed)
         add("wood", 53, 12, 118, .44, .77)
@@ -143,6 +119,34 @@ def compose(source, name, variant):
     else:
         raise KeyError(name)
 
+
+def compose(source, name, variant, mix=MIX, arrange=arrange_interaction):
+    duration, _, room = mix[name]
+    frames = duration * 48
+    stereo = array("d", [0.]) * (frames * 2)
+    layers = []
+
+    def add(stem, at, start, length, gain, rate=1., pan=0., attack=2):
+        """Wytnij pojedynczy gest i zakotwicz go w czasie niezależnie od tempa."""
+        path = source/(stem+".flac")
+        data = source_audio(path)
+        first = start*48
+        count = min((duration-at)*48, int(length*48/rate), int((len(data)-first-1)/rate))
+        clip = array("f")
+        for i in range(count):
+            x = first + i*rate
+            j = int(x)
+            fade = min(1., i/(attack*48), (count-1-i)/min(2600, count*.24))
+            clip.append((data[j]+(data[j+1]-data[j])*(x-j))*fade)
+        scale = gain/max(map(abs, clip))
+        for i, sample in enumerate(clip):
+            k = 2*(at*48+i)
+            stereo[k] += scale*sample*(1-pan)
+            stereo[k+1] += scale*sample*(1+pan)
+        layers.append(dict(stem=stem, at=at, start=start, length=length, gain=gain, rate=rate, pan=pan, attack=attack))
+
+    arrange(add, name, variant)
+
     # Krótkie, rozproszone odbicia. Wygaszenie ogranicza każdy efekt do jego wycinka.
     dry = stereo[:]
     for side in range(2):
@@ -158,15 +162,15 @@ def compose(source, name, variant):
     return stereo, layers
 
 
-def render(source, dest):
+def render(source, dest, mix=MIX, arrange=arrange_interaction):
     started = time.monotonic()
     dest.mkdir(parents=True, exist_ok=False)
     plan = {}
     reel = bytearray()
-    for name, (_, target, _) in MIX.items():
+    for name, (_, target, _) in mix.items():
         for variant in range(3):
             key = name+("" if not variant else f"-v{variant+1}")
-            data, layers = compose(source, name, variant)
+            data, layers = compose(source, name, variant, mix, arrange)
             pre = dest/(key+"-pre.wav")
             peak = max(map(abs, data))
             save(pre, array("h", (round(x*24000/peak) for x in data)))
@@ -184,15 +188,15 @@ def render(source, dest):
                                         sources={p.stem: sha(p) for p in source.glob("*.flac")}))
 
 
-def master(dest, log):
+def master(dest, log, project="Interakcje"):
     log.mkdir(exist_ok=True, parents=True)
     edit = process_audio({"inputs": [str(dest/"reel.wav")], "normalize_db": -3.2,
-                          "output": str(dest/"master.wav"), "project": str(dest/"Interakcje.aup3")},
-                         log, "interakcje")
+                          "output": str(dest/"master.wav"), "project": str(dest/(project+".aup3"))},
+                         log, project.lower())
     write_json(log/"edit.json", edit)
 
 
-def split(dest, log):
+def split(dest, log, mix=MIX):
     cuts = json.loads((dest/"cuts.json").read_text("utf-8"))
     validate_audio(dest/"master.wav")
     with wave.open(str(dest/"master.wav")) as audio:
@@ -218,7 +222,7 @@ def split(dest, log):
                 raise ValueError((key, peak, tp, lufs, onset))
             cut.update(LUFS=lufs, dBTP=tp, peak=peak, rms=round(rms, 6), onset_ms=round(onset, 2),
                        sha256=sha(path), pcm_sha256=hashlib.sha256(samples).hexdigest())
-    if len(set(c["pcm_sha256"] for c in cuts.values())) != 3*len(MIX):
+    if len(set(c["pcm_sha256"] for c in cuts.values())) != 3*len(mix):
         raise ValueError("Powtarzające się próbki")
     write_json(log/"delivery.json", cuts)
 

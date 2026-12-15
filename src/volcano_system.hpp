@@ -214,11 +214,7 @@ void updateVolcanoAttacks(float dt,V heroBefore,bool wasRolling,float rollAge){
   const float speed=length(b.velocity);
   const float step=speed>0?std::min(dt,b.remaining/speed):0;
   const V delta=b.velocity*step,heroTravel=(player-heroBefore)*(step/dt);
-  float obstacle=2;
-  for(const auto& p:props)obstacle=std::min(obstacle,segmentCircle(b.pos,delta,p.pos,propRadius(p.type)+.12f));
-  obstacle=std::min(obstacle,shrineContact(b.pos,delta,.12f));
-  for(const auto& c:chests)if(c.location==location)obstacle=std::min(obstacle,segmentCircle(b.pos,delta,c.pos,ChestRadius+.12f));
-  if(hasFountains())for(V p:fountains())obstacle=std::min(obstacle,segmentCircle(b.pos,delta,p,FountainRadius+.12f));
+  const float obstacle=solidContact(b.pos,delta,.12f);
   const float contact=dead()?2:segmentCircle(b.pos-heroBefore,delta-heroTravel,{},.42f);
   const bool hit=contact<=1&&contact<=obstacle;
   const float fraction=std::min({1.f,contact,obstacle});

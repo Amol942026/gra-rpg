@@ -5,6 +5,17 @@ unsigned attackSeed(bool critical){
 }
 Game combatArena(bool critical){Game g=emptyArena();g.skillRanks={1,1,1};g.combatRng.seed(attackSeed(critical));return g;}
 void criticalHealingTests(){
+ {
+  auto g=combatArena(false);
+  g.hp=g.maxHp()-1;g.mana=g.maxMana()-2;
+  check(g.potion(Kind::Health)&&g.hp==g.maxHp()&&g.effects.back().text=="+1 HP","health potion reports the capped gain");
+  g.potionCd=0;
+  check(g.potion(Kind::Mana)&&g.mana==g.maxMana()&&g.effects.back().text=="+2 MP","mana potion reports the capped gain");
+  g.potionCd=0;g.hp=g.maxHp()-.25f;g.bag[0]=item(Kind::Mushroom);
+  check(g.use({Place::Bag,0})&&g.hp==g.maxHp()&&g.effects.back().text=="+1 HP","mushroom gain matches the integer HUD at fractional HP");
+  g.hp=g.maxHp()-.25f;
+  check(g.heal()&&g.effects.back().text=="+1 HP","healing a missing fraction cannot display zero");
+ }
  for(bool critical:{false,true}){
   float multiplier=critical?CriticalMultiplier:1.f;
   for(int type=0;type<EnemyTypeCount;type++)for(DamageType damageType:{DamageType::Physical,DamageType::Magic}){

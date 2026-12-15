@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <string>
 #include <array>
+#include "entity_info.hpp"
 namespace ember {
 enum class Kind { None,Sword,Axe,Helmet,Armor,Shield,Boots,Ring,Health,Mana,Crystal,Gold,
  WolfFang,WolfFur,BoarTusk,BoarHide,SpiderSilk,VenomSac,BoneShard,SlimeGel,AncientBark,ForestEssence,BanditBadge,RuneStone,Dagger,Cloak,Amulet,Mushroom,Bow,Arrow,DawnShard,ScorpionSting,ScarabShell,CobraScale,SandEssence,WolfKnife,WolfCloak,MoonBow,BoarArmor,TuskAxe,SilkBoots,VenomRing,WebCowl,BoneHelmet,CryptSword,BanditBow,BanditBoots,RootShield,GroveAmulet,GelAmulet,GuardianSword,GuardianArmor,GuardianHelmet,EchoRing,StingDagger,ScarabHelmet,ScarabArmor,CobraBoots,MirageBow,SunAmulet,DuneBlade,SandRobe,DuneShield,SlimeBlade,SlimeCowl,SlimeRing,WolfHood,WolfBoots,WolfHeartAmulet,BoneShield,BoneArmor,GraveBow,GuardianBoots,GuardianShield,GuardianAxe,BoarBoots,BoarShield,BoarHelm,SpiderDagger,WebRobe,NightSilkCloak,BanditSword,BanditHelm,OutlawRing,BarkHelm,RootBoots,GroveBow,ScorpionAxe,StingShield,AmberRing,ScarabBoots,ScarabAxe,ScarabRing,CobraCloak,ScaleShield,SerpentAmulet,DuneBoots,DuneHelmet,DawnBow,
@@ -15,6 +16,11 @@ enum class Kind { None,Sword,Axe,Helmet,Armor,Shield,Boots,Ring,Health,Mana,Crys
 #include "regional_gear.inc"
 #undef REGIONAL_ITEM
  ThornArrow,MoonArrow,PhoenixArrow,
+ // Append only. The order follows the six columns of the trophy atlas.
+ SlimePearl,GuardianCore,SporePod,DuneLens,JackalTail,ReaperGlass,
+ DesertRose,SlagPlate,LavaScale,ImpHorn,WraithVeil,ObsidianMask,
+ DrakeClaw,EmberAntler,VarkhorHeart,ToadSkin,LeechSucker,ReedLantern,
+ SunkenBell,IbexHorn,MothWing,LynxTuft,CrystalQuills,OwlFeather,
  Count };
 constexpr int ItemKindCount=int(Kind::Count);
 constexpr int FirstAdditionalArmor=int(Kind::BanditJack);
@@ -27,6 +33,35 @@ constexpr int SpearCount=FirstProtectiveGear-FirstSpear;
 constexpr int FirstRegionalGear=int(Kind::AlderSword);
 constexpr int ProtectiveGearCount=FirstRegionalGear-FirstProtectiveGear;
 constexpr int FirstSpecialArrow=int(Kind::ThornArrow);
+constexpr int FirstTrophyIcon=int(Kind::SlimePearl);
+constexpr int TrophyIconCount=int(Kind::OwlFeather)+1-FirstTrophyIcon;
+inline constexpr bool hasTrophyIcon(Kind k){return k>=Kind::SlimePearl&&k<=Kind::OwlFeather;}
+// One distinct trophy per species. Reuse existing item IDs so old stacks
+// of fangs, bones, etc. still merge with the new guaranteed drops.
+inline constexpr Kind EnemyTrophies[]={
+ Kind::SlimePearl,Kind::WolfFang,Kind::BoneShard,Kind::GuardianCore,
+ Kind::BoarTusk,Kind::SpiderSilk,Kind::BanditBadge,Kind::AncientBark,
+ Kind::ScorpionSting,Kind::ScarabShell,Kind::CobraScale,Kind::DesertRose,
+ Kind::SlagPlate,Kind::LavaScale,Kind::ImpHorn,Kind::WraithVeil,
+ Kind::ObsidianMask,Kind::DrakeClaw,Kind::VarkhorHeart,Kind::SporePod,
+ Kind::DuneLens,Kind::EmberAntler,Kind::JackalTail,Kind::ReaperGlass,
+ Kind::ToadSkin,Kind::LeechSucker,Kind::ReedLantern,Kind::SunkenBell,
+ Kind::IbexHorn,Kind::MothWing,Kind::OwlFeather,Kind::LynxTuft,Kind::CrystalQuills
+};
+static_assert(std::size(EnemyTrophies)==EnemyTypeCount);
+inline constexpr auto TrophyOwners=[]{
+ std::array<int,ItemKindCount> owners{};
+ for(int& owner:owners)owner=-1;
+ for(int t=0;t<EnemyTypeCount;t++)owners[int(EnemyTrophies[t])]=t;
+ return owners;
+}();
+inline constexpr int trophyOwner(Kind k){return k>Kind::None&&k<Kind::Count?TrophyOwners[int(k)]:-1;}
+inline constexpr bool isTrophy(Kind k){return trophyOwner(k)>=0;}
+static_assert([]{
+ for(int t=0;t<EnemyTypeCount;t++)if(trophyOwner(EnemyTrophies[t])!=t)return false;
+ for(int i=0;i<TrophyIconCount;i++)if(!isTrophy(Kind(FirstTrophyIcon+i)))return false;
+ return true;
+}(),"Every trophy has exactly one source");
 constexpr int RegionalGearCount=FirstSpecialArrow-FirstRegionalGear;
 inline constexpr std::array RegionalTypes{Kind::Sword,Kind::Axe,Kind::Dagger,Kind::Bow,Kind::Spear,Kind::Helmet,
                                           Kind::Shield,Kind::Armor,Kind::Cloak,Kind::Boots,Kind::Ring,Kind::Amulet};
@@ -69,11 +104,11 @@ inline constexpr std::array<AmmoType,4> AmmoTypes{{
  {Kind::MoonArrow,"Strzały księżycowe","KSIĘŻYCOWE",Rarity::VeryRare,8,3},
  {Kind::PhoenixArrow,"Strzały feniksa","FENIKSA",Rarity::ExtremelyRare,14,2},
 }};
-inline constexpr bool specialArrow(Kind k){return k>=Kind::ThornArrow&&k<Kind::Count;}
+inline constexpr bool specialArrow(Kind k){return k>=Kind::ThornArrow&&k<=Kind::PhoenixArrow;}
 inline constexpr bool isAmmo(Kind k){return k==Kind::Arrow||specialArrow(k);}
 inline constexpr int ammoIndex(Kind k){return specialArrow(k)?1+int(k)-FirstSpecialArrow:0;}
 inline constexpr const AmmoType& ammoType(Kind k){return AmmoTypes[ammoIndex(k)];}
-static_assert(ItemKindCount-FirstSpecialArrow==int(AmmoTypes.size())-1);
+static_assert(FirstTrophyIcon-FirstSpecialArrow==int(AmmoTypes.size())-1);
 struct GearDefinition { const char* name; Kind shape; Rarity rarity; int basePower; const char* description; };
 inline constexpr std::array<GearDefinition,105+RegionalGearCount> BeastGear{{
  {"Sztylet wilczego kła",Kind::Dagger,Rarity::Rare,12,"Ostrze oprawione w srebrzysty wilczy kieł."},
@@ -213,6 +248,8 @@ inline constexpr Rarity itemRarity(Kind k){
  if(beastGear(k))return BeastGear[int(k)-int(Kind::WolfKnife)].rarity;
  switch(k){
  case Kind::DawnShard:return Rarity::ExtremelyRare;
+ case Kind::GuardianCore:case Kind::DesertRose:case Kind::VarkhorHeart:
+ case Kind::SunkenBell:case Kind::OwlFeather:return Rarity::Rare;
  case Kind::Ring:case Kind::RuneStone:case Kind::SandEssence:return Rarity::VeryRare;
  case Kind::Axe:case Kind::Helmet:case Kind::Dagger:case Kind::Cloak:case Kind::Amulet:
  case Kind::Crystal:case Kind::VenomSac:case Kind::ForestEssence:case Kind::BanditBadge:return Rarity::Rare;
@@ -244,16 +281,24 @@ inline std::string shieldCondition(Item value){
  return "Wytrzymałość "+std::to_string(shieldDurability(value))+"/"+std::to_string(shieldCapacity(value.kind));
 }
 inline Item item(Kind k,int tier=0,int count=1){return{k,tier,count};}
-inline bool material(Kind k){return (k>=Kind::WolfFang&&k<=Kind::RuneStone)||(k>=Kind::ScorpionSting&&k<=Kind::SandEssence);}
-inline int gearSlot(Kind k){switch(archetype(k)){case Kind::Sword:case Kind::Axe:case Kind::Dagger:case Kind::Bow:case Kind::Spear:return 0;case Kind::Helmet:return 1;case Kind::Shield:return 2;case Kind::Armor:case Kind::Cloak:return 3;case Kind::Boots:return 4;case Kind::Ring:case Kind::Amulet:return 5;default:return -1;}}
-inline int supplyDropChance(Kind k){return k==Kind::None||gearSlot(k)>=0?0:k==Kind::DawnShard?100:rarityDropChance(itemRarity(k));}
+inline bool material(Kind k){return isTrophy(k)||(k>=Kind::WolfFang&&k<=Kind::RuneStone)||(k>=Kind::ScorpionSting&&k<=Kind::SandEssence);}
+inline constexpr int gearSlot(Kind k){switch(archetype(k)){case Kind::Sword:case Kind::Axe:case Kind::Dagger:case Kind::Bow:case Kind::Spear:return 0;case Kind::Helmet:return 1;case Kind::Shield:return 2;case Kind::Armor:case Kind::Cloak:return 3;case Kind::Boots:return 4;case Kind::Ring:case Kind::Amulet:return 5;default:return -1;}}
+inline int supplyDropChance(Kind k){return k==Kind::None||gearSlot(k)>=0?0:k==Kind::DawnShard||isTrophy(k)?100:rarityDropChance(itemRarity(k));}
 inline bool stackable(Kind k){return isAmmo(k)||k==Kind::Mushroom||material(k)||k==Kind::Health||k==Kind::Mana||k==Kind::Crystal||k==Kind::Gold;}
 inline std::string itemName(Item i){
+ static constexpr const char* trophies[]={
+  "Perła szlama","Rdzeń Kamiennego Strażnika","Zarodnia kniei","Soczewka Oka Wydm","Ogon szakala","Odłamek sierpa żniwiarza",
+  "Róża Żywej Wydmy","Płytka żużlowego pełzacza","Łuska salamandry","Różek chochlika","Całun upiora","Maska obsydianowego wojownika",
+  "Szpon żarowego draka","Poroże Rogacza Żaru","Serce Varkhora","Skóra ropuchy","Przyssawka pijawki","Latarenka błędnika",
+  "Pęknięty dzwon Dzwonnika","Róg kozioroga","Skrzydło ćmy zaćmieniowej","Kępka futra rysia","Kolce jeża odłamkowego","Pióro Miedzianej Sowy"
+ };
+ static_assert(std::size(trophies)==TrophyIconCount);
+ if(hasTrophyIcon(i.kind))return trophies[int(i.kind)-FirstTrophyIcon];
  static constexpr const char* names[]={"","Miecz wędrowca","Topór strażnika","Żelazny hełm","Zbroja zwiadowcy","Tarcza dębowa","Buty podróżnika","Pierścień żaru","Mikstura zdrowia","Mikstura many","Odłamek echa","Złote monety",
- "Kieł wilka","Sierść wilka","Kieł dzika","Skóra dzika","Pajęcza nić","Woreczek jadu","Fragment kości","Śluz szlama","Prastara kora","Esencja kniei","Odznaka rozbójnika","Kamień runiczny","Sztylet łowcy","Płaszcz z wilczej skóry","Bursztynowy amulet","Borowik","Łuk podróżnika","Strzały","Część Serca Świtu","Żądło skorpiona","Pancerz skarabeusza","Łuska kobry","Esencja piasku"};
+ "Kieł wilka","Sierść wilka","Kieł dzika","Skóra dzika","Pajęcza nić","Woreczek jadu","Kość szkieletu","Śluz szlama","Prastara kora","Esencja kniei","Odznaka rozbójnika","Kamień runiczny","Sztylet łowcy","Płaszcz z wilczej skóry","Bursztynowy amulet","Borowik","Łuk podróżnika","Strzały","Część Serca Świtu","Żądło skorpiona","Pancerz skarabeusza","Łuska kobry","Esencja piasku"};
  if(isAmmo(i.kind))return ammoType(i.kind).name;
  if(beastGear(i.kind))return BeastGear[int(i.kind)-int(Kind::WolfKnife)].name;
- int k=int(i.kind);return k>=0&&k<ItemKindCount?names[k]:"Nieznany przedmiot";
+ int k=int(i.kind);return k>=0&&k<int(std::size(names))?names[k]:"Nieznany przedmiot";
 }
 inline const char* itemShortName(Kind k){switch(archetype(k)){case Kind::ScorpionSting:return "żądło";case Kind::ScarabShell:return "pancerz";case Kind::CobraScale:return "łuska";case Kind::SandEssence:return "piasek";case Kind::Bow:return "łuk";case Kind::Arrow:return "strzały";case Kind::Sword:return "miecz";case Kind::Spear:return "włócznia";case Kind::Axe:return "topór";case Kind::Mushroom:return "borowik";case Kind::WolfFang:return "kieł";case Kind::WolfFur:return "sierść";case Kind::BoarTusk:return "kieł";case Kind::BoarHide:return "skóra";case Kind::SpiderSilk:return "nić";case Kind::VenomSac:return "jad";case Kind::BoneShard:return "kość";case Kind::SlimeGel:return "śluz";case Kind::AncientBark:return "kora";case Kind::ForestEssence:return "esencja";case Kind::BanditBadge:return "odznaka";case Kind::RuneStone:return "runa";case Kind::Crystal:return "odłamek";case Kind::Health:return "mikstura HP";case Kind::Mana:return "mikstura MP";case Kind::Dagger:return "sztylet";case Kind::Cloak:return "płaszcz";case Kind::Amulet:return "amulet";default:return "sprzęt";}}
 inline Rarity itemRarity(Item value){return itemRarity(value.kind);}

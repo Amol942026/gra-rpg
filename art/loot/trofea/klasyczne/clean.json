@@ -1,0 +1,57 @@
+{
+  "1": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "trofea-male.png"
+    }
+  },
+  "2": {
+    "class_type": "ThresholdMask",
+    "inputs": {
+      "mask": [
+        "1",
+        1
+      ],
+      "value": 0.955
+    }
+  },
+  "3": {
+    "class_type": "MaskComposite",
+    "inputs": {
+      "destination": [
+        "1",
+        1
+      ],
+      "source": [
+        "2",
+        0
+      ],
+      "x": 0,
+      "y": 0,
+      "operation": "add"
+    }
+  },
+  "4": {
+    "class_type": "JoinImageWithAlpha",
+    "inputs": {
+      "image": [
+        "1",
+        0
+      ],
+      "alpha": [
+        "3",
+        0
+      ]
+    }
+  },
+  "5": {
+    "class_type": "SaveImage",
+    "inputs": {
+      "images": [
+        "4",
+        0
+      ],
+      "filename_prefix": "clean"
+    }
+  }
+}

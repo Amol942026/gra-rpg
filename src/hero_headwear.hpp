@@ -15,6 +15,12 @@ inline constexpr bool open(Kind kind){
 inline Color finish(unsigned pigment,bool flash){
     return flash?Text:equipment_art::color(pigment);
 }
+// Mirror the panel at the temples. The centre rib stays on the forehead as
+// the head turns, and no seam slides from one face view to the next.
+inline float crownU(int k,int segments){
+    float u=.5f+2.f*k/segments;
+    return u<=1?u:u<=2?2-u:u-2;
+}
 
 struct HoodRow {
     float height,width,front,back,offset,opening;
@@ -59,11 +65,16 @@ inline void drawHood(Rig& rig,float head,const GearAppearance& look,bool flash){
         const float fold=.97f+(fur?.055f:.036f)*std::cos(a*5+.38f*row);
         return shade(shell,light*fold*(row>=6?.91f:1));
     };
+    const int cloth=flash?-1:fur?hero_paint::Pelt:leather?hero_paint::Stitch:hero_paint::Weave;
+    constexpr float capSpan[]={0,.76f,1,1,1,1,1,1};
     for(int row=0;row<int(cut.size())-1;row++){
         for(int col=0;col<columns;col++){
             const P3 a=point(row,col),b=point(row,col+1),c=point(row+1,col+1),d=point(row+1,col);
-            rig.surfaceQuad(a,b,c,d,outerColor(row,col),outerColor(row,col+1),
-                            outerColor(row+1,col+1),outerColor(row+1,col));
+            const float u=col*2.f/columns,uu=(col+1)*2.f/columns;
+            rig.attireQuad(a,b,c,d,outerColor(row,col),outerColor(row,col+1),
+                           outerColor(row+1,col+1),outerColor(row+1,col),cloth,
+                           1-std::abs(u-1),row/7.f,1-std::abs(uu-1),(row+1)/7.f,
+                           capSpan[row],capSpan[row+1]);
             rig.face(d,c,b,a,lining,.91f);
         }
     }
@@ -76,7 +87,11 @@ inline void drawHood(Rig& rig,float head,const GearAppearance& look,bool flash){
             const P3 edge{-side*.30f,-.82f,-.12f};
             rig.face(a,b,b+edge,a+edge,hem);
             rig.face(a+edge,b+edge,b,a,hem);
-            rig.tapered(a,b,fur?1.24f:leather?.57f:.79f,fur?1.09f:.65f,hem);
+            rig.tapered(a,b,fur?1.58f:leather?.94f:1.04f,fur?1.22f:.74f,hem);
+            if(fur&&row>=3){
+                const auto tuft=(a+b)*.5f;
+                rig.spike(tuft,tuft+P3{side*1.12f,.48f,-3.3f},1.63f,1.4f,shade(hem,1.28f));
+            }
         }
     }
     if(web||mist){
@@ -126,18 +141,26 @@ inline void drawOpen(Rig& rig,float head,const GearAppearance& look,bool flash=f
         const float angle=step*(2*PI/segments);
         return rig.surfaceLight({std::sin(angle),std::cos(angle),band<2?.80f:band==2?.36f:.05f});
     };
+    const int cell=flash?-1:kind==Kind::ScarabHelmet?hero_paint::Leaves:kind==Kind::BarkHelm?hero_paint::Veined:
+                   kind==Kind::BoneHelmet?hero_paint::Chevrons:kind==Kind::BoarHelm?hero_paint::Stitch:
+                   kind==Kind::DuneHelmet?hero_paint::Sunburst:hero_paint::Crown;
+    constexpr float bandV[]={0,.19f,.56f,1};
+    constexpr float bandSpan[]={0,.65f,.91f,1};
     for(int band=0;band<3;band++)for(int k=0;k<segments;k++){
         const P3 a=point(band,k),b=point(band,k+1),c=point(band+1,k+1),d=point(band+1,k);
         const bool rib=kind==Kind::BarkHelm||kind==Kind::GuardianHelmet;
         const float panel=rib&&k%3==0?.84f:1.f;
-        rig.surfaceQuad(a,b,c,d,shade(shell,panel*light(band,k)),shade(shell,panel*light(band,k+1)),
-                        shade(shell,panel*light(band+1,k+1)),shade(shell,panel*light(band+1,k)));
+        rig.attireQuad(a,b,c,d,shade(shell,panel*light(band,k)),shade(shell,panel*light(band,k+1)),
+                       shade(shell,panel*light(band+1,k+1)),shade(shell,panel*light(band+1,k)),
+                       cell,crownU(k,segments),bandV[band],crownU(k+1,segments),bandV[band+1],
+                       bandSpan[band],bandSpan[band+1]);
     }
     for(int k=0;k<segments;k++){
         const P3 a=point(3,k),b=point(3,k+1);
         const P3 ia{a.r*.93f,a.f*.94f,a.z+.55f},ib{b.r*.93f,b.f*.94f,b.z+.55f};
         rig.face(b,a,ia,ib,shade(shadow,.75f));
-        rig.tapered(a,b,kind==Kind::DuneHelmet?1.1f:.84f,.60f,trim);
+        rig.tapered(a,b,1.48f,1.13f,shade(shadow,.68f));
+        rig.tapered(a+P3{0,0,.53f},b+P3{0,0,.53f},1.13f,1.05f,shade(trim,1.13f));
     }
     const auto raised=[&](int band,float step,float z){
         P3 p=point(band,step,z);p.r*=1.035f;p.f*=1.035f;return p;
@@ -146,16 +169,24 @@ inline void drawOpen(Rig& rig,float head,const GearAppearance& look,bool flash=f
 
     // Temple hinges and side lames sit outside the skull and behind the eyes.
     for(float side:{-1.f,1.f}){
-        const P3 hinge=raised(3,side*3.8f,.75f);
-        pin(hinge,kind==Kind::ScarabHelmet?2.35f:1.55f,trim);
+        const P3 hinge=raised(3,side*3.5f,.69f);
+        pin(hinge,2.52f,trim);
+        pin(hinge+P3{side*.51f,.57f,0},1.43f,accent);
         if(kind==Kind::DuneHelmet||kind==Kind::BarkHelm)continue;
         const float cheek=kind==Kind::BoneHelmet||kind==Kind::BoarHelm?-4.9f:-3.75f;
-        const P3 tip{side*(cut.width-.34f),3.7f,head+cheek};
-        const P3 back{side*(cut.width-.14f),-1.1f,head+cheek-.46f};
-        const P3 upper=raised(3,side*5.5f,.84f);
-        rig.face(hinge,tip,back,upper,shell,.92f);
-        rig.face(upper,back,tip,hinge,shade(shell,.83f));
-        rig.tapered(tip,back,.68f,.48f,trim);
+        const P3 tip{side*(cut.width-2.85f),5.24f,head+cheek};
+        const P3 back{side*(cut.width-.48f),-1.8f,head+cheek-.57f};
+        const P3 upper=raised(3,side*5.9f,.84f);
+        const P3 brow=raised(3,side*2.35f,.48f);
+        const P3 lip{side*(cut.width-2.25f),5.94f,head-.63f};
+        auto plate=[&](P3 a,P3 b,P3 c,P3 d,Color metal){
+            rig.face(a,b,c,d,metal);rig.face(d,c,b,a,metal);
+        };
+        plate(hinge,brow,lip,tip,shade(shell,1.15f));
+        plate(upper,hinge,tip,back,shade(shell,.82f));
+        rig.tapered(brow,lip,.85f,.81f,trim);
+        rig.tapered(lip,tip,.92f,.77f,trim);
+        rig.tapered(tip,back,.92f,.88f,trim);
     }
 
     switch(kind){
@@ -266,6 +297,10 @@ inline void drawClosed(Rig& rig,float head,const GearAppearance& look,bool flash
         const int half=iron?4:sun?3:4;
         return segment<half||segment>=segments-half;
     };
+    const int upperCell=iron?hero_paint::Crown:sun?hero_paint::Sunburst:hero_paint::Facets;
+    const int lowerCell=iron?hero_paint::Fluted:sun?hero_paint::Leaves:hero_paint::Chevrons;
+    constexpr float visorV[]={0,.21f,.54f,1.f,0.f,.57f,.97f,1.f};
+    constexpr float visorSpan[]={0,.64f,.9f,1,1,.95f,.84f,0};
     for(int row=0;row<int(profile.size())-1;row++){
         for(int k=0;k<segments;k++){
             const P3 a=point(row,k),b=point(row,k+1),c=point(row+1,k+1),d=point(row+1,k);
@@ -281,12 +316,18 @@ inline void drawClosed(Rig& rig,float head,const GearAppearance& look,bool flash
             }
             const Color metal=(!iron&&row==6)?dark:ColorLerp(plate,dark,iron&&row==4?.27f:sun?.07f:.17f);
             const float alloy=iron&&((k/3)%2)?.91f:!iron&&!sun&&(k==0||k==segments-1)?1.17f:1.f;
-            rig.surfaceQuad(a,b,c,d,shade(metal,alloy*metalLight(row,k)),shade(metal,alloy*metalLight(row,k+1)),
-                            shade(metal,alloy*metalLight(row+1,k+1)),shade(metal,alloy*metalLight(row+1,k)));
+            rig.attireQuad(a,b,c,d,shade(metal,alloy*metalLight(row,k)),shade(metal,alloy*metalLight(row,k+1)),
+                           shade(metal,alloy*metalLight(row+1,k+1)),shade(metal,alloy*metalLight(row+1,k)),
+                           flash||row==3?-1:row<3?upperCell:lowerCell,
+                           crownU(k,segments),visorV[row],crownU(k+1,segments),visorV[row+1],
+                           visorSpan[row],visorSpan[row+1]);
         }
     }
     for(int k=0;k<segments;k++){
-        if(slit(k))rig.tapered(point(3,k,-.20f),point(3,k+1,-.20f),sun?.87f:.67f,.60f,rim);
+        if(slit(k)){
+            rig.tapered(point(3,k,-.20f),point(3,k+1,-.20f),sun?.98f:.84f,.70f,rim);
+            rig.tapered(point(4,k,-.19f),point(4,k+1,-.19f),.61f,.52f,shade(plate,1.41f));
+        }
         if(iron||sun||!slit(k))
             rig.tapered(point(6,k,-.16f),point(6,k+1,-.16f),.72f,.58f,shade(rim,.81f));
     }

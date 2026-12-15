@@ -122,9 +122,28 @@ int main(int argc,char** argv){
     auto* a=static_cast<short*>(sample.data);auto* b=static_cast<short*>(prev.data);
     return sample.frameCount==prev.frameCount&&std::equal(a,a+sample.frameCount*2,b);
    };
-   check(std::none_of(unique.begin(),unique.end(),equalPCM),"distinct enemy or interaction PCM / "+std::string(AudioSystem::Names[cue]));
+   check(std::none_of(unique.begin(),unique.end(),equalPCM),"distinct enemy, interaction or spell PCM / "+std::string(AudioSystem::Names[cue]));
    unique.push_back(sample);
   }
+ }
+ {
+  using namespace ember;
+  audio.stopEffects();offline::clock+=1;
+  Game caster;caster.enemies.clear();caster.learnedSpells=AllSpells;caster.chooseSpell(Spell::FireRain);caster.mana=100;
+  V victim=caster.player+V{13,0};caster.enemies.push_back({1,0,victim,victim,500,500});
+  const int before=audio.playedEffects;
+  check(caster.spell({10,0}),"cast at maximum rain range");
+  audio.update(.01f,caster,false,true);offline::clock+=.51;caster.advanceAdvancedMagic(.51f);
+  audio.update(.01f,caster,false,true);
+  check(audio.playedEffects==before+3&&caster.enemies[0].hp<500,"the player hears cast, wave and contact at the far edge of the rain");
+  check(std::count_if(offline::voices.begin(),offline::voices.end(),[](auto* v){return v->playing&&v->volume>0&&v->pan<.5f;})==2,
+        "both the rain and the distant hit follow their world positions");
+  caster.allocationRequired=true;offline::clock+=1;
+  caster.sound(Cue::IceHit,victim);audio.update(.01f,caster,false,true);
+  check(audio.playedEffects==before+4,"level-up keeps the killing spell hit audible");
+  audio.toggleEffects();caster.sound(Cue::FuryCast,caster.player);caster.sound(Cue::FireRainHit,victim);
+  audio.update(.01f,caster,false,true);audio.toggleEffects();
+  check(audio.playedEffects==before+4&&caster.sounds.empty(),"muting effects discards spell audio without a replay");
  }
  {
   audio.stopEffects();offline::clock+=1;

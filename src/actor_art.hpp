@@ -489,6 +489,22 @@ public:
         size_t before=faces.size();face(a,b,c,d,ca);
         if(faces.size()!=before){auto& f=faces.back();f.smooth=true;f.vertexColors={ca,cb,cc,cd};}
     }
+    // Opaque woven and forged panels use the existing face, so joints, picking,
+    // anti-aliasing and the ground shadow all follow the same silhouette.
+    void attireQuad(P3 a,P3 b,P3 c,P3 d,Color ca,Color cb,Color cc,Color cd,
+                    int cell,float u0,float v0,float u1,float v1,float topSpan=1,float bottomSpan=1){
+        const auto before=faces.size();
+        surfaceQuad(a,b,c,d,ca,cb,cc,cd);
+        if(faces.size()==before||!hero_paint::patternsLoaded||!hero_paint::pattern(cell))return;
+        auto& f=faces.back();
+        f.textureId=hero_paint::atlas.id;
+        // A collapsed edge (cap of a helmet or pauldron) has just one UV.
+        // Its neighbours sample the same point even when the head turns.
+        auto u=[](float x,float span){return .5f+(x-.5f)*span;};
+        f.uv={hero_paint::uv(cell,u(u0,topSpan),v0),hero_paint::uv(cell,u(u1,topSpan),v0),
+              hero_paint::uv(cell,u(u1,bottomSpan),v1),hero_paint::uv(cell,u(u0,bottomSpan),v1)};
+        for(Color& tint:f.vertexColors)tint=shade(tint,1.48f);
+    }
     void paintedCreatureQuad(const std::array<P3,4>& points,const std::array<Vector2,4>& uv,
                              const std::array<float,4>& light,int cell,Color fallback){
         const auto texture=creature_paint::texture(cell);
@@ -578,17 +594,19 @@ public:
         struct Vertex {Vector2 point,uv;float distance;};
         std::array<std::array<Vertex,grid+1>,grid+1> vertices{};
         const float base=depth(origin),rise=depth(up);
+        // Keep the back of the painted hair underneath the helmet's nape.
+        const float reliefDepth=covered?5.2f-2.8f*std::clamp(-frontView/flat,0.f,1.f):5.2f;
         for(int row=0;row<=grid;row++)for(int col=0;col<=grid;col++){
             const float u=float(col)/grid;
             // The crown sits inside an open helmet or hood. Keeping the
             // exposed face as one painting preserves eyes, cheeks and ears.
             const float v=(covered?.21f:0.f)+(covered?.79f:1.f)*row/grid;
-            const float dx=(u-.5f)*span,dy=(.5f-v)*height;
+            const float dx=(u-.5f)*span*(covered&&row==0?.64f:1.f),dy=(.5f-v)*height;
             const float relief=std::sqrt(std::max(0.f,1.f-4.f*((u-.5f)*(u-.5f)+(v-.5f)*(v-.5f))));
             vertices[row][col]={{pivot.x+scale*(horizontal.x*dx+vertical.x*dy),
                                  pivot.y+scale*(horizontal.y*dx+vertical.y*dy)},
                                 turning?hero_paint::turn::uv(frame.index,u,v):hero_paint::headUV(view,mirror?1-u:u,v,flash),
-                                base+dy*rise+5.2f*relief};
+                                base+dy*rise+reliefDepth*relief};
             // The painted head bypasses face(), including on a bare head.
             includePoint(vertices[row][col].point);
         }

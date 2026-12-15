@@ -79,8 +79,8 @@ bool runForestQA(){
   check(found&&std::abs(treeShift(prop,45,0)-treeShift(prop,45,2))>1,"new deciduous trees retain animated crown geometry and matching hit masks");
  }
  game=Game{};game.props.clear();game.enemies.clear();game.player={15,15};V pos=game.player+V{1,2};game.enemies.push_back({802,1,pos,pos,0,54});auto& wolf=game.enemies.back();wolf.alive=false;
- wolf.loot[0]=item(Kind::WolfFang,0,2);wolf.loot[1]=item(Kind::WolfFur);game.openCorpse(802);refreshDisplayLayout();mouse={lootRect(0).x+20,lootRect(0).y+20};renderScene();BeginDrawing();presentCanvas();
+ wolf.loot[0]=item(Kind::WolfFang);wolf.loot[1]=item(Kind::WolfFur);game.openCorpse(802);refreshDisplayLayout();mouse={lootRect(0).x+20,lootRect(0).y+20};renderScene();BeginDrawing();presentCanvas();
  Image actual=presentedImage();ExportImage(actual,"qa-v25/wolf-loot.png");UnloadImage(actual);EndDrawing();finishFramePacing();
- check(lootChance(1,wolf.loot[0])==60&&lootChance(1,wolf.loot[1])==60,"wolf loot tooltips use the configured independent chances");
+ check(lootChance(1,wolf.loot[0])==100&&lootChance(1,wolf.loot[1])==60,"wolf trophy is guaranteed and fur is optional");
  game=Game{};mouse={0,0};dragging={};report<<"Checks: "<<checks<<"; failures: "<<failures<<'\n';return runRarityQA()&&failures==0;
 }
