@@ -130,7 +130,7 @@ void drawQuickPicker(){
  const auto bounds=quickPickerBounds(slot,count);
  panel(bounds,rgb(14,23,28,252));DrawRectangleLinesEx(bounds,1,Fade(Gold,.8f));
  const char* category=isSkill?skillSlotCategories[slot]:potionSlot==0?"MIKSTURY ZDROWIA":"MIKSTURY MANY";
- const char* key=isSkill?skillSlotKeys[slot]:potionSlot==0?"1":"2";
+ const char* key=isSkill?skillSlotKeys[slot]:potionBindings[potionSlot].label;
  txt(category,bounds.x+16,bounds.y+13,17,Gold,true);
  txt(key,bounds.x+bounds.width-31,bounds.y+14,17,Gold);
  line(bounds.x+12,bounds.y+42,bounds.x+bounds.width-12,bounds.y+42,Line);

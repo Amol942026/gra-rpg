@@ -21,6 +21,14 @@ Scrub. Nie zmieniaj preferencji, nie zamykaj okien ani procesu Audacity.
 AudacityClient zajmuje blokadę międzyprocesową i sprawdza działający proces,
 okno projektu, właścicieli ToSrvPipe i FromSrvPipe, Help oraz GetInfo.
 Zamyka tylko połączenie. Używa znacznika Message do rozdzielania odpowiedzi.
+
+Jeśli w przenośnym CodexAudio wszystkie okna projektów są ukryte, klient
+z włączonym auto_start obsługuje okno „Automatic Crash Recovery” przez
+jednorazowy wybór „Pomiń”. Sprawdza proces, wątek i dokładną nazwę przycisku.
+Audacity zachowuje możliwość późniejszego odzyskania projektów. Przy widocznym
+projekcie, nieznanym oknie lub niejednoznacznym przycisku klient nie podejmuje
+decyzji. Plik JSONL odnotowuje próbę i zamknięcie dialogu.
+
 Po przerwaniu lub przekroczeniu czasu sprawdź stan okien, dziennik JSONL,
 GetInfo i pliki. Nigdy nie ponawiaj w ciemno polecenia modyfikującego projekt.
 Można ponowić sprawdzenie gotowości oraz bezpieczne zapytania.

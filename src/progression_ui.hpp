@@ -5,9 +5,9 @@ Rectangle statAdjust(int row,bool add){return {add?951.f:878.f,273.f+row*56,add?
 Rectangle statAddFive(int row){return {1028,273.f+row*56,84,36};}
 Rectangle statRow(int row){return {330,266.f+row*56,782,54};}
 Rectangle statsConfirm(){return {520,685,400,47};}
-Rectangle spellChoice(int index=0){return {286.f+index*300.f,292,280,330};}
-Rectangle spellConfirm(int index=0){auto r=spellChoice(index);return {r.x+18,563,r.width-36,42};}
-Rectangle spellBookClose(){return {548,698,344,42};}
+Rectangle spellChoice(int index=0){return {210.f+index%3*344.f,152.f+index/3*276.f,332,264};}
+Rectangle spellConfirm(int index=0){auto r=spellChoice(index);return {r.x+20,r.y+r.height-55,r.width-40,40};}
+Rectangle spellBookClose(){return {548,768,344,42};}
 
 int draftRemaining(){return game.attributePoints-std::accumulate(statDraft.begin(),statDraft.end(),0);}
 void openStats(){
@@ -28,20 +28,36 @@ void openSpellLessons(){
     if(!game.spellLessonsUnlocked()||!game.mageReachable()){game.say(learnSpellMessage(LearnSpellResult::Unavailable));return;}
     towerStory={};openSpellBook(true);
 }
+bool selectKnownSpell(Spell spell){
+    if(!game.chooseSpell(spell)){
+        const std::string notice=std::string(spellDefinition(spell).name)+" — najpierw poznaj to zaklęcie u Eldrina.";
+        if(spellBookOpen)spellBookNotice=notice;
+        else game.say(notice);
+        audioSystem.play(Cue::Reject);return false;
+    }
+    spellBookOpen=spellLessonOpen=false;audioSystem.play(Cue::Ui);return true;
+}
+// Use the book's fixed order, including gaps for spells the player hasn't learned.
+// A digit selects only. It never follows the paid lesson path.
+template<class Pressed> bool selectSpellShortcut(Pressed pressed){
+    if(spellBookOpen&&spellLessonOpen)return false;
+    static_assert(Spells.size()<=9);
+    for(int i=0;i<int(Spells.size());i++)
+        if(pressed(KEY_ONE+i)||pressed(KEY_KP_1+i))return selectKnownSpell(Spell(i+1));
+    return false;
+}
 bool spellBookAction(int index){
     if(index<0||index>=int(Spells.size()))return false;
     Spell spell=Spell(index+1);
     if(spellLessonOpen&&!game.knowsSpell(spell)){
         auto result=game.learnSpell(spell);spellBookNotice=learnSpellMessage(result);if(result!=LearnSpellResult::Success)audioSystem.play(Cue::Reject);return result==LearnSpellResult::Success;
     }
-    if(!game.chooseSpell(spell)){spellBookNotice="Tego zaklęcia nauczy cię Eldrin po pokonaniu Kamiennego Strażnika.";audioSystem.play(Cue::Reject);return false;}
-    spellBookOpen=spellLessonOpen=false;audioSystem.play(Cue::Ui);return true;
+    return selectKnownSpell(spell);
 }
 bool castSelectedSpell(){
-    V aim{};WorldHover hit=pickWorld(mouse);
-    if(hit.kind==HoverKind::Enemy){if(Enemy* e=game.findEnemy(hit.index))aim=e->pos-game.player;}
-    else if(worldPointerAllowed(mouse))aim=toWorld(mouse)-game.player;
-    return game.spell(aim);
+    if(selfSpell(game.selectedSpell))return game.spell();
+    if(game.selectedSpell==Spell::FireRain&&!worldPointerAllowed(mouse))return false;
+    return game.spell(advanced_magic_art::aimAt(pickWorld(mouse)));
 }
 bool adjustStat(int row,bool add,int amount=1){
     if(!game.allocationRequired||row<0||row>=AttributeCount||amount<=0)return false;
@@ -64,7 +80,10 @@ bool clickProgression(){
     }
     if(spellBookOpen){
         if(inside(spellBookClose())){spellBookOpen=spellLessonOpen=false;return true;}
-        for(int i=0;i<int(Spells.size());i++)if(inside(spellChoice(i))){spellBookAction(i);break;}
+        for(int i=0;i<int(Spells.size());i++)if(inside(spellChoice(i))){
+            if(!spellLessonOpen||game.knowsSpell(Spell(i+1))||inside(spellConfirm(i)))spellBookAction(i);
+            break;
+        }
         return true;
     }
     if(!welcome&&!help&&!paused&&!game.dead()&&inside(skillsButton())){openSkills();return true;}
@@ -86,10 +105,10 @@ bool progressionInput(){
         return true;
     }
     if(spellBookOpen){
-        if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT))clickProgression();
-        // Enter may close a read-only book; paid lessons require their visible button.
-        if(IsKeyPressed(KEY_ENTER)&&!spellLessonOpen)spellBookOpen=false;
-        if(IsKeyPressed(KEY_ESCAPE)||IsKeyPressed(KEY_K))spellBookOpen=spellLessonOpen=false;
+        if(IsKeyPressed(KEY_ESCAPE)||IsKeyPressed(KEY_K)||(IsKeyPressed(KEY_ENTER)&&!spellLessonOpen))
+            spellBookOpen=spellLessonOpen=false;
+        else if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT))clickProgression();
+        else if(IsWindowFocused())selectSpellShortcut(IsKeyPressed);
         return true;
     }
     if(!welcome&&!help&&!paused&&!game.dead()){
@@ -103,7 +122,7 @@ bool progressionInput(){
 struct AttributeHelp {const char* name;const char* effect;const char* detail;const char* five;};
 constexpr AttributeHelp AttributeHints[]={
  {"Siła","+2 obrażenia fizyczne za punkt.","Wzmacnia miecze, topory, sztylety i łuki. Zwiększa też obrażenia Mocnego cięcia i Przeszywającej strzały. Nie wpływa na obrażenia magii.","5 punktów: +10 do ataku fizycznego."},
- {"Moc magiczna","+3 bazowe obrażenia magiczne za punkt.","Wzmacnia kulę ognia, sopel lodu i kulisty piorun. Silniejsze żywioły mają własny mnożnik. Nie zmienia kosztów many ani Leczenia, które odnawia 30 HP.","5 punktów: +15 bazowych obrażeń magii."},
+ {"Moc magiczna","+3 bazowe obrażenia magiczne za punkt.","Wzmacnia czary ofensywne, w tym każdą falę Ognistego deszczu. Nie zmienia kosztów many ani Leczenia, które odnawia 30 HP.","5 punktów: +15 bazowych obrażeń magii."},
  {"Obrona","+1 obrony fizycznej za punkt.","Chroni przed trafieniami fizycznymi. Każdy punkt obrony zmniejsza takie obrażenia o 0,45 HP. Trafienie zadaje co najmniej 2 HP. Nie chroni przed magią.","5 punktów: +5 obrony, do 2,25 HP mniej na cios."},
  {"Obrona magiczna","+1 obrony magicznej za punkt.","Chroni przed atakami magicznymi. Każdy punkt zmniejsza ich obrażenia o 0,45 HP. Trafienie zadaje co najmniej 2 HP. Nie zmniejsza obrażeń fizycznych.","5 punktów: +5 obrony, do 2,25 HP mniej na czar."},
  {"Wytrzymałość","+10 maksymalnego HP za punkt.","Zwiększa maksymalne zdrowie. Po zatwierdzeniu każdy punkt dodaje także 10 do obecnego HP, zachowując wcześniejszy ubytek zdrowia.","5 punktów: +50 maksymalnego i obecnego HP."},
@@ -121,10 +140,18 @@ const std::vector<std::string>& attributeDetailRows(int i){
  if(cachedScale!=renderScale){for(int index=0;index<AttributeCount;index++)rows[index]=attributeRows(AttributeHints[index].detail,418);cachedScale=renderScale;}
  return rows[i];
 }
-int attributePreviewValue(int i){switch(Attribute(i)){
- case Attribute::Strength:return game.displayedAttack()+statDraft[i]*2;case Attribute::MagicPower:return game.magicDamage()+statDraft[i]*3;
- case Attribute::Defense:return game.defense()+statDraft[i];case Attribute::MagicDefense:return game.magicDefense()+statDraft[i];
- case Attribute::Vitality:return game.maxHp()+statDraft[i]*10;case Attribute::Mana:return game.maxMana()+statDraft[i]*5;default:return 0;}}
+// Use a decimal comma for fractional armor and keep whole stats compact.
+std::string statValueText(float value){
+ const int tenths=int(std::lround(value*10));
+ auto text=std::to_string(tenths/10);
+ if(tenths%10)text+=","+std::to_string(tenths%10);
+ return text;
+}
+float attributeValue(int i,int points){switch(Attribute(i)){
+ case Attribute::Strength:return game.displayedAttack(points);case Attribute::MagicPower:return game.magicDamage()+points*3;
+ case Attribute::Defense:return game.defense(points);case Attribute::MagicDefense:return game.magicDefense()+points;
+ case Attribute::Vitality:return game.maxHp()+points*10;case Attribute::Mana:return game.maxMana()+points*5;default:return 0;}}
+float attributePreviewValue(int i){return attributeValue(i,statDraft[i]);}
 Rectangle attributeTooltipBounds(int i){
  float width=450,height=139+attributeDetailRows(i).size()*22;
  float x=mouse.x+20,y=mouse.y+20;if(x+width>W-12)x=mouse.x-width-20;if(y+height>H-12)y=mouse.y-height-20;
@@ -134,8 +161,8 @@ void drawAttributeTooltip(){
  if(!statsOpen||welcome||paused||help||audioOpen)return;int i=hoveredAttribute();if(i<0)return;
  const auto& info=AttributeHints[i];Rectangle box=attributeTooltipBounds(i);panel(box,rgb(12,22,25,253));rect(box.x,box.y,3,box.height,Gold);
  txt(info.name,box.x+16,box.y+12,20,Text);txt(info.effect,box.x+16,box.y+42,15,Gold);
- int base=attributePreviewValue(i)-statDraft[i]*(i==0?2:i==1?3:i==4?10:i==5?5:1);
- txt(TextFormat("Wartość teraz: %d  →  %d w podglądzie",base,attributePreviewValue(i)),box.x+16,box.y+68,16,statDraft[i]?Green:Muted);
+ const auto base=statValueText(attributeValue(i,0)),preview=statValueText(attributePreviewValue(i));
+ txt(TextFormat("Wartość teraz: %s  →  %s w podglądzie",base.c_str(),preview.c_str()),box.x+16,box.y+68,16,statDraft[i]?Green:Muted);
  float y=box.y+101;for(const auto& row:attributeDetailRows(i)){txt(row,box.x+16,y,16,Text);y+=22;}
  txt(info.five,box.x+16,box.y+box.height-28,15,Green);
 }
@@ -154,7 +181,7 @@ void drawStatsMenu(){
         }
         if(game.allocationRequired&&draftRemaining()>=5){Rectangle r=statAddFive(i);panel(r,inside(r)?Card:Panel);center("DODAJ 5",r.x+r.width/2,r.y+10,14,Gold);}
     }
-    center(TextFormat("Atak %d   ·   Magia %d   ·   HP %d   ·   Mana %d",game.displayedAttack()+statDraft[0]*2,
+    center(TextFormat("Atak %d   ·   Magia %d   ·   HP %d   ·   Mana %d",game.displayedAttack(statDraft[0]),
         game.magicDamage()+statDraft[1]*3,game.maxHp()+statDraft[4]*10,game.maxMana()+statDraft[5]*5),720,630,17,Text);
     Rectangle button=statsConfirm();bool ready=!game.allocationRequired||draftRemaining()==0;
     panel(button,ready&&inside(button)?rgb(53,73,57):Card);
@@ -162,24 +189,49 @@ void drawStatsMenu(){
     if(game.allocationRequired)center("Świat jest zatrzymany. Rozdaj wszystkie punkty i zatwierdź.",720,742,14,Muted);
 }
 void drawSpellBook(){
-    shadeScreen(rgb(6,15,18,215));panel({252,158,936,600},Panel);line(278,180,1162,180,Gold);
-    center(spellLessonOpen?"ELDRIN — SZTUKA ŻYWIOŁÓW":"KSIĘGA CZARÓW",720,204,29,Text,true);
-    center(spellLessonOpen?"Ogień, mróz i burza. Nauka każdego żywiołu wymaga osobnej lekcji.":"Wybierz poznane zaklęcie. Klawisz C rzuca je w kierunku kursora.",720,249,16,Muted);
+    shadeScreen(rgb(6,15,18,215));panel({190,54,1060,778},Panel);
+    center(spellLessonOpen?"ELDRIN — NAUKA ZAKLĘĆ":"KSIĘGA CZARÓW",720,75,28,Text,true);
+    center(spellLessonOpen?TextFormat("Złoto na lekcje   %lld",static_cast<long long>(game.goldBalance())):
+           TextFormat("Mana   %d / %d     ·     1–6 wybór czaru     ·     C rzucenie czaru",int(game.mana),game.maxMana()),720,114,16,spellLessonOpen?Gold:Muted);
     for(int i=0;i<int(Spells.size());i++){
-        Spell spell=Spell(i+1);const auto& definition=Spells[i];bool known=game.knowsSpell(spell);Rectangle card=spellChoice(i);float x=card.x+card.width/2;
-        panel(card,inside(card)?Card:Panel);DrawRectangleLinesEx(card,1,game.selectedSpell==spell&&known?Green:Line);
-        spell_art::icon(spell,x,350,1.45f,known||spellLessonOpen?1:.42f);
-        center(definition.name,x,397,22,known?Text:Muted,true);
-        center(TextFormat("OBRAŻENIA  %d",game.spellDamage(spell)),x,437,18,Gold);
-        center(TextFormat("MANA  %d     ODNOWIENIE  %.1f s",int(definition.mana),definition.cooldown),x,470,14,Blue);
-        center(TextFormat("ZASIĘG  %.0f     KOSZT NAUKI  %d",definition.range,definition.price),x,500,13,Muted);
-        center(known?"ZAKLĘCIE POZNANE":spellLessonOpen?"LEKCJA U ELDRINA":"NIEZNANE — NAUKA U ELDRINA",x,533,12,known?Green:Muted);
-        Rectangle button=spellConfirm(i);bool enabled=known||(spellLessonOpen&&game.spellLessonStatus(spell)==LearnSpellResult::Success);
+        const Spell spell=Spell(i+1);
+        const auto& def=Spells[i];
+        const bool known=game.knowsSpell(spell),selected=known&&game.selectedSpell==spell;
+        const Rectangle card=spellChoice(i),button=spellConfirm(i);
+        const float x=card.x+card.width/2,y=card.y;
+        const Color accent=spell_art::tint(spell);
+        panel(card,inside(card)||selected?Card:Panel);
+        DrawRectangleLinesEx(card,selected?2:1,selected?Green:Line);
+        if(!spellLessonOpen){
+            const Rectangle key{card.x+14,y+14,28,26};
+            rect(key.x,key.y,key.width,key.height,Ink);
+            DrawRectangleLinesEx(key,1,selected?Green:Line);
+            center(TextFormat("%d",i+1),key.x+14,key.y+5,15,selected?Green:known?Gold:Muted);
+        }
+        spell_art::icon(spell,x,y+44,1.26f,known||spellLessonOpen?1:.5f);
+        center(def.name,x,y+85,21,known||spellLessonOpen?Text:Muted,true);
+        if(selfSpell(spell)){
+            center(spell==Spell::StoneSkin?"+20% pancerza":"+20% obrażeń fizycznych",x,y+117,17,accent);
+            center(TextFormat("Na siebie  ·  Czas działania %.0f s",EnchantmentDuration),x,y+142,14,Muted);
+        }else if(spell==Spell::FireRain){
+            center(TextFormat("%d obrażeń w %d falach",game.spellDamage(spell),RainWaves),x,y+117,17,accent);
+            center(TextFormat("Pod kursorem  ·  Promień %s  ·  Zasięg %.0f",statValueText(def.radius).c_str(),def.range),x,y+142,14,Muted);
+        }else{
+            center(TextFormat("%d obrażeń",game.spellDamage(spell)),x,y+117,17,accent);
+            center(TextFormat("Pocisk  ·  Zasięg %.0f",def.range),x,y+142,14,Muted);
+        }
+        center(TextFormat("Mana %d     ·     Odnowienie %s s",int(def.mana),statValueText(def.cooldown).c_str()),x,y+173,15,Blue);
+        bool enabled=known||(spellLessonOpen&&game.spellLessonStatus(spell)==LearnSpellResult::Success);
         panel(button,enabled&&inside(button)?Card:Ink);DrawRectangleLinesEx(button,1,enabled?Gold:Line);
-        center(known?"WYBIERZ":spellLessonOpen?TextFormat("NAUCZ SIĘ — %d ZŁ",definition.price):"WYMAGA NAUKI",x,button.y+12,15,enabled?Gold:Muted);
+        const char* action=known?(selected?"WYBRANO":"WYBIERZ"):(spellLessonOpen?"NAUCZ SIĘ":"U ELDRINA");
+        if(!known)action=TextFormat("%s  —  %d ZŁ",action,def.price);
+        else if(game.spellRemaining(spell)>0)action=TextFormat("%s  ·  GOTOWE ZA %d s",action,int(std::ceil(game.spellRemaining(spell))));
+        center(action,x,button.y+11,15,selected?Green:enabled?Gold:Muted);
     }
-    center(spellBookNotice.empty()?(spellLessonOpen?TextFormat("Twoje złoto: %lld",static_cast<long long>(game.goldBalance())):"Nieznane czary kupisz u Eldrina po pokonaniu Kamiennego Strażnika."):spellBookNotice.c_str(),720,644,15,Gold);
-    center(TextFormat("Mana: %d / %d   ·   Regeneracja: 1 punkt co 5 s",int(game.mana),game.maxMana()),720,671,14,Blue);
+    const char* tip=spellLessonOpen?"Wybierz lekcję. Eldrin od razu wpisze zaklęcie do twojej księgi.":
+        game.learnedSpells==AllSpells?"Każde z trzech zaawansowanych zaklęć odnawia się osobno.":
+        "Po pokonaniu Kamiennego Strażnika odwiedź Eldrina w wieży.";
+    center(spellBookNotice.empty()?tip:spellBookNotice.c_str(),720,721,15,Gold);
     Rectangle close=spellBookClose();panel(close,inside(close)?Card:Ink);center("WRÓĆ · ESC / K",720,close.y+12,15,Muted);
 }
 void drawProgression(){syncAdvancement();if(statsOpen)drawStatsMenu();else if(skillsOpen)drawSkillsMenu();else if(spellBookOpen)drawSpellBook();}

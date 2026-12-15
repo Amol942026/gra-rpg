@@ -128,6 +128,7 @@ void drawImpactBursts(){
                        hero_impact::data::Duration:EnemyImpactLife;
   const float elapsed=(enchanted?EnchantedImpactLife:duration)-impact.life;
   if(enchanted)arrow_impact_art::draw(impact,p,heading,std::clamp(elapsed/EnchantedImpactLife,0.f,1.f));
+  if(impact.fury)advanced_magic_art::claws(p,heading,(enchanted?EnchantedImpactLife:EnemyImpactLife)-impact.life,impact.critical);
   if(elapsed>=duration)continue;
   const float age=std::clamp(elapsed/duration,0.f,1.f);
   if(impact.material==ImpactMaterial::Armor){

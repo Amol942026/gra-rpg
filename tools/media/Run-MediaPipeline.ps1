@@ -4,7 +4,7 @@ param(
     [ValidateSet('doctor','demo','maps','animate','music','sfx','process-audio','import-pack','bind-audio','restore-audio','loop-music','resume-integration')]
     [string]$Action,
     [Parameter(ValueFromRemainingArguments=$true)][string[]]$PipelineArguments,
-    [string]$PythonPath='C:\Users\Amadeusz\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe',
+    [string]$PythonPath=(Join-Path $HOME '.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'),
     [switch]$NoAudio
 )
 $ErrorActionPreference='Stop'

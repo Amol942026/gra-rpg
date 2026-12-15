@@ -8,16 +8,16 @@ import argparse, copy, datetime, json, os, re, shutil, subprocess, sys, uuid
 from pathlib import Path
 from asset_tools import sha,write_json,bake_lighting,make_synfig_cutout,pack_atlas
 from game_import import REPO,cue_names,import_pack,bind_audio,restore_bindings
-from laigter_cli import generate_maps as laigter_generate
-from synfig_cli import render as synfig_render, canvas_info as synfig_info
+from laigter_cli import LAIGTER, generate_maps as laigter_generate
+from synfig_cli import SYNFIG, render as synfig_render, canvas_info as synfig_info
 
 BASE=Path(r"C:\AI2D")
 PYTHON=Path(sys.executable)
 POWERSHELL=Path(shutil.which("pwsh") or
-    r"C:\Users\Amadeusz\.cache\codex-runtimes\codex-primary-runtime\dependencies\native\powershell\pwsh.exe")
+    Path.home()/".cache/codex-runtimes/codex-primary-runtime/dependencies/native/powershell/pwsh.exe")
 APPS={"krita":r"C:\Program Files\Krita (x64)\bin\krita.exe",
-      "synfig":r"C:\Program Files\Synfig\bin\synfig.exe",
-      "laigter":r"C:\AI2D\Tools\Laigter\laigter.exe",
+      "synfig":str(SYNFIG),
+      "laigter":str(LAIGTER),
       "lmms":r"C:\Program Files\LMMS\lmms.exe",
       "csound":r"C:\Program Files\Csound6_x64\bin\csound.exe",
       "audacity":r"C:\Program Files\Audacity\Audacity.exe"}
@@ -94,9 +94,10 @@ def doctor(directory, *, audio_only=False):
                     item.update(version=result["runtime_compatibility"]["krita_version"],
                                 method="krita-codex-mcp==0.2.0 via STDIO",bridge=bridge)
             else:
-                version=run([path,"--version"],directory,name+"-version",allowed=(0,3) if name=="synfig" else (0,),cwd=Path(path).parent)
+                cli=[path,"--no-gui","--software-opengl"] if name=="laigter" else [path]
+                version=run([*cli,"--version"],directory,name+"-version",allowed=(0,3) if name=="synfig" else (0,),cwd=Path(path).parent)
                 help_flag="--help-all" if name=="synfig" else "--help"
-                run([path,help_flag],directory,name+"-help",allowed=(0,1) if name=="csound" else (0,),cwd=Path(path).parent)
+                run([*cli,help_flag],directory,name+"-help",allowed=(0,1) if name=="csound" else (0,),cwd=Path(path).parent)
                 # Csound prints version on stderr.
                 if not version.strip():version=Path(directory,name+"-version-stderr.log").read_text(encoding="utf-8",errors="replace")
                 if name=="csound":

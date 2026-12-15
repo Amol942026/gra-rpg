@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\sprites\\czary-eldrina-1797291054289\\manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\eldrin-advanced",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\eldrin-advanced\\spells.png",
+      "sha256": "576883f967c04d68e4f886a36d6a162b3748e96db0d37c6a28e422220709ea5a",
+      "bytes": 330316,
+      "role": "Top row Fire Rain, Stone Skin, Fury spellbook icons. Bottom row ember, stone and flame arc. RGBA8 cells 256 x 256."
+    }
+  ],
+  "provenance": {
+    "art": "Original Emberfall artwork, built-in GPT Image, Krita 5.3.4.1 layer separation and centered sprites, local ComfyUI 0.44.2 RGBA Lanczos",
+    "license": "Original project artwork, no third-party art",
+    "source": "C:\\AI2D\\sprites\\czary-eldrina-1797291054289\\sunburst.png",
+    "source_sha256": "80bcb5918a72a4a4d6f6ca3c3de0e938872802065beff5dd9517b1fc6386a470",
+    "master": "C:\\AI2D\\sprites\\czary-eldrina-1797291054289\\czary.kra",
+    "workflow": "C:\\AI2D\\sprites\\czary-eldrina-1797291054289\\workflow-api.json",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\czary-eldrina-1797291054289\\prompt.txt"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

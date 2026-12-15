@@ -2,6 +2,7 @@
 // so wandering never changes the random loot awarded for a kill.
 bool clearEnemySegment(V from,V to,float padding,const std::vector<const Prop*>* nearby=nullptr)const{
  V delta=to-from;
+ if(shrineContact(from,delta,padding)<=1)return false;
  if(inRidge()||inMarsh()||inVolcano()){
   const float spacing=padding>0?.09f:(inVolcano()?.35f:.45f);
   const int steps=std::max(1,int(std::ceil(length(delta)/spacing)));
@@ -26,7 +27,7 @@ static void faceEnemyTowards(Enemy& e,V aim){
  e.animation.faceAim(aim.x,aim.y,smoothEnemyTurn(e.type));
 }
 bool enemyPositionClear(V p,float radius,float clearance=.003f)const{
- if(blockedGround(p,radius)||(inDesert()&&desertWater(p,radius)))return false;
+ if(shrineBlocks(p,radius+clearance)||blockedGround(p,radius)||(inDesert()&&desertWater(p,radius)))return false;
  if(p.x<MapWalkMin+radius||p.y<MapWalkMin+radius||p.x>MapWalkMax-radius||p.y>MapWalkMax-radius)return false;
  if(hasFountains())for(V f:fountains())if(distance(p,f)<FountainRadius+radius)return false;
  for(const auto& c:chests)if(c.location==location&&distance(p,c.pos)<ChestRadius+radius+clearance)return false;
@@ -37,10 +38,17 @@ bool enemyPositionClear(V p,float radius,float clearance=.003f)const{
 // now be inside a chest even if its owner is currently on the other side.
 void ensureEnemyFooting(){
  if(inTower())return;
+ ensureShrineLanes();
  for(auto& e:enemies)if(e.alive){
   auto clear=[&](V at){return enemyPositionClear(at,e.radius(),0);};
   repairFooting(e.home,clear);
   if(!e.owlOverhead()&&repairFooting(e.pos,clear))e.patrolGoalActive=false;
+  // A saved patrol leg can cross a new base even if both endpoints are safe.
+  if(e.patrolGoalActive&&(e.behavior==EnemyBehavior::Patrol||e.behavior==EnemyBehavior::Return)&&
+     shrineContact(e.pos,e.patrolGoal-e.pos,e.radius())<=1){
+   e.patrolGoalActive=false;
+   e.patrolBlocked=0;
+  }
  }
 }
 V chaseDirection(const Enemy& enemy,V aim)const{

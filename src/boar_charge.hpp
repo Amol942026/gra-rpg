@@ -45,6 +45,7 @@ float chargeObstacleTime(const Enemy& e,V delta)const{
  for(const auto& prop:props)if(prop.type!=RidgeRefuge||!inRidge())anyPropContact(prop,[&](V center,float r){
   first=std::min(first,contact(center,radius+r+.002f));return first<=0;
  });
+ for(int k=0;k<ShrineCount;k++)if(const auto* shrine=this->shrine(k))first=std::min(first,contact(shrine->pos,radius+ShrineRadius+.002f));
  for(const auto& chest:chests)if(chest.location==location)first=std::min(first,contact(chest.pos,radius+ChestRadius+.002f));
  for(const auto& other:enemies)if(&other!=&e&&other.alive){
   first=std::min(first,contact(other.pos,radius+other.radius()+.002f));

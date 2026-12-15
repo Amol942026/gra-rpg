@@ -233,14 +233,14 @@ inline bool corpseArt(const Enemy& e,float x,float y,Color outline=BLANK,const V
  const auto p=corpseDrawPoint(e,{x,y});x=p.x;y=p.y;
  if(e.type==CopperOwl)return ridge_art::owlActor(e,x,y,outline,probe,false);
  if(e.type>=VolcanoFirstType){
-  const auto paint=[&]{
-   if(e.corpseGrounded())return restingCorpseArt(e,x,y,outline,probe);
-   if(marshEnemy(e.type))return marsh_art::actor(e,x,y,outline,probe,false,1,marsh_art::fallPhase(e));
-   if(regionalEnemy(e.type))return regionalCorpse(e,x,y,outline,probe);
-   return volcano_actors::death(e,x,y,e.deathProgress(),outline,probe);
+  const auto paint=[&](Color rim){
+   if(e.corpseGrounded())return restingCorpseArt(e,x,y,rim,probe);
+   if(marshEnemy(e.type))return marsh_art::actor(e,x,y,rim,probe,false,1,marsh_art::fallPhase(e));
+   if(regionalEnemy(e.type))return regionalCorpse(e,x,y,rim,probe);
+   return volcano_actors::death(e,x,y,e.deathProgress(),rim,probe);
   };
   // The legacy two-pose handoff already uses its own fixed-size targets.
-  if(e.type==CinderhornType&&!volcano_actors::cinderhorn_turn::ready()&&!e.corpseGrounded())return paint();
+  if(e.type==CinderhornType&&!volcano_actors::cinderhorn_turn::ready()&&!e.corpseGrounded())return paint(outline);
   return actor_art::drawLayeredActor(e,x,y,1,outline,probe,paint);
  }
  if(e.corpseGrounded())return restingCorpseArt(e,x,y,outline,probe);

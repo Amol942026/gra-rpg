@@ -28,10 +28,10 @@ Cień na śniegu i świst skrzydeł zapowiadają nalot Miedzianej Sowy. Gdy dost
 
 09.11.2026: po pokonaniu Kamiennego Strażnika Eldrin prowadzi płatne lekcje
 magii w wieży. Kula ognia kosztuje 600 złota, Sopel lodu 1500, a Kulisty
-piorun 3000. Każdy czar trzeba najpierw kupić; K pozwala wybrać poznany
-czar, C go rzuca. Rosną obrażenia, koszt many i odnowienie. Nowe ilustracje
-Krita, animacje Synfig i nagrane efekty żywiołów; naciąg łuku wykorzystuje
-nagrania prawdziwych łuków. [Szczegóły i odbiór](art/gameplay/eldrin-spells-20261109/README.md).
+piorun 3000. Eldrin uczy też Ognistego deszczu, Kamiennej Skóry i Furii.
+**K** otwiera księgę, a **C** rzuca wybrany czar. Pierwsze trzy zaklęcia
+mają ilustracje z Krity, animacje z Synfiga i nagrane efekty żywiołów.
+Naciąg łuku wykorzystuje nagrania prawdziwych łuków. [Szczegóły i odbiór](art/gameplay/eldrin-spells-20261109/README.md).
 
 Aktualizacja 09.11.2026: nagrane szelesty ubrania, tarcie o ziemię i miękkie
 przyziemienie podczas przeturlania. Pozostałe 23 przedmioty ekwipunku
@@ -527,13 +527,13 @@ Przycisk **WEŹ WSZYSTKO** przy kafelkach ciała lub skrzyni przenosi cały łup
 
 Ciała pozostają na mapie również po opróżnieniu. Można zamknąć okienko przyciskiem **X**, wrócić później albo otworzyć inne ciało. Otwarcie i zabieranie przedmiotów wymaga odległości do **2,5 pola**; odejście zamyka panel. Ciała nie blokują ruchu. Szlam, wilk, szkielet i strażnik mają własną grafikę poległej postaci oraz podświetlenie pod kursorem. Strażnik zachowuje gwarantowany fragment oraz wylosowane nagrody w swoim ciele.
 
-**C** rzuca wybrany czar w stronę kursora. **K** lub kliknięcie kafelka czaru otwiera księgę wyboru. **PPM** otwiera ciało i nie rzuca czaru. Spacja, bieg pod Shiftem i pojedynczy zamach LPM pozostają bez zmian. Przedmioty odłożone przez gracza nadal leżą na ziemi i można je przeciągać dotychczasowym sposobem.
+**C** rzuca wybrany czar. Pociski i deszcz celują w stronę kursora, a wzmocnienia działają na bohatera. **K** lub kliknięcie kafelka czaru otwiera księgę wyboru. **PPM** otwiera ciało i nie rzuca czaru. Spacja, bieg pod Shiftem i pojedynczy zamach LPM pozostają bez zmian. Przedmioty odłożone przez gracza nadal leżą na ziemi i można je przeciągać dotychczasowym sposobem.
 
 ## Bieg i sterowanie z wersji 0.11
 
 **Spacja** uruchamia dotychczasowe przeturlanie w kierunku WSAD lub ostatniego ustawienia. **Przytrzymany lewy lub prawy Shift + WSAD** daje bieg o **50% szybszy** od chodu (5,7 pola/s, z butami 6,45). Puszczenie Shifta od razu przywraca chód. Bieg nie zwiększa dystansu przewrotu.
 
-**LPM na mapie** wykonuje jeden zamach mieczem, trafiający przeciwników do 2,1 pola przed bohaterem w kierunku kursora. Każdy zamach wymaga nowego kliknięcia i gotowej broni. Puszczenie przycisku po przytrzymaniu wykonuje mocniejszy atak. **C** rzuca wybrany czar w stronę kursora. Klawisz R nie jest już przypisany do rzucania czaru.
+**LPM na mapie** wykonuje jeden zamach mieczem, trafiający przeciwników do 2,1 pola przed bohaterem w kierunku kursora. Każdy zamach wymaga nowego kliknięcia i gotowej broni. Puszczenie przycisku po przytrzymaniu wykonuje mocniejszy atak. **C** rzuca wybrany czar. Pociski i deszcz celują w stronę kursora, a wzmocnienia działają na bohatera. **R** wypija miksturę zdrowia, a **F** miksturę many.
 
 LPM na przedmiocie nadal rozpoczyna przeciąganie. Kliknięcia w HUD, minimapę i menu nie uruchamiają walki. PPM na miksturze w plecaku lub w panelu przedmiotów na ziemi nadal ją wypija; na ciele otwiera jego zawartość. Rzucanie czaru i atak są zablokowane podczas przewrotu, pauzy i przeciągania przedmiotu. Pasek akcji, pomoc i księga czarów pokazują nowe przypisania.
 
@@ -552,7 +552,22 @@ Po każdym awansie świat zatrzymuje się i otwiera menu z **5 punktami do rozda
 
 Początkowo bohater ma **100 HP i 100 many**, a statystyki do rozdzielenia mają wartość 0. Przyrosty HP, many i obrażeń wynikają z przydzielonych punktów oraz sprzętu; dawny automatyczny przyrost parametrów za poziom został zastąpiony tym systemem. Awans nadal odnawia zdrowie i manę. Regeneracja many daje **dokładnie 1 punkt co 5 sekund aktywnej gry**, do aktualnego maksimum.
 
-**K** lub kliknięcie kafelka czaru otwiera księgę. Wszystkich trzech czarów uczy Eldrin za złoto po pokonaniu Kamiennego Strażnika. **C** rzuca wybrany poznany czar w stronę kursora; najazd na potwora celuje w jego pozycję. Kula ognia: 600 złota, 10 many, 28 bazowych obrażeń, 0,8 s odnowienia. Sopel lodu: 1500 złota, 20 many, 48 bazowych obrażeń, 1,8 s. Kulisty piorun: 3000 złota, 35 many, 84 bazowe obrażenia, 3,5 s. Moc magiczna rozwija każdy czar niezależnie od siły i broni. Pociski zatrzymują się na przeszkodach i mają własne efekty trafienia. Trafienia używają obrony magicznej. Przełączanie czarów nie skraca bieżącego odnowienia.
+### Księga czarów
+
+Po pokonaniu Kamiennego Strażnika porozmawiaj z Eldrinem w wieży. Wybierz lekcję i potwierdź zakup przyciskiem z ceną. **K** lub kliknięcie kafelka czaru otwiera księgę. Klawisze **1–6** nad literami lub na klawiaturze numerycznej wybierają poznany czar podczas gry i w księdze. **C** rzuca wybrane zaklęcie. Numery są stałe, także gdy znasz tylko niektóre czary. Podczas lekcji u Eldrina skróty są wyłączone. W trybie DEV znasz wszystkie sześć zaklęć od początku.
+
+| Klawisz | Zaklęcie | Złoto | Mana | Odnowienie | Działanie |
+| ---: | --- | ---: | ---: | ---: | --- |
+| 1 | Kula ognia | 600 | 10 | 0,8 s | 28 bazowych obrażeń |
+| 2 | Sopel lodu | 1500 | 20 | 1,8 s | 48 bazowych obrażeń |
+| 3 | Kulisty piorun | 3000 | 35 | 3,5 s | 84 bazowe obrażenia |
+| 4 | Ognisty deszcz | 5200 | 55 | 10 s | Cztery fale po 42 bazowe obrażenia w promieniu 3,2 pola |
+| 5 | Kamienna Skóra | 3600 | 30 | 45 s | +20% pancerza fizycznego przez 15 s |
+| 6 | Furia | 4200 | 35 | 45 s | +20% obrażeń fizycznych przez 15 s, także od strzał i umiejętności broni |
+
+Pociski celują w stronę kursora, zatrzymują się na przeszkodach i współdzielą odnowienie. Ognisty deszcz spada na zaznaczone koło w zasięgu 10 pól. Każda fala trafia wrogów znajdujących się w nim w chwili uderzenia. Moc magiczna zwiększa obrażenia pocisków i deszczu. Trafienia uwzględniają obronę magiczną przeciwnika.
+
+Kamienna Skóra i Furia działają na bohatera. Możesz używać ich jednocześnie, także w połączeniu z kapliczkami. Premie do tej samej statystyki sumują się wtedy do +50%. Trzy zaawansowane czary odnawiają się osobno od chwili rzucenia. Zmiana czaru ani zapis i wczytanie gry nie resetują ich liczników.
 
 Strażnik ruin zadaje obrażenia magiczne, oznaczone niebieskim ostrzeżeniem; od wersji 0.20 dotyczy to także jadu leśnych pająków. Pozostałe potwory atakują fizycznie. HUD przeciwnika pokazuje typ ataku i obronę magiczną. Fala żaru została zastąpiona Kulą ognia.
 
@@ -625,10 +640,11 @@ Kliknij dwukrotnie **Uruchom.bat** w Eksploratorze Windows albo uruchom **dist/E
 | LPM na kafelku Z, X lub V | Menu przypisania umiejętności do danej kategorii |
 | C | Rzucenie wybranego poznanego czaru w stronę kursora; koszt w księdze K |
 | PPM na ciele potwora | Otwarcie jego łupu w prawym HUD |
+| 1–6 / Num 1–6 | Wybierz poznany czar według numeru w księdze |
 | K / kliknięcie kafelka czaru | Księga czarów i wybór czaru |
 | P / STATYSTYKI w prawym HUD | Karta statystyk bohatera |
-| 1 / 2 | Wypij przypisaną miksturę zdrowia / many |
-| LPM na kafelku mikstury | Menu przypisania mikstury do klawisza 1 / 2 |
+| R / F | Wypij przypisaną miksturę zdrowia / many |
+| LPM na kafelku mikstury | Menu przypisania mikstury do klawisza R / F |
 | PPM na miksturze w plecaku lub panelu przedmiotów na ziemi | Wypicie wskazanej mikstury |
 | LPM + przeciągnięcie | Przenoszenie przedmiotów |
 | F1 | Pomoc |
@@ -779,6 +795,25 @@ Grafiki mapy, postaci, przeciwników, przedmiotów i dekoracji są zdefiniowane 
 `--skills-qa --no-audio` sprawdza przejście statystyki → umiejętności → gra, przydzielanie i cofanie punktów, blokady broni, aktywację z HUD, naciąg, koszty, przeszywanie trzech wrogów, anulowanie oraz animacje miecza i łuku w ośmiu kierunkach. Podglądy i raport: `dist/qa-v27/`. Logika jest sprawdzana w `tests/skill_tests.hpp`. Benchmark zawiera obie umiejętności i zapisuje liczbę rzeczywistych cięć oraz wypuszczonych przeszywających strzał.
 
 ### Fontanny pustyni i szybki handel
+
+W każdej z pięciu krain znajdziesz trzy jednorazowe kapliczki w losowych
+miejscach. Podejdź i naciśnij **E** lub kliknij kapliczkę lewym albo prawym
+przyciskiem myszy. Każdy dar trwa 60 sekund rozgrywki.
+
+- **Kapliczka szybkości** z uskrzydlonym butem daje **Dar Wichru**. Chód
+  i bieg przyspieszają o 30%. Na minimapie szukaj dwóch złotych grotów.
+- **Kapliczka ataku** ze skrzyżowanymi czerwonymi mieczami daje **Dar Furii**.
+  Ataki zwykłe, mocne, strzały i umiejętności broni zadają o 30% więcej
+  obrażeń po uwzględnieniu pancerza. Liczy się moment trafienia. Obrażenia
+  zaklęć pozostają bez zmian. Na minimapie szukaj czerwonych mieczy.
+- **Kapliczka obrony** z błękitną tarczą daje **Dar Ochrony**. Zwiększa
+  pancerz fizyczny o 30%, razem z premiami z założonego ekwipunku. Przy
+  3 punktach pancerza zyskujesz 0,9 punktu. Obrona magiczna pozostaje
+  bez zmian. Na minimapie szukaj błękitnej tarczy.
+
+Wszystkie trzy dary mogą działać naraz. Dopóki dany dar trwa, kolejna kapliczka tego
+samego rodzaju zachowa moc. Zapis przechowuje położenie kapliczek, ich stan
+i pozostały czas każdej premii.
 
 Na pustyni szukaj niebieskiej fontanny many i czerwonej fontanny życia.
 E / LPM / PPM przy fontannie odnawia cały odpowiedni zasób i zużywa źródło

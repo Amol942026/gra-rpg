@@ -25,7 +25,7 @@ def sha(path: str | Path) -> str:
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def _run(args: list, log_dir: Path, label: str, *, allowed=(0,)) -> str:
+def _run(args: list, log_dir: Path, label: str, *, allowed=(0,), timeout=TIMEOUT) -> str:
     """Run Laigter with given arguments, capture output, validate exit code."""
     log_dir.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
@@ -35,7 +35,7 @@ def _run(args: list, log_dir: Path, label: str, *, allowed=(0,)) -> str:
         cwd=LAIGTER.parent,
         env=env,
         capture_output=True,
-        timeout=TIMEOUT,
+        timeout=timeout,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     (log_dir / (label + "-stdout.log")).write_bytes(proc.stdout)
@@ -179,6 +179,7 @@ def generate_maps(
     output_root: str | Path | None = None,
     sprites_root: str | Path | None = None,
     preset: str | Path | None = None,
+    timeout: int = TIMEOUT,
 ) -> dict:
     """Generate all four map types and return a verified manifest dict.
 
@@ -242,7 +243,7 @@ def generate_maps(
     if preset_copy:
         arguments.extend(["-r", str(preset_copy)])
 
-    _run(arguments, run_dir, "generate")
+    _run(arguments, run_dir, "generate", timeout=timeout)
 
     # Verify originals unchanged
     if sha(sprite) != source_hash:
@@ -325,6 +326,7 @@ def verify_manifest(manifest_path: str | Path) -> dict:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--no-audio", action="store_true", help="Silent operation (always enabled).")
     sub = parser.add_subparsers(dest="action", required=True)
 
     sub.add_parser("version")
@@ -334,6 +336,7 @@ def main():
     p.add_argument("--output-root", type=Path, default=None)
     p.add_argument("--sprites-root", type=Path, default=None)
     p.add_argument("--preset", type=Path, default=None)
+    p.add_argument("--timeout", type=int, default=TIMEOUT)
 
     p = sub.add_parser("verify")
     p.add_argument("manifest", type=Path, help="Path to maps-manifest.json")
@@ -348,6 +351,7 @@ def main():
             output_root=args.output_root,
             sprites_root=args.sprites_root,
             preset=args.preset,
+            timeout=args.timeout,
         )
         print(json.dumps(result, indent=2))
     elif args.action == "verify":

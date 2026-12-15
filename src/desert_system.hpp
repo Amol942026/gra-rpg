@@ -137,7 +137,7 @@ void buildDesert(){
 }
 bool activateField(WorldLocation next){
  if(next!=WorldLocation::Forest&&next!=WorldLocation::Desert&&next!=WorldLocation::Volcano&&next!=WorldLocation::Swamp&&next!=WorldLocation::Ridge)return false;
- if(location!=next){resetShieldGuard();settleEnemyDeaths();cancelBoulderAttacks();}
+ if(location!=next){rain={};resetShieldGuard();settleEnemyDeaths();cancelBoulderAttacks();}
  if(next!=fieldLocation){
   auto& saved=storedField(fieldLocation);
   saved.enemies=std::move(enemies);saved.props=std::move(props);saved.forage=std::move(forage);
@@ -146,7 +146,7 @@ bool activateField(WorldLocation next){
   fieldLocation=next;if(next==WorldLocation::Desert&&!desertCreated)buildDesert();if(next==WorldLocation::Volcano&&!volcanoCreated)buildVolcano();if(next==WorldLocation::Swamp&&!marshCreated)buildMarsh();if(next==WorldLocation::Ridge&&!ridgeCreated)buildRidge();
  }
  if(location!=next){clearSandPrison();duneDust.clear();closeCorpse();}
- location=next;towerFloor=0;refreshVolcanoScenery();ensureEnemyFooting();return true;
+ location=next;towerFloor=0;refreshVolcanoScenery();placeShrines();ensureEnemyFooting();return true;
 }
 bool canTravelDesert()const{return mageReachable()&&dawnFragments()>=1;}
 bool travelToDesert(){

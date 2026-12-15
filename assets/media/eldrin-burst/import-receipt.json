@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\sprites\\ognisty-wybuch-1797294755889\\manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\eldrin-burst",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\eldrin-burst\\effects.png",
+      "sha256": "0a17c69dae7772515c68a5e1953c70f086bb807708be9fdeba82b6aeeecc56ab",
+      "bytes": 264778,
+      "role": "Fire Rain impact: fireball bloom, rolling flame, heat front, burning smoke. Four RGBA8 cells, 256 px."
+    }
+  ],
+  "provenance": {
+    "art": "Original Emberfall artwork, built-in GPT Image, Krita layer alignment and retouch, local ComfyUI 0.44.2 RGBA Lanczos",
+    "license": "Original project artwork, no third-party art",
+    "source": "C:\\AI2D\\sprites\\ognisty-wybuch-1797294755889\\sunburst.png",
+    "source_sha256": "c4251712abd4842feb2841ed6fa8f597b0a809eb61995fca4c9f3192b2d0cdc4",
+    "master": "C:\\AI2D\\sprites\\ognisty-wybuch-1797294755889\\wybuch.kra",
+    "workflow": "C:\\AI2D\\sprites\\ognisty-wybuch-1797294755889\\workflow-api.json",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\ognisty-wybuch-1797294755889\\prompt.txt"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

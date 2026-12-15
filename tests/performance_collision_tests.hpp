@@ -24,6 +24,10 @@ void performanceCollisionTests(){
    V d=e.pos-chest.pos;float n=length(d),gap=ChestRadius+radius+.002f;
    if(n<gap){correction=std::max(correction,gap-n);e.pos=chest.pos+(n>.00001f?d*(1/n):V{1,0})*gap;}
   }
+  for(int k=0;k<Game::ShrineCount;k++)if(const auto* shrine=g.shrine(k)){
+   const V d=e.pos-shrine->pos;const float n=length(d),gap=Game::ShrineRadius+radius+.002f;
+   if(n<gap){correction=std::max(correction,gap-n);e.pos=shrine->pos+(n>.00001f?d*(1/n):V{1,0})*gap;}
+  }
   for(const auto& p:g.props){V delta=e.pos-p.pos;float d=length(delta),clearance=radius+propRadius(p.type)+.002f;if(d<clearance){correction=std::max(correction,clearance-d);V normal=d>.00001f?delta*(1/d):V{1,0};e.pos=p.pos+normal*clearance;}}
   return correction;
  };
@@ -40,10 +44,12 @@ void performanceCollisionTests(){
    bool walk=true;if(g.inDesert()&&(desertWater(p,HeroBodyRadius)||nearDesertFountain(p,HeroBodyRadius)))walk=false;if(p.x<1.6f||p.y<1.6f||p.x>MapWalkMax||p.y>MapWalkMax)walk=false;
    for(const auto& chest:g.chests)if(chest.location==g.location&&distance(p,chest.pos)<ChestRadius+HeroBodyRadius)walk=false;
    for(const auto& prop:g.props)if(distance(p,prop.pos)<propRadius(prop.type)+HeroBodyRadius)walk=false;
+   for(int k=0;k<Game::ShrineCount;k++)if(const auto* s=g.shrine(k);s&&distance(p,s->pos)<Game::ShrineRadius+HeroBodyRadius)walk=false;
    check(g.walkable(p)==walk,"broad phase preserves exact player collision, including tangency");
    bool clear=true;float radius=a.radius();if(g.inDesert()&&(desertWater(p,radius)||nearDesertFountain(p,radius)))clear=false;if(p.x<1.6f+radius||p.y<1.6f+radius||p.x>MapWalkMax-radius||p.y>MapWalkMax-radius)clear=false;
    for(const auto& chest:g.chests)if(chest.location==g.location&&distance(p,chest.pos)<ChestRadius+radius+.003f)clear=false;
    for(const auto& prop:g.props)if(distance(p,prop.pos)<radius+propRadius(prop.type)+.003f)clear=false;
+   for(int k=0;k<Game::ShrineCount;k++)if(const auto* s=g.shrine(k);s&&distance(p,s->pos)<Game::ShrineRadius+(radius+.003f))clear=false;
    check(g.enemyPositionClear(p,radius)==clear,"broad phase preserves AI clearance for every enemy radius");
    a.pos=p;Enemy b=a,c=a;float before=legacyConstrain(g,a),after=g.constrainEnemy(b);
    float indexed=g.constrainEnemy(c,&grid);

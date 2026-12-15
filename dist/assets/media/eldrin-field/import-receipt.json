@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\sprites\\czary-eldrina-1797291054289\\field\\manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\eldrin-field",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\eldrin-field\\effects.png",
+      "sha256": "e9ba7cfa26d01da5378f6c8db5d8c3e8c2ca3db5a0ed7244f2da1c0a8d254fe6",
+      "bytes": 480120,
+      "role": "Field VFX, first row: impact plume, stone plate, wolf rake. Second row: scorched fissures, ward, red vortex. Six RGBA8 cells, 256 px."
+    }
+  ],
+  "provenance": {
+    "art": "Original Emberfall artwork, built-in GPT Image, Krita layer alignment and retouch, local ComfyUI 0.44.2 RGBA Lanczos",
+    "license": "Original project artwork, no third-party art",
+    "source": "C:\\AI2D\\sprites\\czary-eldrina-1797291054289\\field\\sunburst.png",
+    "source_sha256": "66e40af41be4ae57cc80fa9da0c7ac1f0fc4d8454e013e776c68e9d4815b3a59",
+    "master": "C:\\AI2D\\sprites\\czary-eldrina-1797291054289\\field\\czary.kra",
+    "workflow": "C:\\AI2D\\sprites\\czary-eldrina-1797291054289\\field\\workflow-api.json",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\czary-eldrina-1797291054289\\field\\prompt.txt"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

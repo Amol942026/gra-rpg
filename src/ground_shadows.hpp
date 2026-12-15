@@ -530,6 +530,10 @@ inline void prepare(bool chamber=false){
     if(near(p,200))sprite(guardian_art::stone,{p.x-BoulderSpriteSize*.5f,p.y-socket.height-BoulderSpriteSize*.5f,BoulderSpriteSize,BoulderSpriteSize},p,false);
    }
   }
+  for(int k=0;k<Game::ShrineCount;k++)if(const auto* s=game.shrine(k)){
+   const auto p=screen(s->pos);
+   if(near(p,200)){billboard(p.y,[&]{shrine_art::draw(k,p,1.f,true);});visibleCasters++;}
+  }
   if(game.hasFountains())for(int i=0;i<FountainCount;i++){Vector2 p=screen(game.fountains()[i]);if(near(p,200)){billboard(p.y,[&]{fountain_art::draw(i,false);});visibleCasters++;}}
   for(const auto& shot:game.arrows)if(near(screen(shot.pos),70)){arrow(shot);visibleCasters++;}
   for(const auto& b:game.boulders){Vector2 p=screen(b.pos);if(near(p,200)&&guardian_art::stone.id){sprite(guardian_art::stone,{p.x-BoulderSpriteSize*.5f,p.y-b.height-BoulderSpriteSize*.5f,BoulderSpriteSize,BoulderSpriteSize},p,false);visibleCasters++;}}

@@ -60,6 +60,8 @@ std::vector<DrawObject> worldDrawOrder(bool includeAmbient=false,const Vector2* 
     }
     objects.push_back({game.player.x+game.player.y,2,0});
     for(int i=0;i<TreasureCount;i++)if(game.chests[i].location==game.location)objects.push_back({game.chests[i].pos.x+game.chests[i].pos.y,9,i});
+    for(int k=0;k<Game::ShrineCount;k++)if(const auto* s=game.shrine(k);s&&view.nearPoint(s->pos,55,155,25))
+        objects.push_back({s->pos.x+s->pos.y,shrine_art::DrawType,k});
     if(game.hasFountains())for(int i=0;i<FountainCount;i++)objects.push_back({game.fountains()[i].x+game.fountains()[i].y,12,i});
     for(int i=0;i<int(game.fireballs.size());i++)objects.push_back({game.fireballs[i].pos.x+game.fireballs[i].pos.y,3,i});
     for(int i=0;i<int(game.cinders.size());i++)objects.push_back({game.cinders[i].pos.x+game.cinders[i].pos.y,14,i});
@@ -84,6 +86,7 @@ std::vector<DrawObject> worldDrawOrder(bool includeAmbient=false,const Vector2* 
     }
     for(auto& object:objects){V p{};bool grounded=true;
         switch(object.type){case 0:p=game.props[object.index].pos;break;case 1:case 4:p=game.enemies[object.index].pos;break;case 2:p=game.player;break;
+        case shrine_art::DrawType:p=game.shrine(object.index)->pos;break;
         case 9:p=game.chests[object.index].pos;break;case 12:p=game.fountains()[object.index];break;
         case 3:p=game.fireballs[object.index].pos;break;case 5:p=game.arrows[object.index].pos;break;case 14:p=game.cinders[object.index].pos;break;
         case 15:p=game.venomGlobs[object.index].pos;break;
@@ -105,6 +108,7 @@ bool worldPointerAllowed(Vector2 p) {
     if(developerMenuOpen||towerPanelOpen||intro.active()||towerStory.active()||game.storyBlocked()||weaponWheelOpen||welcome||help||paused||audioOpen||statsOpen||skillsOpen||spellBookOpen||quickPickerSlot>=0||game.allocationRequired||game.dead())return false;
     if(!CheckCollisionPointRec(p,{0,116,WorldW,WorldH-222.f}))return false;
     if(archetype(game.equipment[0].kind)==Kind::Bow&&CheckCollisionPointRec(p,{195,112,515,36}))return false;
+    if(shrine_art::overTimer(p))return false;
     if(CheckCollisionPointRec(p,minimapRect()))return false; // minimap
     if(developerSummonHudHit(p))return false;
     if(CheckCollisionPointRec(p,journalRect()))return false;
@@ -155,11 +159,8 @@ bool propContains(const Prop& prop,Vector2 point) {
     if(prop.type==caldera_tree_fit::Type)return calderaTreeContains(caldera_tree_fit::mount(prop,screen(prop.pos)),point);
     return propMaskRow(prop,screen(prop.pos),point.y).contains(point.x);
 }
-float propOpacity(const Prop& prop,Vector2 base,Vector2 player,bool inFront,actor_art::Silhouette& silhouette){
-    if(!inFront)return 1.f;
-    const float size=propArtSize(prop);
-    const bool settled=prop.type==caldera_tree_fit::Type;
-    const Rectangle art={base.x-110*size,base.y-propFootRow(prop.type)*size,220*size,(settled?260:230)*size};
+template<class Row,class Pixel>
+float occluderOpacity(Rectangle art,Vector2 player,actor_art::Silhouette& silhouette,Row startRow,Pixel contains){
     const Rectangle heroBounds={player.x-actor_art::Silhouette::Width,player.y-156,
                                 actor_art::Silhouette::Width*2,actor_art::Silhouette::Height*2};
     if(!CheckCollisionRecs(art,heroBounds))return 1.f;
@@ -169,24 +170,36 @@ float propOpacity(const Prop& prop,Vector2 base,Vector2 player,bool inFront,acto
         if(heroRig==actor_art::frameRigs.end())return 1.f;
         heroRig->second.rasterize(silhouette);
     }
-    const bool atlas=(prop.type==13&&volcano_art::gateFrame().id)||volcanoSceneryProp(prop.type);
-    const auto fit=settled?caldera_tree_fit::mount(prop,base):caldera_tree_fit::Mount{};
     // Incidental contact with a leaf or a weapon tip does not hide the hero.
     const int hidden=std::max(12,(silhouette.count+9)/10);
     int covered=0;
     for(int row=silhouette.top;row<=silhouette.bottom;row++){
         const float y=silhouette.point(0,row).y;
         if(y<art.y||y>=art.y+art.height)continue;
-        const PropMaskRow mask=atlas||settled?PropMaskRow{}:propMaskRow(prop,base,y);
-        if(!atlas&&!settled&&!mask.pixels)continue;
+        if(!startRow(y))continue;
         for(int col=silhouette.left;col<=silhouette.right;col++){
             if(!silhouette.has(col,row))continue;
             const Vector2 point=silhouette.point(col,row);
-            const bool blocks=settled?calderaTreeContains(fit,point):atlas?propContains(prop,point):mask.contains(point.x);
-            if(blocks&&++covered>=hidden)return .38f;
+            if(contains(point)&&++covered>=hidden)return .38f;
         }
     }
     return 1.f;
+}
+float propOpacity(const Prop& prop,Vector2 base,Vector2 player,bool inFront,actor_art::Silhouette& silhouette){
+    if(!inFront)return 1.f;
+    const float size=propArtSize(prop);
+    const bool settled=prop.type==caldera_tree_fit::Type;
+    const Rectangle art={base.x-110*size,base.y-propFootRow(prop.type)*size,220*size,(settled?260:230)*size};
+    const bool atlas=(prop.type==13&&volcano_art::gateFrame().id)||volcanoSceneryProp(prop.type);
+    const auto fit=settled?caldera_tree_fit::mount(prop,base):caldera_tree_fit::Mount{};
+    PropMaskRow mask{};
+    return occluderOpacity(art,player,silhouette,[&](float y){
+        if(atlas||settled)return true;
+        mask=propMaskRow(prop,base,y);
+        return mask.pixels!=nullptr;
+    },[&](Vector2 point){
+        return settled?calderaTreeContains(fit,point):atlas?propContains(prop,point):mask.contains(point.x);
+    });
 }
 
 WorldHover pickWorld(Vector2 point) {
@@ -202,7 +215,10 @@ WorldHover pickWorld(Vector2 point) {
         if(it->type==10||it->type==11||it->type==16||it->type==MarshRootPatchDrawType)continue; // Effects do not obstruct inspection.
         if(it->type==3||it->type==5||it->type==14||it->type==15)continue; // Projectiles do not obstruct mouse inspection.
         V position{};bool touched=false;HoverKind kind=HoverKind::None;int id=it->index;
-        if(it->type==12){
+        if(it->type==shrine_art::DrawType){
+            position=game.shrine(id)->pos;kind=HoverKind::Shrine;
+            touched=shrine_art::contains(id,screen(position),point);
+        }else if(it->type==12){
             position=game.fountains()[it->index];kind=HoverKind::Fountain;touched=fountain_art::contains(it->index,point);
         }else if(it->type==9){
             const auto& chest=game.chests[it->index];position=chest.pos;id=chest.id;kind=HoverKind::Chest;
@@ -279,9 +295,13 @@ void drawHoveredTile() {
 }
 
 void drawHoveredName() {
-    if(hovered.kind!=HoverKind::Prop&&hovered.kind!=HoverKind::Corpse&&hovered.kind!=HoverKind::Forage&&hovered.kind!=HoverKind::Mage&&hovered.kind!=HoverKind::TowerObject&&hovered.kind!=HoverKind::TowerStair&&hovered.kind!=HoverKind::Chest&&hovered.kind!=HoverKind::Fountain)return;
+    if(hovered.kind!=HoverKind::Prop&&hovered.kind!=HoverKind::Corpse&&hovered.kind!=HoverKind::Forage&&hovered.kind!=HoverKind::Mage&&hovered.kind!=HoverKind::TowerObject&&hovered.kind!=HoverKind::TowerStair&&hovered.kind!=HoverKind::Chest&&hovered.kind!=HoverKind::Fountain&&hovered.kind!=HoverKind::Shrine)return;
     std::string name;Color color=Gold;
-    if(hovered.kind==HoverKind::Fountain){name=std::string(game.fountainLabel(hovered.index))+(game.fountainSpent(hovered.index)?" · wyczerpane":" · E / LPM / PPM");color=hovered.index==0?Blue:rgb(238,123,123);}
+    if(hovered.kind==HoverKind::Shrine){
+        const auto* s=game.shrine(hovered.index);if(!s)return;
+        name=std::string(Game::ShrineTypes[hovered.index].name)+(s->spent?" · wygasła":" · E / LPM / PPM");
+        color=s->spent?Muted:shrine_art::accent(hovered.index);
+    }else if(hovered.kind==HoverKind::Fountain){name=std::string(game.fountainLabel(hovered.index))+(game.fountainSpent(hovered.index)?" · wyczerpane":" · E / LPM / PPM");color=hovered.index==0?Blue:rgb(238,123,123);}
     else if(hovered.kind==HoverKind::TowerStair){name=hovered.index==1?"Schody w górę · E / PPM":"Schody w dół · E / PPM";}
     else if(hovered.kind==HoverKind::Chest){name="Skrzynia skarbów · E / LPM / PPM";}
     else if(hovered.kind==HoverKind::TowerObject){const auto& object=towerFurnishings(game.towerFloor)[hovered.index];name=towerObjectName(object.type);if(towerInteractive(object.type))name+=" · E / PPM";}

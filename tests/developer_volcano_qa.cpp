@@ -24,7 +24,7 @@ int main(int argc,char** argv){
  for(int id=16;id<19;id++){
   reset();openDeveloperMenu();point(developerTabRect(2));clickDeveloperMenu();point(developerCard(id));clickDeveloperMenu();point(developerNewButton());check(clickDeveloperMenu(),"actual New Session button accepts each volcanic destination");
   check(game.inVolcano()&&developerActive&&!developerMenuOpen&&gameplayInputAllowed()&&developerSpawnSafe(game,game.player),"new volcanic session arrives safely with working controls");
-  check(game.level==100&&game.skillRanks==SkillRanks{1,1,1,1,1,1}&&game.learnedSpells==7&&game.findEnemy(VolcanoBossId)&&!game.volcanoBossDead,"fresh volcanic test unlocks skills and spells and keeps the boss alive");
+  check(game.level==100&&game.skillRanks==SkillRanks{1,1,1,1,1,1}&&game.learnedSpells==AllSpells&&game.findEnemy(VolcanoBossId)&&!game.volcanoBossDead,"fresh volcanic test unlocks skills and spells and keeps the boss alive");
   check(game.ammoCount()==100&&game.bagCount(Kind::Health)==50&&game.bagCount(Kind::Mana)==50,"fresh volcanic test has the full starting supplies");
   capture(std::string(DeveloperDestinations[id].id)+"-new");
  }

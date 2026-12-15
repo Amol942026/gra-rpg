@@ -206,7 +206,8 @@ struct Enemy {
  // search time use the saved goal and wait clock while behavior is Chase.
  struct Detour {
   std::vector<V> turns;
-  V target{};
+  V target{},progressFrom{};
+  float progressTime=0;
   bool unreachable=false;
  } detour{};
  bool dying()const{return !alive&&deathElapsed>=0;}
@@ -380,6 +381,7 @@ struct CombatImpact {
  V pos,direction;float height,life;DamageType type;bool critical;ImpactMaterial material;
  int owlId=-1; // Follow the moving breast through recoil and the start of a fall.
  Kind ammunition=Kind::None; // Captured at launch, independent of the current quiver.
+ bool fury=false; // Snapshot the damage bonus at impact, even on the last tick.
 };
 struct DuneDust {
  V pos,drift;float life;unsigned seed,grains;
@@ -595,6 +597,8 @@ struct Game {
  bool inMarsh()const{return location==WorldLocation::Swamp;}
  bool inVolcano()const{return location==WorldLocation::Volcano;}
  const char* currentRegion()const{return fieldRegion(location,player).name;}
+ #include "advanced_magic.hpp"
+ #include "speed_shrine.hpp"
  #include "realm_decorations.hpp"
  #include "volcano_system.hpp"
  #include "desert_system.hpp"
@@ -608,12 +612,13 @@ struct Game {
   cancelBoulderAttacks();
   resetShieldGuard();clearSandPrison();duneDust.clear();location=WorldLocation::MageTower;towerFloor=0;player=TowerArrival;facing=normalized(MagePosition-player);animation={};animation.face(facing.x,facing.y);
   cancelBow();closeCorpse();rollRemaining=rollCd=swing=attackCd=spellCd=hurt=stepDistance=0;
-  arrows.clear();fireballs.clear();explosions.clear();effects.clear();combatImpacts.clear();pierceFlashes.clear();sounds.clear();healingPulse=0;
+  rain={};arrows.clear();fireballs.clear();explosions.clear();effects.clear();combatImpacts.clear();pierceFlashes.clear();sounds.clear();healingPulse=0;
  }
  void finishTowerReturn(){if(inTower()&&dawnQuest==DawnQuest::Returning){dawnQuest=DawnQuest::AtTower;say("Wieża Eldrina. Podejdź do maga i naciśnij E lub PPM, aby porozmawiać.");}}
  int openedCorpse=-1;
  std::string message="Ruiny czekają. PPM na ciele potwora otwiera jego łup.";float messageTime=8;
  explicit Game(unsigned seed=12593,Difficulty choice=Difficulty::Normal):difficulty(choice),rng(seed),combatRng(seed){
+  shrineSeed=seed;
   chests=makeTreasure(seed,difficulty);
   equipment[0]=item(Kind::Sword);equipment[3]=item(Kind::Armor);
   bag[0]=item(Kind::Health,0,5);bag[1]=item(Kind::Mana,0,3);bag[2]=item(Kind::Shield);bag[3]=item(Kind::Boots);bag[4]=item(Kind::Bow);bag[5]=item(Kind::Arrow,0,20);
@@ -639,6 +644,7 @@ struct Game {
   std::rotate(enemies.begin()+guardianIndex,enemies.begin()+guardianIndex+1,enemies.end());
   addRealmDecorations(WorldLocation::Forest);
   refreshForestScenery();
+  placeShrines();
  }
  void plantMushrooms(unsigned seed){
   // A separate generator keeps gathering independent from monster drop rolls.
@@ -733,7 +739,12 @@ struct Game {
  }
  int damage()const{return 8+attribute(Attribute::Strength)*2+power(equipment[0])+power(equipment[5]);}
  int magicDamage()const{return 28+attribute(Attribute::MagicPower)*3;}
- int defense()const{int a=attribute(Attribute::Defense);for(int i=1;i<5;i++)a+=power(equipment[i]);return a;}
+ float defense(int extraPoints=0)const{
+  int armor=attribute(Attribute::Defense)+extraPoints;
+  for(int i=1;i<5;i++)armor+=power(equipment[i]);
+  // Keep fractional armor through mitigation, including changes to worn gear.
+  return armor*(1.f+(defenseSeconds>0?ShrineBonus:0.f)+(enchantmentTime(Spell::StoneSkin)>0?EnchantmentBonus:0.f));
+ }
  int magicDefense()const{return attribute(Attribute::MagicDefense);}
  bool distribute(const Attributes& points){
   if(!allocationRequired||attributePoints<=0)return false;
@@ -746,7 +757,7 @@ struct Game {
  }
  bool knowsSpell(Spell spell)const{return validSpell(spell)&&(learnedSpells&spellBit(spell))!=0;}
  bool chooseSpell(Spell choice){if(choice!=Spell::None&&!knowsSpell(choice))return false;selectedSpell=choice;return true;}
- int spellDamage(Spell spell)const{return int(std::lround(magicDamage()*spellDefinition(spell).multiplier));}
+ int spellDamage(Spell spell)const{return validSpell(spell)?int(std::lround(magicDamage()*spellDefinition(spell).multiplier)):0;}
  bool spellLessonsUnlocked()const{return bossDead;}
  LearnSpellResult spellLessonStatus(Spell spell)const{
   if(!validSpell(spell))return LearnSpellResult::Invalid;
@@ -897,7 +908,7 @@ struct Game {
  }
  bool walkable(V p)const{
   if(inTower())return towerWalkable(p,towerFloor);
-  if(blockedGround(p,HeroBodyRadius)||(inDesert()&&desertWater(p,HeroBodyRadius)))return false;
+  if(shrineBlocks(p,HeroBodyRadius)||blockedGround(p,HeroBodyRadius)||(inDesert()&&desertWater(p,HeroBodyRadius)))return false;
   if(hasFountains())for(V f:fountains())if(distance(p,f)<FountainRadius+HeroBodyRadius)return false;
   if(p.x<MapWalkMin||p.y<MapWalkMin||p.x>MapWalkMax||p.y>MapWalkMax)return false;
   for(const auto& c:chests)if(c.location==location&&distance(p,c.pos)<ChestRadius+HeroBodyRadius)return false;
@@ -1006,9 +1017,11 @@ struct Game {
   const Kind arrow=source==HitSource::BowArrow?ammunition:Kind::None;
   addCombatImpact({e.pos-direction*(e.radius()*.34f),direction,airborne>0?airborne:enemyInfo(e.type).visualHeight*.47f,
                    specialArrow(arrow)?EnchantedImpactLife:EnemyImpactLife,type,critical,impactMaterial(e.type),
-                   e.type==CopperOwl?e.id:-1,arrow});
+                   e.type==CopperOwl?e.id:-1,arrow,type==DamageType::Physical&&enchantmentTime(Spell::Fury)>0});
   // Multiply the armor-reduced normal hit, so a critical is exactly +150%.
   amount=damageAfterArmor(amount,enemyDefense(e,type))*(critical?CriticalMultiplier:1.f);
+  // One bonus at impact, including ammunition, charge, skills and criticals.
+  if(type==DamageType::Physical)amount*=attackMultiplier();
   const float previousFlash=e.flash;
   e.hp-=amount;e.flash=enemyHitRecovery(e.type);
   float lift=0;for(const auto& effect:effects)if(effect.damageNumber&&distance(effect.pos,e.pos)<.1f)lift=std::max(lift,effect.height-enemyInfo(e.type).visualHeight+24);
@@ -1058,13 +1071,15 @@ struct Game {
  }
  bool spell(V aim={}){
   if(guarding())return false;
-  if(heroImmobilized()||knockedBack()||dead()||allocationRequired||storyBlocked()||inTower()||rolling()||spellCd>0||bowDrawing)return false;
+  if(heroImmobilized()||knockedBack()||dead()||allocationRequired||storyBlocked()||inTower()||rolling()||spellRemaining(selectedSpell)>0||bowDrawing)return false;
   if(!knowsSpell(selectedSpell)){say("Najpierw poznaj zaklęcie u Eldrina. K otwiera księgę czarów.");sound(Cue::Reject,player);return false;}
   const auto& definition=spellDefinition(selectedSpell);
   if(mana<definition.mana){say(std::string(definition.name)+" — potrzebujesz "+std::to_string(int(definition.mana))+" many.");sound(Cue::Reject,player);return false;}
+  cancelMeleeHold();cancelTimedWeaponAttack();mana-=definition.mana;
+  if(!projectileSpell(selectedSpell)){castAdvanced(selectedSpell,aim);return true;}
   const V directions[]={{1,-1},{1,0},{1,1},{0,1},{-1,1},{-1,0},{-1,-1},{0,-1}};
   V direction=normalized(length(aim)>.001f?aim:directions[int(animation.direction)]);
-  cancelMeleeHold();cancelTimedWeaponAttack();mana-=definition.mana;spellCd=spellCooldownTotal=definition.cooldown;facing=direction;animation.face(direction.x,direction.y);
+  spellCd=spellCooldownTotal=definition.cooldown;facing=direction;animation.face(direction.x,direction.y);
   fireballs.push_back({player,direction*definition.speed,definition.range,float(spellDamage(selectedSpell)),rollCritical(),selectedSpell});
   sound(selectedSpell==Spell::IceShard?Cue::IceCast:selectedSpell==Spell::LightningOrb?Cue::LightningCast:Cue::FireballCast,player);return true;
  }
@@ -1078,6 +1093,7 @@ struct Game {
    auto& ball=fireballs[i];ball.age+=dt;float travel=std::min(ball.remaining,length(ball.velocity)*dt);
    V delta=normalized(ball.velocity)*travel;float first=2;
    for(const auto& e:enemies)if(e.alive&&!e.highOwl())first=std::min(first,segmentCircle(ball.pos,delta,e.pos,e.radius()+.18f));
+   first=std::min(first,shrineContact(ball.pos,delta,.18f));
    if(hasFountains())for(V f:fountains())first=std::min(first,segmentCircle(ball.pos,delta,f,FountainRadius+.18f));
    for(const auto& p:props)first=std::min(first,segmentCircle(ball.pos,delta,p.pos,propRadius(p.type)+.18f));
    V end=ball.pos+delta;
@@ -1121,6 +1137,7 @@ struct Game {
    return false; // Continue with the remaining supports.
   };
   for(const auto& c:chests)if(c.location==location)separate(c.pos,ChestRadius);
+  for(int k=0;k<ShrineCount;k++)if(const auto* s=shrine(k))separate(s->pos,ShrineRadius);
   auto nearby=obstacles?obstacles->at(e.pos.x,e.pos.y):LocalGrid::Cursor{};
   const V start=e.pos;
   for(int i=nearby.next(0);i<int(props.size());i=nearby.next(i+1,e.pos.x!=start.x||e.pos.y!=start.y)){
@@ -1254,7 +1271,7 @@ struct Game {
   if(inDesert())for(auto& drain:fountainDrain)tick(drain);
   if(inVolcano())for(auto& drain:volcanoFountainDrain)tick(drain);
   if(inMarsh())for(auto& drain:marshFountainDrain)tick(drain);
-  if(dead()){cancelBoulderAttacks();clearSandPrison();cancelBow();animation.moving=false;animation.stopSprint();rollRemaining=0;closeCorpse();return;}
+  if(dead()){rain={};cancelBoulderAttacks();clearSandPrison();cancelBow();animation.moving=false;animation.stopSprint();rollRemaining=0;closeCorpse();return;}
   if(bowDrawing){
    if(!canReleaseBow())cancelBow();
    else{
@@ -1286,7 +1303,14 @@ struct Game {
   const float pace=canSprint?animation.sprintStep(sprinting,walkTime).average:0.f;
   const float speed=(equipment[4].empty()?WalkSpeed:BootsSpeed)*(1+(RunMultiplier-1)*pace)
                     *(bowDrawing?.55f:spearActive()?.62f:1.f);
-  move(normalized(input)*(walkTime*speed));
+  // Only walking time at the end of this tick can benefit, including a partial final tick.
+  walkTime=std::max(0.f,walkTime);
+  const float boosted=float(std::clamp(speedSeconds-(dt-walkTime),0.,double(walkTime)));
+  for(const auto& gift:ShrineTypes){
+   auto& remaining=this->*gift.timer;
+   remaining=std::max(0.,remaining-dt);
+  }
+  move(normalized(input)*((walkTime+boosted*ShrineBonus)*speed));
   if(openedCorpse>=0&&!corpseReachable(openedCorpse))closeCorpse();
   if(openedChest>=0&&!chestReachable(openedChest))openedChest=-1;
   const float previousGaitPhase=animation.phase;
@@ -1311,6 +1335,7 @@ struct Game {
    manaRegenTime+=dt;
    if(manaRegenTime+.00001f>=ManaRegenInterval){mana=std::min(float(maxMana()),mana+1);manaRegenTime=std::max(0.f,manaRegenTime-ManaRegenInterval);}
   }else manaRegenTime=0;
+  advanceAdvancedMagic(dt);if(allocationRequired)return;
   if(inTower())return; // The forest remains intact but does not simulate in the tower.
   if(!wasRolling&&!wasKnockedBack){updateTimedWeaponAttack(previousSwing);updatePowerMelee(previousSwing);}
   if(allocationRequired)return;

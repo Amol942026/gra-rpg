@@ -41,7 +41,8 @@ inline bool allowSceneDepth=true,sceneDepth=false;
 inline int sceneDepthOrder=0;
 inline float sceneDepthStep=.01f;
 inline RenderTexture2D edgeCoverage{};
-inline Shader actorResolve{};
+inline Shader actorResolve{},actorRim{};
+inline int rimSampleBounds=-1;
 inline void initEdgeCoverage(){
  // One shared scratch target, even on high DPI displays. Only the current
  // actor's rectangle is ever cleared, shaded and read back by the resolve.
@@ -67,9 +68,35 @@ void main(){
  finalColor=(row(fragTexCoord-dy,dx)+2.0*row(fragTexCoord,dx)+row(fragTexCoord+dy,dx))*0.25;
 })GLSL");
  if(actorResolve.id==rlGetShaderIdDefault())actorResolve={};
+ // An offset copy of every translucent part can tint the whole body. For
+ // painted layers, dilate the completed silhouette and keep only its outside.
+ actorRim=LoadShaderFromMemory(nullptr,R"GLSL(#version 330
+in vec2 fragTexCoord;
+in vec4 fragColor;
+uniform sampler2D texture0;
+uniform vec4 sampleBounds; // UV radius, then last cleared texel in the scratch target
+out vec4 finalColor;
+float coverage(vec2 axis){
+ vec2 uv=fragTexCoord+axis*sampleBounds.xy;
+ return texture(texture0,clamp(uv,vec2(.5)/vec2(textureSize(texture0,0)),sampleBounds.zw)).a;
+}
+void main(){
+ float center=coverage(vec2(0));
+ if(center>=.7)discard;
+ vec2 d=vec2(.707107);
+ float edge=max(max(coverage(vec2(1,0)),coverage(vec2(-1,0))),
+                max(coverage(vec2(0,1)),coverage(vec2(0,-1))));
+ edge=max(edge,max(max(coverage(d),coverage(-d)),max(coverage(vec2(-d.x,d.y)),coverage(vec2(d.x,-d.y)))));
+ float alpha=fragColor.a*smoothstep(.08,.84,edge)*(1.-smoothstep(.04,.7,center));
+ finalColor=vec4(fragColor.rgb*alpha,alpha);
+})GLSL");
+ if(actorRim.id==rlGetShaderIdDefault())actorRim={};
+ if(actorRim.id)rimSampleBounds=GetShaderLocation(actorRim,"sampleBounds");
 }
 inline void unloadEdgeCoverage(){
  if(actorResolve.id)UnloadShader(actorResolve);
+ if(actorRim.id)UnloadShader(actorRim);
+ actorRim={};rimSampleBounds=-1;
  if(edgeCoverage.id)UnloadRenderTexture(edgeCoverage);
  actorResolve={};edgeCoverage={};
 }
@@ -80,7 +107,7 @@ inline Vector2 reserveSpriteDepth(){
  if(clear)clear(0x00000100); // GL_DEPTH_BUFFER_BIT
  return {-.95f,.90f};
 }
-template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 depthMin,Vector2 depthMax,Paint&& paint){
+template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 depthMin,Vector2 depthMax,Paint&& paint,bool exteriorRim){
     static const auto get=reinterpret_cast<void(*)(unsigned,int*)>(glfwGetProcAddress("glGetIntegerv"));
     static const auto enabled=reinterpret_cast<unsigned char(*)(unsigned)>(glfwGetProcAddress("glIsEnabled"));
     if(shadowBuilding||!get||!enabled||!edgeCoverage.id||depthMax.x<depthMin.x)return false;
@@ -130,15 +157,27 @@ template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 dept
     if(clipped)rlScissor(scissor[0],scissor[1],scissor[2],scissor[3]);else rlDisableScissorTest();
 
     BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
-    if(n==4)BeginShaderMode(actorResolve);
     // Keep an empty guard pixel inside the scratch rectangle. The wider
     // filter must never read a texel left over from a larger, earlier pose.
     const int inset=n==4?1:0,w=width-2*inset,h=height-2*inset;
-    DrawTexturePro(edgeCoverage.texture,{float(inset*n),float(inset*n),float(w*n),-float(h*n)},
-                   {(left+inset-tx)/sx,(top+inset-ty)/sy,w/sx,h/sy},{},0,WHITE);
+    const Rectangle src={float(inset*n),float(inset*n),float(w*n),-float(h*n)};
+    const Rectangle dst={(left+inset-tx)/sx,(top+inset-ty)/sy,w/sx,h/sy};
+    if(exteriorRim){
+        const float tw=edgeCoverage.texture.width,th=edgeCoverage.texture.height;
+        const float bounds[]={1.6f*sx*n/tw,1.6f*sy*n/th,(width*n-.5f)/tw,(height*n-.5f)/th};
+        BeginShaderMode(actorRim);
+        SetShaderValue(actorRim,rimSampleBounds,bounds,SHADER_UNIFORM_VEC4);
+        DrawTexturePro(edgeCoverage.texture,src,dst,{},0,outline);
+        EndShaderMode();
+    }
+    if(n==4)BeginShaderMode(actorResolve);
+    DrawTexturePro(edgeCoverage.texture,src,dst,{},0,WHITE);
     if(n==4)EndShaderMode();
     native_world::endBlendMode();
     return true;
+}
+template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 low,Vector2 high,Paint&& paint){
+ return drawWithEdgeCoverage(outline,low,high,paint,false);
 }
 struct P3 {
     float r, f, z;
@@ -980,7 +1019,7 @@ inline void prepareKnockdown(const Game& g,AnimationState& state,float& fallR,fl
 // The owl and ridge meshes provide tighter bounds from their live vertices.
 template<class Paint>
 inline bool drawLayeredActor(const Enemy& e,float x,float y,float size,Color outline,const Vector2* probe,Paint&& paint){
- if(probe||shadowBuilding)return paint();
+ if(probe||shadowBuilding)return paint(outline);
  const float height=enemyInfo(e.type).visualHeight;
  float side=std::max(98.f,height+12),up=std::max(106.f,height+34),down=49;
  if(e.type==SporekinType||e.type==DuneEyeType){
@@ -998,8 +1037,10 @@ inline bool drawLayeredActor(const Enemy& e,float x,float y,float size,Color out
   low.y=std::min(low.y,y+size*(other.y-48));high.y=std::max(high.y,y+size*(other.y+48));
  }
  bool hit=false;
- if(drawWithEdgeCoverage(outline,low,high,[&]{hit=paint();}))return hit;
- return paint();
+ const bool rim=outline.a&&actorRim.id&&rimSampleBounds>=0&&
+     (e.type==FireImpType||e.type==AshWraithType||e.type==ObsidianSentinelType);
+ if(drawWithEdgeCoverage(outline,low,high,[&]{hit=paint(rim?BLANK:outline);},rim))return hit;
+ return paint(outline);
 }
 
 // species: player, slime, wolf, skeleton, guardian, boar, spider, bandit, treant.
@@ -1022,18 +1063,18 @@ inline bool draw(int species,float x,float y,float size,const AnimationState& st
     if(species-1>=VolcanoFirstType){
         if(shadowBuilding&&!shadowCasting)return false;
         Enemy e{};e.type=species-1;e.animation=state;
-        return drawLayeredActor(e,x,y,size,outline,probe,[&]{
+        return drawLayeredActor(e,x,y,size,outline,probe,[&](Color rim){
             if(marshEnemy(e.type)){
                 e.flash=flash?enemyHitRecovery(e.type)*.7f:0;
                 e.strike=attack>0?meleeRecovery(e.type)*.7f:0;
-                return marsh_art::actor(e,x,y,outline,probe,shadowBuilding,size);
+                return marsh_art::actor(e,x,y,rim,probe,shadowBuilding,size);
             }
             if(regionalEnemy(e.type)){
                 e.strike=attack>0?.14f:0;e.flash=flash?.1f:0;
-                return regional_enemy_art::draw(e,x,y,outline,probe,shadowBuilding,size);
+                return regional_enemy_art::draw(e,x,y,rim,probe,shadowBuilding,size);
             }
             return volcano_actors::draw(e.type,x,y,size,state,attack!=0?std::clamp(std::abs(attack)*.7f,0.f,1.f):-1,
-                                        outline,probe,shadowBuilding,false,flash);
+                                        rim,probe,shadowBuilding,false,flash);
         });
     }
     HeroAppearance appearance;
@@ -1140,16 +1181,16 @@ inline bool drawEnemy(const Enemy& e,float x,float y,Color outline=BLANK,const V
  if(ridgeResident(e.type))return ridge_residents::draw(e,x,y,outline,probe,shadowBuilding);
  const V impulse=e.hitLean();
  const Vector2 lean{impulse.x,impulse.y};
- if(e.type>=VolcanoFirstType)return drawLayeredActor(e,x,y,1,outline,probe,[&]{
-  if(marshEnemy(e.type))return marsh_art::actor(e,x,y,outline,probe,shadowBuilding);
+ if(e.type>=VolcanoFirstType)return drawLayeredActor(e,x,y,1,outline,probe,[&](Color rim){
+  if(marshEnemy(e.type))return marsh_art::actor(e,x,y,rim,probe,shadowBuilding);
   if(regionalEnemy(e.type))return drawHitSprite(y,lean,probe,[&](const Vector2* point){
-   return regional_enemy_art::draw(e,x,y,outline,point,shadowBuilding);
+   return regional_enemy_art::draw(e,x,y,rim,point,shadowBuilding);
   });
   if(shadowBuilding&&!shadowCasting)return false;
   const float action=e.volcanoAction(),special=game.volcanoSpecialPose(e);
   const bool impactFlash=e.type==SlagCrawlerType&&e.flash>EnemyHitRecovery-.045f;
   return drawHitSprite(y,lean,probe,[&](const Vector2* point){
-   return volcano_actors::draw(e.type,x,y,1,e.animation,action,outline,point,shadowBuilding,false,impactFlash,special,
+   return volcano_actors::draw(e.type,x,y,1,e.animation,action,rim,point,shadowBuilding,false,impactFlash,special,
                                nullptr,0,1,0,nullptr,volcano_actors::punchTarget(e));
   });
  });

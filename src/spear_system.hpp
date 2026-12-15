@@ -48,6 +48,7 @@ float weaponContactBlock(V delta,float padding)const{
  float block=2.f;
  auto stopAt=[&](V center,float radius){block=std::min(block,segmentCircle(player,delta,center,radius+padding));};
  for(const auto& prop:props)stopAt(prop.pos,propRadius(prop.type));
+ for(int k=0;k<ShrineCount;k++)if(const auto* shrine=this->shrine(k))stopAt(shrine->pos,ShrineRadius);
  for(const auto& chest:chests)if(chest.location==location)stopAt(chest.pos,ChestRadius);
  if(hasFountains())for(V center:fountains())stopAt(center,FountainRadius);
  const V end=player+delta;

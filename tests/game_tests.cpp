@@ -21,6 +21,7 @@ int total(const Game&g){int n=0;for(auto&i:g.bag)if(!i.empty())n+=i.count;for(au
 #include "mushroom_tests.hpp"
 #include "bow_tests.hpp"
 #include "ammunition_tests.hpp"
+#include "speed_shrine_tests.hpp"
 #include "power_attack_tests.hpp"
 #include "spear_tests.hpp"
 #include "intro_tests.hpp"
@@ -120,6 +121,7 @@ int main(int argc,char** argv){
  mushroomTests();
  bowTests();
  ammunitionTests();
+ speedShrineTests();
  Game g;check(g.ground.empty(),"new game starts without any ground items");g.player={8,19}; // Local inventory fixture, independent of world arrival.
  g.addGround(item(Kind::Sword,1),{7.2f,18.2f});g.addGround(item(Kind::Health,0,2),{8.2f,18.1f});g.addGround(item(Kind::Helmet),{9,18.7f});
  int n=total(g);int id=g.ground[0].id;

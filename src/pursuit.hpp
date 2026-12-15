@@ -4,7 +4,7 @@
 static constexpr float LocalRouteRadius=9.f;
 static constexpr float PursuitRouteLimit=48.f;
 bool searchRoute(const Enemy& e,V goal,float stop,const std::vector<const Prop*>& nearby,std::vector<V>& turns,
-                 float step,int half,int budget)const{
+                 float step,int half,int budget,const Enemy* blocker=nullptr)const{
  const int width=half*2+1,cells=width*width,origin=cells/2;
  const float radius=e.radius();
  // Anchor the fine grid in the world. A few milliseconds' difference in
@@ -12,6 +12,7 @@ bool searchRoute(const Enemy& e,V goal,float stop,const std::vector<const Prop*>
  const V base=step>=.375f?e.pos:V{std::round(e.pos.x/step)*step,std::round(e.pos.y/step)*step};
  auto point=[&](int i){return i==origin?e.pos:base+V{float(i%width-half),float(i/width-half)}*step;};
  auto clear=[&](V a,V b){
+  if(blocker&&segmentCircle(a,b-a,blocker->pos,radius+blocker->radius())<=1)return false;
   if(a.x==e.pos.x&&a.y==e.pos.y){
    // A narrow tongue of water can fit between the first two path samples.
    const V stepStart=a+normalized(b-a)*std::min(length(b-a),enemySpeed(e.type)/120.f);
@@ -68,15 +69,18 @@ bool searchRoute(const Enemy& e,V goal,float stop,const std::vector<const Prop*>
  }
  return false;
 }
-bool planLocalRoute(const Enemy& e,V goal,float stop,std::vector<V>& turns)const{
+bool planLocalRoute(const Enemy& e,V goal,float stop,std::vector<V>& turns,const Enemy* blocker=nullptr)const{
  if(outsideCircleBounds(goal-e.pos,LocalRouteRadius+stop+.1f))return false;
  std::vector<const Prop*> nearby;
  for(const auto& p:props)
   if(!outsideCircleBounds(p.pos-e.pos,LocalRouteRadius+.1f+e.radius()+propCollisionReach(p)))nearby.push_back(&p);
  // Resolve narrow gaps between a post and a bank at higher resolution
  // only if the normal local search could not reach an attack position.
- return searchRoute(e,goal,stop,nearby,turns,.375f,24,600)||
-        searchRoute(e,goal,stop,nearby,turns,.0625f,144,inMarsh()||inRidge()?2800:9000);
+ if(searchRoute(e,goal,stop,nearby,turns,.375f,24,600,blocker))return true;
+ // A moving body is a temporary obstruction. Bound the retry and keep the
+ // original route if there's no alternative around it.
+ if(blocker)return searchRoute(e,goal,stop,nearby,turns,.125f,72,1000,blocker);
+ return searchRoute(e,goal,stop,nearby,turns,.0625f,144,inMarsh()||inRidge()?2800:9000);
 }
 bool planWideRoute(const Enemy& e,V goal,float stop,std::vector<V>& turns)const{
  // A detour can initially head away from the target. Cover both banks
@@ -109,6 +113,28 @@ V pursuitVelocity(Enemy& e,float dt,float attackRange,bool visible)const{
  if(distance(route.target,e.patrolGoal)>.65f||e.patrolBlocked>.18f)route.turns.clear();
  while(!route.turns.empty()&&distance(e.pos,route.turns.back())<.005f)route.turns.pop_back();
  if(!route.turns.empty()&&!clearEnemySegment(e.pos,route.turns.back(),e.radius()))route.turns.clear();
+ // Two pursuers can keep sidestepping at the same corner. Net displacement
+ // catches this even when each individual step clears the blocked timer.
+ if(route.progressTime<=0||distance(e.pos,route.progressFrom)>speed*.18f){
+  route.progressFrom=e.pos;
+  route.progressTime=.55f;
+ }
+ route.progressTime-=dt;
+ if(route.progressTime<=0&&d>attackRange){
+  const Enemy* blocker=nullptr;
+  float gap=.35f;
+  for(const auto& other:enemies)if(other.alive&&other.id!=e.id&&!other.owlOverhead()){
+   const float space=distance(e.pos,other.pos)-e.radius()-other.radius();
+   if(space<gap){blocker=&other;gap=space;}
+  }
+  std::vector<V> turns;
+  if(blocker&&planLocalRoute(e,e.patrolGoal,stop,turns,blocker)&&!turns.empty()){
+   route.turns=std::move(turns);
+   route.target=e.patrolGoal;
+   e.patrolBlocked=0;
+   e.patrolWait=std::max(e.patrolWait,pursuitMemory(e));
+  }
+ }
  if(route.turns.empty()){
   if(e.patrolBlocked<.08f&&clearEnemySegment(e.pos,approach,e.radius())&&
      (visible||clearEnemySegment(approach,e.patrolGoal,0)))

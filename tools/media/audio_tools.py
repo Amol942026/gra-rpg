@@ -3,6 +3,7 @@ from pathlib import Path
 import json, math, re, shutil, subprocess, wave
 import numpy as np
 from asset_tools import sha, write_json
+from synfig_cli import SYNFIG
 
 FFMPEG=Path(shutil.which("ffmpeg") or r"C:\Program Files\Krita (x64)\bin\ffmpeg.exe")
 
@@ -17,7 +18,7 @@ def ffmpeg(arguments, log_path, engine=FFMPEG):
 
 
 def vorbis_encoder():
-    for engine in (FFMPEG,Path(r"C:\Program Files\Synfig\bin\ffmpeg.exe")):
+    for engine in (FFMPEG,SYNFIG.with_name("ffmpeg.exe")):
         if not engine.is_file():continue
         result=subprocess.run([str(engine),"-hide_banner","-encoders"],capture_output=True,
                               timeout=20,creationflags=subprocess.CREATE_NO_WINDOW)

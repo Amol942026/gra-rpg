@@ -156,7 +156,7 @@ Z katalogu repozytorium, w PowerShell 7:
 
 Równoważne wejście Python:
 
-    $mediaPython = 'C:\Users\Amadeusz\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'
+    $mediaPython = "$HOME\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe"
     & $mediaPython 'tools\media\media_pipeline.py' --no-audio doctor
 
 doctor sprawdza rzeczywiste połączenia i wersje; demo tworzy nowy zestaw
@@ -179,14 +179,20 @@ w ramach tego zadania. Brak procesu w sandboxie nie dowodzi zatrzymania aplikacj
 | --- | --- | --- |
 | Krita | 5.3.4.1 | C:\Program Files\Krita (x64)\bin\krita.exe; lokalny krita-codex-mcp 0.2.0 |
 | Blender | 5.3.0 | C:\Program Files\Blender Foundation\Blender 5.3\blender.exe; MCP for Blender 2.3.1 przez STDIO, dodatek na 127.0.0.1:9876 |
-| Synfig | 1.4.5 | C:\Program Files\Synfig\bin\synfig.exe; obsługa starszych źródeł SIF |
+| Synfig | 1.4.5 | `EMBERFALL_SYNFIG_EXE`, następnie `C:\Program Files\Synfig\bin\synfig.exe` lub `C:\AI2D\Tools\Synfig-1.4.5-spells\portable\bin\synfig.exe` |
 | Laigter | 1.14.0 | C:\AI2D\Tools\Laigter\laigter.exe; CLI bez GUI |
 | LMMS | 1.2.2 | C:\Program Files\LMMS\lmms.exe; XML MMP i render CLI |
 | Csound | 6.18 | C:\Program Files\Csound6_x64\bin\csound.exe; CSD i render offline |
-| Audacity | 3.7.9.0 | C:\Program Files\Audacity\Audacity.exe; mod-script-pipe |
+| Audacity | 3.7.9.0 | `%LOCALAPPDATA%\Programs\CodexAudio\audacity-win-3.7.9-64bit\Audacity.exe` lub `C:\Program Files\Audacity\Audacity.exe` przez mod-script-pipe |
 
 Wersje i SHA-256 binariów są odczytywane w doctor/environment.json danego
 przebiegu. Po aktualizacji programu ponów doctor i celowany test produkcji.
+Diagnostyka używa ścieżek z `synfig_cli.py` i `laigter_cli.py`.
+Dla starszych projektów na tym komputerze działają również
+`C:\AI2D\animations\Render-Synfig.ps1` i `C:\AI2D\Tools\Generate-LaigterMaps.ps1`.
+Oba wywołują odpowiedni skrypt CLI repozytorium w trybie cichym.
+Obsługę okna odzyskiwania w ukrytej sesji CodexAudio opisuje
+[instrukcja połączenia](../../tools/media/audacity/README-Audacity.md).
 
 Krita MCP jest już skonfigurowane w Codex. tools/media/krita_mcp_client.py
 potrafi też użyć tego samego przypiętego serwera przez prawdziwe STDIO MCP:

@@ -421,6 +421,7 @@ def make_cutout(
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--no-audio", action="store_true", help="Silent operation (always enabled).")
     sub = parser.add_subparsers(dest="action", required=True)
 
     sub.add_parser("version")

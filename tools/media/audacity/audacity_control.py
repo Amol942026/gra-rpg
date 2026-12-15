@@ -99,6 +99,36 @@ def active_window(row):
     return bool(gui_info(row["thread"], C.byref(info)) and info.active == row["hwnd"])
 
 
+def skip_hidden_recovery(row, dialog):
+    """Tylko Pomiń w ukrytej sesji CodexAudio. Nie otwieraj i nie odrzucaj projektów."""
+    visible = bind(U, "IsWindowVisible", flag, handle)
+    # wxWidgets może pokazać sam dialog, choć okno główne uruchomiono z SW_HIDE.
+    # Nie obsługuj w ten sposób sesji z widocznym oknem projektu.
+    if EXE != PORTABLE or any(visible(w["hwnd"]) for w in project_windows(row["pid"])):
+        return False
+    pid, label = num(), C.create_unicode_buffer(128)
+    if (window_pid(dialog, C.byref(pid)) != row["thread"] or pid.value != row["pid"]
+            or not title(dialog, label, len(label)) or label.value != "Automatic Crash Recovery"):
+        return False
+    matches = []
+
+    @CALLBACK
+    def button(hwnd, _):
+        kind = C.create_unicode_buffer(48)
+        if (window_class(hwnd, kind, len(kind)) and kind.value.lower() == "button"
+                and title(hwnd, label, len(label)) and label.value.replace("&", "") in {"Skip", "Pomiń"}
+                and window_pid(hwnd, C.byref(pid)) == row["thread"] and pid.value == row["pid"]):
+            matches.append(hwnd)
+        return True
+
+    children = bind(U, "EnumChildWindows", flag, handle, CALLBACK, W.LPARAM)
+    children(dialog, button, 0)
+    if len(matches) != 1 or visible(row["hwnd"]):
+        return False
+    post = bind(U, "PostMessageW", flag, handle, W.UINT, W.WPARAM, W.LPARAM)
+    return bool(post(matches[0], 0xF5, 0, 0))  # BM_CLICK
+
+
 def dismiss_tempo_prompt(row):
     """Odrzuć propozycję zmiany tempa tylko w oknie własnego importu."""
     info = GuiInfo()
@@ -145,6 +175,7 @@ class AudacityClient:
         self._held = False
         self._buffer = b""
         self.started_pid = None
+        self._recovery_pending = False
         self._local = False
 
     def _log(self, **data):
@@ -228,8 +259,16 @@ class AudacityClient:
                         label = C.create_unicode_buffer(128)
                         title(info.active, label, len(label))
                         if label.value == "Automatic Crash Recovery":
-                            raise AudacityError("Audacity czeka na decyzję o odzyskiwaniu projektów. "
-                                                "Opcja Pomiń pozostawia je do późniejszego odzyskania.")
+                            if (not self.auto_start or self._recovery_pending
+                                    or not skip_hidden_recovery(row, info.active)):
+                                raise AudacityError("Audacity czeka na decyzję o odzyskiwaniu projektów. "
+                                                    "Opcja Pomiń pozostawia je do późniejszego odzyskania.")
+                            self._recovery_pending = True
+                            self._log(recovery="skip_requested", projects_preserved=True)
+                            dialog = info.active
+                            while gui_info(row["thread"], C.byref(info)) and info.active == dialog:
+                                self._tick(until, .09)
+                            self._log(recovery="dialog_dismissed")
                 # Odrzuć spóźnione odpowiedzi z poprzedniej sesji.
                 marker = "emberfall_"+uuid.uuid4().hex
                 self._send("Message: Text="+quote(marker))

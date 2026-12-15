@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\sprites\\deszcz-furia-1797293291664\\manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\eldrin-storm",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\eldrin-storm\\effects.png",
+      "sha256": "bfa063b22cb29727750ded702dc6f749ee6135762b3720190eef5ab2df430d24",
+      "bytes": 341421,
+      "role": "Fire Rain and Fury 2D motion details, row one: molten core, ejecta and smoke. Row two: wolf spirit, wisp and cut. Six RGBA8 cells, 256 px."
+    }
+  ],
+  "provenance": {
+    "art": "Original Emberfall artwork, built-in GPT Image, Krita layer alignment and retouch, local ComfyUI 0.44.2 RGBA Lanczos",
+    "license": "Original project artwork, no third-party art",
+    "source": "C:\\AI2D\\sprites\\deszcz-furia-1797293291664\\sunburst.png",
+    "source_sha256": "4df28e3ee104b03db9dd7036d381fd6f1f6e3f32c7665b3a63ae58031945d7c2",
+    "master": "C:\\AI2D\\sprites\\deszcz-furia-1797293291664\\czary.kra",
+    "workflow": "C:\\AI2D\\sprites\\deszcz-furia-1797293291664\\workflow-api.json",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\deszcz-furia-1797293291664\\prompt.txt"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

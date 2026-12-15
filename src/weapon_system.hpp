@@ -45,7 +45,10 @@ float bowCharge()const{return std::clamp(bowDrawTime/BowDrawDuration,0.f,1.f);}
 static float bowRange(float charge){return BowMinRange+(BowMaxRange-BowMinRange)*std::clamp(charge,0.f,1.f);}
 float arrowDamage(float charge,Kind kind)const{return float(damage()+ammoType(kind).bonus)+12*std::clamp(charge,0.f,1.f);}
 float arrowDamage(float charge)const{return arrowDamage(charge,activeAmmo().kind);}
-int displayedAttack()const{return archetype(equipment[0].kind)==Kind::Bow?int(arrowDamage(0)):damage();}
+int displayedAttack(int extraStrength=0)const{
+ const float raw=archetype(equipment[0].kind)==Kind::Bow?arrowDamage(0):float(damage());
+ return int(std::lround((raw+extraStrength*2)*attackMultiplier()));
+}
 void cancelBow(){bowDrawing=false;bowReleaseQueued=false;bowDrawTime=0;bowReleaseTime=0;bowRisePerTile=0;piercingArrowArmed=false;lastBowPower=false;cancelMeleeHold();}
 void aimBow(V aim,const Enemy* target=nullptr){
  if(!bowDrawing||bowReleaseQueued)return;
@@ -97,6 +100,7 @@ void updateArrows(float dt){
   Arrow shot=std::move(arrows[i]);arrows.erase(arrows.begin()+i);
   float initialRemaining=shot.remaining;float travel=std::min(shot.remaining,length(shot.velocity)*std::max(0.f,dt));
   V delta=normalized(shot.velocity)*travel;float block=2;
+  block=std::min(block,shrineContact(shot.pos,delta,.06f));
   if(inDesert()||inMarsh())for(V f:fountains())block=std::min(block,segmentCircle(shot.pos,delta,f,FountainRadius+.06f));
   if(!inTower())for(const auto& prop:props)block=std::min(block,segmentCircle(shot.pos,delta,prop.pos,propRadius(prop.type)+.06f));
   V end=shot.pos+delta;

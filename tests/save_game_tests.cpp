@@ -102,6 +102,38 @@ int main(int argc,char** argv){
    check(e.windup>0&&world.canSeePlayer(e),"the route is rebuilt after loading and the enemy regains sight");
   }
   {
+   // A previous draw put a shrine too close to the rocks for the Dune.
+   saves::Snapshot saved;
+   auto& g=saved.game;g.activateField(WorldLocation::Desert);
+   const V safe=g.speedShrine()->pos,old={90.94641f,113.3215f};
+   g.shrines[Game::AttackGift][regionIndex(g.location)]={old,true};
+   g.attackSeconds=42;
+   auto* scorpion=g.findEnemy(1012);check(scorpion!=nullptr,"resident scorpion on the old map");
+   scorpion->pos=safe-V{1.8f,0};scorpion->home=scorpion->patrolGoal=safe+V{1.8f,0};
+   scorpion->behavior=EnemyBehavior::Return;scorpion->patrolGoalActive=true;
+   auto loaded=saves::decode(saves::encode(saved));
+   auto& world=loaded.game;world.ensureEnemyFooting();
+   const auto* shrine=world.attackShrine();
+   check(shrine&&shrine->spent&&world.attackSeconds==42&&distance(shrine->pos,old)>0&&
+         distance(safe,world.speedShrine()->pos)==0&&distance(world.player,g.player)==0,
+         "repair only the blocked shrine and preserve the player and blessing");
+   const V repaired=shrine->pos;
+   const float body=enemyInfo(DesertBossType).radius;
+   for(int i=0;i<16;i++){
+    const float a=AnimationPi*i/8.f;
+    check(world.enemyPositionClear(repaired+V{std::cos(a),std::sin(a)}*(Game::ShrineRadius+body+.08f),body),
+          "the Dune fits around the repaired site");
+   }
+   auto& actor=*world.findEnemy(1012);
+   check(!actor.patrolGoalActive,"discard a saved return leg through a shrine");
+   world.ensureEnemyFooting();
+   check(distance(repaired,shrine->pos)==0,"re-entering the field keeps the repaired position stable");
+   roundtrip(loaded);
+   V next;
+   check(world.homeWaypoint(actor,next)&&world.clearEnemySegment(actor.pos,next,actor.radius()),
+         "the new return leg clears the shrine");
+  }
+  {
    saves::Snapshot saved;
    auto& g=saved.game;g.activateField(WorldLocation::Desert);
    const V chest=g.chests[2].pos;
@@ -379,6 +411,80 @@ int main(int argc,char** argv){
   }
   auto envelope=[](saves::Snapshot snapshot,int version){saves::Archive payload(false,{},std::min(version,saves::CurrentVersion));payload(snapshot);saves::Archive file(false);std::string magic="EMBERFALL-SAVE";size_t size=payload.bytes.size();uint64_t hash=saves::checksum(payload.bytes);file(magic,version,size,hash);return file.bytes+payload.bytes;};
   {
+   saves::Snapshot active;auto& g=active.game;
+   check(developerStart(g,0,true)&&g.learnedSpells==AllSpells,"all lessons available on DEV start");
+   for(auto spell:{Spell::StoneSkin,Spell::Fury,Spell::FireRain})
+    check(g.chooseSpell(spell)&&g.spell({2,1}),"cast all advanced spells during DEV expedition");
+   g.advanceAdvancedMagic(.75f);
+   auto moved=saves::decode(saves::encode(active)).game;
+   refreshDeveloperLoadout(moved);
+   check(moved.learnedSpells==AllSpells&&moved.advancedCooldowns==g.advancedCooldowns&&moved.rain.waveDamage>0,
+         "DEV load restores spells without resetting active magic");
+   check(developerStart(moved,1,false)&&moved.learnedSpells==AllSpells&&moved.advancedCooldowns==g.advancedCooldowns&&!moved.rain.waveDamage,
+         "DEV transfer retains buffs and cooldowns without moving rain to another map");
+  }
+  for(int version:{17,56}){
+   saves::Snapshot legacy;legacy.game.learnedSpells=7;legacy.game.chooseSpell(Spell::LightningOrb);
+   auto g=saves::decode(envelope(legacy,version)).game;
+   check(g.learnedSpells==7&&g.selectedSpell==Spell::LightningOrb&&g.attackMultiplier()==1&&!g.spellRemaining(Spell::FireRain),
+         "pre-enchantment saves retain old lessons without free advanced magic");
+  }
+  {
+   saves::Snapshot expedition;
+   Game& g=expedition.game;
+   const auto old=saves::decode(envelope(expedition,53));
+   check(old.game.speedShrine()&&!old.game.speedShrine()->spent&&old.game.walkable(old.game.player),"older saves get an accessible shrine away from the player");
+   check(developerStart(g,0,true,19334),"start DEV shrine test");
+   g.learnedSpells=7; // Construct a v54/v55 character with the three lessons available then.
+   const V site=g.speedShrine()->pos;
+   const FieldSite marker{"speed-shrine","Kapliczka",g.location,site};
+   check(jumpToDeveloperSite(g,marker)&&g.useSpeedShrine(),"DEV travel to fresh shrine");
+   g.update(.04f,{},false);
+   auto legacy=saves::decode(envelope(expedition,54)).game;
+   check(legacy.speedShrine()->spent&&legacy.speedSeconds==g.speedSeconds&&distance(legacy.speedShrine()->pos,site)==0&&
+         legacy.attackShrine()&&!legacy.attackShrine()->spent&&legacy.attackSeconds==0&&legacy.walkable(legacy.player),
+         "v54 preserves the old gift and adds a fresh attack shrine off the player");
+   const V attackSite=g.attackShrine()->pos;
+   const FieldSite attackMarker{"attack-shrine","Atak",g.location,attackSite};
+   check(jumpToDeveloperSite(g,attackMarker)&&g.useShrine(Game::AttackGift),"DEV travel to fresh attack shrine");
+   g.update(.04f,{},false);
+   auto previous=saves::decode(envelope(expedition,55)).game;
+   check(previous.speedSeconds==g.speedSeconds&&previous.attackSeconds==g.attackSeconds&&
+         previous.speedShrine()->spent&&previous.attackShrine()->spent&&previous.defenseShrine()&&
+         !previous.defenseShrine()->spent&&!previous.defenseSeconds&&previous.walkable(previous.player),
+         "v55 preserves both gifts and adds defense without moving the player");
+   const V defenseSite=g.defenseShrine()->pos;
+   const FieldSite defenseMarker{"defense-shrine","Obrona",g.location,defenseSite};
+   check(jumpToDeveloperSite(g,defenseMarker)&&g.useShrine(Game::DefenseGift),"DEV travel to fresh defense shrine");
+   g.update(.04f,{},false);
+   check(developerStart(g,1,false)&&g.speedSeconds>59&&g.attackSeconds>g.speedSeconds&&g.defenseSeconds>g.attackSeconds,"DEV transfer keeps three independent timers");
+   auto resumed=saves::decode(saves::encode(expedition)).game;
+   check(resumed.speedShrine()&&resumed.speedShrine()->spent&&distance(site,resumed.speedShrine()->pos)==0&&resumed.speedSeconds==g.speedSeconds,"shrine state and exact timer after load");
+   check(resumed.attackShrine()&&resumed.attackShrine()->spent&&distance(attackSite,resumed.attackShrine()->pos)==0&&resumed.attackSeconds==g.attackSeconds,"attack shrine state and independent timer after load");
+   check(resumed.defenseShrine()&&resumed.defenseShrine()->spent&&distance(defenseSite,resumed.defenseShrine()->pos)==0&&resumed.defenseSeconds==g.defenseSeconds&&resumed.defense()==g.defense(),"defense position and remaining effect after load");
+   check(!jumpToDeveloperSite(resumed,marker)&&!jumpToDeveloperSite(resumed,attackMarker)&&!jumpToDeveloperSite(resumed,defenseMarker),"spent markers are disabled");
+   auto invalid=expedition;invalid.game.attackSeconds=61;
+   rejects([&]{saves::decode(envelope(invalid,55));},"excess attack duration refused");
+   invalid=expedition;invalid.game.shrines[Game::AttackGift][0].spent=false;
+   rejects([&]{saves::decode(envelope(invalid,55));},"another blessing cannot legitimize an unearned attack timer");
+   invalid=expedition;invalid.game.defenseSeconds=61;
+   rejects([&]{saves::decode(envelope(invalid,56));},"excess defense duration refused");
+   invalid=expedition;invalid.game.shrines[Game::DefenseGift][0].spent=false;
+   rejects([&]{saves::decode(envelope(invalid,56));},"another blessing cannot legitimize an unearned defense timer");
+   check(developerStart(resumed,0,true,19334)&&!resumed.defenseSeconds&&!resumed.defenseShrine()->spent&&!resumed.attackSeconds&&!resumed.attackShrine()->spent&&!resumed.speedSeconds&&!resumed.speedShrine()->spent&&distance(site,resumed.speedShrine()->pos)==0,"fresh seeded DEV expedition restores shrine");
+   saves::Snapshot mountain;
+   auto& m=mountain.game;
+   m.activateField(WorldLocation::Ridge);
+   // Recreate a pre-defense game with both broad clearings occupied.
+   m.shrines={};m.placeShrine(Game::SpeedGift,false);m.placeShrine(Game::AttackGift,false);
+   m.player={48.9f,81.2f};
+   auto restoredMountain=saves::decode(envelope(mountain,55));
+   auto& migrated=restoredMountain.game;
+   check(migrated.defenseShrine()&&distance(migrated.defenseShrine()->pos,m.player)>=3.f&&
+         distance(m.player,migrated.player)==0&&migrated.walkable(migrated.player),"occupied ridge pass uses an alternate safe defense site");
+   roundtrip(restoredMountain);
+  }
+  {
    saves::Snapshot guarded;
    auto& g=guarded.game;
    g.equipment[2]=item(Kind::Shield);
@@ -445,6 +551,7 @@ int main(int argc,char** argv){
    prior.game.chests[0].opened=true;prior.game.chests[0].loot[0]={};
    prior.game.enemies.front().hp/=2;
    auto migrated=saves::decode(envelope(prior,50));
+   projectLegacyShrines(prior.game);
    auto expectedRolls=prior.game.rng;
    for(auto& chest:prior.game.chests){
     const Item bonus=rollBonusAmmo(expectedRolls,Difficulty::Normal);

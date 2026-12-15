@@ -25,7 +25,7 @@
 namespace ember::saves {
 namespace fs=std::filesystem;
 constexpr size_t MaxBytes=4*1024*1024,MaxEntries=8192;
-constexpr int CurrentVersion=53;
+constexpr int CurrentVersion=57;
 struct Error:std::runtime_error {using std::runtime_error::runtime_error;};
 inline void require(bool ok){if(!ok)throw Error("Nieprawidłowy lub niezgodny zapis gry.");}
 struct Snapshot {Game game;IntroSequence intro;TowerSequence tower;std::string date;};
@@ -161,10 +161,10 @@ inline void visit(Archive& a,Game& v){
  if(a.version>=11)a(v.venomGlobs);
  if(a.version>=12)a(v.worldExpansionVersion);else if(a.reading)v.worldExpansionVersion=0;
  if(a.version>=15)a(v.learnedSpells,v.spellCooldownTotal);
+ else if(a.reading){v.learnedSpells=0;v.spellCooldownTotal=std::max(FireballCooldown,v.spellCd);}
  if(a.version>=16)a(v.skillAssigned);
  if(a.version>=17)a(v.potionAssigned);
  if(a.version>=19)a(v.lastBowPower);
- else if(a.reading){v.learnedSpells=0;v.spellCooldownTotal=std::max(FireballCooldown,v.spellCd);}
  if(a.version>=23){
   for(int i=SkillSlotCount;i<SkillCount;i++)a(v.skillRanks[i]);
   a(v.weaponSkillCds);
@@ -188,6 +188,28 @@ inline void visit(Archive& a,Game& v){
    const auto bonus=rollBonusAmmo(local,v.difficulty);
    chest.loot[AmmoChestSlot]=chest.opened?Item{}:bonus;
   }
+ }
+ if(a.version>=54)a(v.shrineSeed);
+ else if(a.reading){
+  auto local=v.rng;
+  v.shrineSeed=local();
+ }
+ // Keep the on-disk order and byte layout of every existing gift.
+ constexpr int introduced[Game::ShrineCount]={54,55,56};
+ for(int k=0;k<Game::ShrineCount;k++){
+  auto& seconds=v.*Game::ShrineTypes[k].timer;
+  if(a.version>=introduced[k]){
+   a(seconds);
+   for(auto& shrine:v.shrines[k])a(shrine.pos,shrine.spent);
+  }else if(a.reading){
+   // Discard the temporary forest created by Snapshot before loading.
+   seconds=0;v.shrines[k]={};
+  }
+ }
+ if(a.version>=57)a(v.advancedCooldowns,v.rain.center,v.rain.waveDamage,v.rain.critical);
+ else if(a.reading){
+  require((v.learnedSpells&~7u)==0&&int(v.selectedSpell)<int(Spell::FireRain));
+  v.advancedCooldowns={};v.rain={};
  }
  if(a.reading&&a.version<7){
   require(v.level>=1&&v.level<=100000&&v.xp>=0&&v.xp<std::int64_t(v.level)*80);
@@ -265,15 +287,35 @@ inline void validate(const Snapshot& s){
  require(range(g.location,6)&&range(g.fieldLocation,6)&&g.fieldLocation!=WorldLocation::MageTower&&range(g.dawnQuest,3)&&range(g.selectedSpell,int(Spell::Count)));
  require(g.bowDrawTime>=-BowNockDuration&&g.bowDrawTime<=BowDrawDuration);
  require(!g.bowReleaseQueued||(g.bowDrawing&&g.bowDrawTime<=BowMinDrawTime));
+ for(int k=0;k<Game::ShrineCount;k++){
+  const double seconds=g.shrineSeconds(k);
+  require(seconds>=0&&seconds<=Game::ShrineDuration);
+  bool used=false;
+  for(const auto& shrine:g.shrines[k]){
+   if(!shrine.placed()){require(!shrine.spent);continue;}
+   require(shrine.pos.x>=MapWalkMin&&shrine.pos.x<=MapWalkMax&&shrine.pos.y>=MapWalkMin&&shrine.pos.y<=MapWalkMax);
+   used|=shrine.spent;
+  }
+  require(!seconds||used);
+ }
  require(g.marshRootsRemaining>=0&&g.marshRootsRemaining<=MarshRootsHold+MarshRootsFade+.001f);
  if(g.marshRootsRemaining>0){
   require(g.inMarsh()||(g.developerSession&&!g.inTower()));
   validatePos(g.marshRootsAnchor);
  }else require(length(g.marshRootsAnchor)==0);
- require((g.learnedSpells&~7u)==0&&(g.selectedSpell==Spell::None||g.knowsSpell(g.selectedSpell))&&g.spellCooldownTotal>=FireballCooldown&&g.spellCooldownTotal<=60);
+ require((g.learnedSpells&~AllSpells)==0&&(g.selectedSpell==Spell::None||g.knowsSpell(g.selectedSpell))&&g.spellCooldownTotal>=FireballCooldown&&g.spellCooldownTotal<=60);
+ for(int i=int(Spell::FireRain);i<int(Spell::Count);i++){
+  const auto spell=Spell(i);
+  const double left=g.spellRemaining(spell);
+  require(left>=0&&left<=spellDefinition(spell).cooldown&&(!left||g.knowsSpell(spell)));
+ }
+ validatePos(g.rain.center);
+ if(g.rain.waveDamage){
+  require(!g.inTower()&&g.rainAge()<RainEnd&&g.rain.waveDamage>0&&g.rain.waveDamage<=1000000000);
+ }else require(!g.rain.critical&&length(g.rain.center)==0);
  require(g.fireballs.size()<=MaxEntries&&g.explosions.size()<=MaxEntries);
- for(const auto& projectile:g.fireballs){validatePos(projectile.pos);require(validSpell(projectile.spell)&&projectile.age>=0&&projectile.age<=30&&projectile.remaining>=0&&projectile.remaining<=spellDefinition(projectile.spell).range+.001f&&length(projectile.velocity)<=20&&projectile.damage>=0&&projectile.damage<=1000000000);}
- for(const auto& impact:g.explosions){validatePos(impact.pos);require((impact.cinderHandWeight==-1||(impact.spell==Spell::Fireball&&impact.cinderHandWeight>=0&&impact.cinderHandWeight<=1))&&validSpell(impact.spell)&&impact.life>=0&&impact.life<=spellDefinition(impact.spell).impactLife+.001f);}
+ for(const auto& projectile:g.fireballs){validatePos(projectile.pos);require(projectileSpell(projectile.spell)&&projectile.age>=0&&projectile.age<=30&&projectile.remaining>=0&&projectile.remaining<=spellDefinition(projectile.spell).range+.001f&&length(projectile.velocity)<=20&&projectile.damage>=0&&projectile.damage<=1000000000);}
+ for(const auto& impact:g.explosions){validatePos(impact.pos);require((impact.cinderHandWeight==-1||(impact.spell==Spell::Fireball&&impact.cinderHandWeight>=0&&impact.cinderHandWeight<=1))&&projectileSpell(impact.spell)&&impact.life>=0&&impact.life<=spellDefinition(impact.spell).impactLife+.001f);}
  require(g.towerFloor>=0&&g.towerFloor<5&&g.towerRuneMask>=0&&g.towerRuneMask<16&&g.collectedFragments>=0&&g.collectedFragments<=5);
  require(g.level>=1&&g.level<=100000&&g.xp>=0&&g.xp<experienceForLevel(g.level)&&g.gold>=0&&g.gold<=1000000000000LL&&g.kills>=0&&g.nextGround>=1);
  require(g.merchantArrows>=0&&g.merchantArrows<=MerchantArrowCapacity);
@@ -437,6 +479,7 @@ inline Snapshot decode(const std::string& bytes){
  // Old saves only checked the hero's centre against scenery. Keep a legal
  // position bit-exact and repair a newly blocked footprint locally.
  auto& game=result.game;
+ if(version<56)game.placeShrines(true);
  if(!game.inTower())repairFooting(game.player,[&](V p){return game.walkable(p);});
  validate(result);return result;
 }

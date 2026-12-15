@@ -7,7 +7,14 @@ struct Inspection {
 };
 Inspection inspectWorld(WorldHover hit) {
     Inspection info;
-    if(hit.kind==HoverKind::Fountain&&game.hasFountains()&&hit.index>=0&&hit.index<FountainCount){
+    if(hit.kind==HoverKind::Shrine&&game.shrine(hit.index)){
+        const auto& desc=Game::ShrineTypes[hit.index];
+        const bool spent=game.shrine(hit.index)->spent;
+        info.source=hit.kind;info.name=desc.name;info.nameColor=spent?Muted:shrine_art::accent(hit.index);
+        info.kind=std::string(desc.gift)+" · jedno użycie";
+        info.detail=spent?"Moc tej kapliczki już wygasła.":desc.effect;
+        if(!spent)info.secondary=game.shrineSeconds(hit.index)>0?"Poczekaj, aż poprzedni dar wygaśnie.":"Podejdź i użyj E / LPM / PPM.";
+    }else if(hit.kind==HoverKind::Fountain&&game.hasFountains()&&hit.index>=0&&hit.index<FountainCount){
         info.source=hit.kind;info.name=game.fountainLabel(hit.index);info.nameColor=hit.index==0?Blue:rgb(238,123,123);info.kind=game.inMarsh()?"Jednorazowe źródło Mokradeł":game.inVolcano()?"Jednorazowa kapliczka kaldery":"Jednorazowa kapliczka pustyni";
         info.detail=game.fountainSpent(hit.index)?"Wyczerpane źródło · sucha misa.":hit.index==0?"Odnawia całą manę. Jedno użycie.":"Odnawia całe zdrowie. Jedno użycie.";
         info.secondary=game.fountainSpent(hit.index)?"Moc źródła została wykorzystana.":"Podejdź i użyj E / LPM / PPM.";

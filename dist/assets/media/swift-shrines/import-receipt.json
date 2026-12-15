@@ -1,0 +1,24 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\sprites\\kapliczki-1797283806888\\manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\swift-shrines",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\swift-shrines\\shrines.png",
+      "sha256": "c111b43ee3fb73900921cb4e935ad50a281ac6e0f388096bc7836c1fe5b53676",
+      "bytes": 498972,
+      "role": "Speed shrines in field order, RGBA8, five cells of 200 x 320 pixels. Foot anchor at 100,284."
+    }
+  ],
+  "provenance": {
+    "art": "Original Emberfall sprite atlas, GPT Image, Krita 5.3.4.1 layer separation and anchor alignment, local ComfyUI 0.44.2 RGBA Lanczos",
+    "license": "Original project artwork, no third-party art",
+    "source": "C:\\AI2D\\sprites\\kapliczki-1797283806888\\sunburst.png",
+    "source_sha256": "5a1b6ccff17cae719af1d80a437a9a1d06a24fb56057e11d1f406f3f886372ea",
+    "master": "C:\\AI2D\\sprites\\kapliczki-1797283806888\\kapliczki.kra",
+    "workflow": "C:\\AI2D\\sprites\\kapliczki-1797283806888\\workflow-api.json",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\kapliczki-1797283806888\\prompt.txt"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

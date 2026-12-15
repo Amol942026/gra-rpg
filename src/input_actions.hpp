@@ -62,6 +62,7 @@ bool clickWorldOrInventory(double now=GetTime()) {
     inventoryClicks.clear();
     if(!worldPointerAllowed(mouse))return false;
     WorldHover hit=pickWorld(mouse);if(hit.kind==HoverKind::Mage)return talkToMage();
+    if(hit.kind==HoverKind::Shrine)return game.useShrine(hit.index);
     if(hit.kind==HoverKind::Fountain)return game.useFountain(hit.index);
     if(hit.kind==HoverKind::Chest)return game.openChest(hit.index);
     if(hit.kind==HoverKind::TowerObject||hit.kind==HoverKind::TowerStair)return useTowerTarget(hit);
@@ -77,6 +78,7 @@ bool rightClickWorldOrInventory(){
     game.cancelBow();
     if(worldPointerAllowed(mouse)){
         WorldHover hit=pickWorld(mouse);
+        if(hit.kind==HoverKind::Shrine)return game.useShrine(hit.index);
         if(hit.kind==HoverKind::Fountain)return game.useFountain(hit.index);
     if(hit.kind==HoverKind::Chest)return game.openChest(hit.index);
         if(hit.kind==HoverKind::Mage)return talkToMage();
@@ -121,6 +123,15 @@ bool activatePotionSlot(int slot){
  const Kind kind=game.potionAssigned[slot];
  if(kind!=Kind::None)return game.potion(kind);
  game.say("Brak przypisania. Kliknij kafelek, aby wybrać miksturę.");return false;
+}
+struct PotionBinding {int key;const char* label;};
+constexpr PotionBinding potionBindings[]={{KEY_R,"R"},{KEY_F,"F"}};
+static_assert(std::size(potionBindings)==DefaultPotions.size());
+template<class Pressed> void gameplayShortcuts(Pressed pressed){
+ if(!gameplayInputAllowed()||dragging.place!=Place::None)return;
+ selectSpellShortcut(pressed);
+ for(int i=0;i<int(std::size(potionBindings));i++)
+  if(pressed(potionBindings[i].key))activatePotionSlot(i);
 }
 constexpr int QuickPickerSlotCount=SkillSlotCount+int(DefaultPotions.size());
 Rectangle quickPickerTile(int slot){

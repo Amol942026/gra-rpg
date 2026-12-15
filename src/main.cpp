@@ -181,7 +181,7 @@ Rectangle journalRect(){return {WorldW-285.f,WorldH-119.f,270,104};}
 #include "display_ui.hpp"
 Rectangle minimapRect(){return {WorldW-198.f,16,180,155};}
 int weaponWheelHit(Vector2 point);
-enum class HoverKind { None, Enemy, Prop, Ground, Corpse, Forage, Mage, TowerObject, TowerStair, Chest, Fountain };
+enum class HoverKind { None, Enemy, Prop, Ground, Corpse, Forage, Mage, TowerObject, TowerStair, Chest, Fountain, Shrine };
 struct WorldHover { bool tileValid=false; V tile{}; HoverKind kind=HoverKind::None; int index=-1; };
 struct NearbyEntry {Slot slot{};WorldHover target{};};
 std::vector<NearbyEntry> nearbyEntries(){
@@ -359,6 +359,7 @@ void icon(Item i,float x,float y,float s=1,float alpha=1){
 #include "menu_scene.hpp"
 #include "treasure_art.hpp"
 #include "fountain_art.hpp"
+#include "speed_shrine_art.hpp"
 #include "wind_post.hpp"
 void hero(float x,float y,float s,bool portrait=false,actor_art::Silhouette* fallbackSilhouette=nullptr);
 void monster(Enemy&e,float x,float y);
@@ -399,7 +400,7 @@ void makeArt(){
  ridge_art::load();marsh_art::load();marsh_art::prepareFloor();marsh_lantern::load();marsh_ducks::load();marsh_roots_art::load();forest_squirrels::load();
  marsh_pond_life::load();
  desert_tumbleweeds::load();
- treasure_art::make();fountain_art::load();volcano_art::make();volcano_actors::load();regional_enemy_art::load();caldera_attack_art::load();scarab_wave_art::load();
+ treasure_art::make();fountain_art::load();shrine_art::load();volcano_art::make();volcano_actors::load();regional_enemy_art::load();caldera_attack_art::load();scarab_wave_art::load();
  caldera_magma::load(volcano_art::BoundaryLow,volcano_art::BoundaryHigh);
  terrain=render_targets::colorOnly(TerrainCacheWidth,TerrainCacheHeight);BeginTextureMode(terrain);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,TerrainBakeScale});
  const bool paintedForest=terrain_paint::bake(true);
@@ -528,6 +529,7 @@ void main(){
 #include "treasure_ui.hpp"
 #include "world_hover.hpp"
 #include "magic_art.hpp"
+#include "advanced_magic_art.hpp"
 #include "bow_art.hpp"
 #include "combat_feedback.hpp"
 #include "ground_shadows.hpp"
@@ -618,6 +620,7 @@ void drawWorld(){
   if(dragging.place!=Place::Ground||dragging.index!=g.id)
    marsh_lantern::draw(p,{p.x-22,p.y-35,44,40},[&]{icon(g.value,p.x,p.y-14,.58f);});
  }
+ advanced_magic_art::ground();
  auto objects=worldDrawOrder(true);
  actor_art::Silhouette heroSilhouette;
  bool heroDrawn=false;
@@ -683,6 +686,13 @@ void drawWorld(){
    const auto p=screen(chest.pos);
    marsh_lantern::draw(p,treasure_art::bounds(chest,p),[&]{drawTreasureChest(chest);});
   }
+  else if(obj.type==shrine_art::DrawType){
+   const auto p=screen(game.shrine(obj.index)->pos);
+   const auto area=shrine_art::bounds(p);
+   const float opacity=heroDrawn?occluderOpacity(area,pp,heroSilhouette,[](float){return true;},
+       [&](Vector2 point){return shrine_art::contains(obj.index,p,point);}):1.f;
+   marsh_lantern::draw(p,area,[&]{shrine_art::draw(obj.index,p,opacity);});
+  }
   else if(obj.type==12){
    const auto p=screen(game.fountains()[obj.index]);
    marsh_lantern::draw(p,{p.x-65,p.y-150,130,176},[&]{fountain_art::draw(obj.index);});
@@ -705,7 +715,9 @@ void drawWorld(){
    const int roots=game.rootBound()?marsh_roots_art::bindingFrame(game.marshRootsRemaining):0;
    sand_prison::drawMound(pp,false);
    marsh_roots_art::strands(pp,roots,false);
+   advanced_magic_art::aura(pp,false);
    hero(pp.x,pp.y,1,false,&heroSilhouette);heroDrawn=true;
+   advanced_magic_art::aura(pp,true);
    marsh_roots_art::strands(pp,roots,true);
    sand_prison::drawMound(pp,true);
   }
@@ -720,6 +732,7 @@ void drawWorld(){
  power_fx::weaponSkill(game);
  for(const auto& flash:game.pierceFlashes){Vector2 p=screen(flash.pos);float age=1-flash.life/.26f;ellipseOutline(p.x,p.y-35,8+age*22,5+age*12,Fade(rgb(137,226,245),1-age));}
  for(const auto& blast:game.explosions)drawExplosion(blast);
+ advanced_magic_art::rain();
  drawHealingAura();
  DrawRectangleGradientV(0,0,WorldW,170,game.inDesert()?rgb(52,34,24,215):rgb(9,20,23,238),game.inDesert()?rgb(52,34,24,0):rgb(9,20,23,0));DrawRectangleGradientV(0,WorldH-220,WorldW,220,game.inDesert()?rgb(52,34,24,0):rgb(9,20,23,0),game.inDesert()?rgb(52,34,24,230):rgb(9,20,23,250));
  if(game.hurt>0)rect(0,0,WorldW,WorldH,Fade(rgb(154,47,40),game.hurt*.3f));
@@ -771,6 +784,18 @@ const FieldSite* hoveredFieldSite(WorldLocation realm,Vector2 pointer){
   const Vector2 p=fieldMinimapPoint(map,site.position,realm);
   const float dx=p.x-pointer.x,dy=p.y-pointer.y,distance=dx*dx+dy*dy;
   if(distance<best){best=distance;closest=&site;}
+ }
+ if(realm==game.location){
+  static FieldSite markers[Game::ShrineCount];
+  for(int k=0;k<Game::ShrineCount;k++)if(const auto* s=game.shrine(k);s&&!s->spent){
+   const auto p=fieldMinimapPoint(map,s->pos,realm);
+   const float dx=p.x-pointer.x,dy=p.y-pointer.y,d2=dx*dx+dy*dy;
+   if(d2<best){
+    const auto& desc=Game::ShrineTypes[k];
+    markers[k]={desc.id,desc.name,realm,s->pos};
+    best=d2;closest=&markers[k];
+   }
+  }
  }
  return closest;
 }
@@ -843,11 +868,17 @@ void minimap(){const Rectangle r=minimapRect();panel(r,Fade(Panel,.92f));
   for(int id=0;id<FountainCount;id++)DrawCircleV(point(marsh::Fountains[id]),2.f,game.fountainSpent(id)?Muted:id==0?Blue:rgb(238,123,123));
  }
  if(game.inDesert()){DrawCircleV(point(DesertPortal),2.45f,rgb(192,153,240));DrawCircleV(point(DesertOasis),2,Blue);}
+ for(int k=0;k<Game::ShrineCount;k++)if(const auto* s=game.shrine(k);s&&!s->spent){
+  const Vector2 p=point(s->pos);
+  DrawCircleV(p,5.f,Ink);
+  shrine_art::marker(k,p,2.7f);
+ }
  drawMinimapHero(point(game.player),48.f/78.f);
 }
 void drawUI(){
  sand_prison::drawStatus();
  txt("EMBERFALL",28,22,34,Text,true);txt("ECHA ZAPOMNIANYCH RUIN",31,66,10,Gold);line(29,92,308,92,Fade(Gold,.35f));
+ shrine_art::timer();
  txt(game.inTower()?TowerFloors[game.towerFloor].name:game.currentRegion(),335,29,20,Text);txt(game.inTower()?TowerFloors[game.towerFloor].theme:game.inRidge()?"PIĄTA KRAINA / SZLAK ASTRONOMÓW":game.inMarsh()?"CZWARTA KRAINA / SZLAK DZWONNIKA":game.inVolcano()?"TRZECIA KRAINA / PIEŚŃ KALDERY":game.inDesert()?"DRUGA KRAINA / SZLAK ŻYWEJ WYDMY":"POGRANICZE  /  STREFA DZIKICH",336,56,10,Muted);
  DrawCircle(WorldW-295,39,3,Green);txt(TextFormat("%d FPS",GetFPS()),WorldW-284,30,13,Green);
  minimap();
@@ -876,13 +907,22 @@ void drawUI(){
    if(quickPickerSlot==SkillSlotCount+i-2||(gameplayInputAllowed()&&inside(r)))DrawRectangleLinesEx(r,1,Gold);
   }
   if(i==4){DrawRing({r.x+33,r.y+25},11,14,40,320,24,Gold);poly({{r.x+42,r.y+10},{r.x+52,r.y+12},{r.x+45,r.y+21}},Gold);}
-  float cd=i==0?game.attackCd/.46f:i==1?game.spellCd/game.spellCooldownTotal:i==4?game.rollCd/RollCooldown:game.potionCd/.65f;
+  float cd=i==0?game.attackCd/.46f:i==1?game.cooldownFraction(game.selectedSpell):i==4?game.rollCd/RollCooldown:game.potionCd/.65f;
   if(cd>0)rect(r.x+1,r.y+1,r.width-2,(r.height-2)*std::clamp(cd,0.f,1.f),Fade(Ink,.65f));
+  if(i==1&&cd>0&&!projectileSpell(game.selectedSpell)){
+   rect(r.x+12,r.y+16,42,19,Fade(Ink,.87f));
+   center(TextFormat("%d s",int(std::ceil(game.spellRemaining(game.selectedSpell)))),r.x+33,r.y+18,13,Text);
+  }
   if(i==0){
    const float charge=game.powerHoldFraction();
    if(charge>0){rect(r.x+7,r.y+42,r.width-14,3,Ink);rect(r.x+7,r.y+42,(r.width-14)*charge,3,charge>=1?Text:Gold);}
   }
-  const char* keys[]={"LPM","C","1","2","SPACJA"};center(keys[i],r.x+32,r.y+48,9,Gold);
+  if(i==1&&game.knowsSpell(game.selectedSpell)){
+   rect(r.x+3,r.y+3,16,16,Fade(Ink,.92f));
+   center(TextFormat("%d",int(game.selectedSpell)),r.x+11,r.y+4,12,Gold);
+  }
+  const char* keys[]={"LPM","C",potionBindings[0].label,potionBindings[1].label,"SPACJA"};
+  center(keys[i],r.x+32,r.y+48,9,Gold);
  }
  const Kind actionWeapon=archetype(game.equipment[0].kind);
  const char* attackLabel=actionWeapon==Kind::Spear||actionWeapon==Kind::Dagger?"PCHNIĘCIE":"ATAK";
@@ -904,7 +944,11 @@ void drawUI(){
  txt(experience,experienceX,195-ProfileRise,12,Text);
  icon(item(Kind::Sword),sx+1089,224-ProfileRise,.43f);
  icon(item(Kind::Armor),sx+1251,224-ProfileRise,.43f);
- txt(TextFormat("ATAK  %d",game.displayedAttack()),sx+1101,217-ProfileRise,11,Gold);txt(TextFormat("PANCERZ  %d",game.defense()),sx+1263,217-ProfileRise,11,Muted);
+ const Color attackColor=game.enchantmentTime(Spell::Fury)>0?spell_art::tint(Spell::Fury):Gold;
+ const Color armorColor=game.enchantmentTime(Spell::StoneSkin)>0?spell_art::tint(Spell::StoneSkin):
+                        game.defenseSeconds>0?shrine_art::accent(Game::DefenseGift):Muted;
+ txt(TextFormat("ATAK  %d",game.displayedAttack()),sx+1101,217-ProfileRise,11,attackColor);
+ txt("PANCERZ  "+statValueText(game.defense()),sx+1263,217-ProfileRise,11,armorColor);
  const char* names[]={"BROŃ","HEŁM","TARCZA","ZBROJA","BUTY","PIERŚCIEŃ"};for(int i=0;i<EquipSize;i++)slotDraw({Place::Equip,i},equipRect(i),names[i]);
  const Rectangle skills=skillsButton(),stats=statsButton();
  panel(skills,inside(skills)?Card:Panel);center("UMIEJĘTNOŚCI",skills.x+skills.width*.5f,skills.y+7,13,Gold);
@@ -1024,7 +1068,7 @@ void overlay(){
  if(game.dead()){center("ŻAR PRZYGASŁ",720,274,39,Text,true);center("Ruiny zatrzymały twoją wyprawę.",720,347,18,Muted);center("Naciśnij ENTER, aby rozpocząć od nowa.",720,411,17,Gold);center("Spróbuj zakładać lepszy sprzęt i unikać zamachów.",720,462,15,Muted);return;}
  center(welcome?"WITAJ W EMBERFALL":help?"PRZEWODNIK WĘDROWCA":"CHWILA ODDECHU",720,258,32,Text,true);
  center("Echa zapomnianych ruin",720,307,19,Gold);line(420,348,1020,348,Line);
- const char* keys[]={"W S A D","SHIFT","SPACJA","LPM","C","PPM","1 / 2","PRZECIĄGNIJ"};const char* desc[]={"W — góra, S — dół, A — lewo, D — prawo.","Przytrzymaj z WSAD, aby biec 50% szybciej.","Przeturlaj się w kierunku ruchu lub ustawienia.","Miecz: kliknij. Łuk: przytrzymaj i puść.","Rzuć wybrany czar w stronę kursora (10 many).","Użyj lub otwórz. Przytrzymaj, by bronić się tarczą.","Wypij przypisaną miksturę. LPM na kafelku: wybór.","Zbierz łup lub grzyb do plecaka."};
+ const char* keys[]={"W S A D","SHIFT","SPACJA","LPM","1–6 / C / K","PPM","R / F","PRZECIĄGNIJ"};const char* desc[]={"W — góra, S — dół, A — lewo, D — prawo.","Przytrzymaj z WSAD, aby biec 50% szybciej.","Przeturlaj się w kierunku ruchu lub ustawienia.","Miecz: kliknij. Łuk: przytrzymaj i puść.","Wybierz czar / rzuć go / otwórz księgę.","Użyj lub otwórz. Przytrzymaj, by bronić się tarczą.","Wypij miksturę zdrowia / many.","Zbierz łup lub grzyb do plecaka."};
  for(int i=0;i<8;i++){txt(keys[i],384,363+i*29,15,Gold);txt(desc[i],554,360+i*29,19,Text);}
  Rectangle b{540,613,360,57};panel(b,inside(b)?rgb(73,82,61):rgb(49,62,51));center(welcome?"WYRUSZ":"WRÓĆ DO GRY",720,629,21,Text);center("Z / X / V — przypisane umiejętności  /  U — umiejętności  /  Q — broń  /  F2 — dźwięk  /  ESC — pauza",720,687,14,Muted);
 }
@@ -1073,6 +1117,7 @@ void input(float dt){
  }}return;}
  if(!IsWindowFocused()){game.cancelBow();weaponWheelOpen=false;paused=true;dragging={};return;}
  if(IsKeyPressed(KEY_E)&&!game.inTower()&&game.openNearestChest()){dragging={};return;}
+ if(IsKeyPressed(KEY_E))if(const int k=game.nearbyShrine();k>=0){game.useShrine(k);dragging={};return;}
  if(IsKeyPressed(KEY_E)&&game.useNearestFountain()){dragging={};return;}
  if(IsKeyPressed(KEY_E)&&game.inRidge()&&(game.useRidgeMirror(game.ridgeMirrorAt(game.player,2.9f),IsKeyDown(KEY_LEFT_SHIFT)||IsKeyDown(KEY_RIGHT_SHIFT))||game.pickRidgeShard()||game.useRidgePortal())){dragging={};return;}
  if(IsKeyPressed(KEY_E)&&game.inMarsh()&&game.useMarshPortal()){dragging={};nearbyPage=0;return;}
@@ -1082,8 +1127,7 @@ void input(float dt){
  V move{};if(IsKeyDown(KEY_D))move=move+V{1,-1};if(IsKeyDown(KEY_A))move=move+V{-1,1};if(IsKeyDown(KEY_S))move=move+V{1,1};if(IsKeyDown(KEY_W))move=move+V{-1,-1};
  if(IsKeyPressed(KEY_SPACE))game.startRoll(move);
  const bool running=IsKeyDown(KEY_LEFT_SHIFT)||IsKeyDown(KEY_RIGHT_SHIFT);
- if(IsKeyPressed(KEY_ONE))activatePotionSlot(0);
- if(IsKeyPressed(KEY_TWO))activatePotionSlot(1);
+ gameplayShortcuts(IsKeyPressed);
  if(IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))rightClickWorldOrInventory();
  if(towerStory.active()||towerPanelOpen)return;
  if(IsKeyPressed(KEY_C))castGameplaySpell();
@@ -1126,9 +1170,11 @@ void integrationTests(){
 #include "roll_qa.hpp"
 #include "audio_qa.hpp"
 #include "inspection_qa.hpp"
+#include "speed_shrine_qa.hpp"
 #include "swing_qa.hpp"
 #include "crowd_qa.hpp"
 #include "progression_qa.hpp"
+#include "advanced_magic_qa.hpp"
 #include "controls_qa.hpp"
 #include "corpse_qa.hpp"
 #include "enemy_death_qa.hpp"
@@ -1363,10 +1409,16 @@ int main(int argc,char**argv) {
     if(inspectionQA){
         const char* review=backgroundTest&&noAudio?std::getenv("EMBERFALL_INSPECTION_REVIEW"):nullptr;
         inspectionPassed=runInspectionQA(review?review:"qa-v13");
+        if(backgroundTest&&noAudio)if(const char* out=std::getenv("EMBERFALL_SHRINE_REVIEW"))
+            inspectionPassed=runShrineQA(out)&&inspectionPassed;
     }
     if(swingQA)swingPassed=runSwordMotionQA();
     if(crowdQA)crowdPassed=runCrowdQA();
-    if(progressionQA)progressionPassed=runProgressionQA();
+    if(progressionQA){
+        progressionPassed=runProgressionQA();
+        if(backgroundTest&&noAudio)if(const char* out=std::getenv("EMBERFALL_SPELL_REVIEW"))
+            progressionPassed=runAdvancedMagicQA(out)&&progressionPassed;
+    }
     if(controlsQA)controlsPassed=runControlsQA();
     if(corpseQA)corpsePassed=runCorpseQA();
     if(deathQA)deathPassed=runEnemyDeathQA();
@@ -1522,7 +1574,7 @@ int main(int argc,char**argv) {
     sync_present::shutdown();
     enemy_death_fx::unload();
     arrow_impact_art::unload();spell_art::unload();inventory_icons::unload();world_shadows::unload();actor_art::finishShadowFrame();fallen_art::unload();unloadHoverArt();unloadSkillArt();unloadTowerRoomArt();tower_stairs::unload();tower_furniture::unload();desert_art::unload();sand_prison::unload();treasure_art::unload();
-    ridge_art::unload();marsh_pond_life::unload();desert_tumbleweeds::unload();forest_squirrels::unload();marsh_ducks::unload();marsh_lantern::unload();marsh_art::unload();marsh_roots_art::unload();hero_portrait::unload();regional_enemy_art::unload();volcano_actors::unload();volcano_art::unload();caldera_attack_art::unload();scarab_wave_art::unload();fountain_art::unload();guardian_art::unload();menu_scene::unload();actor_art::unloadCreatureBatch();hero_paint::unload();creature_paint::unload();for(auto& t:propArt)UnloadRenderTexture(t);
+    ridge_art::unload();marsh_pond_life::unload();desert_tumbleweeds::unload();forest_squirrels::unload();marsh_ducks::unload();marsh_lantern::unload();marsh_art::unload();marsh_roots_art::unload();hero_portrait::unload();regional_enemy_art::unload();volcano_actors::unload();volcano_art::unload();caldera_attack_art::unload();scarab_wave_art::unload();fountain_art::unload();shrine_art::unload();guardian_art::unload();menu_scene::unload();actor_art::unloadCreatureBatch();hero_paint::unload();creature_paint::unload();for(auto& t:propArt)UnloadRenderTexture(t);
     eldrin_art::unload();caldera_magma::unload();minimap_marker::unload();actor_art::unloadEdgeCoverage();power_fx::unload();wind_post::unload();forest_water::unload();forest_cliff::unload();terrain_surface::unload();unloadPausedWorld();UnloadRenderTexture(terrain);UnloadTexture(minimapTerrain);if(canvas.id)UnloadRenderTexture(canvas);if(worldCanvas.id)UnloadRenderTexture(worldCanvas);
     if(wildMushrooms.id)UnloadTexture(wildMushrooms);
     typography.clear();CloseWindow();return hoverPassed&&deathPassed&&worldMotionPassed&&labelsPassed&&swingPassed&&tradePassed&&shadowPassed&&desertPassed&&towerArtPassed&&stairsPassed&&combatPassed&&developerPassed&&towerFloorsPassed&&towerPassed&&introPassed&&audioPassed&&inspectionPassed&&crowdPassed&&progressionPassed&&controlsPassed&&corpsePassed&&patrolPassed&&environmentPassed&&presentationPassed&&motionPassed&&pointerPassed&&performancePassed&&refreshPassed&&forestPassed&&graphicsPassed&&mushroomPassed&&bowPassed&&skillsPassed?0:2;

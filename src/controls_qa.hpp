@@ -5,9 +5,45 @@ bool runControlsQA(){
     auto check=[&](bool ok,const char* label){checks++;if(!ok)failures++;report<<(ok?"PASS: ":"FAIL: ")<<label<<'\n';report.flush();};
     auto reset=[](){game=Game{};game.props.clear();game.enemies.clear();game.ground.clear();game.player={15,15};
         game.learnedSpells=spellBit(Spell::Fireball);game.chooseSpell(Spell::Fireball);
-        welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=false;quickPickerSlot=-1;dragging={};inventoryClicks.clear();mouse={0,0};nearbyPage=0;};
+        welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=spellLessonOpen=false;quickPickerSlot=-1;dragging={};inventoryClicks.clear();mouse={0,0};nearbyPage=0;};
     auto pointAt=[](Rectangle r){mouse={r.x+r.width/2,r.y+r.height/2};};
     reset();prepareCanvas(1.f);
+    auto key=[](int code){return [code](int keyCode){return code==keyCode;};};
+    const Spell order[]={Spell::Fireball,Spell::IceShard,Spell::LightningOrb,Spell::FireRain,Spell::StoneSkin,Spell::Fury};
+    const int row[]={KEY_ONE,KEY_TWO,KEY_THREE,KEY_FOUR,KEY_FIVE,KEY_SIX};
+    const int pad[]={KEY_KP_1,KEY_KP_2,KEY_KP_3,KEY_KP_4,KEY_KP_5,KEY_KP_6};
+    game.learnedSpells=AllSpells;game.hp=15;game.mana=14;
+    const auto healthCount=game.bag[0].count,manaCount=game.bag[1].count;
+    for(int i=0;i<6;i++)for(int k:{row[i],pad[i]}){
+        game.chooseSpell(Spell::None);gameplayShortcuts(key(k));
+        check(game.selectedSpell==order[i]&&!spellBookOpen,"number row and keypad follow book order");
+        check(game.hp==15&&game.mana==14&&game.bag[0].count==healthCount&&game.bag[1].count==manaCount&&
+              game.fireballs.empty()&&!game.rain.waveDamage&&game.spellRemaining(order[i])==0,
+              "spell selection does not cast or drink either potion");
+    }
+    game.mana=game.maxMana();
+    check(castGameplaySpell()&&game.enchantmentTime(Spell::Fury)==15,"C casts the numbered selection");
+    gameplayShortcuts(key(KEY_TWO));gameplayShortcuts(key(KEY_SIX));
+    check(game.selectedSpell==Spell::Fury&&game.spellRemaining(Spell::Fury)==45&&
+          game.enchantmentTime(Spell::Fury)==15&&!castGameplaySpell(),"switching preserves active effects and cooldowns");
+    openSpellBook();
+    check(selectSpellShortcut(key(KEY_KP_4))&&!spellBookOpen&&game.selectedSpell==Spell::FireRain,
+          "ordinary book supports keypad selection");
+    reset();game.hp=10;game.mana=10;
+    gameplayShortcuts(key(KEY_TWO));
+    check(game.selectedSpell==Spell::Fireball&&game.mana==10&&game.hp==10,"locked hotkey preserves current spell and potions");
+    game.learnedSpells|=spellBit(Spell::Fury);
+    gameplayShortcuts(key(KEY_SIX));
+    check(game.selectedSpell==Spell::Fury,"unlearned slots do not renumber later spells");
+    openSpellBook();
+    check(!selectSpellShortcut(key(KEY_FOUR))&&spellBookOpen&&!spellBookNotice.empty()&&game.selectedSpell==Spell::Fury,
+          "locked entry keeps book open with a hint");
+    spellLessonOpen=true;game.gold=22000;
+    check(!selectSpellShortcut(key(KEY_ONE))&&!selectSpellShortcut(key(KEY_FOUR))&&game.gold==22000&&
+          !game.knowsSpell(Spell::FireRain)&&game.selectedSpell==Spell::Fury&&spellLessonOpen&&spellBookOpen,
+          "digits never buy a lesson or close Eldrin's shop");
+    reset();gameplayShortcuts(key(KEY_ZERO));
+    check(game.selectedSpell==Spell::Fireball,"unbound digit leaves selection unchanged");
     const V offsets[]={{1.15f,0},{1.1f,1.05f},{-1.1f,0}};
     for(int i=0;i<3;i++){V p=game.player+offsets[i];game.enemies.push_back({i,0,p,p,500,500});game.enemies.back().windup=100;}
     Vector2 target=screen(game.enemies[0].pos);mouse={target.x,target.y-18};
@@ -32,6 +68,8 @@ bool runControlsQA(){
     target=screen(game.ground[0].pos);mouse={target.x,target.y-14};leftClickGameplay({});
     check(dragging.place==Place::Ground&&game.swing==0,"LPM on ground loot begins dragging without attacking");
     check(!castGameplaySpell()&&game.mana==100,"C cannot cast while an item is being dragged");
+    game.learnedSpells=AllSpells;gameplayShortcuts(key(KEY_SIX));
+    check(game.selectedSpell==Spell::Fireball,"inventory drag blocks switching");
     pointAt(bagRect(7));finishDrag();check(game.bag[7].kind==Kind::Sword&&dragging.place==Place::None,"ground loot still drops into the backpack");
     pointAt(bagRect(0));leftClickGameplay({});
     check(dragging.place==Place::Bag&&game.swing==0,"LPM on a backpack item keeps inventory drag behavior");
@@ -67,7 +105,8 @@ bool runControlsQA(){
         pointAt(quickPickerOption(bounds,0));quickPickerEvent(false,true);
         check(quickPickerSlot<0&&game.potionAssigned[slot]==DefaultPotions[slot]&&untouched(),"LPM assigns the potion without drinking");
         const int otherCount=game.bag[1-slot].count;
-        check(activatePotionSlot(slot)&&game.bag[slot].count==count-1&&game.bag[1-slot].count==otherCount&&
+        gameplayShortcuts(key(slot==0?KEY_R:KEY_F));
+        check(game.selectedSpell==Spell::Fireball&&game.bag[slot].count==count-1&&game.bag[1-slot].count==otherCount&&
               game.hp==(slot==0?70:20)&&game.mana==(slot==1?65:30),"hotkey drinks only the assigned potion");
         reset();game.hp=20;game.mana=30;game.potionAssigned[slot]=Kind::None;
         pointAt(bagRect(slot));
@@ -93,6 +132,8 @@ bool runControlsQA(){
     for(bool* blocked:{&welcome,&help,&paused,&audioOpen,&statsOpen,&skillsOpen,&spellBookOpen}){
         reset();*blocked=true;mouse={650,450};leftClickGameplay({});
         check(!rightClickWorldOrInventory()&&!castGameplaySpell()&&game.swing==0&&game.fireballs.empty(),"each modal state blocks combat and corpse interactions");
+        game.learnedSpells=AllSpells;gameplayShortcuts(key(KEY_THREE));
+        check(game.selectedSpell==Spell::Fireball,"gameplay hotkeys cannot leak through modal panels");
     }
     reset();game.allocationRequired=true;game.attributePoints=5;mouse={650,450};leftClickGameplay({});
     check(!rightClickWorldOrInventory()&&!game.startRoll({1,0})&&game.swing==0,"mandatory advancement blocks mouse attacks, spells and rolling");
@@ -110,8 +151,12 @@ bool runControlsQA(){
           distance(game.player,runRollEnd)<.002f,"holding run leaves roll distance unchanged");
     for(float factor:{.8f,1.f,1.2f}){
         reset();prepareCanvas(factor);renderScene();saveTexture(canvas,TextFormat("qa-v13/controls-hud-%d.png",int(factor*100)));
-        welcome=true;renderScene();saveTexture(canvas,TextFormat("qa-v13/controls-help-%d.png",int(factor*100)));
+        help=true;renderScene();saveTexture(canvas,TextFormat("qa-v13/controls-help-%d.png",int(factor*100)));
     }
+    reset();prepareCanvas(1.f);openPauseMenu();menuPageTo(MenuPage::Controls);
+    renderScene();saveTexture(canvas,"qa-v13/controls-options.png");
+    for(const auto& binding:expeditionControls)check(textWidth(binding.action,14)<244,"control label fits its column");
+    resumeFromMenu();
     reset();openSpellBook();renderScene();saveTexture(canvas,"qa-v13/controls-spell-book.png");
     report<<"Checks: "<<checks<<"; failures: "<<failures<<'\n';return failures==0;
 }

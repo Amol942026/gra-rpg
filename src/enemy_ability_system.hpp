@@ -123,6 +123,7 @@ void updateVenomGlobs(float dt,V heroBefore,bool wasRolling,float rollAge){
  if(venomGlobs.empty()||dt<=0)return;
  for(size_t i=0;i<venomGlobs.size();){auto& glob=venomGlobs[i];V delta=glob.velocity*dt;float obstacle=2;
   for(const auto& p:props)obstacle=std::min(obstacle,segmentCircle(glob.pos,delta,p.pos,propRadius(p.type)+.12f));
+  obstacle=std::min(obstacle,shrineContact(glob.pos,delta,.12f));
   for(const auto& chest:chests)if(chest.location==location)obstacle=std::min(obstacle,segmentCircle(glob.pos,delta,chest.pos,ChestRadius+.12f));
   if(hasFountains())for(V fountain:fountains())obstacle=std::min(obstacle,segmentCircle(glob.pos,delta,fountain,FountainRadius+.12f));
   float contact=segmentCircle(glob.pos-heroBefore,delta-(player-heroBefore),{},.42f);bool hit=contact<=1&&contact<=obstacle;

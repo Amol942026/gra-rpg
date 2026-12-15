@@ -13,7 +13,7 @@ bool runDeveloperQA(const char* review){
   for(const auto& ammo:AmmoTypes)if(game.bagCount(ammo.kind)<(ammo.kind==Kind::Arrow?100:50))return false;
   return true;
  };
- auto standardStart=[&](){return hasAmmo()&&game.level==100&&game.skillRanks==SkillRanks{1,1,1,1,1,1}&&game.learnedSpells==7&&game.ammoCount()==100&&game.bagCount(Kind::Health)==50&&game.bagCount(Kind::Mana)==50;};
+ auto standardStart=[&](){return hasAmmo()&&game.level==100&&game.skillRanks==SkillRanks{1,1,1,1,1,1}&&game.learnedSpells==AllSpells&&game.ammoCount()==100&&game.bagCount(Kind::Health)==50&&game.bagCount(Kind::Mana)==50;};
  auto shot=[&](const char* name){std::string path=qaDir+name+".png";renderScene();BeginDrawing();presentCanvas();Image im=presentedImage();check(im.data&&im.width==GetRenderWidth()&&im.height==GetRenderHeight(),"developer screen reaches real presentation at current window size");if(im.data)ExportImage(im,path.c_str());UnloadImage(im);EndDrawing();finishFramePacing();};
  refreshDisplayLayout();
  for(const auto realm:{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano}){
@@ -163,7 +163,7 @@ bool runDeveloperQA(const char* review){
  for(auto& value:game.bag)if(protectiveGear(value.kind)||regionalGear(value.kind)||specialArrow(value.kind))value={};
  const V savedPosition=game.player;
  menuSave();menuLoad();
- check(game.skillRanks==SkillRanks{4,1,1,1,1,1}&&game.learnedSpells==7&&game.bagCount(Kind::Health)==50&&
+ check(game.skillRanks==SkillRanks{4,1,1,1,1,1}&&game.learnedSpells==AllSpells&&game.bagCount(Kind::Health)==50&&
        distance(game.player,savedPosition)<.001f&&paused,
        "real menu load refreshes developer unlocks and supplies while keeping saved position and higher ranks");
  bool protectiveGearAvailable=true;

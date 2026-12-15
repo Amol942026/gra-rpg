@@ -220,9 +220,9 @@ void menuHeading(const std::string& title,const std::string& subtitle){
 }
 struct ControlBinding {const char* key;const char* action;};
 constexpr ControlBinding expeditionControls[]={
- {"WSAD","Ruch"},{"Shift","Bieg (przytrzymaj)"},{"Spacja","Unik"},{"LPM","Kliknij: atak · przytrzymaj i puść: mocny atak"},
- {"C / K","Rzuć czar / otwórz księgę czarów"},{"Z / X / V","Użyj przypisanej umiejętności"},
- {"1 / 2","Użyj przypisanej mikstury HP / MP"},{"Q","Koło wyboru broni"},{"E","Interakcja z pobliskim obiektem"},
+ {"WSAD","Ruch"},{"Shift","Bieg (przytrzymaj)"},{"Spacja","Unik"},{"LPM","Atak / mocny atak po przytrzymaniu"},
+ {"1–6","Wybierz poznany czar"},{"C / K","Rzuć czar / otwórz księgę"},{"Z / X / V","Użyj przypisanej umiejętności"},
+ {"R / F","Wypij miksturę zdrowia / many"},{"Q","Koło wyboru broni"},{"E","Interakcja z pobliskim obiektem"},
  {"F5","Otwórz menu zapisu gry"}
 };
 constexpr ControlBinding interfaceControls[]={
@@ -238,7 +238,7 @@ constexpr ControlBinding interfaceControls[]={
 void drawControlsColumn(float x,const char* heading,const ControlBinding* entries,int count){
  txt(heading,x,310,14,Gold,true);line(x,333,x+337,333,Fade(Gold,.45f));
  for(int i=0;i<count;i++){
-  float y=347.f+i*39;
+  float y=342.f+i*34;
   rect(x,y,82,28,Card);center(entries[i].key,x+41,y+5,13,Gold);
   txt(entries[i].action,x+93,y+5,14,Text);
   line(x,y+32,x+337,y+32,Fade(Line,.65f));

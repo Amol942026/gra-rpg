@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\sprites\\kapliczki-obrony-1797287780820\\manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\defense-shrines",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\defense-shrines\\shrines.png",
+      "sha256": "c94e08d6975f157c3c35c1b8de7d2cb4d46f0f6f6926615ada642ff0e1dcd5c0",
+      "bytes": 566747,
+      "role": "Defense shrines in field order, RGBA8, five cells of 200 x 320 pixels. Foot anchor at 100,284."
+    }
+  ],
+  "provenance": {
+    "art": "Original Emberfall sprite atlas, built-in GPT Image, Krita 5.3.4.1 layer separation and anchor alignment, local ComfyUI 0.44.2 RGBA Lanczos",
+    "license": "Original project artwork, no third-party art",
+    "source": "C:\\AI2D\\sprites\\kapliczki-obrony-1797287780820\\sunburst.png",
+    "source_sha256": "69214e6ac336d54a75ba86005d0e0c4de27f625e54f63d3d6a21769ae03b9de2",
+    "style_reference": "assets/media/attack-shrines/shrines.png",
+    "reference_sha256": "8fe96e7fd161762749837dc0a5f192c2e11b0be10b575d4c04385371e33d6226",
+    "master": "C:\\AI2D\\sprites\\kapliczki-obrony-1797287780820\\obrona.kra",
+    "workflow": "C:\\AI2D\\sprites\\kapliczki-obrony-1797287780820\\workflow-api.json",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\kapliczki-obrony-1797287780820\\prompt.txt"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

@@ -18,7 +18,21 @@ void spellLearningSaveTests(){
   check(restored.game.learnedSpells==mask&&restored.game.goldBalance()==524,"all eight independent learned-spell masks and payment balance survive reload");
   for(size_t i=0;i<s.game.fireballs.size();i++)check(restored.game.fireballs[i].spell==s.game.fireballs[i].spell&&restored.game.fireballs[i].age==.27f&&restored.game.explosions[i].spell==s.game.explosions[i].spell,"projectile element and Synfig phase persist independently from selected magic");
  }
- saves::Snapshot bad;bad.game.learnedSpells=8;rejects([&]{saves::encode(bad);},"unknown ownership bits are rejected");
+ saves::Snapshot active;auto& mage=active.game;mage.learnedSpells=AllSpells;
+ for(auto spell:{Spell::StoneSkin,Spell::Fury,Spell::FireRain}){
+  mage.mana=mage.maxMana();check(mage.chooseSpell(spell)&&mage.spell({2,0}),"cast before saving");
+ }
+ mage.advanceAdvancedMagic(.64f);roundtrip(active);
+ auto loaded=saves::decode(saves::encode(active)).game;
+ check(loaded.advancedCooldowns==mage.advancedCooldowns&&loaded.rain.waveDamage==mage.rain.waveDamage&&
+       loaded.selectedSpell==Spell::FireRain&&loaded.rainAge()==mage.rainAge(),"rain phase and enchantments survive reloading");
+ loaded.sounds.clear();loaded.advanceAdvancedMagic(.33f);
+ check(loaded.sounds.empty(),"no repeated hit on loading mid-rain");
+ loaded.advanceAdvancedMagic(.2f);check(!loaded.sounds.empty()&&loaded.sounds.front().cue==Cue::FireballImpact,"next wave resumes correctly");
+ saves::Snapshot bad;bad.game.learnedSpells=AllSpells+1;rejects([&]{saves::encode(bad);},"unknown ownership bits are rejected");
+ bad={};bad.game.advancedCooldowns[2]=25;rejects([&]{saves::encode(bad);},"reject active unowned Fury");
+ bad={};bad.game.learnedSpells=AllSpells;bad.game.advancedCooldowns[1]=46;rejects([&]{saves::encode(bad);},"reject out-of-range cooldown");
+ bad={};bad.game.fireballs.push_back({bad.game.player,{1,0},0,12,false,Spell::StoneSkin});rejects([&]{saves::encode(bad);},"reject buffs encoded as missiles");
  bad={};bad.game.selectedSpell=Spell::IceShard;rejects([&]{saves::encode(bad);},"unowned selection cannot be smuggled through a save");
  bad={};bad.game.fireballs.push_back({bad.game.player,{8,0},4,28,false,Spell(42)});rejects([&]{saves::encode(bad);},"invalid projectile elements are rejected");
 }

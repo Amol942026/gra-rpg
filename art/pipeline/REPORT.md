@@ -1,5 +1,215 @@
 # Raport konfiguracji — 19.10.2026
 
+**Wybuchy Ognistego deszczu i narzędzia multimedialne, 15.12.2026**
+
+W oknie odzyskiwania przenośnego Audacity wybrano „Pomiń”. Przedtem
+zabezpieczono trzy wpisy sesji razem z plikami WAL i SHM. Po połączeniu
+sumy SHA-256 pozostały takie same. Dwa projekty były puste, a trzeci
+był zapisanym testem bez nowszego autozapisu. Klient obsługuje wyłącznie
+przycisk „Pomiń” przy ukrytych oknach projektów CodexAudio. Nie odrzuca
+danych ani nie zamyka projektów. Zweryfikowano Help i GetInfo, ponowne
+połączenia oraz dziesięć symulowanych przypadków obsługi okna.
+
+[Laigter 1.14.0](https://github.com/azagaya/laigter/releases/tag/1.14.0)
+jest w `C:\AI2D\Tools\Laigter`. Suma pobranego archiwum zgadza się z wydaniem.
+Diagnostyka i eksport używają tych samych ścieżek, w tym dostępnego
+Synfiga 1.4.5 w wersji przenośnej. W obu testach produkcyjnych, z Pythona
+i przez skrypty PowerShell 7, sprawdzono po cztery mapy materiałowe
+i po 60 klatek SIF. Render testowy Synfiga wraz z kontrolą trwał kolejno
+1,972 s i 1,679 s. Wszystkie sześć narzędzi przeszło `doctor`.
+
+[Atlas wybuchów](../../assets/media/eldrin-burst/effects.png) zawiera
+rdzeń wybuchu, język ognia, falę żaru i dym. Źródło z GPT Image rozdzielono
+w Kricie i przeskalowano w lokalnym ComfyUI z kanałem alfa (0,19 s).
+Tekstura 512 × 512 px RGBA8 zajmuje 1 048 576 bajtów, z mipmapami
+1 398 100 bajtów. W Blenderze 5.3 przez lokalny MCP dodano 132 próbki ruchu.
+Zweryfikowano zgodność 198 dotychczasowych próbek. Pierwsza kontrola
+wykryła odrzucanie arkusza z dwiema kolumnami. Po zmianie kontroli wymiarów
+i ponownej kompilacji przeszło 3591 kontroli, w tym 69 czarów, 2276 grafiki
+i 1162 cieni. Dla Furii i Kamiennej Skóry 90 par klatek jest identycznych
+piksel po pikselu. Render i odczyt 281 klatek w tle bez dźwięku trwały 4,262 s.
+Nie mierzono FPS na pierwszym planie.
+
+KRA i pliki ComfyUI są w `C:\AI2D\sprites\ognisty-wybuch-1797294755889`,
+projekt BLEND w `C:\AI2D\animations\ognisty-wybuch-1797294755889`,
+a raport, kopie, testy i podglądy w
+`C:\AI2D\pipeline\runs\ognisty-wybuch-1797294755889`.
+
+**Ognisty deszcz i Furia, 15.12.2026**
+
+[Nowy atlas](../../assets/media/eldrin-storm/effects.png) zawiera sześć
+warstw efektów. W Kricie rozdzielono grafikę z GPT Image na pocisk,
+rozbryzg lawy, dym, wilczego ducha, język ognia i smugę. Lokalny
+ComfyUI zachował przezroczystość przy skalowaniu w 0,18 s. Atlas ma
+768 × 512 px i komórki po 256 × 256 px. Tekstura RGBA8 zajmuje
+1 572 864 bajty, z pełnymi mipmapami 2 097 148 bajtów.
+
+[Skrypt animacji](../../tools/media/eldrin_storm_motion.py) przygotował
+w Blenderze 5.3 przez lokalny MCP sześć ścieżek 2D po 33 próbki.
+Po poprawieniu zapisu przesunięcia obrazu sprawdzono projekt BLEND
+i [dane ruchu](../../src/generated/eldrin_storm_motion.hpp).
+W każdej z czterech fal główny pocisk dotyka ziemi z chwilą zadania
+obrażeń. Trzy odłamki trafiają wcześniej, a trzy później. Iskry lecą po
+łukach nad stygnącymi szczelinami. Furia przywołuje na 1,26 s wilczą
+sylwetkę. Smugi okrążają bohatera, a wzmocnione trafienia zostawiają
+ślad pazurów i iskry. Parametry czarów i dźwięki pozostawiono bez zmian.
+
+Sprawdzono czary na trawie i piasku. We wszystkich 90 parach klatek
+Kamiennej Skóry obraz z gry jest identyczny piksel po pikselu.
+Bez błędów przeszły kontrole czarów (65), postępów (24), sterowania (60),
+grafiki (2276) i cieni (1162). Render i odczyt 281 klatek z gry w tle
+bez dźwięku trwały 4,363 s. Nie mierzono FPS na pierwszym planie.
+Podgląd GIF i MP4 zawiera dwa wycinki z gry, po 90 klatek na czar.
+
+Źródła KRA i ComfyUI są w `C:\AI2D\sprites\deszcz-furia-1797293291664`,
+projekt BLEND w `C:\AI2D\animations\deszcz-furia-1797293291664`,
+a raport, sumy kontrolne i podglądy w
+`C:\AI2D\pipeline\runs\deszcz-furia-1797293291664`.
+Diagnostyka potwierdziła połączenie z Kritą. Pod domyślnymi ścieżkami
+nie znalazła Laigtera i Synfiga. Osobno sprawdzono przenośny Synfig 1.4.5.
+Audacity wciąż czeka na decyzję o odzyskiwaniu projektów. Zostawiono
+otwarte okno i projekty bez zmian. Te narzędzia nie były potrzebne do efektów.
+
+**Zaawansowane czary Eldrina, 15.12.2026**
+
+[Atlas](../../assets/media/eldrin-advanced/spells.png) ma 768 × 512 px i sześć
+komórek po 256 × 256 px. U góry są ikony, a na dole żagiew, odłamek
+i smugę. Źródło z GPT Image rozdzielono w Kricie na warstwy. Lokalny
+ComfyUI zachował kanał alfa i przeskalował grafikę filtrem Lanczosa w 0,20 s.
+[Drugi atlas](../../assets/media/eldrin-field/effects.png) z tego samego
+potoku (ComfyUI 0,20 s) zawiera pióropusz ognia, płytę z runą, ślad pazurów,
+szczeliny, ochronny krąg i wir Furii. Każda komórka ma przynajmniej 18 px
+marginesu. Obie tekstury RGBA8 zajmują łącznie 3 145 728 bajtów,
+z pełnymi mipmapami 4 194 296 bajtów. Gra ładuje je przy starcie.
+Filtrowanie trójliniowe wygładza małe odłamki Kamiennej Skóry.
+
+[Skrypt Blendera](../../tools/media/eldrin_spell_motion.py) przygotował przez
+lokalny MCP sześć krzywych ruchu w 2D. Każda ma 33 próbki. Po błędzie
+częściowego zapisu sceny w Blenderze 5.2.2 zapisano cały osobny projekt.
+Sprawdzono sumy kontrolne, przebieg krzywych oraz ich wartości końcowe.
+Gra korzysta z istniejących dźwięków rzutu i wybuchu ognia, kamienia i zamachu.
+Nie podmieniano plików audio.
+
+Księga mieści sześć lekcji. Ognisty deszcz razi w promieniu 3,2 pola.
+Każda z czterech fal sprawdza pozycję wrogów, także po wczytaniu gry.
+Kamienna Skóra i Furia niezależnie zwiększają pancerz i obrażenia fizyczne
+o 20% przez 15 s. Odnowienie trwa 45 s od rzucenia. Premie z kapliczek
+dodają się do premii magicznych. Gra oznacza wzmocnione uderzenie
+w chwili trafienia, więc efekt pazurów nie urywa się po wygaśnięciu Furii.
+Format 57 zachowuje poznane czary, czas
+odnowienia i stan deszczu. DEV odblokowuje wszystkie sześć czarów.
+
+W testach zapisu dostosowano starsze postacie DEV do trzech lekcji
+dostępnych przed wersją 57. Dodano kontrolę zakresu identyfikatora czaru
+przed dostępem do tablicy liczników. Po poprawkach przeszło 1 450 686
+kontroli rozgrywki i animacji, 22 638 kontroli zapisu, 52 kontroli czarów
+oraz 904 trybu DEV. Bez błędów przeszły też testy sterowania, postępów,
+inspekcji, wskazywania myszą, kapliczek, grafiki (2276) i cieni (1162).
+Render i odczyt 280 klatek czarów trwały 4,308 s w ukrytym oknie
+bez dźwięku. Z trzech ujęć na mapie złożono 90 klatek podglądu GIF
+i MP4. Po zdekodowaniu GIF potwierdzono cztery fale ognia i ruch obu
+wzmocnień we wszystkich kolejnych klatkach. Nie mierzono FPS na pierwszym planie.
+
+KRA i pliki ComfyUI są w `C:\AI2D\sprites\czary-eldrina-1797291054289`,
+a BLEND i atlasy w `C:\AI2D\animations\czary-eldrina-1797291054289`.
+Podkatalogi `field` zawierają źródła efektów na mapie.
+Raport, opisy dla GPT Image oraz ujęcia z gry są w
+`C:\AI2D\pipeline\runs\czary-eldrina-1797291054289`. Diagnostyka potwierdziła
+działanie Krity. Nie znalazła Laigtera i Synfiga w domyślnych lokalizacjach.
+Przenośny Synfig 1.4.5 potwierdzono osobno. Oba narzędzia były zbędne.
+Audacity czeka na decyzję o odzyskiwaniu projektów. Okna nie zmieniano.
+
+**Kapliczki obrony, 14.12.2026**
+
+[Atlas](../../assets/media/defense-shrines/shrines.png) zawiera pięć kapliczek
+z błękitną tarczą. Wbudowany GPT Image przygotował grafikę na wzór kapliczek
+ataku. W Kricie obiekty rozdzielono na warstwy i wyrównano ich podstawy.
+Po pierwszym eksporcie trzy komórki miały o piksel za mały margines.
+Po korekcie i ponownym skalowaniu w lokalnym ComfyUI (Lanczos, 0,21 s)
+wszystkie mają co najmniej 8 px odstępu od krawędzi. Atlas RGBA8 ma
+1000 × 320 px (1 280 000 bajtów), komórki 200 × 320 px i punkt oparcia
+(100, 284). Gra przy starcie łączy trzy atlasy w teksturę 1000 × 960 px
+(3 840 000 bajtów przed mipmapami i obrysem).
+
+Dar Ochrony zwiększa obronę fizyczną wraz z wyposażeniem o 30% na 60 sekund
+rozgrywki. Gra zachowuje ułamkowe punkty pancerza przy obliczaniu obrażeń.
+Obrona magiczna pozostaje bez zmian. Format zapisu 56 zachowuje położenie,
+zużycie i pozostały czas każdego daru.
+
+W pierwszej próbie na Grani zabrakło miejsca na trzecią kapliczkę.
+Losowanie obejmuje teraz pobocze nad schodami i zapasowe miejsce na tarasie.
+Ponownie sprawdzono 1000 układów map i 480 000 punktów przy 3000 kapliczek.
+Wszystkie podejścia były dostępne. Sprawdzono też wczytanie zapisu z bohaterem
+na poboczu. W tle bez dźwięku przeszło 153 kontroli kapliczek,
+75 inspekcji, 24 wskazywania myszą, 904 trybu deweloperskiego,
+1162 cieni i 2276 grafiki. Render i odczyt 31 klatek zajęły 0,584179 s.
+Nie mierzono FPS na pierwszym planie.
+
+Projekt KRA i źródła są w `C:\AI2D\sprites\kapliczki-obrony-1797287780820`.
+Raport, opis dla GPT Image oraz ujęcia z gry są w
+`C:\AI2D\pipeline\runs\kapliczki-obrony-1797287780820`. Kontrola Krity przeszła.
+Diagnostyka nie znalazła Laigtera i Synfiga w domyślnych lokalizacjach.
+Przenośny Synfig 1.4.5 potwierdzono osobno. Oba narzędzia były zbędne.
+Okno odzyskiwania projektów zablokowało kontrolę Audacity. Pozostało bez zmian.
+Kapliczki korzystają z istniejącego dźwięku odnowy.
+
+**Kapliczki ataku, 14.12.2026**
+
+[Atlas](../../assets/media/attack-shrines/shrines.png) zawiera pięć kapliczek
+ze skrzyżowanymi czerwonymi mieczami. GPT Image wykorzystał kapliczki szybkości
+z gry jako wzór stylu. W Kricie osobno wyrównano podstawy pięciu obiektów.
+Lokalny ComfyUI przeskalował grafikę metodą Lanczosa z zachowaniem kanału
+alfa w 0,25 s. Nowy atlas RGBA8 ma 1000 × 320 px (1 280 000 bajtów).
+Przy starcie gra łączy oba rodzaje kapliczek w teksturę 1000 × 640 px
+(2 560 000 bajtów przed mipmapami i obrysem). Każda komórka ma 200 × 320 px,
+a punkt oparcia wypada w (100, 284).
+
+Dar Furii wzmacnia trafienia bronią o 30% po uwzględnieniu pancerza.
+Działa przez 60 sekund rozgrywki, niezależnie od Daru Wichru. Zapis
+w wersji 55 zachowuje położenie, zużycie i czas obu darów. Gra dodaje
+nowe kapliczki także po wczytaniu wcześniejszych zapisów.
+
+W 1000 losowań sprawdzono 160 000 punktów podejścia. Wszystkie były dostępne.
+Testy w tle bez dźwięku przeszły pomyślnie. Obejmowały 96 kontroli
+kapliczek, 75 inspekcji, 24 wskazywania myszą, 904 trybu deweloperskiego,
+1162 cieni i 2276 grafiki. Render i odczyt 21 klatek kapliczek zajęły
+0,395054 s. Nie mierzono FPS na pierwszym planie.
+
+Projekt KRA i źródła są w `C:\AI2D\sprites\kapliczki-ataku-1797286808603`.
+Raport, opis dla GPT Image oraz ujęcia z gry są w
+`C:\AI2D\pipeline\runs\kapliczki-ataku-1797286808603`. Diagnostyka potwierdziła
+działanie Krity. Nie znalazła Laigtera i Synfiga w domyślnych lokalizacjach.
+Osobno potwierdzono przenośny Synfig 1.4.5. Żaden z tych dwóch programów
+nie był potrzebny do przygotowania kapliczek. Kontrolę Audacity zablokowało
+okno odzyskiwania projektów. Pozostawiono je bez zmian. Aktywacja korzysta
+z istniejącego dźwięku odnowy.
+
+**Kapliczki szybkości, 14.12.2026**
+
+[Atlas](../../assets/media/swift-shrines/shrines.png) zawiera pięć kapliczek ze
+złotym uskrzydlonym butem. GPT Image przygotował grafikę źródłową. W Kricie
+rozdzielono warstwy i wyrównano podstawy. Lokalny ComfyUI zachował kanał
+alfa przy skalowaniu metodą Lanczosa. Przetwarzanie trwało 0,30 s.
+Atlas RGBA8 ma 1000 × 320 px (1 280 000 bajtów przed mipmapami), komórki
+200 × 320 px i punkt oparcia (100, 284). Gra wczytuje go przy starcie,
+tworzy maskę wyboru i obrys. Aktywacja korzysta z istniejącego dźwięku
+odnowy. Wygaszenie zmienia barwę i usuwa znacznik z minimapy.
+
+Dla 1000 rozmieszczeń sprawdzono 160 000 punktów podejścia. Po poprawce
+odstępów wszystkie były dostępne. W tle bez dźwięku przeszły 44 kontrole
+kapliczek, 75 inspekcji, 24 wskazywania myszą, 904 trybu deweloperskiego,
+1162 cieni i 2276 grafiki. Obrys chochlika, upiora i obsydianowego wojownika
+korzysta z gotowej sylwetki. W trzech sprawdzanych pozach liczba przebarwionych
+pikseli wnętrza spadła z 699 do 0. Render i odczyt 11 klatek kapliczek trwał
+0,211 s. Nie mierzono FPS na pierwszym planie.
+
+Projekt KRA i źródła są w `C:\AI2D\sprites\kapliczki-1797283806888`.
+Raport, opis dla GPT Image oraz ujęcia z gry są w
+`C:\AI2D\pipeline\runs\kapliczki-1797283806888`. Diagnostyka potwierdziła
+działanie Krity. Nie znalazła Laigtera i Synfiga w domyślnych lokalizacjach.
+Osobno potwierdzono przenośny Synfig 1.4.5. Oba programy były zbędne
+przy tworzeniu statycznych grafik.
+
 **Trafienia trzema rodzajami strzał, 14.12.2026**
 
 [Atlas efektów](../../assets/media/arrow-impacts/impact.png) zawiera pęd

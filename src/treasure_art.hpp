@@ -1,4 +1,26 @@
 #pragma once
+// Reusable hover outline. Do not spread opacity across atlas cell boundaries.
+inline Texture2D atlasOutline(const unsigned char* alpha,int Width,int Height,int CellW,int CellH,int Radius){
+ Image border=GenImageColor(Width,Height,BLANK);
+ auto* edge=static_cast<Color*>(border.data);
+ constexpr int Opaque=96;
+ for(int row=0;row<Height/CellH;row++)for(int col=0;col<Width/CellW;col++){
+  const int start=row*CellH*Width+col*CellW;
+  for(int y=0;y<CellH;y++)for(int x=0;x<CellW;x++){
+   const int i=start+y*Width+x;
+   if(alpha[i]>Opaque)continue;
+   bool near=false;
+   for(int dy=-Radius;dy<=Radius&&!near;dy++)for(int dx=-Radius;dx<=Radius;dx++){
+    const int u=x+dx,v=y+dy;
+    if(dx*dx+dy*dy<=Radius*Radius&&u>=0&&u<CellW&&v>=0&&v<CellH&&alpha[start+v*Width+u]>Opaque){near=true;break;}
+   }
+   if(near)edge[i]=WHITE;
+  }
+ }
+ Texture2D outline=LoadTextureFromImage(border);UnloadImage(border);
+ SetTextureFilter(outline,TEXTURE_FILTER_BILINEAR);
+ return outline;
+}
 // Original layered Krita artwork. One atlas upload; no per-frame file I/O.
 namespace treasure_art {
 constexpr int Cell=256,States=3,Realms=5,Width=Cell*States,Height=Cell*Realms;
@@ -35,24 +57,7 @@ inline void make(){
  for(int i=0;i<Width*Height;i++)alpha[i]=pixels[i].a;
  UnloadImageColors(pixels);atlas=LoadTextureFromImage(image);UnloadImage(image);
  SetTextureFilter(atlas,TEXTURE_FILTER_BILINEAR);
- Image border=GenImageColor(Width,Height,BLANK);
- auto* edge=static_cast<Color*>(border.data);
- constexpr int Radius=5,Opaque=96;
- for(int row=0;row<Realms;row++)for(int col=0;col<States;col++){
-  const int start=row*Cell*Width+col*Cell;
-  for(int y=0;y<Cell;y++)for(int x=0;x<Cell;x++){
-   const int i=start+y*Width+x;
-   if(alpha[i]>Opaque)continue;
-   bool near=false;
-   for(int dy=-Radius;dy<=Radius&&!near;dy++)for(int dx=-Radius;dx<=Radius;dx++){
-    const int u=x+dx,v=y+dy;
-    if(dx*dx+dy*dy<=Radius*Radius&&u>=0&&u<Cell&&v>=0&&v<Cell&&alpha[start+v*Width+u]>Opaque){near=true;break;}
-   }
-   if(near)edge[i]=WHITE;
-  }
- }
- outline=LoadTextureFromImage(border);UnloadImage(border);
- SetTextureFilter(outline,TEXTURE_FILTER_BILINEAR);
+ outline=atlasOutline(alpha.data(),Width,Height,Cell,Cell,5);
 }
 inline bool contains(const TreasureChest& chest,Vector2 p,Vector2 point){
  if(!atlas.id)return false;

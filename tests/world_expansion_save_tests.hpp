@@ -6,6 +6,12 @@ void projectLegacyHealth(Enemy& migrated,const Enemy& original){
        "old enemies keep their remaining health fraction at the new maximum");
  migrated.maxHp=original.maxHp;migrated.hp=original.hp;
 }
+// All shrine slots are generated after the old scene has been restored.
+void projectLegacyShrines(Game& g){
+ auto roll=g.rng;
+ g.shrineSeed=roll();g.shrines={};g.placeShrines(true);
+ check(g.inTower()||(g.speedShrine()&&g.attackShrine()&&g.defenseShrine()),"legacy scene has room for all three shrines");
+}
 // Verify the old prefix before aligning the deliberate appended world data for
 // a complete byte comparison of all remaining progression/combat fields.
 void verifyAndAlignWorldExpansion(saves::Snapshot& original,const saves::Snapshot& expanded){
@@ -53,11 +59,13 @@ void verifyAndAlignWorldExpansion(saves::Snapshot& original,const saves::Snapsho
        distance(b.chests[ForestCircleChestId].pos,ForestRitualCircle)==0,
        "original forest circle chest keeps its ID at the ritual center");
  a.chests[ForestCircleChestId].pos=b.chests[ForestCircleChestId].pos;
+ projectLegacyShrines(a);
 }
 void worldExpansionSaveTests(){
  // V25 and V26 have eight chests with only the original three slots.
  // Verify the bonus explicitly before the byte comparison of everything else.
  auto alignLocalTreasure=[](saves::Snapshot& before,const saves::Snapshot& after){
+  projectLegacyShrines(before.game);
   auto local=before.game.rng;
   for(int n=0;n<TreasureCount;n++){
    const auto bonus=rollBonusAmmo(local,before.game.difficulty);

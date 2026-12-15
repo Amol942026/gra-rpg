@@ -96,7 +96,7 @@ inline const EnemyInfo& enemyInfo(int type) {
     return entries[std::clamp(type,0,EnemyTypeCount-1)];
 }
 inline float enemySpeed(int type){return enemyInfo(type).speed;}
-inline float damageAfterArmor(float amount,int defense){return std::max(2.f,amount-defense*.45f);}
+inline float damageAfterArmor(float amount,float defense){return std::max(2.f,amount-defense*.45f);}
 struct PropInfo {const char* name;const char* kind;};
 inline const PropInfo& propInfo(int type) {
     static constexpr PropInfo entries[]={

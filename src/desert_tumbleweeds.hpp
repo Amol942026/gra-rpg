@@ -59,6 +59,7 @@ inline std::vector<Route> buildRoutes(const Game& world){
  for(const auto& prop:world.props)obstacles.push_back({prop.pos,propRadius(prop.type)+Clearance});
  for(const auto& chest:world.chests)if(chest.location==WorldLocation::Desert)
   obstacles.push_back({chest.pos,ChestRadius+Clearance});
+ for(int k=0;k<Game::ShrineCount;k++)if(const auto* shrine=world.shrine(k))obstacles.push_back({shrine->pos,Game::ShrineRadius+Clearance});
  for(V fountain:DesertFountains)obstacles.push_back({fountain,FountainRadius+Clearance});
  obstacles.push_back({DesertOasis,2.45f+Clearance});
 
@@ -138,6 +139,7 @@ inline std::vector<Visible> visible;
 inline const Prop* scenery=nullptr;
 inline size_t propCount=0;
 inline bool cached=false;
+inline std::array<V,Game::ShrineCount> cachedShrines{};
 
 inline void load(){
  atlas=LoadTexture(AtlasPath);
@@ -162,7 +164,13 @@ inline void prepareVisible(){
   cached=false;
   return;
  }
- if(!cached||scenery!=game.props.data()||propCount!=game.props.size()){
+ bool moved=false;
+ for(int k=0;k<Game::ShrineCount;k++){
+  const auto* s=game.shrine(k);
+  const V at=s?s->pos:V{};
+  if(distance(cachedShrines[k],at)>0){cachedShrines[k]=at;moved=true;}
+ }
+ if(!cached||scenery!=game.props.data()||propCount!=game.props.size()||moved){
   routes=buildRoutes(game);
   scenery=game.props.data();
   propCount=game.props.size();

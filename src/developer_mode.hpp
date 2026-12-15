@@ -105,7 +105,7 @@ inline void replenishDeveloperSupplies(Game& game){
 }
 inline void refreshDeveloperLoadout(Game& game){
  for(int& rank:game.skillRanks)rank=std::max(rank,1);
- for(int i=1;i<int(Spell::Count);i++)game.learnedSpells|=spellBit(Spell(i));
+ game.learnedSpells=AllSpells;
  if(!game.knowsSpell(game.selectedSpell))game.chooseSpell(Spell::Fireball);
  replenishDeveloperSupplies(game);
  replenishDeveloperItems(game);
@@ -144,7 +144,13 @@ inline bool jumpToDeveloperSite(Game& g,const FieldSite& site){
  if(!g.developerSession||g.location!=site.realm||g.inTower()||g.dead()||g.storyBlocked())return false;
  const int destination=developerDestination(site.id);
  V landing{};
- if(destination<0||!findDeveloperLanding(g,DeveloperDestinations[destination].spawn,&site,landing,32))return false;
+ int gift=-1;
+ for(int k=0;k<Game::ShrineCount;k++)if(std::string(site.id)==Game::ShrineTypes[k].id)gift=k;
+ if(gift>=0){
+  const auto* s=g.shrine(gift);
+  if(!s||s->spent||distance(site.position,s->pos)>.01f||
+     !findDeveloperLanding(g,s->pos+V{1.25f,1.25f},nullptr,landing,2))return false;
+ }else if(destination<0||!findDeveloperLanding(g,DeveloperDestinations[destination].spawn,&site,landing,32))return false;
  g.resetShieldGuard();g.cancelBow();g.cancelMeleeHold();g.clearHeroKnockback();g.clearHeroHitReaction();g.clearSandPrison();g.clearMarshRoots();
  g.closeCorpse();g.rollRemaining=g.swing=g.stepDistance=0;
  g.animation.stopSprint();g.animation.moving=false;g.animation.moveBlend=0;
@@ -194,7 +200,7 @@ inline bool developerStart(Game& current,int destination,bool reset,unsigned see
  candidate.rollRemaining=candidate.rollCd=candidate.swing=candidate.attackCd=candidate.spellCd=candidate.potionCd=candidate.strongCutCd=candidate.piercingArrowCd=candidate.healingCd=candidate.healingPulse=candidate.hurt=candidate.stepDistance=0;
  candidate.meleeDuration=SwingDuration;candidate.swingStrong=candidate.lastBowPiercing=false;candidate.manaRegenTime=0;
  candidate.weaponSkillCds={};
- candidate.arrows.clear();candidate.fireballs.clear();candidate.explosions.clear();candidate.effects.clear();candidate.combatImpacts.clear();candidate.duneDust.clear();candidate.pierceFlashes.clear();candidate.sounds.clear();
+ candidate.rain={};candidate.arrows.clear();candidate.fireballs.clear();candidate.explosions.clear();candidate.effects.clear();candidate.combatImpacts.clear();candidate.duneDust.clear();candidate.pierceFlashes.clear();candidate.sounds.clear();
  candidate.developerSession=true;
  candidate.level=DeveloperLevel;
  candidate.hp=float(candidate.maxHp());candidate.mana=float(candidate.maxMana());

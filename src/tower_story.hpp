@@ -10,7 +10,7 @@ inline constexpr std::array<StoryLine,8> TowerReturnDialogue={{
     {false,"To dokąd teraz?"},
     {true,"Na pustynię. Najpierw obmyj się w źródle. Odzyskasz siły. Po zapasy zajrzyj do Mirona na trzecim piętrze."},
     {false,"Wiesz, co by mi się przydało bardziej niż zapasy? Ta sztuczka z ogniem, której nigdy nie chciałeś mi pokazać."},
-    {true,"Sztuczka? Oj, długa będzie ta lekcja. Nauczę cię też władać mrozem i burzą. Przygotuj tylko złoto na runy i odczynniki."}
+    {true,"Sztuczka? Jedna kula ci wystarczy czy od razu sprowadzamy deszcz ognia? Do walki z bliska polecam Kamienną Skórę i Furię. Zostaw trochę złota na runy."}
 }};
 inline constexpr std::array<StoryLine,5> TowerTalkDialogue={{
     {true,"Umiesz czytać tropy w lesie. A jak sobie radzisz na piasku?"},
