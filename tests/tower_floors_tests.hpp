@@ -32,15 +32,24 @@ void towerFloorsTests(){
  g.bag[10]=item(Kind::Mana);g.drop({Place::Bag,10},g.player);int second=g.ground.back().id;g.player=towerStairApproach(-1);g.climbTower(-1);g.player=towerStairApproach(1);
  check(g.get({Place::Ground,first})&&!g.get({Place::Ground,second})&&g.transfer({Place::Ground,first},{Place::Bag,10})&&g.bag[10].kind==Kind::Health,"returning recovers only loot from that floor without deleting other floor loot");
  g=tower();g.hp=4;g.mana=2;int font=7;g.player=towerFurnishings(0)[font].pos+V{1,0};check(g.restAtTower(font)&&g.hp==g.maxHp()&&g.mana==g.maxMana(),"arrival fountain fully restores HP and mana");
- g=tower();g.towerFloor=2;g.player={12,12};int health=g.bag[0].count,mana=g.bag[1].count;
+ g=tower();g.towerFloor=2;g.player={11,10.7f};int health=g.bag[0].count,mana=g.bag[1].count;
  g.bag[8]=item(Kind::Mushroom,0,1);g.bag[9]=item(Kind::Mushroom,0,2);g.bag[10]=item(Kind::ForestEssence,0,3);
  check(g.brewTowerPotion(0,Kind::Health)&&g.bagCount(Kind::Mushroom)==0&&g.bag[0].count==health+1,"alchemy consumes three mushrooms across stacks for exactly one health potion");
  check(g.brewTowerPotion(0,Kind::Mana)&&g.bagCount(Kind::ForestEssence)==0&&g.bag[1].count==mana+1,"alchemy consumes three forest essences for exactly one mana potion");
  check(!g.brewTowerPotion(0,Kind::Mana)&&!g.brewTowerPotion(0,Kind::Sword),"alchemy refuses missing materials and unsupported recipes");
- g=tower();g.towerFloor=2;g.player={12,12};for(auto& value:g.bag)value=item(Kind::Sword);g.bag[0]=item(Kind::Mushroom,0,4);auto full=g.bag;
+ g=tower();g.towerFloor=2;g.player={11,10.7f};for(auto& value:g.bag)value=item(Kind::Sword);g.bag[0]=item(Kind::Mushroom,0,4);auto full=g.bag;
  check(!g.brewTowerPotion(0,Kind::Health)&&same(g.bag,full),"full inventory rejects brewing atomically without eating ingredients");
  g.bag[0].count=3;check(g.brewTowerPotion(0,Kind::Health)&&g.bag[0].kind==Kind::Health&&g.bag[0].count==1,"consumed last ingredients create space even in a full backpack");
- g=tower();g.towerFloor=2;g.player={12,12};g.bag[0].count=99;g.bag[8]=item(Kind::Mushroom,0,3);check(g.brewTowerPotion(0,Kind::Health)&&g.bag[0].count==99&&g.bagCount(Kind::Health)==100,"brewing respects the potion stack limit");
+ g=tower();g.towerFloor=2;g.player={11,10.7f};g.bag[0].count=99;g.bag[8]=item(Kind::Mushroom,0,3);check(g.brewTowerPotion(0,Kind::Health)&&g.bag[0].count==99&&g.bagCount(Kind::Health)==100,"brewing respects the potion stack limit");
+ for(Kind output:{Kind::Health,Kind::Mana})for(int small:{1,2,3})for(bool reverse:{false,true}){
+  const Kind ingredient=output==Kind::Mana?Kind::ForestEssence:Kind::Mushroom;
+  std::fill(g.bag.begin(),g.bag.end(),item(Kind::Helmet));
+  g.bag[0]=item(ingredient,0,4);g.bag[20]=item(ingredient,0,small);g.bag[3]=item(output,0,99);
+  if(reverse)std::swap(g.bag[0],g.bag[20]);
+  check(g.walkable(g.player)&&g.brewTowerPotion(0,output),"the smaller stack can free a slot in either bag order");
+  check(g.bagCount(ingredient)==1+small&&g.bagCount(output)==100&&g.bag[3].count==99,
+        "both recipes cost exactly three ingredients and respect stack capacity");
+ }
  g=tower();g.towerFloor=3;for(int i=0;i<3;i++){g.player=towerFurnishings(3)[i].pos+V{1,0};check(g.toggleTowerRune(i),"each rune can be activated on the seals floor");}
  check(g.towerRuneMask==7,"all three independent runes stabilize the projection");g.player=towerFurnishings(3)[2].pos+V{1,0};g.toggleTowerRune(2);check(g.towerRuneMask==3,"runes can be toggled again without resetting other stones");
  g=tower();g.towerFloor=4;g.player=TowerCenter;V enemy=g.enemies[0].pos;float enemyHp=g.enemies[0].hp;for(int i=0;i<120;i++)g.update(1.f/60,{},false);check(distance(g.enemies[0].pos,enemy)==0&&g.enemies[0].hp==enemyHp&&!g.attack()&&!g.spell()&&!g.strongCut(),"upper rooms remain safe and never simulate forest enemies");

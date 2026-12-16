@@ -108,5 +108,35 @@ bool runTradeQA(){
  reset();nearestTowerInteraction();for(auto& value:game.bag)value=item(Kind::Crystal,0,99);money=game.goldBalance();point(merchantTradeRect());clickTowerPanel();
  check(game.goldBalance()==money&&selectedMerchantStatus()==TradeResult::NoSpace,"full bag rejects UI purchase without consuming currency");
  mouse={0,0};shot("merchant-full-bag");
+ for(int i=0;i<3;i++){
+  const auto offer=merchantOfferItem(i);const int cost=itemBuyPrice(offer);
+  reset();nearestTowerInteraction();game.gold=5000;
+  std::fill(game.bag.begin(),game.bag.end(),item(Kind::Helmet));
+  game.bag[5]=item(offer.kind,offer.tier,96);game.bag[7]=item(offer.kind,offer.tier,98);
+  point(merchantOfferRect(i));clickTowerPanel();point(merchantMaxRect());clickTowerPanel();
+  check(merchantQuantity==4&&selectedMerchantStatus()==TradeResult::Success,"MAX combines the remaining space of two stacks");
+  point(merchantTradeRect());clickTowerPanel();
+  check(game.bag[5].count==99&&game.bag[7].count==99&&game.gold==5000-4*cost&&
+        game.merchantArrows==MerchantArrowCapacity-(offer.kind==Kind::Arrow?4:0),"MAX purchase fills both stacks and charges exactly four");
+  game.gold=cost;game.bag[5]=item(Kind::Gold,0,2*cost);
+  point(merchantMaxRect());clickTowerPanel();
+  check(merchantQuantity==3&&selectedMerchantStatus()==TradeResult::Success,"MAX counts the slot freed by spending a whole coin stack");
+  point(merchantTradeRect());clickTowerPanel();
+  check(game.bag[5].kind==offer.kind&&game.bag[5].count==3&&game.goldBalance()==0,"purchased stack occupies the freed coin slot");
+  game.bag[5]=item(Kind::Gold,0,99);game.bag[18]=item(Kind::Gold);
+  const int limit=std::min(100/cost,offer.kind==Kind::Arrow?game.merchantArrows:99);
+  point(merchantMaxRect());clickTowerPanel();
+  check(merchantQuantity==limit&&selectedMerchantStatus()==TradeResult::Success,
+        "MAX sees a later coin stack that can pay for space in a full backpack");
+  point(merchantTradeRect());clickTowerPanel();
+  check(game.bag[18].kind==offer.kind&&game.bag[18].count==limit&&game.goldBalance()==100-limit*cost,
+        "the selected offer takes the exact slot freed by payment");
+ }
+ reset();nearestTowerInteraction();game.bag[5]=item(Kind::CobraScale,0,8);
+ game.gold=GoldLimit-2*itemSellValue(game.bag[5]);
+ point(merchantBagRect(5));clickTowerPanel();point(merchantMaxRect());clickTowerPanel();
+ check(merchantQuantity==2&&selectedMerchantStatus()==TradeResult::Success,"MAX sale respects remaining gold capacity");
+ point(merchantTradeRect());clickTowerPanel();
+ check(game.goldBalance()==GoldLimit&&game.bag[5].count==6,"MAX sale preserves the unsold remainder");
  reset();report<<"Checks: "<<checks<<"; failures: "<<failures<<'\n';return failures==0;
 }

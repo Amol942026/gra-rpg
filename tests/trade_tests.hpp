@@ -3,6 +3,16 @@ void tradeTests(){
  auto trader=[](){Game g;g.enterMageTower();g.towerFloor=MerchantFloor;g.dawnQuest=DawnQuest::AtTower;g.player=MerchantPosition+V{-1,0};return g;};
  auto same=[](const auto& a,const auto& b){for(size_t i=0;i<a.size();i++)if(a[i].kind!=b[i].kind||a[i].tier!=b[i].tier||a[i].count!=b[i].count)return false;return true;};
  Game g=trader();
+ for(bool reverse:{false,true}){
+  auto full=trader();
+  std::fill(full.bag.begin(),full.bag.end(),item(Kind::Helmet));
+  full.gold=itemBuyPrice(merchantOfferItem(0))-1;
+  full.bag[0]=item(Kind::Gold,0,99);full.bag[20]=item(Kind::Gold);
+  if(reverse)std::swap(full.bag[0],full.bag[20]);
+  check(full.buyMerchantItem(0)==TradeResult::Success&&full.gold==0&&full.goldBalance()==99&&
+        full.bagCount(Kind::Health)==1&&full.bag[reverse?0:20].kind==Kind::Health,
+        "after paying from the wallet a single coin frees a slot regardless of bag order");
+ }
  check(g.merchantReachable()&&g.walkable(g.player),"merchant has a walkable approach on the alchemy floor");
  check(!g.walkable(MerchantPosition),"trader and stall have physical collision");
  int traderIndex=-1;for(int i=0;i<int(towerFurnishings(MerchantFloor).size());i++)if(towerFurnishings(MerchantFloor)[i].type==MerchantObjectType)traderIndex=i;

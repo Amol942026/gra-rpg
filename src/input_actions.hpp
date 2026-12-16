@@ -14,6 +14,13 @@ struct WaypointClicks {
 
 // The sword tile indicates the world-click attack; UI clicks never swing it.
 bool gameplayInputAllowed(){return !developerMenuOpen&&!towerPanelOpen&&!intro.active()&&!towerStory.active()&&!game.storyBlocked()&&!weaponWheelOpen&&!welcome&&!help&&!paused&&!audioOpen&&!statsOpen&&!skillsOpen&&!spellBookOpen&&quickPickerSlot<0&&!game.allocationRequired&&!game.dead();}
+bool helpAction(bool toggle,bool dismiss){
+    if(game.dead())return false;
+    if(toggle){game.cancelBow();help=!help;dragging={};return true;}
+    if(!help)return false;
+    if(dismiss)help=false;
+    return true;
+}
 void activateMouseAction(int index,V movement) {
     if(index==1)openSpellBook();
     if(index==4)game.startRoll(movement);

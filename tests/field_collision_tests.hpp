@@ -50,6 +50,38 @@ void combatObstacleTests(){
  check(g.attack({1,0})&&e.hp<health,"the same swing lands without cover");
 }
 
+void spellCoverTests(){
+ // Both victims fit within the blast. The rock only shields the far one.
+ for(Spell s:{Spell::Fireball,Spell::LightningOrb}){
+  Game g;g.enemies.clear();g.props={{{30,30},1,1}};g.player={26.5f,30};g.learnedSpells=AllSpells;
+  const V face{30-propRadius(1)-.18f,30};
+  const V farSide{30+propRadius(1)+enemyInfo(0).radius+.016f,30};
+  const V exposed=face+V{0,enemyInfo(0).radius+.31f};
+  for(auto p:{farSide,exposed})g.enemies.push_back(g.makeEnemy(410+int(g.enemies.size()),0,p));
+  auto& covered=g.enemies.front();auto& flank=g.enemies.back();
+  check(g.enemyPositionClear(farSide,covered.radius())&&g.enemyPositionClear(exposed,flank.radius())&&
+        distance(face,farSide)<spellDefinition(s).radius+covered.radius(),"splash reaches both positions without cover");
+  check(g.chooseSpell(s)&&g.spell({1,0}),"launch towards the rock");
+  g.updateFireballs(.7f);
+  check(covered.hp==covered.maxHp&&flank.hp<flank.maxHp&&g.combatImpacts.size()==1,
+        "only the exposed victim receives damage and impact feedback");
+  check(g.chooseSpell(Spell::FireRain)&&g.spell(farSide-g.player),"rain targets the far side directly");
+  g.advanceAdvancedMagic(.5f);
+  check(covered.hp<covered.maxHp,"overhead strikes still reach the ground behind the rock");
+ }
+ for(int hz:{144,198,234,327})for(auto spell:{Spell::Fireball,Spell::IceShard,Spell::LightningOrb}){
+  Game g;g.enemies.clear();g.props.clear();g.player={30,30};g.learnedSpells=AllSpells;
+  const auto& d=spellDefinition(spell);
+  check(g.chooseSpell(spell)&&g.spell({1,0}),"cast into open terrain");
+  const int end=int(std::ceil(double(d.range)*hz/d.speed));
+  for(int n=1;n<end;n++)g.updateFireballs(1.f/hz);
+  check(g.fireballs.size()==1&&g.explosions.empty(),"projectile survives until its last step");
+  g.updateFireballs(1.f/hz);
+  check(g.fireballs.empty()&&g.explosions.size()==1&&std::abs(distance(g.player,g.explosions[0].pos)-d.range)<.001f,
+        "the blast happens at the range limit without an extra step");
+ }
+}
+
 void venomRangeTests(){
  for(bool guarding:{false,true})for(bool moving:{false,true})for(bool inRange:{false,true}){
   Game g;g.props.clear();g.enemies.clear();g.equipment[2]=item(Kind::Shield);
@@ -64,6 +96,7 @@ void venomRangeTests(){
 
 void fieldCollisionTests(){
  combatObstacleTests();
+ spellCoverTests();
  venomRangeTests();
  for(auto realm:{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp,WorldLocation::Ridge}){
   Game field;field.activateField(realm);

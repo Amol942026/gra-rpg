@@ -126,12 +126,15 @@ int main(int argc,char** argv){
  speedShrineTests();
  Game g;check(g.ground.empty(),"new game starts without any ground items");g.player={8,19}; // Local inventory fixture, independent of world arrival.
  g.addGround(item(Kind::Sword,1),{7.2f,18.2f});g.addGround(item(Kind::Health,0,2),{8.2f,18.1f});g.addGround(item(Kind::Helmet),{9,18.7f});
- int n=total(g);int id=g.ground[0].id;
+ int n=total(g);int id=g.ground[0].id,potionId=g.ground[1].id;
  check(g.transfer({Place::Ground,id},{Place::Bag,5}),"ground to backpack");check(total(g)==n,"item conservation");
+ check(g.ground.size()==3&&g.get({Place::Ground,id})&&g.get({Place::Ground,id})->kind==Kind::Arrow&&
+       g.get({Place::Ground,id})->count==20,"swapping into an occupied bag slot leaves its arrows on the ground");
  int oldDamage=g.damage();check(g.transfer({Place::Bag,5},{Place::Equip,0}),"equip weapon swap");check(g.damage()>oldDamage,"weapon changes damage");check(total(g)==n,"swap conservation");
  check(!g.transfer({Place::Bag,0},{Place::Equip,0}),"reject potion in weapon slot");check(total(g)==n,"rejection preserves inventory");
  g.addGround(item(Kind::Health),{25,25});check(!g.transfer({Place::Ground,g.ground.back().id},{Place::Bag,6}),"reject distant loot");
- check(g.transfer({Place::Ground,g.ground[1].id},{Place::Bag,0}),"stack health potions");check(g.bag[0].count==7,"stack count");
+ check(g.transfer({Place::Ground,potionId},{Place::Bag,0}),"stack health potions by stable ID");check(g.bag[0].count==7,"stack count");
+ check(g.ground.size()==3&&!g.get({Place::Ground,potionId}),"complete pickup removes only the emptied ground slot");
  g.hp=20;check(g.use({Place::Bag,0}),"use potion");check(g.hp==70&&g.bag[0].count==6,"heal and consume");check(!g.use({Place::Bag,0}),"potion cooldown");
  g.potionCd=0;g.hp=g.maxHp();check(!g.use({Place::Bag,0}),"no waste at full health");
  int oldTotal=total(g);check(g.drop({Place::Bag,2},g.player),"drop inventory item");check(total(g)==oldTotal,"drop conservation");

@@ -11,16 +11,9 @@ TradeResult merchantPurchasePlan(int index,int quantity,std::vector<Item>& resul
  if(offer.kind==Kind::Arrow&&quantity>merchantArrows)return TradeResult::OutOfStock;
  std::int64_t cost=std::int64_t(itemBuyPrice(offer))*quantity;
  if(cost>goldBalance())return TradeResult::NotEnoughGold;
- result=bag;std::int64_t fromWallet=std::min(gold,cost);wallet=gold-fromWallet;cost-=fromWallet;
- for(auto& value:result)if(value.kind==Kind::Gold&&!value.empty()&&cost>0){
-  int used=int(std::min(cost,std::int64_t(value.count)));value.count-=used;cost-=used;if(value.empty())value={};
- }
- int remaining=quantity;
- if(stackable(offer.kind))for(auto& value:result)if(value.kind==offer.kind&&value.tier==offer.tier&&!value.empty()&&value.count<99){
-  int added=std::min(remaining,99-value.count);value.count+=added;remaining-=added;
- }
- for(auto& value:result)if(value.empty()&&remaining>0){int added=stackable(offer.kind)?std::min(remaining,99):1;value=item(offer.kind,offer.tier,added);remaining-=added;}
- return remaining>0?TradeResult::NoSpace:TradeResult::Success;
+ const auto fromWallet=std::min(gold,cost);wallet=gold-fromWallet;
+ offer.count=quantity;
+ return planBagExchange(Kind::Gold,cost-fromWallet,offer,result)?TradeResult::Success:TradeResult::NoSpace;
 }
 TradeResult buyMerchantItem(int index,int quantity=1){
  std::vector<Item> result;std::int64_t wallet=0;TradeResult status=merchantPurchasePlan(index,quantity,result,wallet);

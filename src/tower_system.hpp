@@ -36,15 +36,48 @@ bool toggleTowerRune(int index){
  towerRuneMask^=1<<index;sound(Cue::Ui,player);say(towerRuneMask==7?"Trzy pieczęci płoną. Blask Serca Świtu jest ustabilizowany.":"Runiczny kamień odpowiada na twój dotyk.");return true;
 }
 int bagCount(Kind kind)const{int count=0;for(const auto& value:bag)if(!value.empty()&&value.kind==kind)count+=value.count;return count;}
+// Both recipes and Miron's orders fit in at most one new stack. When the
+// backpack is full, an ingredient or coin stack may provide that last slot.
+struct ExchangeSpace {
+ int room=0,spendFirst=-1;
+ int capacity()const{return spendFirst>=0?99:room;}
+};
+ExchangeSpace exchangeSpace(Kind payment,std::int64_t amount,Item product)const{
+ ExchangeSpace plan;
+ for(int i=0;i<int(bag.size());++i){
+  const auto& slot=bag[i];
+  if(slot.empty())return {99,-1};
+  if(slot.kind==payment&&slot.count<=amount&&plan.spendFirst<0)plan.spendFirst=i;
+  if(slot.kind==product.kind&&slot.tier==product.tier&&stackable(product.kind))plan.room+=99-slot.count;
+ }
+ return plan;
+}
+bool planBagExchange(Kind payment,std::int64_t amount,Item product,std::vector<Item>& result)const{
+ const auto plan=exchangeSpace(payment,amount,product);
+ if(product.count>plan.capacity())return false;
+ result=bag;
+ // Keep normal bag order whenever the product fits without freeing a slot.
+ if(product.count>plan.room){
+  amount-=result[plan.spendFirst].count;
+  result[plan.spendFirst]={};
+ }
+ for(auto& slot:result)if(amount>0&&slot.kind==payment&&!slot.empty()){
+  const int used=int(std::min<std::int64_t>(amount,slot.count));
+  slot.count-=used;amount-=used;if(slot.empty())slot={};
+ }
+ if(amount)return false;
+ if(stackable(product.kind))for(auto& slot:result)if(slot.kind==product.kind&&slot.tier==product.tier&&!slot.empty()){
+  const int added=std::min(product.count,99-slot.count);
+  slot.count+=added;product.count-=added;if(!product.count)return true;
+ }
+ for(auto& slot:result)if(slot.empty()){slot=product;return true;}
+ return false;
+}
 bool brewTowerPotion(int index,Kind output){
  if(!towerObjectReachable(index)||towerFloor!=2||towerFurnishings(towerFloor)[index].type!=7||(output!=Kind::Health&&output!=Kind::Mana))return false;
  Kind ingredient=output==Kind::Health?Kind::Mushroom:Kind::ForestEssence;
  if(bagCount(ingredient)<3){say(output==Kind::Health?"Potrzebujesz 3 borowików.":"Potrzebujesz 3 esencji lasu.");return false;}
- auto result=bag;int remaining=3;
- for(auto& value:result)if(value.kind==ingredient&&!value.empty()){int count=std::min(remaining,value.count);value.count-=count;remaining-=count;if(value.count==0)value={};if(!remaining)break;}
- int target=-1;for(int i=0;i<int(result.size());i++)if(result[i].kind==output&&result[i].tier==0&&result[i].count<99){target=i;break;}
- if(target<0)for(int i=0;i<int(result.size());i++)if(result[i].empty()){target=i;break;}
- if(target<0){say("Zwolnij pole lub miejsce w stosie mikstur.");return false;}
- if(result[target].empty())result[target]=item(output);else result[target].count++;
+ std::vector<Item> result;
+ if(!planBagExchange(ingredient,3,item(output),result)){say("Zwolnij pole lub miejsce w stosie mikstur.");return false;}
  bag=result;sound(Cue::Pickup,player);effects.push_back({towerFurnishings(towerFloor)[index].pos,"MIKSTURA GOTOWA",1.2f,2});say("Mikstura gotowa — znajdziesz ją w plecaku.");return true;
 }

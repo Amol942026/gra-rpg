@@ -27,10 +27,23 @@ bool runTowerFloorsQA(){
  game.player=towerStairApproach(1);check(nearestTowerInteraction()&&game.towerFloor==1,"E interaction shares the nearest reachable stairs handler");
  game.player={12,12};check(locate(HoverKind::TowerObject,3,towerFurnishings(1)[3].pos),"library lectern is selectable in the actual world");check(rightClickWorldOrInventory()&&towerPanelOpen&&!gameplayInputAllowed(),"opening the book freezes and blocks game input through the real handler");
  Image book=image("library-book");UnloadImage(book);mouse={towerPageButton(true).x+20,680};clickTowerPanel();check(towerPage==1,"library next-page button changes the chapter");mouse={towerCloseButton().x+15,towerCloseButton().y+10};clickTowerPanel();check(!towerPanelOpen&&gameplayInputAllowed(),"close button restores control from a themed room menu");
- game.towerFloor=2;game.player={12,12};game.bag[8]=item(Kind::Mushroom,0,3);game.bag[9]=item(Kind::ForestEssence,0,3);
+ game.towerFloor=2;game.player={11,10.7f};game.bag[8]=item(Kind::Mushroom,0,3);game.bag[9]=item(Kind::ForestEssence,0,3);
+ check(game.walkable(game.player)&&game.towerObjectReachable(0),"the hero stands beside the cauldron clear of the merchant");
  check(locate(HoverKind::TowerObject,0,towerFurnishings(2)[0].pos)&&rightClickWorldOrInventory()&&towerPanelOpen,"right-click on cauldron opens the two actual alchemy recipes");
  Image cauldron=image("alchemy-recipes");UnloadImage(cauldron);int count=game.bag[0].count;mouse={towerRecipeButton(0).x+20,501};clickTowerPanel();check(game.bag[0].count==count+1&&game.bagCount(Kind::Mushroom)==0&&towerPanelOpen,"recipe button consumes ingredients and delivers exactly one health potion");
- count=game.bag[1].count;mouse={towerRecipeButton(1).x+20,501};clickTowerPanel();check(game.bag[1].count==count+1&&game.bagCount(Kind::ForestEssence)==0,"second recipe button produces a mana potion");closeTowerPanel();
+ count=game.bag[1].count;mouse={towerRecipeButton(1).x+20,501};clickTowerPanel();check(game.bag[1].count==count+1&&game.bagCount(Kind::ForestEssence)==0,"second recipe button produces a mana potion");
+ const auto originalBag=game.bag;
+ for(int i=0;i<2;++i){
+  const Kind ingredient=i?Kind::ForestEssence:Kind::Mushroom,output=i?Kind::Mana:Kind::Health;
+  std::fill(game.bag.begin(),game.bag.end(),item(Kind::Helmet));
+  game.bag[0]=item(ingredient,0,4);game.bag[19]=item(ingredient);game.bag[7]=item(output,0,99);
+  mouse={towerRecipeButton(i).x+20,501};clickTowerPanel();
+  check(game.bag[0].count==2&&game.bag[7].count==99&&game.bag[19].kind==output&&game.bag[19].count==1,
+        "the recipe button frees a later ingredient slot in a full backpack");
+  clickTowerPanel();
+  check(game.bagCount(ingredient)==2&&game.bagCount(output)==100,"a repeated click without enough ingredients changes nothing");
+ }
+ game.bag=originalBag;closeTowerPanel();
  game.towerFloor=3;game.effects.clear();game.messageTime=0;
  for(int i=0;i<3;i++){game.player=towerFurnishings(3)[i].pos+V{1,0};check(locate(HoverKind::TowerObject,i,towerFurnishings(3)[i].pos)&&rightClickWorldOrInventory(),"each displayed rune is activated through the world pointer");}
  check(game.towerRuneMask==7,"all three activated rune stones light the seals floor");game.player={12,15};mouse={0,0};Image seals=image("seals-lit");UnloadImage(seals);

@@ -194,7 +194,7 @@ inline bool developerStart(Game& current,int destination,bool reset,unsigned see
  V spawn{};
  const FieldSite* site=target.location==WorldLocation::MageTower?nullptr:&fieldRegion(target.location,target.spawn);
  if(!findDeveloperLanding(candidate,target.spawn,site,spawn))return false;
- candidate.cancelBoulderAttacks();candidate.clearSandPrison();
+ candidate.cancelEnemyAttacks();candidate.clearSandPrison();
  candidate.player=spawn;candidate.facing={0,-1};candidate.animation={};candidate.animation.face(0,-1);
  candidate.resetShieldGuard();candidate.cancelBow();candidate.closeCorpse();candidate.openedChest=-1;candidate.towerReturnPending=false;
  candidate.rollRemaining=candidate.rollCd=candidate.swing=candidate.attackCd=candidate.spellCd=candidate.potionCd=candidate.strongCutCd=candidate.piercingArrowCd=candidate.healingCd=candidate.healingPulse=candidate.hurt=candidate.stepDistance=0;

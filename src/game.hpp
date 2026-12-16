@@ -188,6 +188,7 @@ struct Enemy {
  float owlClock=0,owlCooldown=1.f;V owlFrom{},owlTarget{};bool owlWhistled=false;
  // During the storm owlTarget is the funnel's ground contact, independent of the hero.
  float owlStormCd=ridge::StormDelay,owlStormHit=0;
+ float owlClockCarry=0; // Sub-ULP remainder of the live clock. Saves retain the rounded clock.
  V owlStormVelocity{};
  float keeperRootsCd=MarshRootsFirstDelay;
  bool keeperRootsCasting=false;
@@ -423,6 +424,12 @@ inline float segmentCircle(V start,V delta,V center,float radius){
  if(discriminant<0)return 2;
  float t=(-b-std::sqrt(discriminant))/a;return t>=0&&t<=1?t:2;
 }
+// Closing a float range counter at 20–360 Hz can leave 0.000035 tiles.
+// Sweep the last fraction now, without ever testing past the endpoint.
+inline float projectileTravel(float remaining,V velocity,float dt){
+ const float step=length(velocity)*std::max(0.f,dt);
+ return step>0&&remaining-step<=.00005f?remaining:step;
+}
 // Conservative broad phase: keep the original exact circle test near edges.
 inline bool outsideCircleBounds(V delta,float radius){return std::abs(delta.x)>radius+.0001f||std::abs(delta.y)>radius+.0001f;}
 #include "scenery_collision.hpp"
@@ -518,7 +525,7 @@ struct Game {
  float healingCd=0,healingPulse=0;
  float strongCutCd=0,piercingArrowCd=0,meleeDuration=SwingDuration;bool swingStrong=false,piercingArrowArmed=false,lastBowPiercing=false;
  std::vector<PierceFlash> pierceFlashes;
- Spell selectedSpell=Spell::None;float manaRegenTime=0;unsigned learnedSpells=0;float spellCooldownTotal=FireballCooldown;
+ Spell selectedSpell=Spell::None;double manaRegenTime=0;unsigned learnedSpells=0;float spellCooldownTotal=FireballCooldown;
  std::vector<SoundEvent> sounds;float stepDistance=0;
  void sound(Cue cue,V position){if(sounds.size()<64)sounds.push_back({cue,position.x,position.y});}
  float hp=100,mana=100,attackCd=0,spellCd=0,potionCd=0,swing=0,hurt=0,time=0;
@@ -607,9 +614,32 @@ struct Game {
  #include "regional_enemy_spawns.hpp"
  bool mageReachable()const{return inTower()&&towerFloor==0&&!dead()&&!allocationRequired&&!storyBlocked()&&distance(player,MagePosition)<=MageTalkRange;}
  bool takeTowerReturn(){bool pending=towerReturnPending;towerReturnPending=false;return pending;}
+ // A trip ends the encounter. Keep health, loot and cooldowns, but never let
+ // a suspended field land a previously telegraphed attack on arrival.
+ void cancelEnemyAttacks(){
+  cancelEnemyAbilities();
+  cancelVolcanoAttacks();
+  cancelCharges();
+  boulders.clear();boulderImpacts.clear();
+  clearHeroHitReaction();
+  clearHeroKnockback();
+  for(auto& e:enemies){
+   if(e.boulderWindup>0||e.boulderRecovery>0)e.boulderCd=std::max(e.boulderCd,BoulderFirstDelay);
+   e.boulderWindup=e.boulderRecovery=0;
+   if(!e.alive)continue;
+   e.windup=e.strike=e.sandCastPulse=0;
+   e.varkhorPunch={};e.keeperPunchAim={};
+   if(e.type==CopperOwl&&e.owlFlight!=ridge::Flight::Watch&&e.owlFlight!=ridge::Flight::Exposed){
+    e.owlFlight=ridge::Flight::Watch;e.owlClock=e.owlClockCarry=0;e.owlWhistled=false;
+    e.owlFrom=e.owlTarget=e.pos;e.owlStormVelocity={};e.owlStormHit=0;
+    e.owlCooldown=std::max(e.owlCooldown,ridge::OwlCooldown);
+    e.owlStormCd=std::max(e.owlStormCd,ridge::StormDelay);
+   }
+  }
+ }
  void enterMageTower(){
   settleEnemyDeaths();
-  cancelBoulderAttacks();
+  cancelEnemyAttacks();
   resetShieldGuard();clearSandPrison();duneDust.clear();location=WorldLocation::MageTower;towerFloor=0;player=TowerArrival;facing=normalized(MagePosition-player);animation={};animation.face(facing.x,facing.y);
   cancelBow();closeCorpse();rollRemaining=rollCd=swing=attackCd=spellCd=hurt=stepDistance=0;
   rain={};arrows.clear();fireballs.clear();explosions.clear();effects.clear();combatImpacts.clear();pierceFlashes.clear();sounds.clear();healingPulse=0;
@@ -674,6 +704,9 @@ struct Game {
  // DEV uses the resource attributes of an evenly developed character at this level.
  int developerResourceFloor()const{return developerSession?(level-1)*PointsPerLevel/AttributeCount:0;}
  int maxHp()const{return 100+std::max(attribute(Attribute::Vitality),developerResourceFloor())*10;}
+ // Armor can leave fractional HP. Keep combat text and the HUD on the same
+ // integer scale, reserving zero for an actual defeat.
+ int displayedHp()const{return hp<=0?0:std::max(1,int(hp));}
  int maxMana()const{return 100+std::max(attribute(Attribute::Mana),developerResourceFloor())*5;}
  void addCombatImpact(const CombatImpact& impact){
   if(combatImpacts.size()==64)combatImpacts.erase(combatImpacts.begin());
@@ -721,6 +754,7 @@ struct Game {
  void takeMonsterDamage(float damage,V at,float hurtDuration=0,V away={},DamageType type=DamageType::Physical,DamageSource source=DamageSource::Monster){
   if(dead()||damage<=0)return;
   if(source==DamageSource::Monster&&guarding()){deflectStrike(at);return;}
+  const int before=displayedHp();
   if(!developerSession){
    hp=std::max(0.f,hp-damage);
    if(hurtDuration>0)hurt=hurtDuration;
@@ -735,7 +769,8 @@ struct Game {
   if(length(direction)<.5f)direction={1,0};
   addCombatImpact({at-direction*.10f,direction,48.f,hero_impact::data::Duration,type,false,ImpactMaterial::Armor});
   sound(dead()?Cue::Death:Cue::Hurt,at);
-  effects.push_back({at,developerSession?"TRAFIENIE":"-"+std::to_string(int(damage)),.8f,4});
+  const int lost=before-displayedHp();
+  effects.push_back({at,lost>0?"-"+std::to_string(lost):"TRAFIENIE",.8f,4});
  }
  int damage()const{return 8+attribute(Attribute::Strength)*2+power(equipment[0])+power(equipment[5]);}
  int magicDamage()const{return 28+attribute(Attribute::MagicPower)*3;}
@@ -790,6 +825,11 @@ struct Game {
   cancelBow();rollRemaining=RollDuration;rollCd=RollCooldown;swing=0;sound(Cue::Roll,player);return true;
  }
  void say(std::string s){message=s;messageTime=4;}
+ // Ground slots use stable IDs. Do not retain an empty save entry for every
+ // pickup. Forage and containers have their own persistent slot layouts.
+ void discardEmptyGround(){
+  ground.erase(std::remove_if(ground.begin(),ground.end(),[](const Ground& g){return g.value.empty();}),ground.end());
+ }
  void addGround(Item i,V p){ground.push_back({nextGround++,i,p,location,towerFloor});}
  Enemy* findCorpse(int id){for(auto& e:enemies)if(e.id==id&&!e.alive)return &e;return nullptr;}
  const Enemy* findCorpse(int id)const{for(const auto& e:enemies)if(e.id==id&&!e.alive)return &e;return nullptr;}
@@ -832,6 +872,7 @@ struct Game {
   }
   else if(stackable(a->kind)&&a->kind==b->kind&&a->tier==b->tier){int n=std::min(a->count,99-b->count);if(n<=0)return false;b->count+=n;a->count-=n;if(a->count==0)*a={};}
   else std::swap(*a,*b);
+  if(from.place==Place::Ground&&a->empty())discardEmptyGround();
   if((from.place==Place::Equip&&from.index==2)||(to.place==Place::Equip&&to.index==2))resetShieldGuard();
   const bool weaponChanged=(to.place==Place::Equip&&to.index==0)||(from.place==Place::Equip&&from.index==0);
   if(weaponChanged){cancelBow();swing=0;swingStrong=false;}
@@ -884,7 +925,20 @@ struct Game {
   if(fragment)completeDawnFragmentPickup();else say("Zebrano cały łup do plecaka.");
   return true;
  }
- bool drop(Slot from,V p){Item* a=get(from);if(a&&a->kind==Kind::DawnShard){say("Serce Świtu jest zbyt cenne, by je porzucić.");return false;}if((from.place==Place::Corpse||from.place==Place::Forage||from.place==Place::Chest)||dead()||allocationRequired||storyBlocked()||!a||a->empty()||!reachable(from)||distance(player,p)>2.5f||!walkable(p))return false;if(from.place==Place::Equip&&from.index==0){cancelBow();swing=0;swingStrong=false;}if(from.place==Place::Equip&&from.index==2)resetShieldGuard();Item copy=*a;*a={};addGround(copy,p);sound(Cue::Drop,p);say("Przedmiot odłożony na ziemię.");return true;}
+ bool drop(Slot from,V p){
+  Item* a=get(from);
+  if(a&&a->kind==Kind::DawnShard){say("Serce Świtu jest zbyt cenne, by je porzucić.");return false;}
+  if(from.place==Place::Corpse||from.place==Place::Forage||from.place==Place::Chest||dead()||allocationRequired||storyBlocked()||
+     !a||a->empty()||!reachable(from)||distance(player,p)>2.5f||!walkable(p))return false;
+  if(from.place==Place::Equip&&from.index==0){cancelBow();swing=0;swingStrong=false;}
+  if(from.place==Place::Equip&&from.index==2)resetShieldGuard();
+  if(from.place==Place::Ground){
+   for(auto& entry:ground)if(entry.id==from.index){entry.pos=p;break;}
+  }else{
+   Item copy=*a;*a={};addGround(copy,p);
+  }
+  sound(Cue::Drop,p);say("Przedmiot odłożony na ziemię.");return true;
+ }
  bool use(Slot s){if(s.place==Place::Forage){say("Najpierw zbierz grzyb do plecaka.");return false;}Item* a=get(s);if(s.place==Place::Corpse||s.place==Place::Chest||dead()||allocationRequired||storyBlocked()||potionCd>0||!a||a->empty()||!reachable(s))return false;
   bool mushroom=a->kind==Kind::Mushroom;
   const bool magic=a->kind==Kind::Mana;
@@ -892,10 +946,16 @@ struct Game {
   float& resource=magic?mana:hp;
   const float cap=magic?maxMana():maxHp();
   if(resource>=cap){say(magic?"Mana jest już pełna.":"Zdrowie jest już pełne.");return false;}
-  const int before=int(resource);
+  const int before=magic?int(mana):displayedHp();
   resource=std::min(cap,resource+(mushroom?MushroomHealing:magic?35:50));
-  effects.push_back({player,"+"+std::to_string(int(resource)-before)+(magic?" MP":" HP"),1.3f,magic?2:1});
-  if(--a->count<=0)*a={};potionCd=.65f;sound(Cue::Potion,player);say(mushroom?"Zjedzono borowika. Odzyskano zdrowie.":"Wypito miksturę.");return true;
+  if(magic&&resource>=cap)manaRegenTime=0;
+  const int restored=(magic?int(mana):displayedHp())-before;
+  effects.push_back({player,"+"+std::to_string(restored)+(magic?" MP":" HP"),1.3f,magic?2:1});
+  if(--a->count<=0){
+   *a={};
+   if(s.place==Place::Ground)discardEmptyGround();
+  }
+  potionCd=.65f;sound(Cue::Potion,player);say(mushroom?"Zjedzono borowika. Odzyskano zdrowie.":"Wypito miksturę.");return true;
  }
  #include "tower_system.hpp"
  #include "trade_system.hpp"
@@ -1134,7 +1194,7 @@ struct Game {
  }
  void updateFireballs(float dt){
   for(size_t i=0;i<fireballs.size();){
-   auto& ball=fireballs[i];ball.age+=dt;float travel=std::min(ball.remaining,length(ball.velocity)*dt);
+   auto& ball=fireballs[i];ball.age+=dt;const float travel=projectileTravel(ball.remaining,ball.velocity,dt);
    V delta=normalized(ball.velocity)*travel;float first=solidContact(ball.pos,delta,.18f);
    for(const auto& e:enemies)if(e.alive&&!e.highOwl())first=std::min(first,segmentCircle(ball.pos,delta,e.pos,e.radius()+.18f));
    V end=ball.pos+delta;
@@ -1142,7 +1202,7 @@ struct Game {
     float start=axis==0?ball.pos.x:ball.pos.y,finish=axis==0?end.x:end.y;
     if(finish<1||finish>MapSize-2)first=std::min(first,std::clamp(((finish<1?1.f:float(MapSize-2))-start)/(finish-start),0.f,1.f));
    }
-   bool impact=first<=1||travel>=ball.remaining-.00001f;
+   bool impact=first<=1||travel>=ball.remaining;
    ball.pos=ball.pos+delta*(first<=1?first:1);ball.remaining-=travel;
    if(impact){V position=ball.pos;float amount=ball.damage;bool critical=ball.critical;Spell spell=ball.spell;fireballs.erase(fireballs.begin()+i);explode(position,amount,critical,spell);}
    else i++;
@@ -1297,8 +1357,15 @@ struct Game {
   advanceEnemyDeaths(dt);
   if(allocationRequired||storyBlocked())return;
   const float previousSwing=swing;
-  dt=std::clamp(dt,0.f,.05f);time+=dt;auto tick=[dt](float&v){v=std::max(0.f,v-dt);};tick(attackCd);tick(spellCd);tick(potionCd);tick(hurt);tick(messageTime);tick(rollCd);tick(bowReleaseTime);tick(strongCutCd);tick(piercingArrowCd);tick(healingCd);tick(healingPulse);
-  for(float& cd:weaponSkillCds)tick(cd);
+  dt=std::clamp(dt,0.f,.05f);time+=dt;
+  auto tick=[dt](float& v){v=std::max(0.f,v-dt);};
+  // Repeated float subtraction can leave up to 46 microseconds on the
+  // 3.5 s spell lock at 20–360 Hz, rejecting input on the first ready frame.
+  auto cooldown=[dt](float& left){if(dt>0)left=left<=dt+.00005f?0.f:left-dt;};
+  cooldown(attackCd);cooldown(spellCd);cooldown(potionCd);cooldown(rollCd);
+  cooldown(strongCutCd);cooldown(piercingArrowCd);cooldown(healingCd);
+  for(float& cd:weaponSkillCds)cooldown(cd);
+  tick(hurt);tick(messageTime);tick(bowReleaseTime);tick(healingPulse);
   swing=std::max(0.f,swing-dt*powerAttackRate(activePowerMelee()));
   advanceShieldGuard(dt);
   for(auto& flash:pierceFlashes)flash.life-=dt;pierceFlashes.erase(std::remove_if(pierceFlashes.begin(),pierceFlashes.end(),[](const auto& flash){return flash.life<=0;}),pierceFlashes.end());
@@ -1312,16 +1379,27 @@ struct Game {
   if(inDesert())for(auto& drain:fountainDrain)tick(drain);
   if(inVolcano())for(auto& drain:volcanoFountainDrain)tick(drain);
   if(inMarsh())for(auto& drain:marshFountainDrain)tick(drain);
-  if(dead()){rain={};cancelBoulderAttacks();clearSandPrison();cancelBow();animation.moving=false;animation.stopSprint();rollRemaining=0;closeCorpse();return;}
+  if(dead()){rain={};cancelEnemyAttacks();clearSandPrison();cancelBow();animation.moving=false;animation.stopSprint();rollRemaining=0;closeCorpse();return;}
+  // Keep the hold meter, release and queued tap on the same simulation
+  // frame when float additions fall a few microseconds short of a mark.
+  auto snapHold=[dt](float elapsed,float mark){
+   return dt>0&&elapsed<mark&&mark-elapsed<=.00001f?mark:elapsed;
+  };
   if(bowDrawing){
    if(!canReleaseBow())cancelBow();
    else{
     const bool nocking=bowDrawTime<0;
-    bowDrawTime=std::min(bowReleaseQueued?BowMinDrawTime:BowDrawDuration,bowDrawTime+dt);
-    if(nocking&&bowDrawTime>=-0.000001f){bowDrawTime=std::max(0.f,bowDrawTime);sound(Cue::BowDraw,player);}
+    const float limit=bowReleaseQueued?BowMinDrawTime:BowDrawDuration;
+    bowDrawTime=std::min(limit,snapHold(bowDrawTime+dt,limit));
+    if(nocking){
+     bowDrawTime=snapHold(bowDrawTime,0);
+     if(bowDrawTime>=0)sound(Cue::BowDraw,player);
+    }
+    bowDrawTime=snapHold(bowDrawTime,BowMinDrawTime);
+    bowDrawTime=snapHold(bowDrawTime,PowerHoldTime);
    }
   }
-  if(holdingMelee()&&canHoldAttack())heldAttackTime=std::min(PowerHoldTime,heldAttackTime+dt);
+  if(holdingMelee()&&canHoldAttack())heldAttackTime=std::min(PowerHoldTime,snapHold(heldAttackTime+dt,PowerHoldTime));
   else cancelMeleeHold();
   const float boundTime=std::max(sandPrisonRemaining,marshRootsRemaining-MarshRootsFade);
   const float movementDt=std::max(0.f,dt-boundTime);
@@ -1349,7 +1427,7 @@ struct Game {
   const float boosted=float(std::clamp(speedSeconds-(dt-walkTime),0.,double(walkTime)));
   for(const auto& gift:ShrineTypes){
    auto& remaining=this->*gift.timer;
-   remaining=std::max(0.,remaining-dt);
+   remaining=effectTimeLeft(remaining-dt);
   }
   move(normalized(input)*((walkTime+boosted*ShrineBonus)*speed));
   if(openedCorpse>=0&&!corpseReachable(openedCorpse))closeCorpse();
@@ -1374,7 +1452,10 @@ struct Game {
   }
   if(mana<maxMana()){
    manaRegenTime+=dt;
-   if(manaRegenTime+.00001f>=ManaRegenInterval){mana=std::min(float(maxMana()),mana+1);manaRegenTime=std::max(0.f,manaRegenTime-ManaRegenInterval);}
+   if(manaRegenTime+.000001>=ManaRegenInterval){
+    mana=std::min(float(maxMana()),mana+1);
+    manaRegenTime=mana>=maxMana()?0.:std::max(0.,manaRegenTime-ManaRegenInterval);
+   }
   }else manaRegenTime=0;
   advanceAdvancedMagic(dt);if(allocationRequired)return;
   if(inTower())return; // The forest remains intact but does not simulate in the tower.
@@ -1402,8 +1483,7 @@ struct Game {
    }
    tick(e.sandCastPulse);
    if(e.type==CopperOwl){
-    const V velocity=dt>0&&!wasRolling&&!wasKnockedBack?(player-before)*(1.f/dt):V{};
-    if(!updateRidgeOwl(e,dt,wasRolling&&rollElapsed<RollProtection,velocity))desired[i]=patrolVelocity(e,dt);
+    if(!updateRidgeOwl(e,dt,wasRolling,rollElapsed,player-before,wasKnockedBack))desired[i]=patrolVelocity(e,dt);
     continue;
    }
    const bool visible=canSeePlayer(e);

@@ -1,7 +1,49 @@
 #pragma once
 
 void earnLevel(Game& g){g.xp=experienceForLevel(1)-1;Enemy foe{90,0,g.player,g.player,1,1};g.hit(foe,10);}
+void recoveryTimingTests(){
+    const auto base=emptyArena();
+    for(int missing:{1,35,36}){
+        Game g=base;g.mana=g.maxMana()-missing;g.manaRegenTime=4.98;
+        check(g.potion(Kind::Mana)&&g.spell({1,0}),"refill then spend mana on the same frame");
+        const float after=g.mana;g.update(.04f,{},false);
+        check(g.mana==after+(missing>35?1:0),"only a partial refill can retain regeneration progress");
+    }
+    for(int hz:{20,60,100,120,240}){
+        auto g=base;g.hp=1;g.mana=1;
+        check(g.potion(Kind::Health),"drink health potion before shared cooldown");
+        for(int n=1;n<hz*65/100;n++)g.update(1.f/hz,{},false);
+        check(!g.potion(Kind::Mana),"cannot bypass recovery by switching potion");
+        g.update(1.f/hz,{},false);
+        check(g.potion(Kind::Mana),"a different potion works on the first frame after recovery");
+    }
+    for(int hz:{20,60,144,332}){
+        auto g=base;g.learnedSpells=AllSpells;
+        check(g.chooseSpell(Spell::LightningOrb)&&g.spell({1,0}),"begin the longest shared projectile cooldown");
+        for(int n=1;n<7*hz/2;n++)g.update(1.f/hz,{},false);
+        check(g.chooseSpell(Spell::Fireball)&&!g.spell({1,0}),"changing spells cannot shorten recovery");
+        g.update(1.f/hz,{},false);
+        check(g.spell({1,0}),"cast immediately after three and a half seconds");
+    }
+    for(int i=0;i<SkillCount;i++){
+        auto g=base;const auto skill=Skill(i);const auto& profile=skillProfile(skill);
+        g.skillRanks[i]=1;g.hp=1;
+        if(skill!=Skill::Healing)g.equipment[0]=item(profile.weapon);
+        auto activate=[&](){
+            if(skill==Skill::Healing)return g.heal();
+            if(skill!=Skill::PiercingArrow)return g.useMeleeSkill(skill,{1,0});
+            if(!g.preparePiercingArrow()||!g.beginBow({1,0}))return false;
+            g.bowDrawTime=BowDrawDuration;return g.releaseBow();
+        };
+        check(activate(),"start skill recharge");
+        for(int n=1;n<std::lround(60*profile.cooldown);n++)g.update(1.f/60,{},false);
+        check(!g.skillAllowed(skill),"the last tick of a skill cooldown still blocks it");
+        g.update(1.f/60,{},false);
+        check(activate(),"reactivate the skill on the first ready frame");
+    }
+}
 void progressionTests(){
+    recoveryTimingTests();
     check(experienceForLevel(1)==100&&experienceForLevel(2)==204&&experienceForLevel(3)==312&&experienceForLevel(5)==540,"new XP curve is slower with increasing per-level increments");
     for(int level=1;level<100000;level+=31)check(experienceForLevel(level+1)>experienceForLevel(level)&&experienceForLevel(level)>std::int64_t(level)*80,"XP cost rises and remains above the old curve across the supported save range");
     Game boundary=emptyArena();boundary.xp=experienceForLevel(1)-enemyInfo(0).experience-1;Enemy first{92,0,boundary.player,boundary.player,1,1};boundary.hit(first,10);

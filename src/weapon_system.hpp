@@ -98,7 +98,8 @@ void updateArrows(float dt){
  for(size_t i=0;i<arrows.size();){
   // Work with an owned copy while hit() may award levels or change world state.
   Arrow shot=std::move(arrows[i]);arrows.erase(arrows.begin()+i);
-  float initialRemaining=shot.remaining;float travel=std::min(shot.remaining,length(shot.velocity)*std::max(0.f,dt));
+  const float travel=projectileTravel(shot.remaining,shot.velocity,dt);
+  const bool expired=travel>=shot.remaining;
   V delta=normalized(shot.velocity)*travel;float block=solidContact(shot.pos,delta,.06f);
   V end=shot.pos+delta;
   for(int axis=0;axis<2;axis++){
@@ -129,7 +130,6 @@ void updateArrows(float dt){
    if(inTower()||storyBlocked()){stopped=true;stop=contact.first;break;}
   }
   shot.pos=shot.pos+delta*stop;shot.remaining-=travel*stop;shot.travelled+=travel*stop;
-  bool expired=travel>=initialRemaining-.00001f;
   if(!stopped&&!expired&&!inTower()&&!storyBlocked()){arrows.insert(arrows.begin()+i,std::move(shot));i++;}
   if(allocationRequired||storyBlocked()||inTower())return;
  }

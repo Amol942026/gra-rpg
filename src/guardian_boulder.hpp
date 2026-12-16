@@ -18,15 +18,6 @@ static BoulderSocket boulderHand(const Enemy& e,float progress){
  // Central boulder socket shared by both grips, rendering, shadows and release.
  auto pose=guardian_motion::sample(progress);return guardianSocket(e,0,pose.rockForward,pose.rockUp);
 }
-void cancelBoulderAttacks(){
- cancelEnemyAbilities();
- cancelVolcanoAttacks();
- cancelCharges();
- boulders.clear();boulderImpacts.clear();
- clearHeroHitReaction();
- clearHeroKnockback();
- for(auto& e:enemies){if(e.boulderWindup>0||e.boulderRecovery>0)e.boulderCd=std::max(e.boulderCd,BoulderFirstDelay);e.boulderWindup=e.boulderRecovery=0;}
-}
 float updateHeroKnockback(float dt){
  if(!knockedBack()||dt<=0)return 0;
  const float lockedTime=std::min(dt,std::max(heroKnockdownRemaining,heroKnockbackRemaining));

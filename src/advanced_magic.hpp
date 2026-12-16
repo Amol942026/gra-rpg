@@ -16,9 +16,11 @@ float cooldownFraction(Spell spell)const{
  if(left<=0)return 0;
  return float(left/(projectileSpell(spell)?spellCooldownTotal:spellDefinition(spell).cooldown));
 }
+// Float frame steps can leave a few microseconds on a full minute of a buff.
+static double effectTimeLeft(double seconds){return seconds<.000005?0.:seconds;}
 double enchantmentTime(Spell spell)const{
  if(!selfSpell(spell))return 0;
- return std::max(0.,spellRemaining(spell)-(spellDefinition(spell).cooldown-EnchantmentDuration));
+ return effectTimeLeft(spellRemaining(spell)-(spellDefinition(spell).cooldown-EnchantmentDuration));
 }
 double rainAge()const{return spellDefinition(Spell::FireRain).cooldown-spellRemaining(Spell::FireRain);}
 V rainTarget(V aim)const{
@@ -46,6 +48,9 @@ void damageSpellArea(Spell spell,V center,float amount,bool critical,Cue contact
   if(!enemy.alive)continue;
   const float d=distance(enemy.pos,center);
   if(d>radius+enemy.radius())continue;
+  // A burst spreads out from its impact. Rain strikes from overhead and
+  // can still reach the ground on the far side of the same obstacle.
+  if(projectileSpell(spell)&&solidContact(center,enemy.pos-center,0.f)<=1)continue;
   const float before=enemy.hp;
   hit(enemy,amount,DamageType::Magic,critical,enemy.pos-center);
   if(enemy.hp<before&&(nearest<0||d<nearest)){nearest=d;target=enemy.pos;}
@@ -53,19 +58,20 @@ void damageSpellArea(Spell spell,V center,float amount,bool critical,Cue contact
  if(nearest>=0)sound(contact,target);
 }
 void advanceAdvancedMagic(float dt){
- const double before=rainAge();
- for(auto& left:advancedCooldowns){
-  left=std::max(0.,left-dt);
-  if(left<.000005)left=0;
- }
+ auto& rainLeft=advancedCooldowns.front();
+ const double before=rainLeft;
+ for(auto& left:advancedCooldowns)left=effectTimeLeft(left-dt);
  if(!rain.waveDamage)return;
  if(inTower()||dead()){rain={};return;}
- const double now=rainAge();
+ if(dt<=0)return;
  for(int wave=0;wave<RainWaves;wave++){
-  const double strike=rainHitTime(wave);
-  if(before>=strike||now<strike)continue;
+  // Snap a near-zero remainder to the actual countdown mark. The strict
+  // old-side comparison also preserves a pending pulse in older saves.
+  const double mark=spellDefinition(Spell::FireRain).cooldown-rainHitTime(wave);
+  if(before<=mark||effectTimeLeft(rainLeft-mark)>0)continue;
+  rainLeft=std::min(rainLeft,mark);
   sound(Cue::FireRainWave,rain.center);
   damageSpellArea(Spell::FireRain,rain.center,rain.waveDamage,rain.critical,Cue::FireRainHit);
  }
- if(now>=RainEnd)rain={};
+ if(!effectTimeLeft(RainEnd-rainAge()))rain={};
 }

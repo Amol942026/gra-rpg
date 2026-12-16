@@ -1,6 +1,21 @@
 #pragma once
 
 void combatPressTests() {
+    {
+        Game g;
+        const float damage=g.incomingDamage(9,DamageType::Physical);
+        g.takeMonsterDamage(damage,g.player);
+        check(std::abs(g.hp-92.35f)<.001f&&g.displayedHp()==92&&g.effects.back().text=="-8",
+              "fractional armor retains exact HP and shows the HUD loss");
+        g.takeMonsterDamage(damage,g.player);
+        g.takeMonsterDamage(damage,g.player);
+        check(g.displayedHp()==77&&g.effects.back().text=="-7","consecutive hits account for the previous fractional remainder");
+        g.hp=.05f;
+        check(!g.dead()&&g.displayedHp()==1,"positive fractional HP still shows a living hero");
+        check(g.potion(Kind::Health)&&g.displayedHp()==50&&g.effects.back().text=="+49 HP","healing from the last visible point matches the HUD");
+        g.takeMonsterDamage(200,g.player);
+        check(g.dead()&&g.displayedHp()==0&&g.effects.back().text=="-50","lethal damage only reports HP actually lost");
+    }
     const V directions[]={{1,-1},{1,0},{1,1},{0,1},{-1,1},{-1,0},{-1,-1},{0,-1}};
     for(V direction:directions){
         Game reach=emptyArena();V position=reach.player+normalized(direction)*2.06f;

@@ -29,6 +29,21 @@ void spellLearningSaveTests(){
  loaded.sounds.clear();loaded.advanceAdvancedMagic(.33f);
  check(loaded.sounds.empty(),"no repeated hit on loading mid-rain");
  loaded.advanceAdvancedMagic(.2f);check(!loaded.sounds.empty()&&loaded.sounds.front().cue==Cue::FireRainWave,"next wave resumes correctly");
+ for(int hz:{50,100,200}){
+  saves::Snapshot storm;auto& actor=storm.game;actor.enemies.clear();actor.learnedSpells=AllSpells;
+  check(actor.chooseSpell(Spell::FireRain)&&actor.spell({1,0}),"start fixed-clock storm");
+  int pulses=0;
+  for(int tick=1;tick<=3*hz;tick++){
+   const bool due=pulses<RainWaves&&tick==std::lround(hz*rainHitTime(pulses));
+   if(due)storm=saves::decode(saves::encode(storm));
+   actor.sounds.clear();actor.advanceAdvancedMagic(1.f/hz);
+   const auto waves=std::count_if(actor.sounds.begin(),actor.sounds.end(),[](auto& s){return s.cue==Cue::FireRainWave;});
+   check(waves==int(due),"reloading before each strike keeps the original frame and does not repeat it");
+   if(due){++pulses;storm=saves::decode(saves::encode(storm));}
+   check(bool(actor.rain.waveDamage)==(tick*4<11*hz),"rain ends on the last effect frame");
+  }
+  check(pulses==RainWaves,"all four pulses after repeated saves");
+ }
  saves::Snapshot bad;bad.game.learnedSpells=AllSpells+1;rejects([&]{saves::encode(bad);},"unknown ownership bits are rejected");
  bad={};bad.game.advancedCooldowns[2]=25;rejects([&]{saves::encode(bad);},"reject active unowned Fury");
  bad={};bad.game.learnedSpells=AllSpells;bad.game.advancedCooldowns[1]=46;rejects([&]{saves::encode(bad);},"reject out-of-range cooldown");

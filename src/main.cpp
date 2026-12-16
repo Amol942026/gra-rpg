@@ -930,11 +930,11 @@ void drawUI(){
  const float sx=extraWidth();
  rect(WorldW,0,SidebarWidth,WorldH,Panel);line(WorldW,0,WorldW,WorldH,Gold);rect(WorldW+1,0,4,WorldH,rgb(32,42,41));
  const Rectangle portrait=portraitRect();
- panel(portrait,rgb(37,54,51));clip(portrait.x+1,portrait.y+1,portrait.width-2,portrait.height-2);
- hero_portrait::draw();EndScissorMode();
+ panel(portrait,rgb(37,54,51));
+ hero_portrait::draw();
  txt("Wędrowiec",sx+1158,70-ProfileRise,25,Text,true);txt(TextFormat("POZIOM %d",game.level),sx+1159,105-ProfileRise,10,Gold);
  txt(TextFormat("ZŁOTO  %lld",static_cast<long long>(game.goldBalance())),sx+1159,125-ProfileRise,14,Gold);
- txt("ŻYCIE",sx+1080,151-ProfileRise,10,Muted);txt(TextFormat("%d / %d",int(game.hp),game.maxHp()),sx+1328,148-ProfileRise,12,Text);bar(sx+1139,153-ProfileRise,173,9,game.hp,float(game.maxHp()),rgb(153,73,73));
+ txt("ŻYCIE",sx+1080,151-ProfileRise,10,Muted);txt(TextFormat("%d / %d",game.displayedHp(),game.maxHp()),sx+1328,148-ProfileRise,12,Text);bar(sx+1139,153-ProfileRise,173,9,game.displayedHp(),float(game.maxHp()),rgb(153,73,73));
  txt("MANA",sx+1080,175-ProfileRise,10,Muted);txt(TextFormat("%d / %d",int(game.mana),game.maxMana()),sx+1328,172-ProfileRise,12,Text);bar(sx+1139,177-ProfileRise,173,9,game.mana,float(game.maxMana()),rgb(66,127,161));
  const auto nextLevelExperience=experienceForLevel(game.level);
  const std::string experience=TextFormat("%lld / %lld",static_cast<long long>(game.xp),static_cast<long long>(nextLevelExperience));
@@ -1105,8 +1105,8 @@ void input(float dt){
   game.cancelBow();weaponWheelOpen=false;return;
  }
  if(weaponWheelInput())return;
- if(IsKeyPressed(KEY_F1)){game.cancelBow();help=!help;dragging={};}
- if(help){if(IsKeyPressed(KEY_ENTER)||(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)&&inside({540,613,360,57})))help=false;return;}
+ if(helpAction(IsKeyPressed(KEY_F1),IsKeyPressed(KEY_ENTER)||
+               (IsMouseButtonPressed(MOUSE_BUTTON_LEFT)&&inside({540,613,360,57}))))return;
  if(game.dead()){
   game.advanceEnemyDeaths(dt);
   if(IsKeyPressed(KEY_ENTER)){

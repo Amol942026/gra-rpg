@@ -1,6 +1,58 @@
 #pragma once
 
+void owlContactTests(){
+ using ridge::Flight;
+ auto arena=emptyArena();
+ arena.enemies={arena.makeEnemy(1,CopperOwl,arena.player+V{2,0})};
+ auto& owl=arena.enemies.front();
+ owl.owlTarget=arena.player;owl.owlFrom=owl.pos;owl.owlFlight=Flight::Dive;
+ for(int hz:{20,23,30,50,60,144,165,240}){
+  const float dt=1.f/hz;
+  for(float delay:{.016f,.020f,.025f,.049f}){
+   auto g=arena;auto& bird=g.enemies.front();bird.owlClock=ridge::Dive-delay;
+   check(g.startRoll({1,0}),"roll before a committed dive");
+   g.rollRemaining=RollDuration-RollProtection+.020f;
+   const float hp=g.hp;
+   for(int n=0;n<14&&bird.owlFlight==Flight::Dive;n++)g.update(dt,{},false);
+   check(bird.owlFlight==Flight::Watch&&(g.hp<hp)==(delay>=.020f),
+         "protection expires at contact even when a dive lands mid-frame");
+  }
+  auto g=arena;g.hp=1000;
+  auto& storm=g.enemies.front();storm.owlFlight=Flight::Storm;storm.owlStormCd=0;
+  int hits=0;
+  for(int n=0;n<10*hz;n++){
+   const float hp=g.hp;g.update(dt,{},false);
+   if(g.hp<hp){
+    const float lag=n*dt-hits*ridge::StormHitInterval;
+    check(lag>=-.0001f&&lag<=dt+.0001f,"storm pulses stay within one frame of the initial cadence");
+    ++hits;
+   }
+  }
+  check(hits==14&&storm.owlFlight==Flight::Settle,"ten seconds in the funnel give fourteen hits");
+ }
+ for(int hz:{100,125,200}){
+  auto g=arena;auto& bird=g.enemies.front();bird.owlClock=ridge::Dive-RollProtection;
+  bird.owlTarget.y+=RollSpeed*RollProtection;
+  check(g.startRoll({0,1}),"start a roll before a precisely timed dive");
+  const float hp=g.hp;
+  for(int n=0;n<std::lround(hz*RollProtection);n++)g.update(1.f/hz,{},false);
+  check(bird.owlFlight==Flight::Watch&&g.hp<hp,"a dive landing exactly at the roll deadline resolves on that frame");
+ }
+ for(float direction:{-1.f,1.f}){
+  auto g=arena;g.enemies.front().owlClock=ridge::Dive-.006f;
+  g.player.x+=.48f-direction*.055f;
+  const float hp=g.hp;g.update(.05f,{direction,0},false);
+  check((g.hp<hp)==(direction>0),"talons check where the hero was at impact when crossing the strike boundary");
+ }
+ auto g=arena;g.enemies.front().owlFlight=Flight::Storm;
+ check(g.startRoll({1,0}),"roll inside the storm");
+ g.rollRemaining=RollDuration-RollProtection+.020f;
+ const float hp=g.hp;g.update(.05f,{},false);
+ check(g.hp<hp,"a lingering storm reaches the hero as roll protection expires");
+}
+
 void owlStormTests(){
+ owlContactTests();
  using ridge::Flight;
  for(int hz:{20,60,144}){
   Game g=emptyArena();g.hp=1000;

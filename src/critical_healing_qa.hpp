@@ -8,6 +8,16 @@ bool runCriticalHealingQA(){
  auto shot=[](const char* name){std::string path=std::string("qa-v30/")+name+".png";renderScene();saveTexture(canvas,path.c_str());};
  reset();refreshDisplayLayout();check(!audioSystem.available,"diagnostic opens no audio device");
  {
+  const auto& slime=enemyInfo(0);
+  game.takeMonsterDamage(game.incomingDamage(slime.attack,slime.attackType),game.player);
+  check(game.displayedHp()==92&&game.effects.back().text=="-8","hit notice matches the change on the health bar after armor");
+  shot("health-after-hit");
+  game.hp=.05f;game.effects.clear();
+  check(game.displayedHp()==1&&!game.dead(),"HUD reserves zero for death");
+  shot("health-last-point");
+  reset();
+ }
+ {
   const auto aim=[](){mouse=screen(game.player+V{2.3f,.32f});mouse.y-=35;};
   aim();check(!rightClickWorldOrInventory()&&!game.guarding(),"no RMB guard with shield in backpack");
   game.quickTransfer({Place::Bag,2});game.hp=45;point(bagRect(0));
@@ -89,5 +99,29 @@ bool runCriticalHealingQA(){
  check(releaseWorldBow()&&game.arrows[0].critical&&game.arrows[0].piercing&&game.mana==80,"real bow mouse release retains critical and piercing metadata and twenty-mana cost");game.updateArrows(.35f);shot("critical-piercing");game.updateArrows(.5f);check(game.effects.size()==3&&game.effects[0].critical&&game.effects[1].critical&&game.effects[2].critical,"single critical piercing arrow labels all three actual impacts");
  reset();game.learnedSpells=spellBit(Spell::Fireball);game.chooseSpell(Spell::Fireball);game.enemies.push_back({830,0,{18,15},{18,15},5000,5000});seed(true);mouse=screen(game.enemies[0].pos);mouse.y-=18;check(castGameplaySpell()&&game.fireballs[0].critical,"C spell handler keeps critical through cast");game.updateFireballs(.6f);mouse={0,0};shot("critical-fireball");check(!game.effects.empty()&&game.effects[0].critical,"fireball impact shows critical feedback");
  reset();game.skillRanks={1,1,1};game.enterMageTower();game.dawnQuest=DawnQuest::AtTower;game.hp=20;check(activateGameplaySkill(Skill::Healing)&&game.hp==50&&game.mana==80,"healing works through gameplay handler in safe tower");game.update(.05f,{},false);shot("healing-tower");
+ // A cached portrait must not depend on what was on the canvas beforehand.
+ // The last pair also moves the HUD by one logical unit at the same scale.
+ reset();
+ for(const auto& [w,h]:{std::pair{1152,720},std::pair{1440,900},std::pair{1800,1125},std::pair{2400,1350},std::pair{2401,1350}}){
+  prepareDisplay(w,h);
+  report<<"Portrait "<<w<<" x "<<h<<'\n';
+  const auto builds=hero_portrait::builds;
+  auto capture=[](Color background){
+   BeginTextureMode(canvas);ClearBackground(background);EndTextureMode();
+   hero_portrait::prepare();
+   return hero_portrait::ready?LoadImageFromTexture(hero_portrait::art.texture):Image{};
+  };
+  Image a=capture(BLACK);
+  hero_portrait::prepare();
+  check(hero_portrait::builds==builds+1,"resize refreshes portrait once and identical frames reuse it");
+  hero_portrait::ready=false;
+  Image b=capture(WHITE);
+  check(a.data&&b.data&&a.width==b.width&&a.height==b.height&&a.format==b.format&&
+        !std::memcmp(a.data,b.data,GetPixelDataSize(a.width,a.height,a.format)),
+        "portrait edges are identical over black and white previous frames");
+  if(w==2400||w==2401)check(a.width==(w==2400?91:92)&&a.height==99,"150 percent HUD rounds both portrait edges independently");
+  if(a.data)UnloadImage(a);
+  if(b.data)UnloadImage(b);
+ }
  report<<"Checks: "<<checks<<"; failures: "<<failures<<'\n';reset();refreshDisplayLayout();return failures==0;
 }

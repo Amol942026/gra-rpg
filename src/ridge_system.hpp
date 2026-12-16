@@ -140,7 +140,7 @@ bool owlFlightLane(V from,V to)const{
 }
 // The funnel follows with inertia. Fast sidesteps can dodge it, and it
 // brakes as it reaches a stationary target instead of orbiting that target.
-void steerOwlStorm(Enemy& owl,float dt,bool dodge){
+void steerOwlStorm(Enemy& owl,float dt,float protectedFor){
  const V from=owl.owlTarget,toHero=player-from;
  const bool clear=owlFlightLane(from,player);
  const V desired=clear?normalized(toHero)*std::min(ridge::StormSpeed,length(toHero)*5.f):V{};
@@ -148,46 +148,57 @@ void steerOwlStorm(Enemy& owl,float dt,bool dodge){
  const V next=from+owl.owlStormVelocity*dt;
  if(owlFlightLane(from,next))owl.owlTarget=next;
  else owl.owlStormVelocity={};
+ const float readyIn=std::max(owl.owlStormHit,protectedFor);
  owl.owlStormHit=std::max(0.f,owl.owlStormHit-dt);
- if(clear&&!dodge&&owl.owlStormHit<.00001f&&distance(owl.owlTarget,player)<=ridge::StormRadius){
+ if(clear&&readyIn<=dt+.000001f&&distance(owl.owlTarget,player)<=ridge::StormRadius){
   const V away=distance(owl.owlTarget,player)>.02f?player-owl.owlTarget:player-owl.pos;
   takeMonsterDamage(incomingDamage(ridge::StormDamage,DamageType::Magic),player,.2f,away,DamageType::Magic,DamageSource::Boss);
-  owl.owlStormHit=ridge::StormHitInterval;
+  // Carry the fraction after a due hit. Entering a ready funnel starts a
+  // fresh interval, so missed contacts never accumulate as extra hits.
+  const float elapsed=readyIn>0?std::max(0.f,dt-readyIn):0.f;
+  owl.owlStormHit=std::max(0.f,ridge::StormHitInterval-elapsed);
  }
 }
-bool updateRidgeOwl(Enemy& owl,float dt,bool dodge,V velocity={}){
+bool updateRidgeOwl(Enemy& owl,float dt,bool wasRolling,float rollAge=0,V motion={},bool wasKnockedBack=false){
  using ridge::Flight;
  if(dead()||!owl.alive)return false;
- auto phase=[&](Flight next){owl.owlFlight=next;owl.owlClock=0;};
+ const float protectedFor=wasRolling?std::max(0.f,RollProtection-rollAge):0.f;
+ auto phase=[&](Flight next){owl.owlFlight=next;owl.owlClock=owl.owlClockCarry=0;};
+ auto advanceClock=[&](){
+  const double next=double(owl.owlClock)+owl.owlClockCarry+dt;
+  owl.owlClock=float(next);
+  owl.owlClockCarry=float(next-owl.owlClock);
+ };
  const V toward=player-owl.pos;const float range=length(toward);
  auto follow=[&](float speed,float standoff){
   if(range>standoff)owl.pos=owl.pos+normalized(toward)*std::min(speed*dt,range-standoff);
  };
  if(ridge::stormPhase(owl.owlFlight)){
+  const float frameTime=dt;
   // Carry fractional frames across both boundaries of the damaging interval.
   if(owl.owlFlight==Flight::StormRise){
-   owl.owlClock+=dt;
-   if(owl.owlClock<ridge::Lift)return true;
-   dt=owl.owlClock-ridge::Lift;
+   advanceClock();
+   if(owl.owlClock+.000001f<ridge::Lift)return true;
+   dt=std::max(0.f,owl.owlClock-ridge::Lift);
    phase(Flight::Storm);
    sound(Cue::OwlStorm,owl.pos);
   }
   if(owl.owlFlight==Flight::Storm){
    const float active=std::clamp(ridge::StormDuration-owl.owlClock,0.f,dt);
-   if(active>0)steerOwlStorm(owl,active,dodge);
+   if(active>0)steerOwlStorm(owl,active,protectedFor-(frameTime-dt));
    // One overlapping gust per second. Use the existing clock so a save or a
    // change in frame rate cannot replay the initial cry or duplicate gusts.
-   const int gust=int(owl.owlClock+.0001f)+1;
-   if(gust<ridge::StormDuration&&owl.owlClock+active+.0001f>=gust)sound(Cue::OwlVortex,owl.owlTarget);
-   owl.owlClock+=dt;
-   if(owl.owlClock+.0001f<ridge::StormDuration)return true;
+   const int gust=int(owl.owlClock+.000001f)+1;
+   advanceClock();
+   if(gust<ridge::StormDuration&&owl.owlClock+.000001f>=gust)sound(Cue::OwlVortex,owl.owlTarget);
+   if(owl.owlClock+.000001f<ridge::StormDuration)return true;
    dt=std::max(0.f,owl.owlClock-ridge::StormDuration);
    phase(Flight::Settle);
    owl.owlStormCd=ridge::StormCooldown;
    owl.owlStormHit=0;
   }
-  owl.owlClock+=dt;
-  if(owl.owlClock>=ridge::duration(Flight::Settle)){
+  advanceClock();
+  if(owl.owlClock+.000001f>=ridge::duration(Flight::Settle)){
    phase(Flight::Watch);owl.owlCooldown=ridge::OwlCooldown;owl.owlStormVelocity={};
   }
   return true;
@@ -208,7 +219,9 @@ bool updateRidgeOwl(Enemy& owl,float dt,bool dodge,V velocity={}){
   owl.owlFrom=owl.pos;owl.owlTarget=player;owl.owlWhistled=false;phase(Flight::Rise);return true;
  }
  const auto current=owl.owlFlight;
- owl.owlClock+=dt;const float t=std::min(1.f,owl.owlClock/ridge::duration(current));
+ const float remaining=ridge::duration(current)-owl.owlClock;
+ advanceClock();
+ const float t=remaining<=dt+.000001f?1.f:owl.owlClock/ridge::duration(current);
  if(current==Flight::Rise||current==Flight::Above){
   if(range>ridge::OwlLeash||!owlFlightLane(owl.pos,player)){phase(Flight::Watch);owl.owlWhistled=false;return false;}
   // Follow an arc around the live target, preserving the launch side across saves.
@@ -224,6 +237,7 @@ bool updateRidgeOwl(Enemy& owl,float dt,bool dodge,V velocity={}){
   if(owlFlightLane(owl.pos,next))owl.pos=next;
   else follow(3.5f,2.65f);
   // Lead a steady walk or run; the target stays fixed after the dive begins.
+  const V velocity=dt>0&&!wasRolling&&!wasKnockedBack?motion*(1.f/dt):V{};
   V lead=velocity*(ridge::Dive*(current==Flight::Rise?0.f:ridge::stairBlend(0,.70f,t)));
   if(length(lead)>3.15f)lead=normalized(lead)*3.15f;
   owl.owlTarget=player;
@@ -257,8 +271,12 @@ bool updateRidgeOwl(Enemy& owl,float dt,bool dodge,V velocity={}){
  if(current==Flight::Above){owl.owlFrom=owl.pos;phase(Flight::Dive);return true;}
  if(current==Flight::Dive){
   const V approach=owl.owlTarget-owl.owlFrom;
-  if(!dodge&&ridge::withinTalons(player,owl.owlTarget,approach))
-   takeMonsterDamage(incomingDamage(float(owl.damage()),DamageType::Physical),player,.25f,normalized(approach),DamageType::Physical,DamageSource::Boss);
+  // Resolve the roll and talon contact at the same instant, even if the hero
+  // crosses the edge of the strike during the rest of the frame.
+  const float impact=std::clamp(remaining,0.f,dt);
+  const V at=dt>0?player-motion*(1-impact/dt):player;
+  if(protectedFor<=impact+.000001f&&ridge::withinTalons(at,owl.owlTarget,approach))
+   takeMonsterDamage(incomingDamage(float(owl.damage()),DamageType::Physical),at,.25f,normalized(approach),DamageType::Physical,DamageSource::Boss);
   owl.owlCooldown=ridge::OwlCooldown;
  }else{owl.owlCooldown=.85f;owl.owlWhistled=false;}
  phase(Flight::Watch);return true;

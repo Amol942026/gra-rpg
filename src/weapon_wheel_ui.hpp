@@ -5,7 +5,12 @@ int weaponWheelHit(Vector2 point){
  float angle=std::atan2(dy,dx)+PI/2+PI/8;if(angle<0)angle+=2*PI;return int(angle/(PI/4))%WeaponWheelSize;
 }
 void closeWeaponWheel(){weaponWheelOpen=false;dragging={};game.cancelBow();}
-void openWeaponWheel(){if(welcome||help||paused||audioOpen||statsOpen||skillsOpen||spellBookOpen||game.allocationRequired||game.dead())return;game.cancelBow();weaponWheelOpen=true;game.say("Przeciągnij broń z plecaka do koła.");audioSystem.play(Cue::Ui);}
+void openWeaponWheel(bool leftDown=false){
+ if(welcome||help||paused||audioOpen||statsOpen||skillsOpen||spellBookOpen||game.allocationRequired||game.dead())return;
+ // Q consumes this input frame. Only carry a drag into the wheel while LMB is still held.
+ if(!leftDown)dragging={};
+ game.cancelBow();weaponWheelOpen=true;game.say("Przeciągnij broń z plecaka do koła.");audioSystem.play(Cue::Ui);
+}
 void clickWeaponWheel(){
  if(clickBagPage())return;
  int sector=weaponWheelHit(mouse);
@@ -21,7 +26,7 @@ bool weaponWheelInput(){
   if(IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)){int index=weaponWheelHit(mouse);if(index>=0)game.clearWeaponBinding(index);}
   if(IsMouseButtonReleased(MOUSE_BUTTON_LEFT))finishDrag();return true;
  }
- if(IsKeyPressed(KEY_Q)){openWeaponWheel();return weaponWheelOpen;}
+ if(IsKeyPressed(KEY_Q)){openWeaponWheel(IsMouseButtonDown(MOUSE_BUTTON_LEFT));return weaponWheelOpen;}
  return false;
 }
 void drawWeaponWheel(){

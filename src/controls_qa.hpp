@@ -64,6 +64,29 @@ bool runControlsQA(){
     game.spellCd=0;game.mana=9;
     check(!castGameplaySpell()&&game.mana==9,"C cannot cast with insufficient mana");
 
+    for(Spell s:order){
+        for(Rectangle r:{bagRect(7),equipRect(3),minimapRect(),journalRect(),actionRect(1),skillActionRect(1)}){
+            reset();game.learnedSpells=AllSpells;game.chooseSpell(s);pointAt(r);
+            const bool self=selfSpell(s);
+            check(!worldPointerAllowed(mouse)&&castGameplaySpell()==self&&game.fireballs.empty()&&!game.rain.waveDamage&&
+                  game.mana==game.maxMana()-(self?spellDefinition(s).mana:0)&&((game.spellRemaining(s)>0)==self),
+                  "only self enchantments can spend mana or start cooldowns with the pointer over the HUD");
+        }
+        reset();game.learnedSpells=AllSpells;game.chooseSpell(s);mouse=screen(game.player+V{2,-1});
+        check(castGameplaySpell()&&game.mana==game.maxMana()-spellDefinition(s).mana,
+              "aiming back at the map accepts the selected spell");
+    }
+    for(bool bow:{false,true}){
+        reset();if(bow)game.selectWeapon(1);
+        mouse=screen(game.player+V{2,-1});leftClickGameplay({});
+        const int steps=bow?112:52;
+        for(int f=1;f<steps;f++)game.update(.01f,{},false);
+        check(game.powerHoldFraction()<1,"input has not reached full power one tick before the threshold");
+        game.update(.01f,{},false);
+        check(game.powerHoldFraction()==1&&releaseWorldAttack()&&game.activePowerVisual()==(bow?PowerStyle::Bow:PowerStyle::Sword),
+              "releasing LPM when the meter first fills activates the charged attack");
+    }
+
     reset();game.addGround(item(Kind::Sword),game.player+V{-1,0});
     target=screen(game.ground[0].pos);mouse={target.x,target.y-14};leftClickGameplay({});
     check(dragging.place==Place::Ground&&game.swing==0,"LPM on ground loot begins dragging without attacking");
@@ -71,6 +94,7 @@ bool runControlsQA(){
     game.learnedSpells=AllSpells;gameplayShortcuts(key(KEY_SIX));
     check(game.selectedSpell==Spell::Fireball,"inventory drag blocks switching");
     pointAt(bagRect(7));finishDrag();check(game.bag[7].kind==Kind::Sword&&dragging.place==Place::None,"ground loot still drops into the backpack");
+    check(game.ground.empty()&&nearby().empty(),"dragging into the bag clears the ground and nearby list");
     pointAt(bagRect(0));leftClickGameplay({});
     check(dragging.place==Place::Bag&&game.swing==0,"LPM on a backpack item keeps inventory drag behavior");
     finishDrag();game.hp=20;int count=game.bag[0].count;
@@ -80,6 +104,9 @@ bool runControlsQA(){
     reset();game.addGround(item(Kind::Mana),game.player+V{-1,0});
     target=screen(game.ground[0].pos);mouse={target.x,target.y-14};
     check(!rightClickWorldOrInventory()&&game.mana==100&&game.ground[0].value.count==1&&game.fireballs.empty(),"PPM on a ground potion at full mana does not cast or consume it");
+    game.mana=65;
+    check(rightClickWorldOrInventory()&&game.mana==100&&game.ground.empty()&&nearby().empty(),
+          "drinking the last ground potion with RMB leaves no clickable item");
 
     reset();
     for(int i=0;i<5;i++){
@@ -139,6 +166,20 @@ bool runControlsQA(){
     check(!rightClickWorldOrInventory()&&!game.startRoll({1,0})&&game.swing==0,"mandatory advancement blocks mouse attacks, spells and rolling");
     reset();game.hp=0;mouse={650,450};leftClickGameplay({});
     check(!rightClickWorldOrInventory()&&game.swing==0,"death blocks both mouse combat buttons");
+    check(!helpAction(true,false)&&!help&&!helpAction(false,true),"F1 cannot intercept the restart key on the death screen");
+    reset();
+    check(helpAction(true,false)&&help,"F1 opens the guide");
+    check(helpAction(true,false)&&!help&&!helpAction(false,false),"closing the guide consumes that frame only");
+    check(helpAction(true,false)&&helpAction(false,true)&&!help,"the guide consumes its dismiss button");
+    reset();beginDrag({Place::Bag,4});openWeaponWheel(false);
+    check(weaponWheelOpen&&dragging.place==Place::None,"Q on the release frame discards a finished drag");
+    pointAt(equipRect(0));finishDrag();
+    check(game.equipment[0].kind==Kind::Sword&&game.bag[4].kind==Kind::Bow,"a later release cannot equip the stale item");
+    closeWeaponWheel();beginDrag({Place::Bag,4});openWeaponWheel(true);
+    mouse={wheelCenter().x+140,wheelCenter().y};finishDrag();
+    check(game.weaponWheel[2].kind==Kind::Bow&&game.bag[4].kind==Kind::Bow&&dragging.place==Place::None,
+          "holding LMB through Q still binds the dragged weapon");
+    closeWeaponWheel();
 
     reset();game.startRoll({1,-1});mouse={650,450};leftClickGameplay({});
     check(!castGameplaySpell()&&game.swing==0&&game.mana==100,"the existing roll blocks sword and spell actions");

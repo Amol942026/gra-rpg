@@ -146,7 +146,10 @@ inline void visit(Archive& a,Game& v){
  a(v.equipment,v.ground,v.forage,v.enemies,v.props,v.effects,v.weaponWheel,v.arrows,v.bowDrawing,v.bowDrawTime,v.bowReleaseTime,v.lastBowCharge,v.bowAim,v.fireballs,v.explosions,v.attributes,v.attributePoints,v.allocationRequired);
  if(a.version>=48)a(v.bowRisePerTile);
  for(int i=0;i<SkillSlotCount;i++)a(v.skillRanks[i]);
- a(v.skillPoints,v.healingCd,v.healingPulse,v.strongCutCd,v.piercingArrowCd,v.meleeDuration,v.swingStrong,v.piercingArrowArmed,v.lastBowPiercing,v.pierceFlashes,v.selectedSpell,v.manaRegenTime,v.sounds,v.stepDistance,v.hp,v.mana,v.attackCd,v.spellCd,v.potionCd,v.swing,v.hurt,v.time,v.rollRemaining,v.rollCd,v.rollDirection,v.sandPrisonRemaining,v.level,v.xp,v.kills,v.nextGround,v.bossDead,v.location,v.dawnQuest,v.towerFloor,v.towerRuneMask,v.gold,v.towerReturnPending,v.desertBossDead,v.desertCreated,v.collectedFragments,v.fieldLocation,v.forestState,v.desertState,v.openedCorpse,v.message,v.messageTime);
+ // Preserve the original four-byte field while accumulating time in double precision.
+ float regenSeconds=float(v.manaRegenTime);
+ a(v.skillPoints,v.healingCd,v.healingPulse,v.strongCutCd,v.piercingArrowCd,v.meleeDuration,v.swingStrong,v.piercingArrowArmed,v.lastBowPiercing,v.pierceFlashes,v.selectedSpell,regenSeconds,v.sounds,v.stepDistance,v.hp,v.mana,v.attackCd,v.spellCd,v.potionCd,v.swing,v.hurt,v.time,v.rollRemaining,v.rollCd,v.rollDirection,v.sandPrisonRemaining,v.level,v.xp,v.kills,v.nextGround,v.bossDead,v.location,v.dawnQuest,v.towerFloor,v.towerRuneMask,v.gold,v.towerReturnPending,v.desertBossDead,v.desertCreated,v.collectedFragments,v.fieldLocation,v.forestState,v.desertState,v.openedCorpse,v.message,v.messageTime);
+ if(a.reading)v.manaRegenTime=regenSeconds;
  if(a.version>=2)a(v.boulders,v.boulderImpacts);
  if(a.version>=3)a(v.heroKnockback,v.heroKnockbackRemaining);
  if(a.version>=4)a(v.heroKnockdownRemaining,v.heroKnockdownFacing);
@@ -481,7 +484,10 @@ inline Snapshot decode(const std::string& bytes){
  auto& game=result.game;
  if(version<56)game.placeShrines(true);
  if(!game.inTower())repairFooting(game.player,[&](V p){return game.walkable(p);});
- validate(result);return result;
+ validate(result);
+ // Older saves can contain one empty record per previously picked-up item.
+ game.discardEmptyGround();
+ return result;
 }
 inline std::string now(){std::time_t t=std::time(nullptr);std::tm local{};
 #ifdef _WIN32

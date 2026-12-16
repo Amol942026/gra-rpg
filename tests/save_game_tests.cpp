@@ -14,6 +14,7 @@ void roundtrip(const saves::Snapshot& snapshot){auto bytes=saves::encode(snapsho
 #include "volcano_save_tests.hpp"
 #include "enemy_ability_save_tests.hpp"
 #include "marsh_campaign_tests.hpp"
+#include "field_return_save_tests.hpp"
 
 void dialogueSaveTests(){
  saves::Snapshot expedition;
@@ -44,10 +45,55 @@ void dialogueSaveTests(){
  check(std::string(towerChronicleText(1,g)).find("Sowa")!=std::string::npos,"the completed chronicle records the last guardian");
 }
 
+void groundLifetimeTests(){
+ saves::Snapshot s;
+ Game& g=s.game;
+ g.bag[2].shieldWear=6;
+ for(size_t i=0;i<=saves::MaxEntries;++i){
+  check(g.drop({Place::Bag,2},g.player)&&g.transfer({Place::Ground,g.ground.back().id},{Place::Bag,2}),
+        "repeatedly drop and pick up a worn shield");
+  g.sounds.clear();
+ }
+ check(g.ground.empty()&&g.bag[2].shieldWear==6,"pickups leave no invisible save entries");
+ roundtrip(s);
+ g.addGround(item(Kind::Mana,0,3),g.player);
+ const Slot stack{Place::Ground,g.ground.back().id};
+ g.bag[1]=item(Kind::Mana,0,98);
+ check(g.transfer(stack,{Place::Bag,1})&&g.get(stack)&&g.get(stack)->count==2,"partial transfer keeps stack and ID");
+ check(g.drop(stack,g.player+V{.4f,0})&&g.ground.size()==1&&g.get(stack)&&g.get(stack)->count==2,
+       "repositioning loot keeps the same stack");
+ g.mana=10;
+ check(g.use(stack)&&g.get(stack)&&g.get(stack)->count==1,"consuming one unit preserves the rest");
+ g.potionCd=0;
+ check(g.use(stack)&&!g.get(stack)&&g.ground.empty(),"using the final unit removes only that ground slot");
+ // Simulate a pre-cleanup save with empty slots surrounding real loot.
+ g.addGround({},g.player);g.addGround(g.bag[2],g.player);g.bag[2]={};
+ const int kept=g.ground.back().id;
+ g.addGround({},g.player);
+ auto loaded=saves::decode(saves::encode(s));
+ check(loaded.game.ground.size()==1&&loaded.game.ground.front().id==kept&&
+       loaded.game.ground.front().value.shieldWear==6&&loaded.game.nextGround==g.nextGround,
+       "loading older empty records preserves live IDs, wear and the next ID");
+ roundtrip(loaded);
+}
+
 int main(int argc,char** argv){
  if(argc<2||std::string(argv[1])!="--no-audio")return 3;
  try{
+  groundLifetimeTests();
   dialogueSaveTests();
+  fieldReturnSaveTests();
+  for(int hz:{72,125,240}){
+   saves::Snapshot run;
+   auto& g=run.game;g.enterMageTower();g.mana=0;
+   for(int n=1;n<5*hz;n++)g.update(1.f/hz,{},false);
+   auto saved=saves::decode(saves::encode(run));
+   check(saved.game.mana==0,"a save on the last tick does not grant early mana");
+   for(int n=0;n<10*hz+1;n++){
+    saved.game.update(1.f/hz,{},false);
+    check(saved.game.mana==1+n/(5*hz),"regeneration cadence survives a save one tick before recovery");
+   }
+  }
   {
    saves::Snapshot trophyRun;
    auto& g=trophyRun.game;

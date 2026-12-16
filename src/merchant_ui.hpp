@@ -20,9 +20,20 @@ Item merchantSelectedItem(){
  Item* value=game.get(merchantSale);return value?*value:Item{};
 }
 int merchantQuantityLimit(){
- Item value=merchantSelectedItem();if(value.empty()||!stackable(value.kind))return 1;
- if(!merchantBuying)return std::max(1,value.count);
- return int(std::clamp(game.goldBalance()/std::max(1,itemBuyPrice(value)),std::int64_t(1),std::int64_t(value.kind==Kind::Arrow?std::max(1,game.merchantArrows):99)));
+ const Item value=merchantSelectedItem();
+ if(value.empty()||!stackable(value.kind))return 1;
+ // Keep quantity 1 when even one unit is unavailable so the panel shows the rejection reason.
+ if(!merchantBuying){
+  if(value.kind==Kind::Gold)return value.count; // Coins move from the bag to the wallet.
+  const auto room=std::max<std::int64_t>(0,GoldLimit-game.goldBalance());
+  return std::clamp(int(room/std::max(1,itemSellValue(value))),1,value.count);
+ }
+ const int price=std::max(1,itemBuyPrice(value));
+ const int stock=value.kind==Kind::Arrow?game.merchantArrows:99;
+ const int limit=int(std::min<std::int64_t>(stock,game.goldBalance()/price));
+ if(limit<=1)return 1;
+ const auto coins=std::max<std::int64_t>(0,std::int64_t(limit)*price-game.gold);
+ return std::clamp(game.exchangeSpace(Kind::Gold,coins,value).capacity(),1,limit);
 }
 void syncMerchantSelection(){
  if(!merchantBuying){Item value=merchantSelectedItem();if(value.kind!=merchantSaleSnapshot.kind||value.tier!=merchantSaleSnapshot.tier){merchantSale={};merchantSaleSnapshot={};merchantQuantity=1;}}

@@ -58,4 +58,39 @@ void powerAttackTests(){
  const float normal=g.arrowDamage(g.bowCharge());
  check(g.releaseBow(true)&&g.arrows.size()==1&&g.arrows[0].power&&g.arrows[0].damage>normal&&g.ammoCount()==ammo-1&&
        g.activePowerVisual()==PowerStyle::Bow&&g.sounds.back().cue==Cue::PowerBow,"charged bow fires one enhanced arrow and spends one");
+ for(int hz:{25,50,100,225})for(Kind kind:{Kind::Sword,Kind::Axe,Kind::Dagger,Kind::Spear,Kind::Bow}){
+  const bool bow=kind==Kind::Bow;
+  auto held=setup(kind);
+  check(bow?held.beginBow({1,0}):held.beginMeleeHold({1,0}),"start charge");
+  const int steps=std::lround((PowerHoldTime+(bow?BowNockDuration:0))*hz);
+  for(int n=1;n<steps;n++)held.update(1.f/hz,{},false);
+  auto early=held;
+  auto release=[bow](Game& state){return bow?state.releaseBow(true):state.releaseMeleeHold({1,0});};
+  check(early.powerHoldFraction()<1&&release(early)&&early.activePowerVisual()==PowerStyle::Count,
+        "one tick short still gives an ordinary attack");
+  held.update(1.f/hz,{},false);
+  check(held.powerHoldFraction()==1&&release(held)&&held.activePowerVisual()==powerStyle(kind),
+        "releasing on the threshold activates the charged attack");
+ }
+ for(int hz:{50,100,225}){
+  auto tap=setup(Kind::Bow);
+  check(tap.beginBow({1,0})&&tap.releaseBow(),"queue a tap before nocking");
+  const int steps=std::lround((BowNockDuration+BowMinDrawTime)*hz);
+  for(int n=1;n<steps;n++)tap.update(1.f/hz,{},false);
+  check(tap.arrows.empty()&&tap.ammoCount()==20,"tap waits for minimum draw");
+  tap.update(1.f/hz,{},false);
+  check(tap.arrows.size()==1&&!tap.arrows.front().power&&tap.ammoCount()==19,"tap fires once at minimum draw");
+ }
+ for(int hz:{160,320}){
+  auto shot=setup(Kind::Bow);
+  shot.beginBow({1,0});
+  for(int n=0;n<2*hz;n++)shot.update(1.f/hz,{},false);
+  check(shot.bowCharge()==1&&shot.releaseBow(true)&&shot.arrows.size()==1,"full charge after two seconds");
+  const auto& arrow=shot.arrows.front();
+  const int steps=std::lround(arrow.remaining*hz/length(arrow.velocity));
+  for(int n=1;n<steps;n++)shot.updateArrows(1.f/hz);
+  check(shot.arrows.size()==1,"charged shot stays in flight until the end of its range");
+  shot.updateArrows(1.f/hz);
+  check(shot.arrows.empty(),"charged shot expires on reaching its range");
+ }
 }

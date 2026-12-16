@@ -56,7 +56,7 @@ bool spellBookAction(int index){
 }
 bool castSelectedSpell(){
     if(selfSpell(game.selectedSpell))return game.spell();
-    if(game.selectedSpell==Spell::FireRain&&!worldPointerAllowed(mouse))return false;
+    if(!worldPointerAllowed(mouse))return false;
     return game.spell(advanced_magic_art::aimAt(pickWorld(mouse)));
 }
 bool adjustStat(int row,bool add,int amount=1){
