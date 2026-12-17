@@ -185,7 +185,7 @@ public:
         if(!IsSoundValid(voice))return;
         StopSound(voice);float pitch=1;
         // Keep the tuned chimes, the portal build-up and the authored step sequences intact.
-        const bool interaction=cue>=ember::Cue::FountainHealth&&cue<=ember::Cue::PauseHover;
+        const bool interaction=cue==ember::Cue::ChestOpen||(cue>=ember::Cue::FountainHealth&&cue<=ember::Cue::PauseHover);
         if(!interaction&&cue!=ember::Cue::Ui&&cue!=ember::Cue::Reject&&cue!=ember::Cue::LevelUp&&cue!=ember::Cue::Victory&&cue!=ember::Cue::Pickup&&cue!=ember::Cue::BowDraw){
             variation=variation*1664525u+1013904223u;pitch=.975f+(variation%51)/1000.f;
         }

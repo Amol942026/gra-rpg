@@ -628,7 +628,10 @@ inline void loadActors(){
  uniform int mode;
  out vec4 finalColor;
  vec4 bellTile(vec2 p,float tile,vec2 grid){
-  return texture(bellTexture,(p+vec2(mod(tile,grid.x),floor(tile/grid.x)))/grid);
+  // A reciprocal rounded down by the driver can put column zero in
+  // the previous row. Classify the tile centre, then reuse that row.
+  float row=floor((tile+.5)/grid.x);
+  return texture(bellTexture,(p+vec2(tile-row*grid.x,row))/grid);
  }
  vec4 directionalBell(vec2 uv,vec2 grid,float facings,float openings){
   float heading=fract(bellView.x)*facings,lift=bellView.z*(openings-1.);

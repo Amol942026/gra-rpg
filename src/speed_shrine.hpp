@@ -2,9 +2,11 @@
 enum ShrineKind {SpeedGift,AttackGift,DefenseGift,ShrineCount};
 static constexpr float ShrineRadius=.74f,ShrineRange=2.5f,ShrineBonus=.30f;
 static constexpr double ShrineDuration=60.;
+static constexpr float ShrinePulseDuration=1.5f;
 struct Shrine {
  V pos{};
  bool spent=false;
+ float pulseLeft=0;
  bool placed()const{return pos.x!=0||pos.y!=0;}
 };
 double speedSeconds=0,attackSeconds=0,defenseSeconds=0;
@@ -21,8 +23,9 @@ inline static constexpr ShrineDescription ShrineTypes[ShrineCount]={
 std::array<std::array<Shrine,FieldRealms.size()>,ShrineCount> shrines{};
 unsigned shrineSeed=0;
 double shrineSeconds(int kind)const{return this->*ShrineTypes[kind].timer;}
-float attackMultiplier()const{
- return 1.f+(attackSeconds>0?ShrineBonus:0.f)+(enchantmentTime(Spell::Fury)>0?EnchantmentBonus:0.f);
+float attackMultiplier(ImpactTime when={})const{
+ const bool gift=when.step?when.active(when.step->attack):attackSeconds>0;
+ return 1.f+(gift?ShrineBonus:0.f)+(furyActive(when)?EnchantmentBonus:0.f);
 }
 
 const Shrine* shrine(int kind)const{
@@ -186,14 +189,16 @@ int nearbyShrine()const{
 }
 bool useShrine(int kind){
  const auto* s=shrine(kind);
- if(!s||dead()||allocationRequired||storyBlocked()||rolling()||heroImmobilized()||knockedBack())return false;
+ if(!s||!canUseFieldObject())return false;
  if(distance(player,s->pos)>ShrineRange){say("Podejdź bliżej kapliczki.");return false;}
  if(s->spent){say("Moc tej kapliczki już wygasła.");return false;}
  const auto& info=ShrineTypes[kind];
  double& remaining=this->*info.timer;
  if(remaining>0){say(std::string(info.gift)+" wciąż działa. Wróć, gdy wygaśnie.");return false;}
  cancelBow();
- shrines[kind][regionIndex(location)].spent=true;
+ auto& active=shrines[kind][regionIndex(location)];
+ active.spent=true;
+ active.pulseLeft=ShrinePulseDuration;
  remaining=ShrineDuration;
  sound(Cue::TowerRenewal,s->pos);
  say(std::string(info.gift)+" · "+info.effect);

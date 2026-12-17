@@ -1,6 +1,40 @@
 #pragma once
 
 void combatPressTests() {
+    // The target crosses the reach boundary after contact, within a single
+    // 50 ms update. Stepping forward must not extend an earlier strike.
+    for(Kind weapon:{Kind::Sword,Kind::Axe,Kind::Dagger,Kind::Spear})for(float sign:{-1.f,1.f}){
+        Game g=emptyArena();g.equipment[0]=item(weapon);g.skillRanks.fill(1);
+        const V axis{1,0},motion{sign,0};
+        const float radius=enemyInfo(2).radius;
+        float at=0,reach=0;
+        if(weapon==Kind::Sword){
+            check(g.beginMeleeHold(axis),"begin moving sword test");
+            g.heldAttackTime=PowerHoldTime;
+            check(g.releaseMeleeHold(axis),"release charged sword test");
+            const auto& heavy=powerAttack(PowerStyle::Sword);
+            at=heavy.contact;reach=heavy.reach+radius*.25f;
+        }else if(weapon==Kind::Dagger){
+            check(g.useMeleeSkill(Skill::DoubleThrust,axis),"start double thrust test");
+            at=SkillDaggerSecond;reach=SkillDaggerReach+radius+SpearTipRadius;
+        }else{
+            check(g.attack(axis),"begin moving axe or spear test");
+            at=weapon==Kind::Axe?AxeImpactFrame/60.f:SpearImpactTime;reach=MeleeRange;
+        }
+        g.swing=g.meleeDuration-at+.01f*powerAttackRate(g.activePowerMelee());
+        Game contact=g;contact.update(.01f,motion,false);
+        V tip=axis*reach;
+        if(weapon==Kind::Spear){
+            const V ray=contact.spearContact(false).ray;
+            tip=ray+normalized(ray)*radius;
+        }
+        const V target=contact.player+tip+motion*.04f;
+        g.enemies.push_back({81,2,target,target,200,200});g.enemies[0].windup=3;
+        Game split=g;split.update(.01f,motion,false);
+        g.update(.05f,motion,false);
+        check(g.enemies[0].hp==split.enemies[0].hp&&(g.enemies[0].hp<200)==(sign<0),
+              "both directions use the actual hero position at contact, including the second dagger thrust");
+    }
     {
         Game g;
         const float damage=g.incomingDamage(9,DamageType::Physical);

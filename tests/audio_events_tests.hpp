@@ -167,7 +167,7 @@ void audioEventTests() {
     check(chest.openChest(chest.chests[0].id)&&cueCount(chest,Cue::ChestOpen)==1&&cueCount(chest,Cue::Ui)==0,"opening a real treasure chest emits latch and hinge instead of a button click");
     check(chest.openNearestChest()&&cueCount(chest,Cue::ChestOpen)==1,"repeated input on the visible loot panel cannot double the hinge");
     chest.closeCorpse();
-    check(chest.openNearestChest()&&cueCount(chest,Cue::ChestOpen)==2,"a new chest interaction can play again");
+    check(chest.openNearestChest()&&cueCount(chest,Cue::ChestOpen)==1,"reopening a loot panel cannot unlatch the same lid twice");
     chest.sounds.clear();chest.player={1,1};check(!chest.openChest(chest.chests[0].id)&&chest.sounds.empty(),"out-of-range chest interaction cannot emit a success sound");
     Game visit;
     for(auto realm:{WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp}){

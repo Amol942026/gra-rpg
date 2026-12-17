@@ -1,4 +1,5 @@
 #pragma once
+#include "sprite_outline.hpp"
 
 std::array<std::vector<unsigned char>,PropTypeCount> propMasks;
 std::array<Texture2D,PropTypeCount> propOutlines{};
@@ -8,7 +9,7 @@ void initHoverArt(){
   Image source=LoadImageFromTexture(propArt[type].texture);ImageFlipVertical(&source);Color* pixels=LoadImageColors(source);int w=source.width,h=source.height,radius=int(3*w/(180*propArtScale(type)));
   auto& mask=propMasks[type];mask.resize(w*h);for(int i=0;i<w*h;i++)mask[i]=pixels[i].a>=160?255:0;UnloadImageColors(pixels);UnloadImage(source);
   Image border=GenImageColor(w,h,BLANK);auto* out=static_cast<Color*>(border.data);
-  for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(!mask[y*w+x]){bool edge=false;for(int dy=-radius;dy<=radius&&!edge;dy++)for(int dx=-radius;dx<=radius;dx++){int xx=x+dx,yy=y+dy;if(dx*dx+dy*dy<=radius*radius+1&&xx>=0&&xx<w&&yy>=0&&yy<h&&mask[yy*w+xx]){edge=true;break;}}if(edge)out[y*w+x]=WHITE;}
+  sprite_outline::paint(out,w,w,h,{radius,1,1,0,1},[&](int i){return mask[i];});
   propOutlines[type]=LoadTextureFromImage(border);UnloadImage(border);SetTextureFilter(propArt[type].texture,TEXTURE_FILTER_BILINEAR);SetTextureFilter(propOutlines[type],TEXTURE_FILTER_BILINEAR);
  }
 }
@@ -284,14 +285,6 @@ WorldHover pickWorld(Vector2 point) {
         }
     }
     return hit;
-}
-
-void drawHoveredTile() {
-    if(!hovered.tileValid||hovered.kind==HoverKind::Enemy)return;
-    Color color=Gold;
-    Vector2 corners[]={screen(hovered.tile+V{-.5f,-.5f}),screen(hovered.tile+V{.5f,-.5f}),screen(hovered.tile+V{.5f,.5f}),screen(hovered.tile+V{-.5f,.5f})};
-    poly({corners[0],corners[1],corners[2],corners[3]},Fade(color,.20f));
-    for(int i=0;i<4;i++)DrawLineEx(corners[i],corners[(i+1)%4],2,Fade(color,.95f));
 }
 
 void drawHoveredName() {

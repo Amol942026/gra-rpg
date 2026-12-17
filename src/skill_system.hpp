@@ -46,7 +46,7 @@ bool strongCut(V aim={}){
  cancelMeleeHold();aimMelee(aim);faceThrust();
  animation.swordStow=0;
  mana-=StrongCutCost;strongCutCd=StrongCutCooldown;attackCd=.6f;meleeDuration=StrongCutDuration;swing=StrongCutDuration;swingStrong=true;sound(Cue::HeavySwing,player);
- hitMeleeArea(strongCutDamage(),true);
+ hitMeleeArea(player,strongCutDamage(),true);
  return true;
 }
 bool useMeleeSkill(Skill skill,V aim){

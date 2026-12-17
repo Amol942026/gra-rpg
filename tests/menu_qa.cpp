@@ -10,6 +10,7 @@ extern "C" MenuFocusCallback glfwSetWindowFocusCallback(GLFWwindow*,MenuFocusCal
 #include <cstring>
 #include "graphics_quality_qa.hpp"
 #include "display_layout_qa.hpp"
+#include "panel_input_qa.hpp"
 int main(int argc,char** argv){
  if(argc!=3||std::string(argv[1])!="--no-audio")return 3;
  fs::current_path(fs::absolute(argv[0]).parent_path());fs::path output=fs::absolute(argv[2]);if(fs::exists(output))return 4;fs::create_directories(output);
@@ -67,6 +68,7 @@ int main(int argc,char** argv){
   nativeKey(window,KEY_ESCAPE,0,1,0);input(.016f);check(paused&&intro.active(),"real input Escape opens pause during prologue");release(KEY_ESCAPE);
   float frozen=intro.time;nativeKey(window,KEY_DOWN,0,1,0);input(.016f);check(paused&&menuSelection==1&&intro.time==frozen,"real Down navigates without advancing story");release(KEY_DOWN);
   nativeKey(window,KEY_ESCAPE,0,1,0);input(.016f);check(!paused&&intro.time==frozen,"real Escape resumes without advancing same frame");release(KEY_ESCAPE);
+  checkGameplayPanels(window,nativeKey,nativeFocus,check);
  }start();
  auto initial=saves::encode({game,intro,towerStory,{}});for(int i=0;i<20;i++)input(.016f);check(welcome&&!intro.active()&&saves::encode({game,intro,towerStory,{}})==initial,"startup menu freezes gameplay before prologue");
  for(float factor:{.8f,1.f,1.2f}){prepareCanvas(factor);mouse={0,0};shot("main-"+std::to_string(int(factor*100)));for(int row=0;row<menuRowCount();row++){Rectangle r=menuRowRect(row);check(r.x>=0&&r.y>=0&&r.x+r.width<=W&&r.y+r.height<=H,"home hit target inside canvas");check(textWidth(std::array<const char*,6>{"Nowa gra","Wczytaj grę","Opcje","Twórcy","Wyjdź z gry","Tryb deweloperski"}[row],22)<r.width-50,"full Polish home label fits");}}

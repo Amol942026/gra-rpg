@@ -3,6 +3,8 @@
 static bool desertGroveProp(int type){return type==7||type==8||type==12;}
 // Preserve a passage between the water and the palm by the treasure chest.
 static constexpr V OasisPalmOffset{5.5f,-2.8f};
+// At (46,17) this obelisk projected directly over the lock at (44,15).
+static constexpr V SunObelisk{47.5f,16.25f};
 static bool legacyDesertGroveProp(const Prop& p){
  if(p.type==12)return std::abs(distance(p.pos,DesertOasis)-4.9f)<.001f;
  if(!desertGroveProp(p.type))return false;
@@ -72,29 +74,36 @@ void plantDesertGroves(std::vector<Prop>& scenery,const std::vector<Enemy>& inha
   }
  }
 }
-void restoreOasisPassage(){
+void restoreDesertPassages(){
  if(!desertCreated)return;
  const bool active=fieldLocation==WorldLocation::Desert;
  auto& scenery=active?props:desertState.props;
  const auto& residents=active?enemies:desertState.enemies;
  const auto& plants=active?forage:desertState.forage;
- const auto old=std::find_if(scenery.begin(),scenery.end(),[](const Prop& p){
-  return p.type==12&&p.size==1.14f&&distance(p.pos,DesertOasis+V{3.56f,-2.61f})<.001f;
- });
- if(old==scenery.end())return;
- // Only move the original palm. A saved traveller may occupy the new spot.
- const float trunk=propRadius(old->type);
- for(V offset:{OasisPalmOffset,V{6.5f,-2.5f},V{6.4f,3.8f},V{-6.8f,2.f}}){
-  const V at=DesertOasis+offset;
-  if((inDesert()&&distance(player,at)<HeroBodyRadius+trunk+.1f)||desertPath(at,trunk)||
-     nearTreasure(at,WorldLocation::Desert,trunk+ChestRadius+.4f))continue;
-  bool clear=true;
-  for(const auto& p:scenery)if(&p!=&*old&&propBlocks(p,at,trunk+.5f))clear=false;
-  for(const auto& e:residents)if(distance(at,e.pos)<trunk+e.radius()+.2f||distance(at,e.home)<trunk+e.radius()+.2f||
-     (e.patrolGoalActive&&distance(at,e.patrolGoal)<trunk+e.radius()+.2f))clear=false;
-  for(const auto& p:plants)if(distance(at,p.pos)<trunk+.5f)clear=false;
-  for(const auto& drop:ground)if(drop.location==WorldLocation::Desert&&distance(at,drop.pos)<trunk+.5f)clear=false;
-  if(clear){old->pos=at;return;}
+ // Only move the original objects. Saved travellers can occupy the new spots.
+ auto relocate=[&](Prop& old,std::initializer_list<V> choices){
+  const float r=propRadius(old.type);
+  for(V at:choices){
+   if((inDesert()&&distance(player,at)<HeroBodyRadius+r+.1f)||desertPath(at,r)||
+      nearTreasure(at,WorldLocation::Desert,r+ChestRadius+.4f))continue;
+   bool clear=true;
+   for(const auto& p:scenery)if(&p!=&old&&propBlocks(p,at,r+.5f))clear=false;
+   for(const auto& e:residents)if(distance(at,e.pos)<r+e.radius()+.2f||distance(at,e.home)<r+e.radius()+.2f||
+      (e.patrolGoalActive&&distance(at,e.patrolGoal)<r+e.radius()+.2f))clear=false;
+   for(const auto& p:plants)if(distance(at,p.pos)<r+.5f)clear=false;
+   for(const auto& drop:ground)if(drop.location==WorldLocation::Desert&&distance(at,drop.pos)<r+.5f)clear=false;
+   for(const auto& kind:shrines){
+    const auto& s=kind[regionIndex(WorldLocation::Desert)];
+    if(s.placed()&&distance(s.pos,at)<ShrineRange+r+HeroBodyRadius)clear=false;
+   }
+   if(clear){old.pos=at;return;}
+  }
+ };
+ for(auto& p:scenery){
+  if(p.type==12&&p.size==1.14f&&distance(p.pos,DesertOasis+V{3.56f,-2.61f})<.001f)
+   relocate(p,{DesertOasis+OasisPalmOffset,DesertOasis+V{6.5f,-2.5f},DesertOasis+V{6.4f,3.8f},DesertOasis+V{-6.8f,2.f}});
+  if(p.type==10&&p.size==1&&distance(p.pos,{46,17})<.001f)
+   relocate(p,{SunObelisk,{48.5f,15.5f},{47.25f,14.75f},{49.5f,16.5f}});
  }
 }
 void refreshDesertGroves(){
@@ -114,7 +123,7 @@ void buildDesert(){
  enemies.clear();props.clear();forage.clear();
  for(size_t i=0;i<DesertSpawns.size();i++){const auto& s=DesertSpawns[i];enemies.push_back(makeEnemy(1000+int(i)+(i>=99),s.type,s.pos));enemies.back().patrolWait=.5f+(hash(int(i),99)%1000)*.001f;}
  enemies.push_back(makeEnemy(DesertBossId,DesertBossType,DesertBossHome));
- for(V p:{V{40,13},V{46,13},V{40,17},V{46,17}})props.push_back({p,10,1});
+ for(V p:{V{40,13},V{46,13},V{40,17},SunObelisk})props.push_back({p,10,1});
  props.push_back({DesertPortal,13,1});
  plantDesertGroves(props,enemies,forage);
  for(int x=3;x<MapSize-3;x++)for(int y=3;y<MapSize-3;y++){
@@ -147,7 +156,7 @@ bool activateField(WorldLocation next){
   if(!enemies.empty())cancelEnemyAttacks();
   fieldLocation=next;if(next==WorldLocation::Desert&&!desertCreated)buildDesert();if(next==WorldLocation::Volcano&&!volcanoCreated)buildVolcano();if(next==WorldLocation::Swamp&&!marshCreated)buildMarsh();if(next==WorldLocation::Ridge&&!ridgeCreated)buildRidge();
  }
- if(location!=next){clearSandPrison();duneDust.clear();closeCorpse();}
+ if(location!=next){finishFieldInteractions();clearSandPrison();duneDust.clear();closeCorpse();}
  location=next;towerFloor=0;refreshVolcanoScenery();placeShrines();ensureEnemyFooting();return true;
 }
 bool canTravelDesert()const{return mageReachable()&&dawnFragments()>=1;}
@@ -159,7 +168,7 @@ bool travelToDesert(){
  say(desertBossDead?"Morze Piasków. Brama Eldrina prowadzi z powrotem do wieży.":"Morze Piasków. Odnajdź Żywą Wydmę na południowym wschodzie.");sound(Cue::TeleportArrival,player);return true;
 }
 bool useDesertPortal(){
- if(sandTrapped()||!inDesert()||dead()||allocationRequired||storyBlocked()||rolling())return false;
+ if(!inDesert()||!canUseFieldObject())return false;
  if(distance(player,DesertPortal)>2.8f){say("Podejdź do Bramy Eldrina (E / PPM).");return false;}
  enterMageTower();sound(Cue::TeleportArrival,player);dawnQuest=DawnQuest::AtTower;say("Powrót do wieży. Porozmawiaj z Eldrinem, aby wrócić na pustynię.");return true;
 }

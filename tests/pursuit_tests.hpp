@@ -119,6 +119,29 @@ void packPursuitTests(){
 
 void pursuitTests(){
     packPursuitTests();
+    // The opening admits a sight ray but not a body. Exercise the custom
+    // locomotion code as well as the shared animation path for every walker.
+    for(int type=0;type<EnemyTypeCount;type++){
+        if(type==CopperOwl)continue; // aerial approach has a bank and a locked dive
+        Game g=emptyArena();g.player={18,15};
+        // Even a ranged wisp must get past these rocks to reach attack range.
+        g.props={{{14,14.25f},1,1},{{14,15.75f},1,1}};
+        g.enemies={g.makeEnemy(713,type,{12,15})};
+        auto& e=g.enemies.front();
+        e.abilityCd=e.boarChargeCd=e.boulderCd=e.eruptionCd=e.sandPrisonCd=e.keeperRootsCd=99;
+        Game::faceEnemyTowards(e,g.player-e.pos);
+        bool sidestepped=false,facing=true;
+        for(int n=0;n<45;n++){
+            g.update(1.f/60,{},false);
+            if(e.behavior!=EnemyBehavior::Chase||e.plantedAttack()||e.chargeBusy())continue;
+            sidestepped|=std::abs(e.pos.y-15)>.01f;
+            V v=g.player-e.pos;
+            const float aim=std::atan2(.5f*(v.x+v.y),v.x-v.y);
+            facing&=std::cos(e.animation.targetAngle-aim)>.99999f&&std::cos(e.animation.facingAngle-aim)>.95f;
+        }
+        check(sidestepped,("ground enemy takes the detour, type "+std::to_string(type)).c_str());
+        check(facing,("the moving pose looks at the hero, type "+std::to_string(type)).c_str());
+    }
     // Recorded approaches to real chests, a fountain, the oasis and bridge landings.
     // Keep scenery intact and isolate one pursuer so a second enemy cannot push it past a corner.
     struct Trial {WorldLocation field;int type;V from,start,end;bool cover;};
@@ -126,6 +149,7 @@ void pursuitTests(){
     const Trial trials[]={
         {WorldLocation::Forest,0,{9.15f,41},{14.48f,42.88f},{14.48f,41},true},
         {WorldLocation::Desert,8,{44,12.15f},{42.12f,17.48f},{44,17.48f},true},
+        {WorldLocation::Desert,SandCobraType,{44,12.15f},{42.12f,17.48f},{44,17.48f},true},
         {WorldLocation::Volcano,SlagCrawlerType,{17,43.85f},{19.38f,38.52f},{17,38.52f},true},
         {WorldLocation::Swamp,PeatToad,{57.9847f,21.9847f},{60.4243f,27.083f},{61.7536f,25.7536f},true},
         {WorldLocation::Ridge,SlateIbex,{97.15f,83},{102.48f,84.88f},{102.48f,83},true},
@@ -140,7 +164,7 @@ void pursuitTests(){
         auto& e=g.enemies.front();
         e.abilityCd=e.boarChargeCd=e.boulderCd=e.eruptionCd=99;
         const float dt=t.cover?1.f/30:1.f/60;
-        bool hidden=false,clear=true,attacked=false;
+        bool hidden=false,clear=true,attacked=false,facing=true;
         V seen=g.player;
         check(g.canSeePlayer(e)&&g.enemyPositionClear(e.pos,e.radius()),"the pursuit starts on legal ground in sight");
         for(int frame=0;frame<8/dt;frame++){
@@ -150,6 +174,11 @@ void pursuitTests(){
             if(visible)seen=g.player;
             g.update(dt,!t.cover&&length(delta)>.08f?normalized(delta):V{},false);
             clear&=g.walkable(g.player)&&g.enemyPositionClear(e.pos,e.radius()-.0002f,0);
+            if(e.behavior==EnemyBehavior::Chase&&!e.plantedAttack()&&!e.chargeBusy()){
+                const V toHero=g.player-e.pos;
+                const float aim=std::atan2(.5f*(toHero.x+toHero.y),toHero.x-toHero.y);
+                facing&=std::cos(e.animation.targetAngle-aim)>.99999f;
+            }
             if(t.cover&&!visible){
                 hidden=true;
                 check(e.behavior==EnemyBehavior::Chase&&distance(e.patrolGoal,seen)<.001f&&e.windup==0,
@@ -157,6 +186,7 @@ void pursuitTests(){
             }
             if(e.windup>0){attacked=g.canSeePlayer(e);break;}
         }
+        check(facing,"pursuit tracks the hero's current bearing while the route uses the last sighting");
         check(clear&&attacked&&(!t.cover||hidden),"the pursuer rounds the obstacle and can attack from safe ground");
     }
     {
@@ -174,12 +204,15 @@ void pursuitTests(){
         g.enemies={g.makeEnemy(714,1,{12,15})};
         auto& e=g.enemies[0];
         check(g.canSeePlayer(e),"the wolf can see through a gap in a long line of rocks");
-        bool rounded=false,clear=true;
+        bool rounded=false,clear=true,front=true;
         for(int i=0;i<350&&e.windup==0;i++){
             g.update(.05f,{},false);
             rounded|=std::abs(e.pos.y-15)>10;
+            const auto v=g.player-e.pos;
+            front&=std::cos(e.animation.facingAngle-std::atan2(.5f*(v.x+v.y),v.x-v.y))>.96f;
             clear&=e.behavior==EnemyBehavior::Chase&&g.enemyPositionClear(e.pos,e.radius(),0);
         }
+        check(front,"the rendered wolf heading stays on the hero through the long detour");
         check(clear&&rounded&&e.windup>0,"the wolf stays in pursuit all the way around the long rock barrier");
     }
     {

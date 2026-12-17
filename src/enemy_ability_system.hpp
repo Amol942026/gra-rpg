@@ -35,12 +35,12 @@ bool prepareEnemyAbility(Enemy& e,float dt,bool visible,float range){
  e.abilityAge=0;e.abilityMask=0;e.abilityCasts++;e.behavior=EnemyBehavior::Chase;e.patrolGoalActive=false;e.patrolBlocked=0;e.recoil={};
  faceEnemyAbility(e);return true;
 }
-void enemyAbilityDamage(float amount,DamageType type,V at,bool wasRolling,float rollAge,float impactTime,V away={},DamageSource source=DamageSource::Monster){
+void enemyAbilityDamage(float amount,DamageType type,V at,bool wasRolling,float rollAge,float impactTime,V away={},DamageSource source=DamageSource::Monster,CombatStep* combat=nullptr){
  if(dead())return;
- if(wasRolling&&!heroImmobilized()&&rollAge+impactTime<RollProtection){sound(Cue::Dodge,at);effects.push_back({at,"UNIK",.65f,3});return;}
- takeMonsterDamage(incomingDamage(amount,type),at,.25f,away,type,source);
+ if(wasRolling&&canEvadeAt({combat,impactTime})&&rollProtects(rollAge+impactTime)){sound(Cue::Dodge,at);effects.push_back({at,"UNIK",.65f,3});return;}
+ enemyContact(combat,{impactTime,amount,at,.25f,away,type,source});
 }
-void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasRolling,float rollAge){
+void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasRolling,float rollAge,CombatStep* combat=nullptr){
  if(e.abilityAge<0||!e.alive||dt<=0)return;
  if(!enemyAbilityAvailable(e)){e.endAbility();return;}
  const auto& spec=e.abilityProfile();EnemyAbility kind=e.activeAbility();float before=e.abilityAge,after=before+dt;
@@ -51,10 +51,11 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
   const float impact=std::clamp(spec.windup-before,0.f,dt);
   sound(Cue::KeeperRoots,e.keeperRootsTarget);
   if(!dead()&&!heroImmobilized()&&distance(at,e.keeperRootsTarget)<=MarshRootsRadius){
-   if(wasRolling&&rollAge+impact<RollProtection){
+   if(wasRolling&&rollProtects(rollAge+impact)){
     sound(Cue::Dodge,at);effects.push_back({at,"UNIK",.65f,3});
    }else{
     e.abilityMask=3;
+    if(combat)combat->interrupt(impact);
     bindMarshRoots();
    }
   }
@@ -74,7 +75,7 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
   }
   if(earliest<=1){
    e.abilityMask=1;enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,heroA+(heroB-heroA)*earliest,
-                                      wasRolling,rollAge,(a-before)+(b-a)*earliest,e.abilityDirection,enemyAttackSource(e.type));
+                                      wasRolling,rollAge,(a-before)+(b-a)*earliest,e.abilityDirection,enemyAttackSource(e.type),combat);
   }
  }
  if(kind==EnemyAbility::LunarPollen&&!e.abilityMask&&after+.000001f>=spec.windup){
@@ -85,7 +86,7 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
    V center=origin+e.abilityDirection*patch.ahead;
    if(distance(hero,center)<=patch.radius&&clearEnemySegment(origin,hero,.04f)){
     enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,hero,wasRolling,rollAge,
-                       std::clamp(spec.windup-before,0.f,dt),e.abilityDirection,enemyAttackSource(e.type));
+                       std::clamp(spec.windup-before,0.f,dt),e.abilityDirection,enemyAttackSource(e.type),combat);
     break;
    }
   }
@@ -98,13 +99,13 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
  if(kind==EnemyAbility::ObsidianCleave&&!(e.abilityMask&1)&&after+.000001f>=spec.windup){
   e.abilityMask|=1;auto [origin,hero]=point(spec.windup);
   if(insideEnemyCleave(hero-origin,e.abilityDirection)&&clearEnemySegment(origin,hero,.04f))
-   enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,hero,wasRolling,rollAge,std::clamp(spec.windup-before,0.f,dt),hero-origin,enemyAttackSource(e.type));
+   enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,hero,wasRolling,rollAge,std::clamp(spec.windup-before,0.f,dt),hero-origin,enemyAttackSource(e.type),combat);
   sound(Cue::ObsidianCleave,e.pos);
  }
  if(kind==EnemyAbility::EmberBreath)for(int pulse=0;pulse<3;pulse++){
   float event=spec.windup+pulse*.35f;if((e.abilityMask&(1<<pulse))||after+.000001f<event)continue;e.abilityMask|=1<<pulse;auto [origin,hero]=point(event);
   if(insideEmberBreath(hero-origin,e.abilityDirection)&&clearEnemySegment(origin,hero,.04f))
-   enemyAbilityDamage(e.damage()*spec.damageScale/3,spec.damageType,hero,wasRolling,rollAge,std::clamp(event-before,0.f,dt),e.abilityDirection,enemyAttackSource(e.type));
+   enemyAbilityDamage(e.damage()*spec.damageScale/3,spec.damageType,hero,wasRolling,rollAge,std::clamp(event-before,0.f,dt),e.abilityDirection,enemyAttackSource(e.type),combat);
   if(pulse==0)sound(Cue::FireBreath,origin);
  }
  if(kind==EnemyAbility::CopperWave&&!(e.abilityMask&1)&&after>=spec.windup&&before<spec.windup+spec.active){
@@ -113,16 +114,22 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
   const float radius=copperWaveRadius((a-spec.windup)/spec.active);
   const float growth=copperWaveRadius((b-spec.windup)/spec.active)-radius;
   float t=expandingWaveContact(heroA-centerA,(heroB-heroA)-(centerB-centerA),radius,growth,.16f+HeroBodyRadius);
-  if(t<=1){V at=heroA+(heroB-heroA)*t,origin=centerA+(centerB-centerA)*t;if(clearEnemySegment(origin,at,.04f)){e.abilityMask|=1;enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,at,wasRolling,rollAge,(a-before)+(b-a)*t,at-origin,enemyAttackSource(e.type));}}
+  if(t<=1){V at=heroA+(heroB-heroA)*t,origin=centerA+(centerB-centerA)*t;if(clearEnemySegment(origin,at,.04f)){e.abilityMask|=1;enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,at,wasRolling,rollAge,(a-before)+(b-a)*t,at-origin,enemyAttackSource(e.type),combat);}}
   if(before<spec.windup)sound(e.type==BellKeeper?Cue::KeeperToll:Cue::CopperWave,e.pos);
  }
  e.abilityAge=after;
  if(e.abilityAge>=spec.duration())e.endAbility();
 }
-void updateVenomGlobs(float dt,V heroBefore,bool wasRolling,float rollAge){
+void updateVenomGlobs(float dt,V heroBefore,bool wasRolling,float rollAge,CombatStep* combat=nullptr){
  if(venomGlobs.empty()||dt<=0)return;
- for(size_t i=0;i<venomGlobs.size();){
-  auto& glob=venomGlobs[i];
+ // The central shot can arrive before either side shot. Resolve a fan
+ // once, at its earliest unoccluded contact, even across a guard change.
+ struct FanHit {int owner;float elapsed,damage;V at,velocity;};
+ std::vector<FanHit> hits;
+ auto findFan=[&](int owner){
+  return std::find_if(hits.begin(),hits.end(),[&](const FanHit& h){return h.owner==owner;});
+ };
+ for(auto& glob:venomGlobs){
   // Only test the part of the hero's motion before the fan runs out of range.
   const float speed=length(glob.velocity);
   const float step=speed>0?std::min(dt,glob.remaining/speed):0;
@@ -131,12 +138,18 @@ void updateVenomGlobs(float dt,V heroBefore,bool wasRolling,float rollAge){
   const float contact=dead()?2:segmentCircle(glob.pos-heroBefore,delta-heroTravel,{},.42f);
   const bool hit=contact<=1&&contact<=obstacle;
   if(hit){
-   enemyAbilityDamage(glob.damage,DamageType::Magic,heroBefore+heroTravel*contact,wasRolling,rollAge,step*contact,glob.velocity);
-   // A fan is one attack: overlapping bolts at melee range cannot triple-hit.
-   int owner=glob.owner;size_t next=0;for(size_t j=0;j<i;j++)next+=venomGlobs[j].owner!=owner;
-   venomGlobs.erase(std::remove_if(venomGlobs.begin(),venomGlobs.end(),[&](const auto& shot){return shot.owner==owner;}),venomGlobs.end());i=next;continue;
+   const FanHit next{glob.owner,step*contact,glob.damage,heroBefore+heroTravel*contact,glob.velocity};
+   auto fan=findFan(glob.owner);
+   if(fan==hits.end())hits.push_back(next);
+   else if(next.elapsed<fan->elapsed)*fan=next;
+   continue;
   }
   glob.pos=glob.pos+delta;glob.remaining-=speed*step;
-  if(obstacle<=1||glob.remaining<=.00001f||glob.pos.x<MapWalkMin||glob.pos.y<MapWalkMin||glob.pos.x>MapWalkMax||glob.pos.y>MapWalkMax)venomGlobs.erase(venomGlobs.begin()+i);else i++;
+  if(obstacle<=1||glob.pos.x<MapWalkMin||glob.pos.y<MapWalkMin||glob.pos.x>MapWalkMax||glob.pos.y>MapWalkMax)glob.remaining=0;
  }
+ for(const auto& hit:hits)
+  enemyAbilityDamage(hit.damage,DamageType::Magic,hit.at,wasRolling,rollAge,hit.elapsed,hit.velocity,DamageSource::Monster,combat);
+ venomGlobs.erase(std::remove_if(venomGlobs.begin(),venomGlobs.end(),[&](const VenomGlob& glob){
+  return glob.remaining<=.00001f||findFan(glob.owner)!=hits.end();
+ }),venomGlobs.end());
 }

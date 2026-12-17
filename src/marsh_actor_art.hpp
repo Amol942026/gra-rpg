@@ -1523,8 +1523,11 @@ inline MossContact mossContact(const Sleeve& arm){
   const float center=std::clamp(.34f*upper.x,-10.f,10.f);
   const float direct=1.f-marsh_leech::ease(std::abs(arm.outward)/.38f);
   const float height=(13.f+4.f*direct)*arm.canopyLift;
+  // End-on, spread the pressure across the visible tips on both sides
+  // of the shoulder. Keep the stitched root and peak lift fixed.
+  const float radius=27.f+3.f*direct;
   for(std::size_t col=0;col<contact.rim.size();col++){
-   const float t=(RimColumns[col]-center)/27.f;
+   const float t=(RimColumns[col]-center)/radius;
    const float support=std::max(0.f,1.f-t*t);
    contact.rim[col]=height*support*support;
   }

@@ -39,25 +39,26 @@ void castAdvanced(Spell spell,V aim){
   sound(spell==Spell::StoneSkin?Cue::StoneSkinCast:Cue::FuryCast,player);
  }
 }
-void damageSpellArea(Spell spell,V center,float amount,bool critical,Cue contact){
+void damageSpellArea(Spell spell,V center,float amount,bool critical,Cue contact,ImpactTime when={}){
  // One accent per burst, panned towards the nearest creature that actually lost HP.
  const float radius=spellDefinition(spell).radius;
  float nearest=-1;
  V target{};
  for(auto& enemy:enemies){
   if(!enemy.alive)continue;
-  const float d=distance(enemy.pos,center);
+  const V position=targetAt(enemy,when);
+  const float d=distance(position,center);
   if(d>radius+enemy.radius())continue;
   // A burst spreads out from its impact. Rain strikes from overhead and
   // can still reach the ground on the far side of the same obstacle.
-  if(projectileSpell(spell)&&solidContact(center,enemy.pos-center,0.f)<=1)continue;
+  if(projectileSpell(spell)&&solidContact(center,position-center,0.f)<=1)continue;
   const float before=enemy.hp;
-  hit(enemy,amount,DamageType::Magic,critical,enemy.pos-center);
-  if(enemy.hp<before&&(nearest<0||d<nearest)){nearest=d;target=enemy.pos;}
+  hit(enemy,amount,DamageType::Magic,critical,position-center,HitSource::Ordinary,Kind::None,when);
+  if(enemy.hp<before&&(nearest<0||d<nearest)){nearest=d;target=position;}
  }
  if(nearest>=0)sound(contact,target);
 }
-void advanceAdvancedMagic(float dt){
+void advanceAdvancedMagic(float dt,const CombatStep* combat=nullptr){
  auto& rainLeft=advancedCooldowns.front();
  const double before=rainLeft;
  for(auto& left:advancedCooldowns)left=effectTimeLeft(left-dt);
@@ -71,7 +72,8 @@ void advanceAdvancedMagic(float dt){
   if(before<=mark||effectTimeLeft(rainLeft-mark)>0)continue;
   rainLeft=std::min(rainLeft,mark);
   sound(Cue::FireRainWave,rain.center);
-  damageSpellArea(Spell::FireRain,rain.center,rain.waveDamage,rain.critical,Cue::FireRainHit);
+  damageSpellArea(Spell::FireRain,rain.center,rain.waveDamage,rain.critical,Cue::FireRainHit,
+                  {combat,std::clamp(float(before-mark),0.f,dt)});
  }
  if(!effectTimeLeft(RainEnd-rainAge()))rain={};
 }

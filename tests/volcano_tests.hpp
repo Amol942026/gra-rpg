@@ -1,6 +1,22 @@
 #pragma once
 Game volcanoArena(int type=VolcanoBossType){Game g;g.activateField(WorldLocation::Volcano);g.props.clear();g.enemies.clear();g.player={16,50};float hp=enemyInfo(type).health;g.enemies.push_back({2099,type,{12,50},{12,50},hp,hp});return g;}
 void volcanoTests(){
+ {
+  // The rocky western approach previously stacked two warnings at the hero's feet.
+  Game field;field.activateField(WorldLocation::Volcano);
+  field.player={58.1f,20};
+  auto boss=field.makeEnemy(VolcanoBossId,VolcanoBossType,{52,20});boss.eruptionCd=0;
+  check(field.walkable(field.player)&&field.canSeePlayer(boss)&&field.prepareEruption(boss,.05f,true),
+        "Varkhor can mark the western approach");
+  check(field.fissures.size()==3,"all three warnings fit around the obstruction");
+  for(size_t i=0;i<field.fissures.size();++i){
+   check(field.walkable(field.fissures[i].pos),"each warning is on playable terrain");
+   for(size_t j=0;j<i;++j)check(distance(field.fissures[i].pos,field.fissures[j].pos)>2.59f,"no repeated warning on the central tile");
+  }
+  for(int i=0;i<26;++i)field.updateVolcanoAttacks(.05f,field.player,false,0);
+  check(std::abs(field.hp-(field.maxHp()-field.incomingDamage(boss.damage()*1.15f,DamageType::Magic)))<.001f,
+        "standing in the center only receives the central hit");
+ }
  for(int type:{SlagCrawlerType,FireImpType,AshWraithType,ObsidianSentinelType,EmberDrakeType}){
   Enemy patroller{2099,type,{12,50},{12,50},100,100};
   Game::advanceVolcanoAnimation(patroller,{.04f,.012f},1.f/60,true);

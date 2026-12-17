@@ -1,4 +1,5 @@
-#define EMBERFALL_PLAYER_BUILD 1
+// Use the same executable configuration as the game, including developer
+// destinations referenced by the ridge checks in main.cpp.
 #define main emberfallApplicationMain
 #include "../src/main.cpp"
 #undef main
@@ -6,7 +7,7 @@
 int main(int argc,char** argv){
  if(argc!=3||std::string(argv[1])!="--no-audio")return 3;
  fs::current_path(fs::absolute(argv[0]).parent_path());fs::path root=argv[2];if(fs::exists(root))return 4;fs::create_directories(root);
- SetTraceLogLevel(LOG_ERROR);SetConfigFlags(FLAG_WINDOW_HIDDEN|FLAG_WINDOW_ALWAYS_RUN);sync_present::useOpenGL();InitWindow(W,H,"Emberfall renderer equivalence --no-audio");if(!IsWindowReady())return 5;
+ SetTraceLogLevel(LOG_ERROR);SetConfigFlags(FLAG_WINDOW_HIDDEN|FLAG_WINDOW_ALWAYS_RUN);sync_present::useOpenGL();InitWindow(W,H,"Emberfall renderer equivalence --no-audio");if(!IsWindowReady()||!IsWindowHidden())return 5;
  audioSystem.init(false,false);makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();prepareCanvas(1);
  int checks=0,failures=0,pairs=0,maxDifference=0;std::ofstream log(root/"checks.txt");
  auto check=[&](bool ok,const std::string& label){checks++;failures+=!ok;log<<(ok?"PASS ":"FAIL ")<<label<<'\n';log.flush();};
@@ -15,11 +16,46 @@ int main(int argc,char** argv){
  check(terrain.depth.id==0&&desert_art::terrain.depth.id==0,"both static terrain textures omit unused depth attachments");
  check(render_targets::omittedDepthPixels>=std::uint64_t(TerrainCacheWidth)*TerrainCacheHeight*2,"large static maps avoid redundant depth storage");
  RenderTexture2D sample=LoadRenderTexture(480,480);int capacity=actor_art::creatureCapacity;unsigned shadowAllocations=shadow_geometry::allocations;
+ // Span two full buffers and part of a third. Each quad covers a unique
+ // pixel, so a dropped prefix, suffix or seam cannot be hidden by overlap.
+ {
+  constexpr int columns=192,total=shadow_geometry::BatchQuads*2+39;
+  static_assert(total<columns*240);
+  shadow_geometry::Polygons first,rest;
+  for(int i=0;i<total;i++){
+   float x=2.f*(i%columns),y=2.f*(i/columns);
+   (i<29?first:rest).push_back({Vector2{x,y},{x,y+1},{x+1,y+1},{x+1,y}});
+  }
+  const auto buffer=shadow_geometry::gpuMesh.vertices;
+  BeginTextureMode(sample);ClearBackground(BLANK);
+  BeginShaderMode(world_shadows::maskShader);world_shadows::beginMaskBlend();rlDisableBackfaceCulling();
+  shadow_geometry::beginBatch(world_shadows::maskShader);
+  shadow_geometry::raster(first);shadow_geometry::raster(rest);
+  check(buffer&&shadow_geometry::queued==39,"oversized shadow silhouette ends on a partial batch");
+  shadow_geometry::flushBatch();
+  rlEnableBackfaceCulling();EndBlendMode();EndShaderMode();EndTextureMode();
+  Image readback=LoadImageFromTexture(sample.texture);ImageFlipVertical(&readback);
+  int errors=0;
+  for(int y=0;y<readback.height;y++)for(int x=0;x<readback.width;x++){
+   bool ink=x%2==0&&y%2==0&&x/2<columns&&(y/2)*columns+x/2<total;
+   errors+=GetImageColor(readback,x,y).a!=(ink?255:0);
+  }
+  check(readback.data&&errors==0&&shadow_geometry::gpuMesh.vertices==buffer&&!shadow_geometry::queued,
+        "shadow batch boundaries preserve every pixel and reuse the loading buffer");
+  UnloadImage(readback);
+ }
  auto pair=[&](const std::string& label,auto draw){
   actor_art::finishShadowFrame();actor_art::gpuCreatureDraw=false;BeginTextureMode(sample);ClearBackground(BLANK);draw();EndTextureMode();Image reference=LoadImageFromTexture(sample.texture);
   actor_art::gpuCreatureDraw=true;BeginTextureMode(sample);ClearBackground(BLANK);draw();EndTextureMode();Image actual=LoadImageFromTexture(sample.texture);
-  int changed=difference(reference,actual);pairs++;maxDifference=std::max(maxDifference,changed);check(changed<32,label+" GPU vs original / changed="+std::to_string(changed));
-  if(changed>=32){ImageFlipVertical(&actual);ImageFlipVertical(&reference);ExportImage(actual,(root/(label+"-actual.png")).string().c_str());ExportImage(reference,(root/(label+"-reference.png")).string().c_str());}
+  const auto visible=[](Image image){
+   if(!image.data)return false;
+   const auto bounds=GetImageAlphaBorder(image,.1f);
+   return bounds.width>5&&bounds.height>5;
+  };
+  check(visible(reference)&&visible(actual),label+" both render paths contain a visible actor");
+  int changed=reference.data&&actual.data?difference(reference,actual):sample.texture.width*sample.texture.height;
+  pairs++;maxDifference=std::max(maxDifference,changed);check(changed<32,label+" GPU vs original / changed="+std::to_string(changed));
+  if(changed>=32&&actual.data&&reference.data){ImageFlipVertical(&actual);ImageFlipVertical(&reference);ExportImage(actual,(root/(label+"-actual.png")).string().c_str());ExportImage(reference,(root/(label+"-reference.png")).string().c_str());}
   UnloadImage(reference);UnloadImage(actual);
  };
  reset();
@@ -33,6 +69,9 @@ int main(int argc,char** argv){
  for(int type=0;type<EnemyTypeCount;type++)for(int dir=0;dir<8;dir++){
   AnimationState s;s.direction=Direction(dir);s.moving=true;s.phase=.17f;s.moveBlend=1;s.motionInitialized=true;
   pair("creature-"+std::to_string(type)+"-"+std::to_string(dir),[&]{actor_art::draw(type+1,240,390,type==3?.7f:type==11?.8f:1.8f,s,0,false,false,Kind::Sword,false,dir==0?Gold:BLANK);});
+  // Also exercise the live enemy dispatcher at gameplay scale.
+  auto enemy=game.makeEnemy(3000+type,type,game.player+V{2,2});enemy.animation=s;
+  pair("world-creature-"+std::to_string(type)+"-"+std::to_string(dir),[&]{actor_art::drawEnemy(enemy,240,390,dir==0?Gold:BLANK);});
  }
  check(actor_art::creatureCapacity==capacity,"body and outline buffers stay within their preloaded capacity");UnloadRenderTexture(sample);
  for(float factor:{1.f,1.2f}){

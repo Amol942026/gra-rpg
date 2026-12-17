@@ -42,7 +42,17 @@ float bowNockProgress()const{
  return bowReleaseTime>0?1.f:-1.f;
 }
 float bowCharge()const{return std::clamp(bowDrawTime/BowDrawDuration,0.f,1.f);}
-static float bowRange(float charge){return BowMinRange+(BowMaxRange-BowMinRange)*std::clamp(charge,0.f,1.f);}
+static float bowRange(float charge,bool power=false){
+ const float range=BowMinRange+(BowMaxRange-BowMinRange)*std::clamp(charge,0.f,1.f);
+ return power?range*powerAttack(PowerStyle::Bow).reach:range;
+}
+struct BowShot {float charge,range;bool power;};
+BowShot bowShot(bool allowPower)const{
+ // A tap queues the minimum pull. A piercing arrow never gets the power bonus.
+ const float charge=std::max(bowCharge(),BowMinDrawTime/BowDrawDuration);
+ const bool power=allowPower&&!piercingArrowArmed&&bowDrawTime>=PowerHoldTime;
+ return {charge,bowRange(charge,power),power};
+}
 float arrowDamage(float charge,Kind kind)const{return float(damage()+ammoType(kind).bonus)+12*std::clamp(charge,0.f,1.f);}
 float arrowDamage(float charge)const{return arrowDamage(charge,activeAmmo().kind);}
 int displayedAttack(int extraStrength=0)const{
@@ -75,14 +85,15 @@ bool releaseBow(bool allowPower=false){
  return shootBow(allowPower);
 }
 bool shootBow(bool allowPower){
- float charge=bowCharge();V direction=bowAim;bool piercing=piercingArrowArmed;const float elevation=bowRisePerTile;
+ const auto [charge,range,power]=bowShot(allowPower);
+ const V direction=bowAim;const bool piercing=piercingArrowArmed;const float elevation=bowRisePerTile;
  const Item ammo=activeAmmo();
- const bool power=allowPower&&!piercing&&bowDrawTime>=PowerHoldTime;cancelBow();
+ cancelBow();
  if(ammo.empty())return false;
  for(auto& value:bag)if(value.kind==ammo.kind&&!value.empty()){if(--value.count<=0)value={};break;}
  if(ammo.count==1)selectedAmmo=Kind::Arrow;
  const auto& heavy=powerAttack(PowerStyle::Bow);
- arrows.push_back({player,direction*(power?24.f:12+8*charge),bowRange(charge)*(power?heavy.reach:1.f),
+ arrows.push_back({player,direction*(power?24.f:12+8*charge),range,
                    arrowDamage(charge,ammo.kind)*(power?heavy.multiplier:1.f),piercing,piercing?piercingTargets():1,{},rollCritical(),power});
  const float moving=animation.motionInitialized?animation.moveBlend:float(animation.moving);
  const float angle=animation.facingInitialized?animation.facingAngle:int(animation.direction)*AnimationPi/4;
@@ -94,38 +105,52 @@ bool shootBow(bool allowPower){
  lastBowPower=power;attackCd=power?heavy.cooldown:BowCooldown;lastBowCharge=charge;
  bowReleaseTime=power?heavy.duration:.18f;sound(power?Cue::PowerBow:Cue::BowShot,player);return true;
 }
-void updateArrows(float dt){
+float arrowObstruction(V origin,V delta)const{
+ float block=solidContact(origin,delta,.06f);
+ const V end=origin+delta;
+ for(int axis=0;axis<2;axis++){
+  const float start=axis==0?origin.x:origin.y,finish=axis==0?end.x:end.y;
+  if(finish<1||finish>MapSize-2){
+   if(start==finish)return 0.f;
+   block=std::min(block,std::clamp(((finish<1?1.f:float(MapSize-2))-start)/(finish-start),0.f,1.f));
+  }
+ }
+ return block;
+}
+static float arrowContact(const Arrow& shot,const ShotStep& path,const Enemy& enemy){
+ if(std::find(shot.hitIds.begin(),shot.hitIds.end(),enemy.id)!=shot.hitIds.end())return 2;
+ const V relative=path.delta-rushTravel(enemy,path.rushSpan);
+ float t=segmentCircle(shot.pos,relative,enemy.pos,enemy.radius()+.09f);
+ if(t>1||(!enemy.highOwl()&&shot.risePerTile<=0))return t;
+ const float top=enemy.type==CopperOwl?65.f+enemy.owlFlightHeight()+43.f:enemyInfo(enemy.type).visualHeight;
+ const float bottom=enemy.highOwl()?top-92.f:0.f;
+ const float start=shot.heightAt();
+ if(start>top||shot.heightAt(path.travel)<bottom)return 2;
+ if(start<bottom&&path.travel>0&&shot.risePerTile>0)t=std::max(t,(bottom-start)/(path.travel*shot.risePerTile));
+ if(t>1||shot.heightAt(t*path.travel)>top||distance(shot.pos+relative*t,enemy.pos)>enemy.radius()+.091f)return 2;
+ return t;
+}
+void updateArrows(float dt,const CombatStep* combat=nullptr){
  for(size_t i=0;i<arrows.size();){
   // Work with an owned copy while hit() may award levels or change world state.
   Arrow shot=std::move(arrows[i]);arrows.erase(arrows.begin()+i);
-  const float travel=projectileTravel(shot.remaining,shot.velocity,dt);
+  const auto path=shotStep(shot,dt,combat!=nullptr);
+  const float travel=path.travel,span=path.span;
   const bool expired=travel>=shot.remaining;
-  V delta=normalized(shot.velocity)*travel;float block=solidContact(shot.pos,delta,.06f);
-  V end=shot.pos+delta;
-  for(int axis=0;axis<2;axis++){
-   float start=axis==0?shot.pos.x:shot.pos.y,finish=axis==0?end.x:end.y;
-   if(finish<1||finish>MapSize-2)block=std::min(block,std::clamp(((finish<1?1.f:float(MapSize-2))-start)/(finish-start),0.f,1.f));
-  }
+  const V delta=path.delta;
+  const float block=arrowObstruction(shot.pos,delta);
   std::vector<std::pair<float,int>> contacts;
-  if(!inTower())for(const auto& enemy:enemies)if(enemy.alive&&std::find(shot.hitIds.begin(),shot.hitIds.end(),enemy.id)==shot.hitIds.end()){
-   float t=segmentCircle(shot.pos,delta,enemy.pos,enemy.radius()+.09f);
-   if(t>1||t>=block)continue;
-   if(enemy.highOwl()||shot.risePerTile>0){
-    const float top=enemy.type==CopperOwl?65.f+enemy.owlFlightHeight()+43.f:enemyInfo(enemy.type).visualHeight;
-    const float bottom=enemy.highOwl()?top-92.f:0.f;
-    const float start=shot.heightAt();
-    if(start>top||shot.heightAt(travel)<bottom)continue;
-    if(start<bottom&&travel>0&&shot.risePerTile>0)t=std::max(t,(bottom-start)/(travel*shot.risePerTile));
-    if(t>1||t>=block||shot.heightAt(t*travel)>top||distance(shot.pos+delta*t,enemy.pos)>enemy.radius()+.091f)continue;
-   }
-   contacts.push_back({t,enemy.id});
+  if(!inTower())for(const auto& enemy:enemies)if(enemy.alive){
+   const float t=arrowContact(shot,path,enemy);
+   if(t<=1&&t<block)contacts.push_back({t,enemy.id});
   }
   std::sort(contacts.begin(),contacts.end());bool stopped=block<=1;float stop=stopped?block:1.f;
   for(const auto& contact:contacts){
    Enemy* enemy=findEnemy(contact.second);if(!enemy)continue;
    shot.hitIds.push_back(enemy->id);V impact=shot.pos+delta*contact.first;
    if(shot.piercing)pierceFlashes.push_back({impact});
-   hit(*enemy,shot.damage,DamageType::Physical,shot.critical,shot.velocity,HitSource::BowArrow,shot.ammunition);
+   const float elapsed=span*contact.first;
+   hit(*enemy,shot.damage,DamageType::Physical,shot.critical,shot.velocity,HitSource::BowArrow,shot.ammunition,{combat,elapsed});
    if(int(shot.hitIds.size())>=shot.maxTargets){stop=contact.first;stopped=true;break;}
    if(inTower()||storyBlocked()){stopped=true;stop=contact.first;break;}
   }

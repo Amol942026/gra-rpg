@@ -13,6 +13,22 @@ void bowTests(){
  check(full.selectWeapon(2)&&full.equipment[0].kind==Kind::Axe&&full.bag[10].kind==Kind::Sword,"switching works with full backpack using an exact swap");
  auto arena=[](){Game a;a.props.clear();a.enemies.clear();a.forage.clear();a.player={15,15};a.selectWeapon(1);return a;};
  auto finishTap=[](Game& game){for(int i=0;i<60&&game.bowReleaseQueued;i++)game.update(1.f/60,{},false);};
+ for(bool pierce:{false,true})for(float held:{-BowNockDuration,0.f,BowMinDrawTime,PowerHoldTime-.01f,PowerHoldTime,BowDrawDuration}){
+  Game a=arena();a.skillRanks[int(Skill::PiercingArrow)]=1;
+  if(pierce)check(a.preparePiercingArrow(),"prepare bow skill for guide test");
+  a.beginBow({1,0});a.bowDrawTime=held;
+  const auto predicted=a.bowShot(true);
+  const bool heavy=!pierce&&held>=PowerHoldTime;
+  const float range=Game::bowRange(std::max(BowMinDrawTime,held)/BowDrawDuration)*(heavy?powerAttack(PowerStyle::Bow).reach:1.f);
+  check(predicted.power==heavy&&std::abs(predicted.range-range)<.001f,"guide accounts for minimum draw, power threshold and piercing exception");
+  a.releaseBow(true);finishTap(a);
+  check(a.arrows.size()==1&&std::abs(predicted.range-a.arrows.front().remaining)<.001f&&predicted.power==a.arrows.front().power,
+        "guide and actual arrow agree for instant and held releases");
+ }
+ g=arena();g.props.push_back({{17,15},0,1});
+ const float wall=g.arrowObstruction(g.player,{10,0})*10;
+ check(wall>0&&wall<2&&g.arrowObstruction(g.player,{-10,0})>1,"guide stops on the near side of a tree and clears open terrain");
+ check(std::abs(g.arrowObstruction({2,15},{-10,0})-.1f)<.0001f,"guide ends at the near map boundary");
  g=arena();int swordDamage=Game{}.damage();
  check(g.arrowDamage(0)>swordDamage&&g.arrowDamage(1)>g.arrowDamage(0),"even shortest arrow shot is stronger than initial sword and full draw increases damage");
  check(!g.attack()&&g.swing==0,"equipped bow never performs sword melee attack");

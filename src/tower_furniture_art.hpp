@@ -206,11 +206,14 @@ void make(){
   Image source=LoadImageFromTexture(s.art.texture);ImageFlipVertical(&source);
   const bool painted=tower_paint::apply(s.art.texture,source,id,id==MerchantSprite?merchant_art::Paint:nullptr);
   s.animated=id==MerchantSprite&&painted&&FileExists(merchant_art::Paint);
-  Color* pixels=LoadImageColors(source);s.mask.resize(s.w*s.h);int left=s.w,right=0,top=s.h,bottom=0;
-  for(int y=0;y<s.h;y++)for(int x=0;x<s.w;x++){bool solid=pixels[y*s.w+x].a>=210;s.mask[y*s.w+x]=solid?255:0;if(solid){left=std::min(left,x);right=std::max(right,x);top=std::min(top,y);bottom=std::max(bottom,y);}}
+  Color* pixels=LoadImageColors(source);s.mask.resize(s.w*s.h);int top=s.h;
+  for(int n=0;n<s.w*s.h;n++){
+   s.mask[n]=pixels[n].a>=210?255:0;
+   if(s.mask[n]&&top==s.h)top=n/s.w;
+  }
   s.opaqueTop=top;
   UnloadImageColors(pixels);UnloadImage(source);Image border=GenImageColor(s.w,s.h,BLANK);auto* out=static_cast<Color*>(border.data);
-  for(int y=std::max(4,top-4);y<=std::min(s.h-5,bottom+4);y++)for(int x=std::max(4,left-4);x<=std::min(s.w-5,right+4);x++)if(!s.mask[y*s.w+x]){bool edge=false;for(int dy=-4;dy<=4&&!edge;dy++)for(int dx=-4;dx<=4;dx++)if(dx*dx+dy*dy<=16&&s.mask[(y+dy)*s.w+x+dx]){edge=true;break;}if(edge)out[y*s.w+x]=WHITE;}
+  sprite_outline::paint(out,s.w,s.w,s.h,sprite_outline::Tower,[&](int n){return s.mask[n];});
   s.outline=LoadTextureFromImage(border);SetTextureFilter(s.outline,TEXTURE_FILTER_BILINEAR);UnloadImage(border);
  }
 }

@@ -12,6 +12,10 @@ void projectLegacyShrines(Game& g){
  g.shrineSeed=roll();g.shrines={};g.placeShrines(true);
  check(g.inTower()||(g.speedShrine()&&g.attackShrine()&&g.defenseShrine()),"legacy scene has room for all three shrines");
 }
+// Only the southeast pillar of the old Sun Ruins moves off the chest.
+V expectedDesertPosition(const Prop& p){
+ return p.type==10&&p.size==1&&distance(p.pos,{46,17})<.001f?Game::SunObelisk:p.pos;
+}
 // Verify the old prefix before aligning the deliberate appended world data for
 // a complete byte comparison of all remaining progression/combat fields.
 void verifyAndAlignWorldExpansion(saves::Snapshot& original,const saves::Snapshot& expanded){
@@ -30,6 +34,7 @@ void verifyAndAlignWorldExpansion(saves::Snapshot& original,const saves::Snapsho
      if(realm==WorldLocation::Forest&&forestGroveProp(prop.type))continue;
      if(legacy&&realm==WorldLocation::Desert&&Game::legacyDesertGroveProp(prop))continue;
      result.push_back(prop);
+     if(legacy&&realm==WorldLocation::Desert)result.back().pos=expectedDesertPosition(prop);
     }
     return result;
    };

@@ -151,6 +151,12 @@ inline bool jumpToDeveloperSite(Game& g,const FieldSite& site){
   if(!s||s->spent||distance(site.position,s->pos)>.01f||
      !findDeveloperLanding(g,s->pos+V{1.25f,1.25f},nullptr,landing,2))return false;
  }else if(destination<0||!findDeveloperLanding(g,DeveloperDestinations[destination].spawn,&site,landing,32))return false;
+ // A lifted boulder follows the player until release. A map jump must
+ // not steer it across the whole realm. Leave airborne rocks on course.
+ for(auto& e:g.enemies)if(e.boulderWindup>0&&distance(e.pos,landing)>BoulderMaxRange){
+  e.boulderWindup=0;
+  e.boulderCd=std::max(e.boulderCd,BoulderFirstDelay);
+ }
  g.resetShieldGuard();g.cancelBow();g.cancelMeleeHold();g.clearHeroKnockback();g.clearHeroHitReaction();g.clearSandPrison();g.clearMarshRoots();
  g.closeCorpse();g.rollRemaining=g.swing=g.stepDistance=0;
  g.animation.stopSprint();g.animation.moving=false;g.animation.moveBlend=0;

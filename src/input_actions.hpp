@@ -50,6 +50,7 @@ bool openNearbyTarget(WorldHover hit){
  if(hit.kind==HoverKind::Corpse)return game.openCorpse(hit.index);
  return false;
 }
+bool gameplayShiftDown(){return IsKeyDown(KEY_LEFT_SHIFT)||IsKeyDown(KEY_RIGHT_SHIFT);}
 bool clickWorldOrInventory(double now=GetTime()) {
     if(!gameplayInputAllowed()||dragging.place!=Place::None){inventoryClicks.clear();return false;}
     if(!worldPointerAllowed(mouse)){
@@ -73,7 +74,7 @@ bool clickWorldOrInventory(double now=GetTime()) {
     if(hit.kind==HoverKind::Fountain)return game.useFountain(hit.index);
     if(hit.kind==HoverKind::Chest)return game.openChest(hit.index);
     if(hit.kind==HoverKind::TowerObject||hit.kind==HoverKind::TowerStair)return useTowerTarget(hit);
-        if(hit.kind==HoverKind::Prop&&game.props[hit.index].type==RidgeMirror)return game.useRidgeMirror(game.ridgeMirrorAt(game.props[hit.index].pos,.01f),IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)||IsKeyDown(KEY_LEFT_SHIFT));
+    if(hit.kind==HoverKind::Prop&&game.props[hit.index].type==RidgeMirror)return game.useRidgeMirror(game.ridgeMirrorAt(game.props[hit.index].pos,.01f),gameplayShiftDown());
         if(hit.kind==HoverKind::Prop&&game.props[hit.index].type==13){bool ok=game.inRidge()?game.useRidgePortal():game.inMarsh()?game.useMarshPortal():game.inVolcano()?game.useVolcanoPortal():game.useDesertPortal();if(ok){dragging={};nearbyPage=0;hovered={};}return ok;}
     V aim=combatAimFromPointer();
     return archetype(game.equipment[0].kind)==Kind::Bow?game.beginBow(aim):game.beginMeleeHold(aim);
@@ -90,7 +91,7 @@ bool rightClickWorldOrInventory(){
     if(hit.kind==HoverKind::Chest)return game.openChest(hit.index);
         if(hit.kind==HoverKind::Mage)return talkToMage();
         if(hit.kind==HoverKind::TowerObject||hit.kind==HoverKind::TowerStair)return useTowerTarget(hit);
-        if(hit.kind==HoverKind::Prop&&game.props[hit.index].type==RidgeMirror)return game.useRidgeMirror(game.ridgeMirrorAt(game.props[hit.index].pos,.01f),IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)||IsKeyDown(KEY_LEFT_SHIFT));
+        if(hit.kind==HoverKind::Prop&&game.props[hit.index].type==RidgeMirror)return game.useRidgeMirror(game.ridgeMirrorAt(game.props[hit.index].pos,.01f),true);
         if(hit.kind==HoverKind::Prop&&game.props[hit.index].type==13){bool ok=game.inRidge()?game.useRidgePortal():game.inMarsh()?game.useMarshPortal():game.inVolcano()?game.useVolcanoPortal():game.useDesertPortal();if(ok){dragging={};nearbyPage=0;hovered={};}return ok;}
         if(hit.kind==HoverKind::Corpse)return game.openCorpse(hit.index);
         if(hit.kind==HoverKind::Forage)return game.use({Place::Forage,hit.index});

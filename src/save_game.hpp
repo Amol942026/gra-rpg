@@ -391,6 +391,9 @@ inline void validate(const Snapshot& s){
 }
 inline uint64_t checksum(const std::string& data){uint64_t h=14695981039346656037ULL;for(unsigned char c:data){h^=c;h*=1099511628211ULL;}return h;}
 inline std::string encode(Snapshot snapshot){
+ // Death animation clocks are transient. Store the landing point in the
+ // snapshot only, leaving the live animation and its sound cues intact.
+ snapshot.game.settleEnemyDeaths();
  validate(snapshot);
  int version=CurrentVersion;
  Archive payload(false,{},version);payload(snapshot);
@@ -421,6 +424,16 @@ inline Snapshot decode(const std::string& bytes){
   }
  }
  validate(result);
+ // Older eruptions could put a delayed flank directly on the central
+ // warning. Keep the original warning, including its already struck state.
+ auto& fissures=result.game.fissures;
+ for(size_t i=fissures.size();i>0;--i){
+  const auto& f=fissures[i-1];
+  if(f.delay>VarkhorFirstFissure&&std::any_of(fissures.begin(),fissures.end(),[&](const LavaFissure& center){
+   return center.owner==f.owner&&center.age==f.age&&center.delay==VarkhorFirstFissure&&
+          center.pos.x==f.pos.x&&center.pos.y==f.pos.y;
+  }))fissures.erase(fissures.begin()+i-1);
+ }
  if(version<43){
   Game& g=result.game;
   for(auto* field:{&g.enemies,&g.forestState.enemies,&g.desertState.enemies,&g.volcanoState.enemies,&g.marshState.enemies})
@@ -440,6 +453,10 @@ inline Snapshot decode(const std::string& bytes){
   auto& props=active?g.props:g.ridgeState.props;
   auto& residents=active?g.enemies:g.ridgeState.enemies;
   for(auto& p:props)if(p.type==RidgeGate&&distance(p.pos,ridge::Gate+V{-1.6f,-1.6f})<.03f)p.pos=ridge::SolarArch;
+  // A save taken mid-fall used to strand the final shard in midair.
+  // Only the campaign owl has this fixed landing point.
+  for(auto& e:residents)if(!e.alive&&e.type==CopperOwl&&!summonedEnemyId(e.id)&&
+      e.owlTarget.x==ridge::Roost.x&&e.owlTarget.y==ridge::Roost.y)e.pos=ridge::Roost;
   for(auto& e:residents)if(e.alive){
    ridge::separateRefuge(e.home,e.radius());
    ridge::separateBridgePosts(e.home,e.radius());
@@ -460,7 +477,7 @@ inline Snapshot decode(const std::string& bytes){
  if(version<26)result.game.refreshForestScenery();
  if(version<27)result.game.refreshDesertGroves();
  if(version<33)result.game.restoreDesertReinforcements();
- result.game.restoreOasisPassage();
+ result.game.restoreDesertPassages();
  if(version<45&&result.game.marshCreated){
   auto& g=result.game;
   const bool current=g.fieldLocation==WorldLocation::Swamp;

@@ -158,7 +158,7 @@ bool travelToVolcano(){
  say(volcanoBossDead?"Kaldera Popiołu. Brama Eldrina prowadzi do wieży.":"Kaldera Popiołu. Varkhor strzeże trzeciej części Serca Świtu na północnym wschodzie.");sound(Cue::TeleportArrival,player);return true;
 }
 bool useVolcanoPortal(){
- if(!inVolcano()||dead()||allocationRequired||storyBlocked()||rolling()||knockedBack())return false;
+ if(!inVolcano()||!canUseFieldObject())return false;
  if(distance(player,VolcanoPortal)>2.8f){say("Podejdź do Bramy Eldrina (E / PPM).");return false;}
  enterMageTower();sound(Cue::TeleportArrival,player);dawnQuest=DawnQuest::AtTower;say("Eldrin może ponownie otworzyć drogę do Kaldery Popiołu.");return true;
 }
@@ -189,7 +189,28 @@ bool prepareEruption(Enemy& e,float dt,bool visible){
  if(dt>0&&visible&&e.eruptionCd<=.00001f&&e.windup<=0&&e.attack<=0&&fissures.size()<=9){
   e.eruptionCd=6.f;e.eruptionWindup=VarkhorFirstFissure;e.attack=1.5f;e.eruptions++;sound(Cue::VarkhorEruption,e.pos);
   V side=normalized(V{player.y-e.pos.y,e.pos.x-player.x});
-  for(int n=-1;n<=1;n++){V target=player+side*(n*2.6f);if(!walkable(target))target=player;fissures.push_back({target,0,VarkhorFirstFissure+std::abs(n)*.23f,e.damage()*1.15f,e.id,false});}
+  if(length(side)<.5f)side={1,0};
+  // Keep the central warning unique. Turn blocked flanks along the same
+  // arc around the target, keeping both outer strikes on distinct ground.
+  constexpr float gap=2.6f;
+  V left=player;
+  for(int n=-1;n<=1;n++){
+   V target=player;
+   if(n){
+    bool placed=false;
+    for(float radius:{gap,gap+.65f}){
+     for(int k:{0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6}){
+      const V candidate=player+rotateAbilityDirection(side,k*AnimationPi/12.f)*(n*radius);
+      if(distance(candidate,left)<gap-.001f||!walkable(candidate))continue;
+      target=candidate;placed=true;break;
+     }
+     if(placed)break;
+    }
+    if(!placed)continue;
+    if(n<0)left=target;
+   }
+   fissures.push_back({target,0,VarkhorFirstFissure+std::abs(n)*.23f,e.damage()*1.15f,e.id,false});
+  }
   return true;
  }return false;
 }
@@ -214,7 +235,7 @@ void launchCinder(const Enemy& e){
  setCinderLaunch(bolt,e,player);
  cinders.push_back(bolt);sound(enemyAttackCue(e.type),e.pos);
 }
-void updateVolcanoAttacks(float dt,V heroBefore,bool wasRolling,float rollAge){
+void updateVolcanoAttacks(float dt,V heroBefore,bool wasRolling,float rollAge,CombatStep* combat=nullptr){
  if((cinders.empty()&&fissures.empty())||dt<=0)return;
  for(size_t i=0;i<cinders.size();){
   auto& b=cinders[i];
@@ -228,11 +249,11 @@ void updateVolcanoAttacks(float dt,V heroBefore,bool wasRolling,float rollAge){
   const bool hit=contact<=1&&contact<=obstacle;
   const float fraction=std::min({1.f,contact,obstacle});
   b.pos=b.pos+delta*fraction;b.remaining-=speed*step*fraction;
-  const bool dodged=hit&&wasRolling&&rollAge+step*contact<RollProtection;
+  const bool dodged=hit&&wasRolling&&rollProtects(rollAge+step*contact);
   if(hit){
    const V at=heroBefore+heroTravel*contact;
    if(dodged){sound(Cue::Dodge,at);effects.push_back({at,"UNIK",.65f,3});}
-   else takeMonsterDamage(incomingDamage(b.damage,DamageType::Magic),at,.22f,b.velocity,DamageType::Magic);
+   else enemyContact(combat,{step*contact,b.damage,at,.22f,b.velocity,DamageType::Magic,DamageSource::Monster});
   }
   if((hit||obstacle<=1)&&!dodged){
    const auto* owner=findEnemy(b.owner);
@@ -251,10 +272,10 @@ void updateVolcanoAttacks(float dt,V heroBefore,bool wasRolling,float rollAge){
   if(!f.struck&&f.age>=f.delay){
    f.struck=true;float t=std::clamp((f.delay-before)/dt,0.f,1.f);V at=heroBefore+(player-heroBefore)*t;
    if(distance(at,f.pos)<VarkhorFissureReach&&clearEnemySegment(f.pos,at,0)&&!dead()){
-    if(wasRolling&&rollAge+dt*t<RollProtection){sound(Cue::Dodge,at);effects.push_back({at,"UNIK",.65f,3});}
+    if(wasRolling&&rollProtects(rollAge+dt*t)){sound(Cue::Dodge,at);effects.push_back({at,"UNIK",.65f,3});}
     else{
      const V away=at-f.pos;
-     takeMonsterDamage(incomingDamage(f.damage,DamageType::Magic),at,.3f,length(away)>.001f?away:facing*-1,DamageType::Magic,DamageSource::Boss);
+     enemyContact(combat,{dt*t,f.damage,at,.3f,length(away)>.001f?away:facing*-1,DamageType::Magic,DamageSource::Boss});
     }
    }sound(Cue::VarkhorFissure,f.pos);
   }

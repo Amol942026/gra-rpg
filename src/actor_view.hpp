@@ -41,7 +41,7 @@ void hero(float x,float y,float s,bool portrait,actor_art::Silhouette* fallbackS
             ellipse(x-heading.x*trail,y-heading.y*trail+3*s,(6-i)*s,(3-i*.4f)*s,
                     Fade(Gold,std::sin(roll*PI)*(.22f-i*.04f)));
         }
-        if(roll*RollDuration<RollProtection)ellipseOutline(x,y+2*s,28*s,13*s,Fade(Gold,.8f));
+        if(rollProtects(roll*RollDuration))ellipseOutline(x,y+2*s,28*s,13*s,Fade(Gold,.8f));
     }
     actor_art::shadowCacheKey=portrait?-1:0;
     const auto paint=[&]{actor_art::drawPlayer(game,x,y,s,portrait?&portraitState:nullptr,nullptr,fallbackSilhouette);};

@@ -7,7 +7,7 @@ Shader outsideGroundShader{},foothillBoundaryShader{};
 int groundOriginLocation=-1,groundTransitionLocation=-1,foothillOriginLocation=-1;
 int foothillContactLocation=-1;
 bool optimizeBackdrop=true,backdropDrawn=true,backdropReady=false;
-Vector2 backdropCamera{};
+Vector2 backdropCamera{},backdropView{};
 float backdropScale=-1;
 unsigned backdropBuilds=0;
 constexpr float MountainWidth=600,MountainHeight=440,MountainFoot=360,MountainSpacing=3.55f;
@@ -330,8 +330,9 @@ void renderBackdrop(float pixelsPerUnit){
  const float resolution=pixelsPerUnit;
  const int width=std::max(1,int(std::ceil(WorldW*resolution))),height=std::max(1,int(std::ceil(WorldH*resolution)));
  const Vector2 camera=screenFlat({0,0});
- if(optimizeBackdrop&&backdropReady&&backdropScale==resolution&&backdropCamera.x==camera.x&&backdropCamera.y==camera.y)return;
- backdropCamera=camera;backdropScale=resolution;backdropReady=true;backdropBuilds++;
+ if(optimizeBackdrop&&backdropReady&&backdropScale==resolution&&backdropCamera.x==camera.x&&backdropCamera.y==camera.y&&
+    backdropView.x==WorldW&&backdropView.y==WorldH)return;
+ backdropCamera=camera;backdropView={float(WorldW),float(WorldH)};backdropScale=resolution;backdropReady=true;backdropBuilds++;
  // Opaque interior terrain completely covers the distant background. Keep
  // a generous tile inset so filtered map edges and shores still render it.
  bool covered=optimizeBackdrop;
@@ -340,11 +341,19 @@ void renderBackdrop(float pixelsPerUnit){
  if(backdropDrawn){
   if(!mountainBackdrop.id||mountainBackdrop.texture.width!=width||mountainBackdrop.texture.height!=height){
    if(mountainBackdrop.id)UnloadRenderTexture(mountainBackdrop);
-   mountainBackdrop=render_targets::colorOnly(width,height);
+   mountainBackdrop=LoadRenderTexture(width,height);
+   if(!mountainBackdrop.id||!mountainBackdrop.texture.id){
+    if(mountainBackdrop.id)UnloadRenderTexture(mountainBackdrop);
+    mountainBackdrop={};backdropReady=false;return;
+   }
    SetTextureFilter(mountainBackdrop.texture,TEXTURE_FILTER_BILINEAR);
   }
   BeginTextureMode(mountainBackdrop);ClearBackground(rgb(211,170,112));
-  BeginMode2D({{0,0},{0,0},0,resolution});drawBackdrop(true,true,foothillOriginLocation<0);EndMode2D();EndTextureMode();
+  BeginMode2D({{0,0},{0,0},0,resolution});
+  backdrop_visibility::behindLand(optimizeBackdrop&&terrain_paint::ready[false],[]{
+   drawBackdrop(true,true,foothillOriginLocation<0);
+  });
+  EndMode2D();EndTextureMode();
  }
 }
 void drawCachedBackdrop(){

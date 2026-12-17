@@ -77,7 +77,7 @@ float chargeObstacleTime(const Enemy& e,V delta)const{
  }
  return first;
 }
-void advanceCharge(Enemy& e,float dt,V heroFrom,V heroTo,bool wasRolling,float rollAge){
+void advanceCharge(Enemy& e,float dt,V heroFrom,V heroTo,bool wasRolling,float rollAge,CombatStep* combat=nullptr,float offset=0){
  if(dt<=0)return;
  const auto& charge=chargeProfile(e.type);
  float remaining=dt,elapsed=0;
@@ -105,9 +105,9 @@ void advanceCharge(Enemy& e,float dt,V heroFrom,V heroTo,bool wasRolling,float r
   bool stoppedOnHero=false;
   if(!e.boarHit&&!dead()&&contact<=travel){
    e.boarHit=true;V heroAt=from+(to-from)*contact;
-   if(wasRolling&&!heroImmobilized()&&rollAge+elapsed+used*contact<RollProtection){sound(Cue::Dodge,heroAt);effects.push_back({heroAt,"UNIK",.65f,3});}
+   if(wasRolling&&canEvadeAt({combat,offset+elapsed+used*contact})&&rollProtects(rollAge+elapsed+used*contact)){sound(Cue::Dodge,heroAt);effects.push_back({heroAt,"UNIK",.65f,3});}
    else{
-    takeMonsterDamage(incomingDamage(float(e.damage()),DamageType::Physical)*charge.multiplier,heroAt,.25f,e.boarDirection,DamageType::Physical,enemyAttackSource(e.type));
+    enemyContact(combat,{offset+elapsed+used*contact,float(e.damage()),heroAt,.25f,e.boarDirection,DamageType::Physical,enemyAttackSource(e.type),charge.multiplier});
     if(e.type!=BoarType){if(e.type==CinderhornType)sound(Cue::CinderhornAttack,e.pos+delta*contact);travel=contact;stoppedOnHero=true;}
    }
   }

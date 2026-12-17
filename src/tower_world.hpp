@@ -5,8 +5,8 @@ void drawTowerFurniture(int index){
  const auto& object=towerFurnishings(game.towerFloor)[index];Vector2 p=screen(object.pos);
  tower_furniture::draw(object.type,p,game.time,game.towerFloor,index,hovered.kind==HoverKind::TowerObject&&hovered.index==index);
 }
-void drawTowerWorld(){
-    clip(0,0,WorldW,WorldH);ClearBackground(rgb(14,15,30));Vector2 c=screen(TowerCenter);
+void drawTowerBackground(){
+    ClearBackground(rgb(14,15,30));Vector2 c=screen(TowerCenter);
     Color accent=towerAccent(game.towerFloor);
     DrawRectangleGradientV(0,0,WorldW,WorldH,rgb(18,19,38),rgb(34,29,47));
     bool balcony=game.towerFloor==TowerBalconyFloor;
@@ -32,9 +32,10 @@ void drawTowerWorld(){
     const auto& floor=towerFloorArt[game.towerFloor];
     if(floor.id)DrawTexturePro(floor.texture,{0,0,1024,-600},{c.x-512,c.y-300,1024,600},{0,0},0,WHITE);else drawTowerGround(c,game.towerFloor);
     if(balcony)tower_balcony::terrace(false);
-    world_shadows::draw();
+}
+void drawTowerForeground(){
+    const bool balcony=game.towerFloor==TowerBalconyFloor;
     if(game.towerFloor==3){for(int i=0;i<3;i++)if(game.towerRuneMask&(1<<i)){Vector2 p=screen(towerFurnishings(3)[i].pos),q=screen({12,11.3f});line(p.x,p.y-90,q.x,q.y-90,Fade(towerAccent(3),.22f),2);}}
-    drawHoveredTile();
     for(const auto& item:game.ground)if(game.groundVisible(item)&&!item.value.empty()){
         Vector2 p=screen(item.pos);ellipse(p.x,p.y,18,8,Fade(rarity(item.value),.18f));icon(item.value,p.x,p.y-14,.58f);
     }

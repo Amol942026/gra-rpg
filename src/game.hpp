@@ -91,6 +91,14 @@ inline constexpr bool chargingSpecies(int type){return type==BoarType||type==Cin
 constexpr float MeleeRange=2.1f, SwingDuration=.32f;
 constexpr float MeleeCoverPadding=.04f, CinderRadius=.12f;
 constexpr float RollDuration=.4f, RollSpeed=7.f, RollCooldown=1.2f, RollProtection=.28f;
+// The protected interval ends at 280 ms. Float countdowns for the roll and
+// the incoming hit can drift apart by a few microseconds at high frame rates.
+inline constexpr bool rollProtects(float age){return age+.000002f<RollProtection;}
+// Subtracting frame deltas for up to 3.5 s can leave 46 microseconds at
+// 20–360 Hz. Snap to the action boundary so the first free press works.
+inline void tickActionTimer(float& left,float dt){
+ if(dt>0)left=left<=dt+.00005f?0.f:left-dt;
+}
 constexpr float FireballCost=10,FireballCooldown=.8f,FireballSpeed=8,FireballRange=8,ManaRegenInterval=5;
 constexpr float BoulderWindup=guardian_motion::Windup,BoulderRecovery=guardian_motion::Recovery,BoulderFirstDelay=.5f,BoulderCooldown=3.5f;
 constexpr float BoulderMinRange=2.5f,BoulderMaxRange=EnemySightRange,BoulderSpeed=11.f,BoulderMinFlight=.2f;
@@ -397,7 +405,8 @@ struct Arrow {
  struct Launch {float charge=-1,phase=0,moving=0,idleTime=0,facing=0;Kind bow=Kind::Bow;} launch{};
  float risePerTile=0,travelled=0;
  Kind ammunition=Kind::Arrow;
- float heightAt(float ahead=0)const{return 35.f+(travelled+ahead)*risePerTile;}
+ static float flightHeight(float distance,float rise){return 35.f+distance*rise;}
+ float heightAt(float ahead=0)const{return flightHeight(travelled+ahead,risePerTile);}
 };
 struct PierceFlash {V pos;float life=.26f;};
 struct Explosion {
@@ -456,11 +465,19 @@ struct Game {
  TreasureChest* findChest(int id){for(auto& c:chests)if(c.id==id&&c.location==location)return &c;return nullptr;}
  const TreasureChest* findChest(int id)const{for(const auto& c:chests)if(c.id==id&&c.location==location)return &c;return nullptr;}
  bool chestReachable(int id)const{auto* c=findChest(id);return c&&distance(player,c->pos)<=ChestUseRange;}
+ // A loot panel can stay open while a hit takes control away. Check again
+ // when moving its contents, especially a shard that starts a tower return.
+ bool canUseFieldObject()const{
+  return !inTower()&&!dead()&&!allocationRequired&&!storyBlocked()&&!rolling()&&!heroImmobilized()&&!knockedBack();
+ }
  bool openChest(int id){
   auto* chest=findChest(id);
-  if(!chest||dead()||allocationRequired||storyBlocked()||rolling()||heroImmobilized())return false;
+  if(!chest||!canUseFieldObject())return false;
   if(!chestReachable(id)){say("Podejdź do skrzyni (maks. 2,5 pola).");return false;}
-  if(openedChest!=id)sound(Cue::ChestOpen,chest->pos);
+  if(!chest->opened){
+   chest->lidTimeLeft=ChestOpenTime;
+   sound(Cue::ChestOpen,chest->pos);
+  }
   cancelBow();openedCorpse=-1;openedChest=id;chest->opened=true;
   say(lootCount(chest->loot)?"Skrzynia otwarta.":"Skrzynia jest pusta.");return true;
  }
@@ -481,7 +498,7 @@ struct Game {
  float fountainDraining(int id)const{if(inMarsh())return marshFountainDrain[id];return (inVolcano()?volcanoFountainDrain:fountainDrain)[id];}
  const char* fountainLabel(int id)const{return inMarsh()?(id==0?"Fontanna many":"Fontanna zdrowia"):fountainName(id);}
  bool useFountain(int id){
-  if(!hasFountains()||id<0||id>=FountainCount||dead()||allocationRequired||storyBlocked()||rolling()||heroImmobilized()||knockedBack())return false;
+  if(!hasFountains()||id<0||id>=FountainCount||!canUseFieldObject())return false;
   if(distance(player,fountains()[id])>FountainUseRange){say("Podejdź do fontanny (maks. 2,5 pola).");return false;}
   if(fountainSpent(id)){say("Źródło zostało wyczerpane. Pozostała sucha misa.");return false;}
   if((id==0?mana:hp)>=(id==0?maxMana():maxHp())){say(id==0?"Mana jest już pełna. Źródło zachowuje moc.":"Zdrowie jest już pełne. Źródło zachowuje moc.");return false;}
@@ -608,6 +625,7 @@ struct Game {
  bool inMarsh()const{return location==WorldLocation::Swamp;}
  bool inVolcano()const{return location==WorldLocation::Volcano;}
  const char* currentRegion()const{return fieldRegion(location,player).name;}
+ #include "combat_timing.hpp"
  #include "advanced_magic.hpp"
  #include "speed_shrine.hpp"
  #include "realm_decorations.hpp"
@@ -641,7 +659,12 @@ struct Game {
    }
   }
  }
+ void finishFieldInteractions(){
+  for(auto& chest:chests)chest.lidTimeLeft=0;
+  for(auto& kind:shrines)for(auto& shrine:kind)shrine.pulseLeft=0;
+ }
  void enterMageTower(){
+  finishFieldInteractions();
   settleEnemyDeaths();
   cancelEnemyAttacks();
   resetShieldGuard();clearSandPrison();duneDust.clear();location=WorldLocation::MageTower;towerFloor=0;player=TowerArrival;facing=normalized(MagePosition-player);animation={};animation.face(facing.x,facing.y);
@@ -755,9 +778,9 @@ struct Game {
    say("Tarcza pękła po ostatnim bloku.");
   }
  }
- void takeMonsterDamage(float damage,V at,float hurtDuration=0,V away={},DamageType type=DamageType::Physical,DamageSource source=DamageSource::Monster){
+ void takeMonsterDamage(float damage,V at,float hurtDuration=0,V away={},DamageType type=DamageType::Physical,DamageSource source=DamageSource::Monster,ImpactTime when={}){
   if(dead()||damage<=0)return;
-  if(source==DamageSource::Monster&&guarding()){deflectStrike(at);return;}
+  if(source==DamageSource::Monster&&guardAt(when)){deflectStrike(at);return;}
   const int before=displayedHp();
   if(!developerSession){
    hp=std::max(0.f,hp-damage);
@@ -778,11 +801,13 @@ struct Game {
  }
  int damage()const{return 8+attribute(Attribute::Strength)*2+power(equipment[0])+power(equipment[5]);}
  int magicDamage()const{return 28+attribute(Attribute::MagicPower)*3;}
- float defense(int extraPoints=0)const{
+ float defense(int extraPoints=0,ImpactTime when={})const{
   int armor=attribute(Attribute::Defense)+extraPoints;
   for(int i=1;i<5;i++)armor+=power(equipment[i]);
   // Keep fractional armor through mitigation, including changes to worn gear.
-  return armor*(1.f+(defenseSeconds>0?ShrineBonus:0.f)+(enchantmentTime(Spell::StoneSkin)>0?EnchantmentBonus:0.f));
+  const bool gift=when.step?when.active(when.step->defense):defenseSeconds>0;
+  const bool skin=when.step?when.active(when.step->skin):enchantmentTime(Spell::StoneSkin)>0;
+  return armor*(1.f+(gift?ShrineBonus:0.f)+(skin?EnchantmentBonus:0.f));
  }
  int magicDefense()const{return attribute(Attribute::MagicDefense);}
  bool distribute(const Attributes& points){
@@ -839,7 +864,7 @@ struct Game {
  const Enemy* findCorpse(int id)const{for(const auto& e:enemies)if(e.id==id&&!e.alive)return &e;return nullptr;}
  bool corpseReachable(int id)const{const Enemy* e=findCorpse(id);return !inTower()&&e&&(e->type!=CopperOwl||!e->dying())&&distance(player,e->pos)<=2.5f;}
  bool openCorpse(int id){
-  if(dead()||allocationRequired||storyBlocked()||inTower()||!findCorpse(id))return false;
+  if(!canUseFieldObject()||!findCorpse(id))return false;
   if(!corpseReachable(id)){say(findCorpse(id)->type==CopperOwl?"Zaczekaj, aż Sowa osiądzie, i podejdź do niej.":"Podejdź do ciała (maks. 2,5 pola).");return false;}
   cancelBow();openedChest=-1;openedCorpse=id;sound(Cue::Ui,player);return true;
  }
@@ -884,8 +909,10 @@ struct Game {
   if(dead()||allocationRequired||storyBlocked()||(from.place==to.place&&from.index==to.index&&from.owner==to.owner)||to.place==Place::Corpse||to.place==Place::Forage||to.place==Place::Chest)return false;
   Item* a=get(from);Item* b=get(to);if(!a||!b||a->empty())return false;
   const bool collectingShard=to.place==Place::Bag&&newDawnFragment(from,*a);
-  const bool equipLoot=(from.place==Place::Corpse||from.place==Place::Chest)&&to.place==Place::Equip;
-  if(from.place==Place::Corpse||from.place==Place::Forage||from.place==Place::Chest){
+  const bool container=from.place==Place::Corpse||from.place==Place::Chest;
+  if(container&&!canUseFieldObject())return false;
+  const bool equipLoot=container&&to.place==Place::Equip;
+  if(container||from.place==Place::Forage){
    if(from.place==Place::Corpse&&openedCorpse!=from.owner)return false;
    if(!equipLoot&&(to.place!=Place::Bag||(!b->empty()&&(!stackable(a->kind)||a->kind!=b->kind||a->tier!=b->tier)))){say("Przeciągnij łup do plecaka lub na pasujący slot sprzętu.");return false;}
   }
@@ -915,7 +942,7 @@ struct Game {
   Item* value=get(source);if(!value||value->empty())return false;
   if(source.place==Place::Bag&&isAmmo(value->kind))return selectAmmo(value->kind);
   if(source.place==Place::Bag){int slot=gearSlot(value->kind);return slot>=0&&transfer(source,{Place::Equip,slot});}
-  if(source.place!=Place::Corpse&&source.place!=Place::Chest)return false;
+  if(!canUseFieldObject()||(source.place!=Place::Corpse&&source.place!=Place::Chest))return false;
   if(source.place==Place::Corpse&&openedCorpse!=source.owner)return false;
   if(!reachable(source)){say("Podejdź bliżej, aby podnieść przedmiot.");return false;}
   const bool fragment=newDawnFragment(source,*value);
@@ -926,7 +953,7 @@ struct Game {
   return true;
  }
  bool takeAllLoot(){
-  if(dead()||allocationRequired||storyBlocked())return false;
+  if(!canUseFieldObject())return false;
   Place place=Place::None;int owner=-1,count=0;
   if(auto* chest=findChest(openedChest)){if(!chest->opened)return false;place=Place::Chest;owner=chest->id;count=ChestLootSize;}
   else if(auto* body=findCorpse(openedCorpse)){place=Place::Corpse;owner=body->id;count=CorpseLootSize;}
@@ -1048,13 +1075,33 @@ struct Game {
  }
  float elevation(V p)const{return terrain_height::height(location,p);}
  float surfaceDistance(V a,V b)const{return terrain_height::surfaceDistance(location,a,b);}
- void move(V delta,bool turn=true,terrain_height::Travel travel=terrain_height::Travel::Surface){
-  if(heroImmobilized())return;
+ V travelEnd(V from,V delta,terrain_height::Travel travel=terrain_height::Travel::Surface)const{
   const int steps=std::max(1,int(std::ceil(length(delta)/(inTower()?.08f:.12f))));
   const V step=delta*(1.f/steps);
   auto pace=[&](V at,V delta){return travel==terrain_height::Travel::Surface?terrain_height::step(location,at,delta):delta;};
-  for(int i=0;i<steps;i++){V p=player+pace(player,step);if(walkable(p))player=p;else{p=player+pace(player,{step.x,0});if(walkable(p))player=p;p=player+pace(player,{0,step.y});if(walkable(p))player=p;}}
+  for(int i=0;i<steps;i++){
+   V p=from+pace(from,step);
+   if(walkable(p))from=p;
+   else{
+    p=from+pace(from,{step.x,0});if(walkable(p))from=p;
+    p=from+pace(from,{0,step.y});if(walkable(p))from=p;
+   }
+  }
+  return from;
+ }
+ void move(V delta,bool turn=true,terrain_height::Travel travel=terrain_height::Travel::Surface){
+  if(heroImmobilized())return;
+  player=travelEnd(player,delta,travel);
   if(turn&&length(delta)>.001f&&!combatFacingActive())facing=normalized(delta);
+ }
+ bool canSprintNow()const{return !guarding()&&!bowDrawing&&!holdingMelee()&&!spearActive();}
+ float walkDistance(float dt,float walkTime,bool canSprint,bool running)const{
+  const float pace=canSprint?animation.sprintStep(running,walkTime).average:0.f;
+  const float speed=(equipment[4].empty()?WalkSpeed:BootsSpeed)*(1+(RunMultiplier-1)*pace)
+                    *(bowDrawing?.55f:spearActive()?.62f:1.f);
+  // Only walking time at the end of this tick can benefit, including a partial final tick.
+  const float boosted=float(std::clamp(speedSeconds-(dt-walkTime),0.,double(walkTime)));
+  return (walkTime+boosted*ShrineBonus)*speed;
  }
  void advanceHeroHitReaction(float dt){
   if(heroHitReactionRemaining<=0||dt<=0)return;
@@ -1135,27 +1182,29 @@ struct Game {
    for(const auto rim:desert_motion::DuneDustRim)emit(rim,desert_motion::DuneRimGrains);
   }
  }
- void hit(Enemy& e,float amount,DamageType type=DamageType::Physical,bool critical=false,V direction={},HitSource source=HitSource::Ordinary,Kind ammunition=Kind::None){
+ void hit(Enemy& e,float amount,DamageType type=DamageType::Physical,bool critical=false,V direction={},HitSource source=HitSource::Ordinary,Kind ammunition=Kind::None,ImpactTime when={}){
   if(!e.alive||(source!=HitSource::BowArrow&&e.highOwl()))return;
-  direction=normalized(length(direction)>.001f?direction:e.pos-player);
+  const V at=targetAt(e,when);
+  direction=normalized(length(direction)>.001f?direction:at-player);
   if(length(direction)<.001f)direction=normalized(facing);
   if(length(direction)<.001f)direction={1,0};
   e.hitDirection=direction;
   const float airborne=e.highOwl()?65.f+e.owlFlightHeight():0.f;
   const Kind arrow=source==HitSource::BowArrow?ammunition:Kind::None;
-  addCombatImpact({e.pos-direction*(e.radius()*.34f),direction,airborne>0?airborne:enemyInfo(e.type).visualHeight*.47f,
+  addCombatImpact({at-direction*(e.radius()*.34f),direction,airborne>0?airborne:enemyInfo(e.type).visualHeight*.47f,
                    specialArrow(arrow)?EnchantedImpactLife:EnemyImpactLife,type,critical,impactMaterial(e.type),
-                   e.type==CopperOwl?e.id:-1,arrow,type==DamageType::Physical&&enchantmentTime(Spell::Fury)>0});
+                   e.type==CopperOwl?e.id:-1,arrow,type==DamageType::Physical&&furyActive(when)});
   // Multiply the armor-reduced normal hit, so a critical is exactly +150%.
   amount=damageAfterArmor(amount,enemyDefense(e,type))*(critical?CriticalMultiplier:1.f);
   // One bonus at impact, including ammunition, charge, skills and criticals.
-  if(type==DamageType::Physical)amount*=attackMultiplier();
+  if(type==DamageType::Physical)amount*=attackMultiplier(when);
   const float previousFlash=e.flash;
   e.hp-=amount;e.flash=enemyHitRecovery(e.type);
-  float lift=0;for(const auto& effect:effects)if(effect.damageNumber&&distance(effect.pos,e.pos)<.1f)lift=std::max(lift,effect.height-enemyInfo(e.type).visualHeight+24);
-  effects.push_back({e.pos,std::to_string(int(std::round(amount))),critical?1.25f:.95f,0,true,critical,std::max(enemyInfo(e.type).visualHeight+18,airborne+30)+std::min(lift,90.f)});
-  sound(enemyHitCue(e.type),e.pos);
+  float lift=0;for(const auto& effect:effects)if(effect.damageNumber&&distance(effect.pos,at)<.1f)lift=std::max(lift,effect.height-enemyInfo(e.type).visualHeight+24);
+  effects.push_back({at,std::to_string(int(std::round(amount))),critical?1.25f:.95f,0,true,critical,std::max(enemyInfo(e.type).visualHeight+18,airborne+30)+std::min(lift,90.f)});
+  sound(enemyHitCue(e.type),at);
   if(e.hp>0)return;
+  e.pos=at; // A fatal interruption ends the charge here, before moveEnemies.
   beginEnemyDeath(e,previousFlash);
   sound(enemyDyingCue(e.type),e.pos);
   e.alive=false;e.hp=0;e.animation.moving=false;e.windup=e.strike=e.flash=e.boulderWindup=e.boulderRecovery=0;e.recoil={};e.patrolGoalActive=false;e.behavior=EnemyBehavior::Idle;
@@ -1184,17 +1233,17 @@ struct Game {
   if(weapon==Kind::Spear)return startSpear();
   if(weapon==Kind::Axe||weapon==Kind::Dagger)return startAxeOrDagger(weapon);
   animation.swordStow=0;attackCd=.46f;meleeDuration=SwingDuration;swingStrong=false;swing=SwingDuration;sound(Cue::Swing,player);
-  hitMeleeArea(float(damage()),weapon==Kind::Sword);
+  hitMeleeArea(player,float(damage()),weapon==Kind::Sword);
   return true;
  }
- void hitMeleeArea(float amount,bool forwardOnly=false){
+ void hitMeleeArea(V origin,float amount,bool forwardOnly=false,ImpactTime when={}){
   // Keep the same attack roll and damage for the whole sweep, even on level-up.
   const bool critical=rollCritical();
   const V axis=normalized(facing);
   for(auto& enemy:enemies)if(enemy.alive){
-   const V offset=enemy.pos-player;
+   const V offset=targetAt(enemy,when)-origin;
    if(forwardOnly&&offset.x*axis.x+offset.y*axis.y<0)continue;
-   if(length(offset)<=MeleeRange+.00001f&&weaponContactBlock(offset,MeleeCoverPadding)>1)hit(enemy,amount,DamageType::Physical,critical);
+   if(length(offset)<=MeleeRange+.00001f&&weaponContactBlock(origin,offset,MeleeCoverPadding)>1)hitWeapon(enemy,amount,critical,offset,when);
   }
  }
  bool spell(V aim={}){
@@ -1211,32 +1260,42 @@ struct Game {
   fireballs.push_back({player,direction*definition.speed,definition.range,float(spellDamage(selectedSpell)),rollCritical(),selectedSpell});
   sound(selectedSpell==Spell::IceShard?Cue::IceCast:selectedSpell==Spell::LightningOrb?Cue::LightningCast:Cue::FireballCast,player);return true;
  }
- void explode(V position,float amount,bool critical=false,Spell spell=Spell::Fireball){
+ void explode(V position,float amount,bool critical=false,Spell spell=Spell::Fireball,ImpactTime when={}){
   const bool ice=spell==Spell::IceShard,lightning=spell==Spell::LightningOrb;
   sound(ice?Cue::IceImpact:lightning?Cue::LightningImpact:Cue::FireballImpact,position);
   explosions.push_back({position,spellDefinition(spell).impactLife,spell});
-  damageSpellArea(spell,position,amount,critical,ice?Cue::IceHit:lightning?Cue::LightningHit:Cue::FireballHit);
+  damageSpellArea(spell,position,amount,critical,ice?Cue::IceHit:lightning?Cue::LightningHit:Cue::FireballHit,when);
  }
- void updateFireballs(float dt){
-  for(size_t i=0;i<fireballs.size();){
-   auto& ball=fireballs[i];ball.age+=dt;const float travel=projectileTravel(ball.remaining,ball.velocity,dt);
-   V delta=normalized(ball.velocity)*travel;float first=solidContact(ball.pos,delta,.18f);
-   for(const auto& e:enemies)if(e.alive&&!e.highOwl())first=std::min(first,segmentCircle(ball.pos,delta,e.pos,e.radius()+.18f));
-   V end=ball.pos+delta;
-   for(int axis=0;axis<2;axis++){
-    float start=axis==0?ball.pos.x:ball.pos.y,finish=axis==0?end.x:end.y;
-    if(finish<1||finish>MapSize-2)first=std::min(first,std::clamp(((finish<1?1.f:float(MapSize-2))-start)/(finish-start),0.f,1.f));
+ float spellContact(const Fireball& ball,const ShotStep& path)const{
+  float first=solidContact(ball.pos,path.delta,.18f);
+  for(const auto& e:enemies)if(e.alive&&!e.highOwl())
+   first=std::min(first,segmentCircle(ball.pos,path.delta-rushTravel(e,path.rushSpan),e.pos,e.radius()+.18f));
+  const V end=ball.pos+path.delta;
+  for(int axis=0;axis<2;axis++){
+   const float start=axis==0?ball.pos.x:ball.pos.y,finish=axis==0?end.x:end.y;
+   if(finish<1||finish>MapSize-2){
+    if(start==finish)return 0.f;
+    first=std::min(first,std::clamp(((finish<1?1.f:float(MapSize-2))-start)/(finish-start),0.f,1.f));
    }
+  }
+  return first;
+ }
+ void updateFireballs(float dt,const CombatStep* combat=nullptr){
+  for(size_t i=0;i<fireballs.size();){
+   auto& ball=fireballs[i];ball.age+=dt;
+   const auto path=shotStep(ball,dt,combat!=nullptr);
+   const float first=spellContact(ball,path),travel=path.travel,span=path.span;
+   const V delta=path.delta;
    bool impact=first<=1||travel>=ball.remaining;
    ball.pos=ball.pos+delta*(first<=1?first:1);ball.remaining-=travel;
-   if(impact){V position=ball.pos;float amount=ball.damage;bool critical=ball.critical;Spell spell=ball.spell;fireballs.erase(fireballs.begin()+i);explode(position,amount,critical,spell);}
+   if(impact){V position=ball.pos;float amount=ball.damage;bool critical=ball.critical;Spell spell=ball.spell;fireballs.erase(fireballs.begin()+i);explode(position,amount,critical,spell,{combat,span*std::min(first,1.f)});}
    else i++;
    if(allocationRequired)return;
   }
  }
- float incomingDamage(float amount,DamageType type)const{
+ float incomingDamage(float amount,DamageType type,ImpactTime when={})const{
   // Resolve once on impact, including saved projectiles, charges and fixed-damage spells.
-  const float mitigated=damageAfterArmor(amount,type==DamageType::Magic?magicDefense():defense());
+  const float mitigated=damageAfterArmor(amount,type==DamageType::Magic?magicDefense():defense(0,when));
   return mitigated*(difficultyRules(difficulty).damagePercent*.01f);
  }
  #include "enemy_ai.hpp"
@@ -1284,7 +1343,7 @@ struct Game {
   }
   return correction;
  }
- void moveEnemies(float dt,const std::vector<V>& desired,const V* heroBefore=nullptr,bool wasRolling=false,float rollElapsed=0){
+ void moveEnemies(float dt,const std::vector<V>& desired,const V* heroBefore=nullptr,bool wasRolling=false,float rollElapsed=0,CombatStep* combat=nullptr){
   // Short steps stop fast enemies passing through one another between frames.
   const int steps=std::max(1,int(std::ceil(dt*120)));
   const float step=dt/steps;
@@ -1304,7 +1363,7 @@ struct Game {
     e.recoil=e.recoil*std::exp(-10.f*step);
     if(e.owlOverhead())continue;
     const bool charging=e.chargeBusy();
-    if(charging)advanceCharge(e,step,heroFrom+(heroEnd-heroFrom)*(float(sub)/steps),heroFrom+(heroEnd-heroFrom)*(float(sub+1)/steps),wasRolling,rollElapsed+sub*step);
+    if(charging)advanceCharge(e,step,heroFrom+(heroEnd-heroFrom)*(float(sub)/steps),heroFrom+(heroEnd-heroFrom)*(float(sub+1)/steps),wasRolling,rollElapsed+sub*step,combat,sub*step);
     else e.pos=e.pos+terrain_height::step(location,e.pos,(desired[i]+e.recoil)*step);
     if(blockedGround(e.pos,e.radius())){
      const V attempted=e.pos;
@@ -1377,30 +1436,43 @@ struct Game {
    }
   }
  }
+ // Let the renderer see the first frame of an impact, even if the rest
+ // of the simulation advances again after contact in this same update.
+ void advanceFrameEffects(float dt){
+  auto age=[](auto& list,float seconds){
+   for(auto& effect:list)effect.life-=seconds;
+   list.erase(std::remove_if(list.begin(),list.end(),[](const auto& effect){return effect.life<=0;}),list.end());
+  };
+  age(pierceFlashes,dt);age(effects,dt);age(combatImpacts,dt);age(duneDust,dt);
+  age(explosions,dt);age(boulderImpacts,dt*(BoulderImpactClock/guardian_break::Duration));
+ }
  // attackPressed is a single press event, never a held button.
  void update(float dt,V input,bool attackPressed,bool running=false){
   advanceEnemyDeaths(dt);
   if(allocationRequired||storyBlocked())return;
-  const float previousSwing=swing;
-  dt=std::clamp(dt,0.f,.05f);time+=dt;
+  float remaining=std::clamp(dt,0.f,.05f);
+  advanceFrameEffects(remaining);
+  do{
+   const float step=combatWindow(remaining,input,running);
+   updateStep(step,input,attackPressed,running);
+   remaining-=step;
+   attackPressed=false;
+  }while(remaining>0&&!allocationRequired&&!storyBlocked()&&!dead());
+ }
+ void updateStep(float dt,V input,bool attackPressed,bool running){
+  time+=dt;
+  auto combat=beginCombatStep();
+  const MeleeStep melee{swing,dt,player,animation,&combat};
   auto tick=[dt](float& v){v=std::max(0.f,v-dt);};
-  // Repeated float subtraction can leave up to 46 microseconds on the
-  // 3.5 s spell lock at 20–360 Hz, rejecting input on the first ready frame.
-  auto cooldown=[dt](float& left){if(dt>0)left=left<=dt+.00005f?0.f:left-dt;};
+  auto cooldown=[dt](float& left){tickActionTimer(left,dt);};
   cooldown(attackCd);cooldown(spellCd);cooldown(potionCd);cooldown(rollCd);
   cooldown(strongCutCd);cooldown(piercingArrowCd);cooldown(healingCd);
   for(float& cd:weaponSkillCds)cooldown(cd);
   tick(hurt);tick(messageTime);tick(bowReleaseTime);tick(healingPulse);
+  for(auto& chest:chests)if(chest.lidTimeLeft>0)tick(chest.lidTimeLeft);
+  if(const int field=regionIndex(location);field>=0)for(auto& kind:shrines)tick(kind[field].pulseLeft);
   swing=std::max(0.f,swing-dt*powerAttackRate(activePowerMelee()));
   advanceShieldGuard(dt);
-  for(auto& flash:pierceFlashes)flash.life-=dt;pierceFlashes.erase(std::remove_if(pierceFlashes.begin(),pierceFlashes.end(),[](const auto& flash){return flash.life<=0;}),pierceFlashes.end());
-  for(auto&e:effects)e.life-=dt;effects.erase(std::remove_if(effects.begin(),effects.end(),[](auto&e){return e.life<=0;}),effects.end());
-  for(auto& impact:combatImpacts)tick(impact.life);
-  combatImpacts.erase(std::remove_if(combatImpacts.begin(),combatImpacts.end(),[](const auto& impact){return impact.life<=0;}),combatImpacts.end());
-  for(auto& dust:duneDust)tick(dust.life);
-  duneDust.erase(std::remove_if(duneDust.begin(),duneDust.end(),[](const auto& dust){return dust.life<=0;}),duneDust.end());
-  for(auto& e:explosions)e.life-=dt;explosions.erase(std::remove_if(explosions.begin(),explosions.end(),[](auto& e){return e.life<=0;}),explosions.end());
-  for(auto& e:boulderImpacts)e.life-=dt*(BoulderImpactClock/guardian_break::Duration);boulderImpacts.erase(std::remove_if(boulderImpacts.begin(),boulderImpacts.end(),[](const auto& e){return e.life<=0;}),boulderImpacts.end());
   if(inDesert())for(auto& drain:fountainDrain)tick(drain);
   if(inVolcano())for(auto& drain:volcanoFountainDrain)tick(drain);
   if(inMarsh())for(auto& drain:marshFountainDrain)tick(drain);
@@ -1428,12 +1500,14 @@ struct Game {
   else cancelMeleeHold();
   const float boundTime=std::max(sandPrisonRemaining,marshRootsRemaining-MarshRootsFade);
   const float movementDt=std::max(0.f,dt-boundTime);
-  tick(sandPrisonRemaining);if(sandPrisonRemaining<.00001f)sandPrisonRemaining=0;
-  tick(marshRootsRemaining);
+  cooldown(sandPrisonRemaining);
+  cooldown(marshRootsRemaining);
+  // The roots still retract visually after their hold ends.
+  if(dt>0&&rootBound()&&marshRootsRemaining<=MarshRootsFade+.00005f)marshRootsRemaining=MarshRootsFade;
   if(marshRootsRemaining<=0)clearMarshRoots();
   const bool wasRolling=rolling(),wasKnockedBack=knockedBack();const float rollElapsed=RollDuration-rollRemaining;
   V before=player;float walkTime=movementDt;
-  walkTime=std::max(0.f,walkTime-updateHeroKnockback(dt));
+  walkTime=std::min(walkTime,dt-updateHeroKnockback(dt));
   advanceHeroHitReaction(dt);
   if(wasRolling){
    float stepTime=std::min(dt,rollRemaining);walkTime-=stepTime;
@@ -1442,19 +1516,14 @@ struct Game {
    for(int i=0;i<steps;i++)move(rollDirection*(stepTime*RollSpeed/steps));
    rollRemaining=std::max(0.f,rollRemaining-stepTime);if(rollRemaining<.00001f)rollRemaining=0;
   }
-  const bool canSprint=!guarding()&&!bowDrawing&&!holdingMelee()&&!spearActive();
+  const bool canSprint=canSprintNow();
   const bool sprinting=running&&canSprint;
-  const float pace=canSprint?animation.sprintStep(sprinting,walkTime).average:0.f;
-  const float speed=(equipment[4].empty()?WalkSpeed:BootsSpeed)*(1+(RunMultiplier-1)*pace)
-                    *(bowDrawing?.55f:spearActive()?.62f:1.f);
-  // Only walking time at the end of this tick can benefit, including a partial final tick.
-  walkTime=std::max(0.f,walkTime);
-  const float boosted=float(std::clamp(speedSeconds-(dt-walkTime),0.,double(walkTime)));
+  const float travel=walkDistance(dt,std::max(0.f,walkTime),canSprint,running);
   for(const auto& gift:ShrineTypes){
    auto& remaining=this->*gift.timer;
    remaining=effectTimeLeft(remaining-dt);
   }
-  move(normalized(input)*((walkTime+boosted*ShrineBonus)*speed));
+  move(normalized(input)*travel);
   if(openedCorpse>=0&&!corpseReachable(openedCorpse))closeCorpse();
   if(openedChest>=0&&!chestReachable(openedChest))openedChest=-1;
   const float previousGaitPhase=animation.phase;
@@ -1482,20 +1551,20 @@ struct Game {
     manaRegenTime=mana>=maxMana()?0.:std::max(0.,manaRegenTime-ManaRegenInterval);
    }
   }else manaRegenTime=0;
-  advanceAdvancedMagic(dt);
+  advanceAdvancedMagic(dt,&combat);
   if(inTower())return; // The forest remains intact but does not simulate in the tower.
   // The swing clock already advanced. Resolve contacts crossed in this
   // frame even when rain just earned a level, then pause before new input.
-  if(!wasRolling&&!wasKnockedBack){updateTimedWeaponAttack(previousSwing);updatePowerMelee(previousSwing);}
+  if(melee.previous>0&&!wasRolling&&!wasKnockedBack){updateTimedWeaponAttack(melee);updatePowerMelee(melee);}
   if(allocationRequired)return;
   if(attackPressed&&!wasRolling&&!wasKnockedBack)attack();
   if(allocationRequired)return;
-  updateArrows(dt);if(allocationRequired)return;
+  updateArrows(dt,&combat);if(allocationRequired)return;
   if(bowReleaseQueued&&bowDrawTime>=BowMinDrawTime)shootBow(false);
-  updateFireballs(dt);if(allocationRequired)return;
-  updateBoulders(dt,before,wasRolling,rollElapsed);
-  updateVolcanoAttacks(dt,before,wasRolling,rollElapsed);
-  updateVenomGlobs(dt,before,wasRolling,rollElapsed);
+  updateFireballs(dt,&combat);if(allocationRequired)return;
+  updateBoulders(dt,before,wasRolling,rollElapsed,&combat);
+  updateVolcanoAttacks(dt,before,wasRolling,rollElapsed,&combat);
+  updateVenomGlobs(dt,before,wasRolling,rollElapsed,&combat);
   std::vector<V> oldPositions,desired(enemies.size());oldPositions.reserve(enemies.size());
   for(size_t i=0;i<enemies.size();i++){auto& e=enemies[i];oldPositions.push_back(e.pos);tick(e.flash);tick(e.attack);tick(e.strike);if(!e.alive){e.animation.moving=false;continue;}float d=distance(player,e.pos);
    if(marshEnemy(e.type)&&!e.animation.facingInitialized){
@@ -1510,7 +1579,7 @@ struct Game {
    }
    tick(e.sandCastPulse);
    if(e.type==CopperOwl){
-    if(!updateRidgeOwl(e,dt,wasRolling,rollElapsed,player-before,wasKnockedBack))desired[i]=patrolVelocity(e,dt);
+    if(!updateRidgeOwl(e,dt,wasRolling,rollElapsed,player-before,wasKnockedBack,&combat))desired[i]=patrolVelocity(e,dt);
     continue;
    }
    const bool visible=canSeePlayer(e);
@@ -1537,7 +1606,10 @@ struct Game {
    // Combat time, including ordinary attack windups, advances this independent cooldown.
    if((inDesert()||testSummon(e.id))&&e.type==DesertBossType&&visible){
     e.sandPrisonCd-=dt;
-    if(e.sandPrisonCd<=.00001f){e.sandPrisonCd+=SandPrisonInterval;imprisonInSand(e);}
+    if(e.sandPrisonCd<=.00001f){
+     combat.interrupt(std::clamp(dt+float(e.sandPrisonCd),0.f,dt));
+     e.sandPrisonCd+=SandPrisonInterval;imprisonInSand(e);
+    }
    }
    if(updateGuardianThrow(e,dt,visible,d))continue;
    if(prepareCharge(e,dt,visible,d))continue;
@@ -1545,7 +1617,6 @@ struct Game {
    if(prepareEnemyAbility(e,dt,visible,d))continue;
    const float contactReach=e.type==MarshLeech?marsh_leech::BiteContact:e.type==BellKeeper?reach:
                             large?LargeBossMeleeReach:reach+.35f;
-   const bool heavyMelee=e.type==3||e.type==7;
    if(e.type==BellKeeper&&e.windup>0.f){
     const V delta=player-e.pos;
     e.keeperPunchAim=normalized(delta)*std::min(length(delta),contactReach);
@@ -1558,24 +1629,41 @@ struct Game {
      faceEnemyTowards(e,toHero);
     }else if(e.strike<=0)e.varkhorPunch={};
    }
-   if(e.windup>0){float impactTime=e.windup;e.windup-=dt;if(e.windup<=(heavyMelee?.00001f:0.f)){e.windup=0;e.strike=meleeRecovery(e.type)-(heavyMelee?std::max(0.f,dt-impactTime):0.f);if(!ranged)sound(enemyAttackCue(e.type),e.pos);if(ranged){if(visible&&d<EnemySightRange)launchCinder(e);}
-   else if(d<contactReach&&visible&&clearStrikeLane(e,e.pos,player)){
-    if(wasRolling&&!heroImmobilized()&&rollElapsed+impactTime<RollProtection){sound(Cue::Dodge,player);effects.push_back({player,"UNIK",.65f,3});}
-    else if(!dead()){
-     const V away=player-e.pos;
-     const auto type=e.attackType();
-     takeMonsterDamage(incomingDamage(float(e.damage()),type),player,.2f,length(away)>.001f?away:facing*-1,type,enemyAttackSource(e.type));
+   if(e.windup>0){
+    const float impactTime=std::min(e.windup,dt);
+    e.windup-=dt;
+    if(dt>0&&e.windup<=.00001f){
+     e.windup=0;
+     e.strike=meleeRecovery(e.type)-(dt-impactTime);
+     if(ranged){
+      if(visible)launchCinder(e);
+     }else{
+      sound(enemyAttackCue(e.type),e.pos);
+      // Check reach, cover and dodge at the same instant. Movement after
+      // contact can neither undo a hit nor move the hero into an old one.
+      const V at=before+(player-before)*(impactTime/dt);
+      const V away=at-e.pos;
+      if(!dead()&&length(away)<contactReach&&clearEnemySegment(e.pos,at,0)&&clearStrikeLane(e,e.pos,at)){
+       if(wasRolling&&canEvadeAt({&combat,impactTime})&&rollProtects(rollElapsed+impactTime)){
+        sound(Cue::Dodge,at);effects.push_back({at,"UNIK",.65f,3});
+       }else{
+        const auto type=e.attackType();
+        enemyContact(&combat,{impactTime,float(e.damage()),at,.2f,length(away)>.001f?away:facing*-1,type,enemyAttackSource(e.type)});
+       }
+      }
+     }
+    }else if(e.type==MarshLeech&&dt>0.f&&e.windup<marsh_leech::BiteBurst&&visible){
+     const float active=std::min(dt,marsh_leech::BiteBurst-e.windup);
+     const float gap=std::max(0.f,d-e.radius()-HeroBodyRadius-.025f);
+     const V step=normalized(player-e.pos)*std::min(gap,marsh_leech::BiteSpeed*active);
+     if(clearEnemySegment(e.pos,e.pos+step,e.radius()))desired[i]=step*(1.f/dt);
+    }else if((e.type==CinderhornType||e.type==DuneJackalType)&&dt>0&&e.windup<=.14f&&visible&&d>e.radius()+HeroBodyRadius+.12f){
+     const float speed=e.type==DuneJackalType?5.2f:3.4f;
+     const V lunge=normalized(player-e.pos)*std::min(speed,(d-e.radius()-HeroBodyRadius)/dt);
+     if(clearEnemySegment(e.pos,e.pos+lunge*dt,e.radius()))desired[i]=lunge;
     }
-   }}else if(e.type==MarshLeech&&dt>0.f&&e.windup<marsh_leech::BiteBurst&&visible){
-    const float active=std::min(dt,marsh_leech::BiteBurst-e.windup);
-    const float gap=std::max(0.f,d-e.radius()-HeroBodyRadius-.025f);
-    const V step=normalized(player-e.pos)*std::min(gap,marsh_leech::BiteSpeed*active);
-    if(clearEnemySegment(e.pos,e.pos+step,e.radius()))desired[i]=step*(1.f/dt);
-   }else if((e.type==CinderhornType||e.type==DuneJackalType)&&dt>0&&e.windup<=.14f&&visible&&d>e.radius()+HeroBodyRadius+.12f){
-    const float speed=e.type==DuneJackalType?5.2f:3.4f;
-    const V lunge=normalized(player-e.pos)*std::min(speed,(d-e.radius()-HeroBodyRadius)/dt);
-    if(clearEnemySegment(e.pos,e.pos+lunge*dt,e.radius()))desired[i]=lunge;
-   }continue;}
+    continue;
+   }
    if(e.strike>0)continue;
    // A lake can take the pursuer far away even if the hero stays put.
    // Abandon the search when the hero leaves the area of the last sighting.
@@ -1604,8 +1692,9 @@ struct Game {
     }
    }else desired[i]=patrolVelocity(e,dt);
   }
-  moveEnemies(dt,desired,&before,wasRolling,rollElapsed);
-  for(size_t i=0;i<enemies.size();i++)advanceEnemyAbility(enemies[i],dt,oldPositions[i],before,wasRolling,rollElapsed);
+  moveEnemies(dt,desired,&before,wasRolling,rollElapsed,&combat);
+  for(size_t i=0;i<enemies.size();i++)advanceEnemyAbility(enemies[i],dt,oldPositions[i],before,wasRolling,rollElapsed,&combat);
+  for(const auto& hit:combat.contacts)applyEnemyHit(&combat,hit);
   for(size_t i=0;i<enemies.size();i++){
    auto& e=enemies[i];if(!e.alive)continue;
    V movement=e.pos-oldPositions[i];
@@ -1625,8 +1714,9 @@ struct Game {
    const bool faceMovement=stepping&&!chasing&&!planted&&!e.chargeBusy();
    if(chasing&&!planted&&!e.chargeBusy()){
     const bool banking=e.type==CopperOwl&&(e.owlFlight==ridge::Flight::Rise||e.owlFlight==ridge::Flight::Above);
-    V aim=e.patrolGoalActive&&e.type!=CopperOwl?e.patrolGoal-e.pos:player-e.pos;
-    if(!e.detour.turns.empty()&&stepping&&length(movement)>.00001f)aim=movement;
+    // Waypoints and the last sighting guide the feet only. Face the hero
+    // from the final position after avoidance, even while sidestepping.
+    V aim=player-e.pos;
     if(banking&&length(movement)>.001f)aim=movement;
     if(e.type==CopperOwl&&e.owlFlight==ridge::Flight::Dive)aim=e.owlTarget-e.owlFrom;
     if(e.type==CopperOwl&&e.owlFlight==ridge::Flight::Storm)aim=e.owlTarget-e.pos;
@@ -1664,8 +1754,7 @@ struct Game {
        e.type==1?forest_gait::Wolf:forest_gait::Skeleton,faceMovement);
    else if(e.type==CopperScarabType)desert_motion::advance(e.animation,gait.x,gait.y,dt,faceMovement,
        2*desert_motion::ScarabStride/desert_motion::data::Support);
-   else if(e.type==SandCobraType)desert_motion::advance(e.animation,gait.x,gait.y,dt,
-       faceMovement||(!planted&&!e.abilityBusy()),desert_motion::CobraWavelength);
+   else if(e.type==SandCobraType)desert_motion::advance(e.animation,gait.x,gait.y,dt,faceMovement,desert_motion::CobraWavelength);
    else e.animation.advance(gait.x,gait.y,dt,false,faceMovement);
    if(e.type==DesertBossType)duneFootfalls(e,oldPositions[i],previousPhase,dt);
    if(e.chargeBusy())faceCharge(e,e.boarWindup>0?e.boarAim-e.pos:e.boarDirection);

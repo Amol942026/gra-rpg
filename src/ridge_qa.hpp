@@ -25,7 +25,11 @@ template<class Check>inline void checkRidgeAirCombat(const Game& baseline,Check 
    mouse={base.x+dx,base.y-65-bird.owlFlightHeight()+dy};
    auto target=pickWorld(mouse);picked=target.kind==HoverKind::Enemy&&target.index==bird.id;
   }
-  aimWorldBow();const bool launched=game.releaseBow()&&!game.arrows.empty();
+  aimWorldBow();
+  const Vector2 guide=bowGuidePoint(distance(game.player,bird.pos));
+  check(std::abs(guide.x-base.x)<1.f&&std::abs(guide.y-(base.y-65-bird.owlFlightHeight()))<1.f,
+        "bow guide crosses the visible torso at the aimed flight height");
+  const bool launched=game.releaseBow()&&!game.arrows.empty();
   check(picked&&launched&&game.arrows.front().risePerTile>25,"aiming at the visible torso sends the arrow upward");
   if(launched){
    game.updateArrows(.035f);
@@ -494,9 +498,8 @@ inline bool runRidgeQA(const char* review){
   game.messageTime=0;
   const auto campaignStart=std::chrono::steady_clock::now();
   std::ofstream campaign(out/"sowa-kampania.tsv");
-  bool exported=true,framed=true;
+  bool exported=true,framed=true,skyVisible=true;
   constexpr float dt=.025f;
-  const Camera2D campaignCamera{{0,100},{0,0},0,1};
   int frames=0,beamAt=-1,releaseAt=-1,perchAt=-1;
   for(int i=0;i<240;++i){
    if(bird.alive){
@@ -523,14 +526,23 @@ inline bool runRidgeQA(const char* review){
    float left=10000,top=10000,right=-10000,bottom=-10000;
    for(int j=0;j<drawing.count;++j)for(auto uv:drawing.parts[j].cut->hull){
     auto p=ridge_art::owlPoint(drawing.parts[j],uv);
-    p.x+=at.x+campaignCamera.offset.x;p.y+=at.y-drawing.anchorY+campaignCamera.offset.y;
+    p.x+=at.x;p.y+=at.y-drawing.anchorY;
     left=std::min(left,p.x);top=std::min(top,p.y);right=std::max(right,p.x);bottom=std::max(bottom,p.y);
    }
    framed&=left>=4&&top>=4&&right<=WorldW-4&&bottom<=H-4;
    campaign<<frames<<'\t'<<left<<'\t'<<top<<'\t'<<right<<'\t'<<bottom<<'\n';
    prepareLiveWorld();
-   auto frame=marshReviewImage(target,campaignCamera);
+   // Use the gameplay viewport. Offsetting the canvas also translated the
+   // mountain backdrop, exposing 100 rows of clear colour above the owl.
+   auto frame=marshReviewImage(target);
    if(frame.data){
+    const auto sky=GetImageColor(frame,8,16);
+    bool varied=false;
+    for(int x=40;x<frame.width*2/3;x+=32){
+     const auto c=GetImageColor(frame,x,16);
+     if(c.r!=sky.r||c.g!=sky.g||c.b!=sky.b){varied=true;break;}
+    }
+    skyVisible&=varied;
     exported=ExportImage(frame,(out/("sowa-"+std::to_string(100+frames)+".png")).string().c_str())&&exported;
     UnloadImage(frame);
    }else exported=false;
@@ -539,6 +551,7 @@ inline bool runRidgeQA(const char* review){
   }
   log<<"OwlCampaignFrames "<<frames<<" BeamAt "<<beamAt<<" ReleaseAt "<<releaseAt<<" PerchAt "<<perchAt
      <<" CampaignSeconds "<<std::chrono::duration<double>(std::chrono::steady_clock::now()-campaignStart).count()<<'\n';
+  check(skyVisible&&frames>0,"the owl campaign backdrop fills the top of every gameplay frame");
   check(exported&&framed&&campaign.good()&&beamAt>0&&releaseAt-beamAt>=24&&perchAt>releaseAt&&
         bird.loot[QuestLootSlot].kind==Kind::DawnShard,
         "captured a real beam interception, stunned guardian, release and perch from the gameplay renderer");

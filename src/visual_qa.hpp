@@ -77,11 +77,22 @@ Image presentedImage(){
 struct PausedWorldCache {RenderTexture2D art{};bool ready=false,fallingBodies=false;float time=-1;V player{};WorldLocation location=WorldLocation::Forest;int floor=-1;unsigned builds=0;} pausedWorldCache;
 void invalidatePausedWorld(){pausedWorldCache.ready=false;}
 void unloadPausedWorld(){if(pausedWorldCache.art.id)UnloadRenderTexture(pausedWorldCache.art);pausedWorldCache={};}
-void prepareLiveWorld(){
+void prepareLiveWorld(const RenderTexture2D* background=nullptr){
  // The distant desert panorama has its own economical buffer. It never
  // contains characters, their shadows, or the immediate terrain.
  if(game.inDesert())desert_art::renderBackdrop(renderScale);
  performance.end(RenderStage::Backdrop,true);
+ if(background){
+  // The sky and water are independent of actor poses and hit testing.
+  // Submit them into the final world target before building the rigs so
+  // the GPU can work during the CPU's most expensive part of the frame.
+  BeginTextureMode(*background);ClearBackground(Ink);
+  BeginMode2D({{0,0},{0,0},0,renderScale});
+  native_world::beginOpaqueFrame();clip(0,0,WorldW,WorldH);
+  drawWorldBackground();
+  EndScissorMode();native_world::finishOpaqueBackground();EndMode2D();EndTextureMode();
+  native_world::submitLayer();
+ }
  world_shadows::prepare();performance.end(RenderStage::Shadows,true);
 }
 // Input arrives before the next render. Pick against the world scale the
@@ -137,6 +148,7 @@ void renderScene() {
         }
         if(separateWorld)lastWorldScale=renderScale=worldScale;
     }
+    const bool earlyBackground=!freeze&&backdrop_visibility::enabled;
     if(freeze)hovered={};
     const bool fallingBodies=freeze&&game.allocationRequired&&std::any_of(game.enemies.begin(),game.enemies.end(),[](const Enemy& e){return e.dying();});
     bool refresh=!pausedWorldCache.ready||fallingBodies||pausedWorldCache.fallingBodies||pausedWorldCache.time!=game.time||distance(pausedWorldCache.player,game.player)>0||pausedWorldCache.location!=game.location||pausedWorldCache.floor!=game.towerFloor;
@@ -151,16 +163,16 @@ void renderScene() {
             native_world::beginOpaqueFrame();drawWorld();native_world::finishOpaqueBackground();actor_art::finishShadowFrame();EndMode2D();EndTextureMode();
             pausedWorldCache.ready=true;pausedWorldCache.fallingBodies=fallingBodies;pausedWorldCache.time=game.time;pausedWorldCache.player=game.player;pausedWorldCache.location=game.location;pausedWorldCache.floor=game.towerFloor;pausedWorldCache.builds++;
         }
-    }else{invalidatePausedWorld();prepareLiveWorld();}
+    }else{invalidatePausedWorld();prepareLiveWorld(earlyBackground?&(separateWorld?worldCanvas:canvas):nullptr);}
     actor_art::pickingFromPreparedFrame=!freeze||refresh;hovered=pickWorld(mouse);actor_art::pickingFromPreparedFrame=false;
     performance.end(RenderStage::Picking);
     if(separateWorld){
-        BeginTextureMode(worldCanvas);ClearBackground(Ink);BeginMode2D({{0,0},{0,0},0,renderScale});
-        native_world::beginOpaqueFrame();drawWorld();native_world::finishOpaqueBackground();actor_art::finishShadowFrame();
+        BeginTextureMode(worldCanvas);if(!earlyBackground)ClearBackground(Ink);BeginMode2D({{0,0},{0,0},0,renderScale});
+        native_world::beginOpaqueFrame();drawWorld(earlyBackground);native_world::finishOpaqueBackground();actor_art::finishShadowFrame();
         EndMode2D();EndTextureMode();renderScale=nativeScale;
     }
     BeginTextureMode(canvas);
-    ClearBackground(Ink);
+    if(!earlyBackground||separateWorld)ClearBackground(Ink);
     Camera2D camera{{0,0},{0,0},0,renderScale};
     BeginMode2D(camera);
     if(freeze){
@@ -171,7 +183,8 @@ void renderScene() {
         DrawTexturePro(worldCanvas.texture,{0,worldCanvas.texture.height-usedHeight,WorldW*worldScale,-usedHeight},
                        {0,0,float(WorldW),float(WorldH)},{0,0},0,WHITE);EndBlendMode();
         if(paused)native_world::beginOpaqueFrame();
-    }else{native_world::beginOpaqueFrame();drawWorld();if(!paused)native_world::finishOpaqueBackground();actor_art::finishShadowFrame();}
+    }else{native_world::beginOpaqueFrame();drawWorld(earlyBackground);if(!paused)native_world::finishOpaqueBackground();actor_art::finishShadowFrame();}
+    if(earlyBackground)native_world::submitLayer();
     performance.end(RenderStage::World,true);
     // Labels and the complete HUD always use the native final pixel scale.
     drawWorldLabels();

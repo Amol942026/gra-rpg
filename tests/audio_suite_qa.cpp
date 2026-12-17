@@ -118,6 +118,9 @@ int main(int argc,char** argv){
   check(selected.size()==3&&selected[0]!=selected[1]&&selected[1]!=selected[2],"successive events select three authored variants / "+std::string(AudioSystem::Names[cue]));
   if(enemyClip[cue]||cue==int(ember::Cue::ChestOpen)||cue>=int(ember::Cue::FountainHealth))for(auto* selectedVoice:selected){
    const Wave sample=selectedVoice->wave;
+   if(cue==int(ember::Cue::ChestOpen))
+    check(selectedVoice->pitch==1.f&&sample.frameCount>ember::ChestOpenTime*sample.sampleRate,
+          "the latch and wood stop keep their authored timing throughout the hinge motion");
    auto equalPCM=[&](Wave prev){
     auto* a=static_cast<short*>(sample.data);auto* b=static_cast<short*>(prev.data);
     return sample.frameCount==prev.frameCount&&std::equal(a,a+sample.frameCount*2,b);
@@ -125,6 +128,30 @@ int main(int argc,char** argv){
    check(std::none_of(unique.begin(),unique.end(),equalPCM),"distinct enemy, interaction or spell PCM / "+std::string(AudioSystem::Names[cue]));
    unique.push_back(sample);
   }
+ }
+ {
+  using namespace ember;
+  Game explorer;
+  for(auto field:FieldRealms){
+   explorer.activateField(field);explorer.enemies.clear();
+   for(auto& c:explorer.chests)if(c.location==field){
+    audio.stopEffects();offline::clock+=2;
+    explorer.player=c.pos+V{1.5f,0};
+    const int before=audio.playedEffects;
+    check(explorer.openChest(c.id)&&c.lidTimeLeft==ChestOpenTime,"open an actual regional chest");
+    audio.update(.01f,explorer,false,true);
+    check(audio.playedEffects==before+1&&std::count_if(offline::voices.begin(),offline::voices.end(),
+        [](auto* voice){return voice->playing&&voice->volume>0&&voice->pan>.5f&&voice->pitch==1;})==1,
+        "one audible hinge to the left of the listener in the offline mix");
+    explorer.closeCorpse();offline::clock+=1.2;
+    for(int n=0;n<20;n++)explorer.update(.05f,{},false);
+    check(!c.lidTimeLeft&&explorer.openChest(c.id),"inspect the loot after the lid settles");
+    audio.update(.01f,explorer,false,true);
+    check(audio.playedEffects==before+1,"a settled lid cannot restart its sound");
+   }
+  }
+  // Return the score to the initial forest state before testing crossfades.
+  for(int n=0;n<100;n++)audio.update(.05f,world,false,true);
  }
  {
   using namespace ember;
