@@ -3,6 +3,21 @@ void tradeTests(){
  auto trader=[](){Game g;g.enterMageTower();g.towerFloor=MerchantFloor;g.dawnQuest=DawnQuest::AtTower;g.player=MerchantPosition+V{-1,0};return g;};
  auto same=[](const auto& a,const auto& b){for(size_t i=0;i<a.size();i++)if(a[i].kind!=b[i].kind||a[i].tier!=b[i].tier||a[i].count!=b[i].count)return false;return true;};
  Game g=trader();
+ for(int cash:{1,1000}){
+  auto full=trader();
+  std::fill(full.bag.begin(),full.bag.end(),item(Kind::Helmet));
+  const int price=itemBuyPrice(merchantOfferItem(0));
+  full.gold=cash;full.bag[1]=item(Kind::Gold,0,price);full.bag[9]=item(Kind::Gold,0,price+1);
+  const auto money=full.goldBalance();
+  check(full.buyMerchantItem(0)==TradeResult::Success&&full.gold==cash&&full.goldBalance()==money-price&&
+        full.bag[1].kind==Kind::Health&&full.bag[9].count==price+1,
+        "a full bag can pay with a complete pile even when the wallet covers part or all of the cost");
+  full.gold=1000;full.bag[1]=item(Kind::Helmet);full.bag[5]=item(Kind::Gold,0,price-1);
+  full.bag[12]=item(Kind::Gold,0,3);
+  check(full.buyMerchantItem(0)==TradeResult::Success&&full.gold==1000-(price-3)&&
+        full.bag[12].kind==Kind::Health&&full.bag[5].count==price-1,
+        "only the smallest sufficient pile moves when a slot is needed");
+ }
  for(bool reverse:{false,true}){
   auto full=trader();
   std::fill(full.bag.begin(),full.bag.end(),item(Kind::Helmet));

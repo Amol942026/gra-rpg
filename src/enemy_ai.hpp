@@ -22,6 +22,15 @@ bool clearEnemySegment(V from,V to,float padding,const std::vector<const Prop*>*
 bool canSeePlayer(const Enemy& e)const{
  return e.alive&&!dead()&&distance(e.pos,player)<EnemySightRange&&clearEnemySegment(e.pos,player,0);
 }
+bool usesCinders(const Enemy& e)const{
+ return (inVolcano()||testSummon(e.id))&&volcanoRanged(e.type);
+}
+// Sight can graze an obstacle. A blow needs the same clearance as the hero's
+// strike, and a projectile needs room for its whole radius.
+bool clearStrikeLane(const Enemy& e,V from,V target)const{
+ if(usesCinders(e))return solidContact(from,target-from,CinderRadius)>1;
+ return solidContact(target,from-target,MeleeCoverPadding)>1;
+}
 static void faceEnemyTowards(Enemy& e,V aim){
  if(length(aim)<=.05f)return;
  e.animation.faceAim(aim.x,aim.y,smoothEnemyTurn(e.type));
@@ -51,30 +60,73 @@ void ensureEnemyFooting(){
   }
  }
 }
-V chaseDirection(const Enemy& enemy,V aim)const{
+// A queue needs time to drain. Only preserve the last sighting while an
+// actual pursuer is in the way, and never extend a lost trail indefinitely.
+void waitInQueue(Enemy& e,float dt,bool visible)const{
+ // At the single-file crossing a full pack can wait through several
+ // volleys and charge recoveries. Leaving the last-seen area still ends it.
+ const float allowance=inRidge()&&ridge::bridge(e.pos)<=EnemySightRange?20.f:4.f;
+ if(visible||e.detour.queueDelay>=allowance)return;
+ e.patrolWait+=dt;
+ e.detour.queueDelay+=dt;
+}
+bool onBridgeLane(const Enemy& e)const{
+ if(!inRidge())return false;
+ if(ridge::bridgeDeck(e.pos)||ridge::bridge(e.pos)<.58f)return true;
+ return ridge::nearBridgeLanding(e.pos,2)&&ridge::bridge(e.patrolGoal)<ridge::bridge(e.pos);
+}
+V chaseVelocity(Enemy& enemy,V aim,float speed,float dt,bool visible)const{
  const float remaining=length(aim);
  if(remaining<=.00001f)return {};
  const V forward=aim*(1.f/remaining),side{-forward.y,forward.x};
  float nearest=remaining,offset=0;
  const Enemy* blocker=nullptr;
+ bool contact=false;
  for(const auto& other:enemies){
   if(!other.alive||other.id==enemy.id||other.owlOverhead())continue;
   const V delta=other.pos-enemy.pos;
   const float clearance=enemy.radius()+other.radius();
   if(outsideCircleBounds(delta,clearance+.75f))continue;
-  const float ahead=delta.x*forward.x+delta.y*forward.y;
-  const float lateral=delta.x*side.x+delta.y*side.y;
+  if(other.behavior==EnemyBehavior::Chase&&!outsideCircleBounds(delta,clearance+.25f))contact=true;
+  const float ahead=ridge::dot(delta,forward),lateral=ridge::dot(delta,side);
   if(ahead<=.02f||ahead>=nearest||std::abs(lateral)>=clearance*.88f)continue;
   nearest=ahead;offset=lateral;blocker=&other;
  }
- if(!blocker)return forward;
- // Pass on the open side instead of pushing the first attacker into the hero.
- const float sign=std::abs(offset)>.035f?(offset>0?-1.f:1.f):(hash(enemy.id,blocker->id)&1?1.f:-1.f);
- for(float turn:{sign,-sign}){
-  const V bypass=normalized(forward*.46f+side*turn);
-  if(enemyPositionClear(enemy.pos+bypass*.20f,enemy.radius()))return bypass;
+ V direction=forward;
+ const bool lane=onBridgeLane(enemy);
+ if(blocker&&!lane){
+  // Pass on the open side instead of pushing the first attacker into the hero.
+  const float sign=std::abs(offset)>.035f?(offset>0?-1.f:1.f):(hash(enemy.id,blocker->id)&1?1.f:-1.f);
+  for(float turn:{sign,-sign}){
+   const V bypass=normalized(forward*.46f+side*turn);
+   if(enemyPositionClear(enemy.pos+bypass*.20f,enemy.radius())){direction=bypass;break;}
+  }
  }
- return {};
+ if(!contact)return direction*speed;
+ // Let the front rank spread out using normal combat separation as soon
+ // as it clears the uprights. Otherwise it seals the exit behind itself.
+ if(!lane&&visible&&inRidge()&&ridge::nearBridgeLanding(enemy.pos,2)&&ridge::bridge(enemy.pos)>1.3f)
+  return direction*speed;
+ // Keep the tangential step around a crowd. On the centre line of the
+ // bridge brake instead, so a follower cannot slide alongside the leader.
+ const bool singleFile=lane&&ridge::bridge(enemy.pos)<.58f;
+ V move=direction*(speed*dt);
+ bool queued=false;
+ for(const auto& other:enemies){
+  if(!other.alive||other.id==enemy.id||other.owlOverhead()||other.behavior!=EnemyBehavior::Chase)continue;
+  const V gap=other.pos-enemy.pos;
+  const float clearance=enemy.radius()+other.radius();
+  if(outsideCircleBounds(gap,clearance+.25f))continue;
+  const float d=length(gap);
+  if(d<.0001f||d>clearance+.25f)continue;
+  const V normal=gap*(1.f/d);
+  if(ridge::dot(normal,forward)>.1f)queued=true;
+  const float into=ridge::dot(move,normal);
+  const float room=std::max(0.f,d-clearance-.015f);
+  if(into>room)move=singleFile?move*(room/into):move-normal*(into-room);
+ }
+ if(queued)waitInQueue(enemy,dt,visible);
+ return move*(1.f/dt);
 }
 #include "pursuit.hpp"
 // Direct return is cheap. A blocked return uses a small map-grid search, only

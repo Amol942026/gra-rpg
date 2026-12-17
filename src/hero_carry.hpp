@@ -101,6 +101,9 @@ inline void melee(hero_motion::Pose& pose,float weight=1){
  }
  pose.world[data::HandR]={wrist,handRotation};pose.world[data::Weapon]={wrist,weaponRotation};pose.bind();
 }
+inline void strikeGrip(hero_motion::Pose& pose,float progress){
+ melee(pose,1-hero_motion::ease(progress/.12f)*hero_motion::ease((1-progress)/.20f));
+}
 inline void bow(hero_motion::Pose& pose){
  using namespace hero_motion;
  // Keep the stave facing forward and move the elbow inside the bow's plane.

@@ -201,7 +201,16 @@ void setCinderLaunch(CinderBolt& b,const Enemy& owner,V aim){
 }
 void launchCinder(const Enemy& e){
  if(cinders.size()>=24)return;
- CinderBolt bolt{e.pos,normalized(player-e.pos)*7.5f,7,float(e.damage()),e.id};
+ // Crossing the caster during its windup can put both centres at the same
+ // point. Keep the shot live and let the normal contact/roll rules resolve it.
+ V aim=player-e.pos;
+ const float range=length(aim);
+ if(range>0)aim=aim*(1/range);
+ else{
+  const auto forward=actorFacing(e.animation.facingInitialized?e.animation.facingAngle:int(e.animation.direction)*AnimationPi/4);
+  aim=normalized(V{forward.x+forward.y,forward.y-forward.x});
+ }
+ CinderBolt bolt{e.pos,aim*7.5f,7,float(e.damage()),e.id};
  setCinderLaunch(bolt,e,player);
  cinders.push_back(bolt);sound(enemyAttackCue(e.type),e.pos);
 }
@@ -214,7 +223,7 @@ void updateVolcanoAttacks(float dt,V heroBefore,bool wasRolling,float rollAge){
   const float speed=length(b.velocity);
   const float step=speed>0?std::min(dt,b.remaining/speed):0;
   const V delta=b.velocity*step,heroTravel=(player-heroBefore)*(step/dt);
-  const float obstacle=solidContact(b.pos,delta,.12f);
+  const float obstacle=solidContact(b.pos,delta,CinderRadius);
   const float contact=dead()?2:segmentCircle(b.pos-heroBefore,delta-heroTravel,{},.42f);
   const bool hit=contact<=1&&contact<=obstacle;
   const float fraction=std::min({1.f,contact,obstacle});

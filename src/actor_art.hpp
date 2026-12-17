@@ -188,13 +188,6 @@ struct P3 {
 struct WeaponPose {P3 hand,elbow,blade;};
 struct HeroReaction {float progress=-1;hero_motion::Vec away{};};
 inline P3 swordPoint(sword_pose::Point p){return {p.r,p.f,p.z};}
-inline WeaponPose forwardStrike(float progress,float lift=0,bool heavy=false,HeroReaction reaction={}){
- (void)lift;auto pose=hero_motion::evaluate(0,0,0,0,progress,heavy);
- if(reaction.progress>=0)hero_hit_reaction::apply(pose,reaction.progress,reaction.away);
- auto hand=pose.world[hero_motion::data::HandR].p,elbow=pose.world[hero_motion::data::ForearmR].p;
- auto v=sword_pose::idleBlade(0);auto blade=pose.vector(hero_motion::data::Weapon,{v.r,v.f,v.z});
- return {{hand.x,hand.y,hand.z},{elbow.x,elbow.y,elbow.z},{blade.x,blade.y,blade.z}};
-}
 
 struct Face {
     std::array<Vector2,4> points;
@@ -880,23 +873,44 @@ public:
             face(point(a,j),point(b,j),point(b,j+1),point(a,j+1),col,.78f+j*.09f+std::cos(a)*.1f);
         }
     }
+    static bool coversPoint(const Face& face,Vector2 point){
+        const auto& p=face.points;
+        for(int b=1;b<=2;++b){
+            const int c=b+1;
+            if(!CheckCollisionPointTriangle(point,p[0],p[b],p[c]))continue;
+            if(!face.textureId)return true;
+            const float den=(p[b].y-p[c].y)*(p[0].x-p[c].x)+(p[c].x-p[b].x)*(p[0].y-p[c].y);
+            if(std::abs(den)<.00001f)continue;
+            const float u=((p[b].y-p[c].y)*(point.x-p[c].x)+(p[c].x-p[b].x)*(point.y-p[c].y))/den;
+            const float v=((p[c].y-p[0].y)*(point.x-p[c].x)+(p[0].x-p[c].x)*(point.y-p[c].y))/den;
+            const Vector2 uv{face.uv[0].x*u+face.uv[b].x*v+face.uv[c].x*(1-u-v),face.uv[0].y*u+face.uv[b].y*v+face.uv[c].y*(1-u-v)};
+            if(paintCovers(face,uv))return true;
+        }
+        return false;
+    }
     bool contains(Vector2 point) const {
-        for (const Face& face : faces) {
-            const auto& p = face.points;
-            if(face.textureId){
-                for(int t=0;t<2;t++){
-                    int a=0,b=t+1,c=t+2;
-                    if(!CheckCollisionPointTriangle(point,p[a],p[b],p[c]))continue;
-                    float den=(p[b].y-p[c].y)*(p[a].x-p[c].x)+(p[c].x-p[b].x)*(p[a].y-p[c].y);if(std::abs(den)<.00001f)continue;
-                    float u=((p[b].y-p[c].y)*(point.x-p[c].x)+(p[c].x-p[b].x)*(point.y-p[c].y))/den;
-                    float v=((p[c].y-p[a].y)*(point.x-p[c].x)+(p[a].x-p[c].x)*(point.y-p[c].y))/den;
-                    Vector2 uv{face.uv[a].x*u+face.uv[b].x*v+face.uv[c].x*(1-u-v),face.uv[a].y*u+face.uv[b].y*v+face.uv[c].y*(1-u-v)};
-                    if(paintCovers(face,uv))return true;
-                }
-                continue;
+        // A subpixel seam between animated parts can miss the exact centre
+        // of a pixel that the coverage pass draws almost completely solid.
+        // Count distinct quadrants across faces, preserving real gaps and
+        // the original centre test for fine details.
+        const bool resolve=filterEdges&&edgeCoverage.id;
+        constexpr float q=.25f;
+        const Vector2 samples[]={{point.x-q,point.y-q},{point.x+q,point.y-q},
+                                 {point.x-q,point.y+q},{point.x+q,point.y+q}};
+        unsigned mask=0;
+        int covered=0;
+        for(const auto& face:faces){
+            const auto& p=face.points;
+            if(point.x+q<std::min({p[0].x,p[1].x,p[2].x,p[3].x})||
+               point.x-q>std::max({p[0].x,p[1].x,p[2].x,p[3].x})||
+               point.y+q<std::min({p[0].y,p[1].y,p[2].y,p[3].y})||
+               point.y-q>std::max({p[0].y,p[1].y,p[2].y,p[3].y}))continue;
+            if(coversPoint(face,point))return true;
+            if(!resolve)continue;
+            for(unsigned k=0;k<4;++k)if(!(mask&(1u<<k))&&coversPoint(face,samples[k])){
+                mask|=1u<<k;
+                if(++covered>=3)return true;
             }
-            if (CheckCollisionPointTriangle(point,p[0],p[1],p[2]) ||
-                CheckCollisionPointTriangle(point,p[0],p[2],p[3])) return true;
         }
         return false;
     }
@@ -1027,6 +1041,21 @@ inline void prepareKnockdown(const Game& g,AnimationState& state,float& fallR,fl
  fallR=0;fallF=-1;
 }
 #include "hero_art.hpp"
+// The trail and silhouette checks follow the same grip, gait and weapon
+// profile as buildHero, including the return to the carrying pose.
+inline WeaponPose forwardStrike(const AnimationState& state,float progress,bool heavy,Kind kind,HeroReaction reaction={}){
+ const float moving=state.motionInitialized?state.moveBlend:(state.moving?1.f:0.f);
+ auto pose=hero_motion::evaluate(state.phase,moving,0,state.idleTime,progress,heavy);
+ hero_carry::strikeGrip(pose,progress);
+ if(reaction.progress>=0)hero_hit_reaction::apply(pose,reaction.progress,reaction.away);
+ const auto grip=pose.point(hero_motion::data::Weapon,hero_motion::restHead(hero_motion::data::HandR));
+ const auto elbow=pose.world[hero_motion::data::ForearmR].p;
+ const auto frame=hero_weapon_art::heldBasis();
+ const auto profile=weapon_profiles::blade(kind);
+ const P3 tip=frame.axis*profile.length+frame.across*profile.bend;
+ const auto blade=pose.vector(hero_motion::data::Weapon,{tip.r,tip.f,tip.z});
+ return {{grip.x,grip.y,grip.z},{elbow.x,elbow.y,elbow.z},{blade.x,blade.y,blade.z}};
+}
 #include "desert_actors.hpp"
 #include "generated/forest_melee_data.hpp"
 #include "forest_creatures.hpp"
@@ -1143,14 +1172,17 @@ inline bool draw(int species,float x,float y,float size,const AnimationState& st
         // Windup and recovery do not draw another apparent hit.
         float finish=std::min(strikeProgress,sword_pose::cutEnd(empowered));
         float start=std::max(sword_pose::cutStart(empowered),finish-(empowered?.16f:.13f));
+        const Kind kind=appearance[0].value.kind;
+        auto first=forwardStrike(state,start,empowered,kind,reaction);
         for(int i=0;i<10;i++){
-            float a=start+(finish-start)*i/10,b=start+(finish-start)*(i+1)/10;
-            auto first=forwardStrike(a,lift,empowered,reaction),second=forwardStrike(b,lift,empowered,reaction);
+            float b=start+(finish-start)*(i+1)/10;
+            auto second=forwardStrike(state,b,empowered,kind,reaction);
             Vector2 innerA=rig.project(first.hand+first.blade*.68f),outerA=rig.project(first.hand+first.blade);
             Vector2 innerB=rig.project(second.hand+second.blade*.68f),outerB=rig.project(second.hand+second.blade);
             float opacity=trail*(.025f+i*.023f)*(empowered?1.2f:1.f);
             poly({innerA,outerA,outerB,innerB},Fade(empowered?rgb(255,155,65):Gold,opacity));
             DrawLineEx(outerA,outerB,(empowered?2.4f:1.f)*size,Fade(Text,opacity));
+            first=second;
         }
     }
     rig.draw(outline);

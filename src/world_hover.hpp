@@ -303,12 +303,20 @@ void drawHoveredName() {
         color=s->spent?Muted:shrine_art::accent(hovered.index);
     }else if(hovered.kind==HoverKind::Fountain){name=std::string(game.fountainLabel(hovered.index))+(game.fountainSpent(hovered.index)?" · wyczerpane":" · E / LPM / PPM");color=hovered.index==0?Blue:rgb(238,123,123);}
     else if(hovered.kind==HoverKind::TowerStair){name=hovered.index==1?"Schody w górę · E / PPM":"Schody w dół · E / PPM";}
-    else if(hovered.kind==HoverKind::Chest){name="Skrzynia skarbów · E / LPM / PPM";}
+    else if(hovered.kind==HoverKind::Chest){
+        const auto* c=game.findChest(hovered.index);if(!c)return;
+        name="Skrzynia skarbów";
+        if(c->opened&&!Game::lootCount(c->loot))name+=" · pusta";
+        else if(game.openedChest!=c->id)name+=game.chestReachable(c->id)?" · E / LPM / PPM":" · podejdź bliżej";
+    }
     else if(hovered.kind==HoverKind::TowerObject){const auto& object=towerFurnishings(game.towerFloor)[hovered.index];name=towerObjectName(object.type);if(towerInteractive(object.type))name+=" · E / PPM";}
     else if(hovered.kind==HoverKind::Mage){name=game.mageReachable()?"Eldrin · E / PPM: porozmawiaj":"Eldrin · podejdź bliżej";}
     else if(hovered.kind==HoverKind::Corpse){
         Enemy* e=game.findCorpse(hovered.index);if(!e)return;
-        name=(e->type==CopperOwl?std::string("Miedziana Sowa"):std::string("Ciało: ")+enemyInfo(e->type).name)+" · PPM: otwórz";
+        name=e->type==CopperOwl?std::string("Miedziana Sowa"):std::string("Ciało: ")+enemyInfo(e->type).name;
+        if(e->type==CopperOwl&&e->dying())name+=" · zaczekaj na lądowanie";
+        else if(!Game::lootCount(e->loot))name+=e->type==CopperOwl?" · odpoczywa":" · brak łupu";
+        else if(game.openedCorpse!=e->id)name+=game.corpseReachable(e->id)?" · PPM":" · podejdź bliżej";
     }else if(hovered.kind==HoverKind::Forage){
         name="Borowik · pospolity · +10 HP";color=WHITE;
     }else{

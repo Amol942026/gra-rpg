@@ -230,7 +230,10 @@ void finishDrag(){
  Slot dest=hoverSlot();
  if(dest.place!=dragging.place||dest.index!=dragging.index||dest.owner!=dragging.owner)inventoryClicks.clear();
  if(dest.place!=Place::None)game.transfer(dragging,dest);
- else if(worldPointerAllowed(mouse)){if(dragging.place==Place::Corpse||dragging.place==Place::Forage||dragging.place==Place::Chest)game.say("Przeciągnij łup do plecaka.");else if(!game.drop(dragging,toWorld(mouse)))game.say("Odłóż przedmiot bliżej postaci, na wolne pole.");}
+ else if(worldPointerAllowed(mouse)){
+  if(dragging.place==Place::Corpse||dragging.place==Place::Forage||dragging.place==Place::Chest)game.say("Przeciągnij łup do plecaka.");
+  else game.drop(dragging,toWorld(mouse));
+ }
  dragging={};
 }
 #include "equipment_art.hpp"
@@ -972,7 +975,8 @@ void drawUI(){
   panel({sx+1076,584,328,116},rgb(17,29,30));
   txt("ŁUP: SKRZYNIA SKARBÓW",sx+1080,594,14,Gold);
   panel(corpseCloseRect(),inside(corpseCloseRect())?Card:Panel);center("X",sx+1388,594,14,Gold);
-  int count=0;for(int i=0;i<ChestLootSize;i++){count+=!chest->loot[i].empty();slotDraw({Place::Chest,i,chest->id},lootRect(i));}
+  const int count=Game::lootCount(chest->loot);
+  for(int i=0;i<ChestLootSize;i++)slotDraw({Place::Chest,i,chest->id},lootRect(i));
   for(int i=ChestLootSize;i<5;i++)panel(lootRect(i),rgb(19,29,31));
   panel(takeAllLootRect(),count&&inside(takeAllLootRect())?Card:Panel);DrawRectangleLinesEx(takeAllLootRect(),1,count?Gold:Line);
   center("WEŹ WSZYSTKO",sx+1157,675,13,count?Gold:Muted);
@@ -981,7 +985,7 @@ void drawUI(){
   panel({sx+1076,584,328,116},rgb(17,29,30));DrawRectangleLinesEx({sx+1076,584,328,116},1,Fade(Green,.6f));
   txt(std::string("ŁUP: ")+enemyInfo(corpse->type).name,sx+1080,594,14,Gold);
   panel(corpseCloseRect(),inside(corpseCloseRect())?Card:Panel);center("X",sx+1388,594,14,Gold);
-  syncCorpsePage();int count=0;for(const auto& value:corpse->loot)count+=!value.empty();
+  syncCorpsePage();const int count=Game::lootCount(corpse->loot);
   for(int i=0;i<5;i++)slotDraw({Place::Corpse,corpsePage*5+i,corpse->id},lootRect(i));
   if(corpsePages()>1){panel({sx+1286,668,117,25},Panel);center(TextFormat("<  %d / %d  >",corpsePage+1,corpsePages()),sx+1344,674,14,Gold);}
   panel(takeAllLootRect(),count&&inside(takeAllLootRect())?Card:Panel);DrawRectangleLinesEx(takeAllLootRect(),1,count?Gold:Line);
@@ -1019,10 +1023,7 @@ ItemTooltipText itemTooltipText(Item value,Slot source){
  else if(isAmmo(value.kind)){
   const int bonus=ammoType(value.kind).bonus;
   text.stat=bonus?"Obrażenia z łuku +"+std::to_string(bonus):"Zwykła amunicja do łuku";
-  if(source.place==Place::Bag){
-   if(game.activeAmmo().kind==value.kind)text.label+=" · W KOŁCZANIE";
-   else text.instruction="Kliknij dwukrotnie, aby wybrać te strzały.";
-  }
+  if(source.place==Place::Bag&&game.activeAmmo().kind==value.kind)text.stat+=" · W KOŁCZANIE";
  }
  else if(value.kind==Kind::Health)text.stat="Odnawia 50 punktów zdrowia";
  else if(value.kind==Kind::Mushroom)text.stat="Po zjedzeniu odnawia 10 HP";
@@ -1030,10 +1031,7 @@ ItemTooltipText itemTooltipText(Item value,Slot source){
  else if(isTrophy(value.kind))text.stat="Trofeum · tylko na sprzedaż u Mirona";
  else if(material(value.kind))text.stat=materialDescription(value.kind);
  else text.stat="Skarb znaleziony w ruinach";
- if(shape==Kind::Shield){
-  text.stat+=" · "+shieldCondition(value);
-  text.instruction="Przytrzymaj PPM, aby blokować. Nie działa na bossów.";
- }
+ if(shape==Kind::Shield)text.stat+=" · "+shieldCondition(value);
  if(shape==Kind::Bow)text.stat+=" · zasięg zależy od naciągu";
  if(shape==Kind::Spear||shape==Kind::Dagger)text.stat+=" · pchnięcie w linii";
  if(regionalGear(value.kind))text.label+=std::string(" · ")+RegionNames[regionalRealm(value.kind)];
@@ -1154,12 +1152,25 @@ void integrationTests(){
  auto check=[&](bool result,const char* label){out<<(result?"PASS: ":"FAIL: ")<<label<<"\n";out.flush();count++;if(!result)std::exit(2);};
  auto midpoint=[](Rectangle r){return Vector2{r.x+r.width/2,r.y+r.height/2};};
  check(game.ground.empty(),"normal startup contains no ground loot");
+ // The current forest entrance is the outermost walkable corner. Move onto
+ // the clearing before setting up the nearby-loot and drag targets.
+ game.move({2,-2});
+ check(game.walkable(game.player+V{-1,.8f})&&game.walkable(game.player+V{-1,1}),"nearby loot and drop target are on playable ground");
  game.addGround(item(Kind::Sword,1),game.player+V{-1,.8f});game.addGround(item(Kind::Health,0,2),game.player+V{0,-1});game.addGround(item(Kind::Helmet),game.player+V{1,0});
  Vector2 start=screen(game.ground[0].pos);mouse={start.x,start.y-14};Slot s=hoverSlot();check(s.place==Place::Ground&&s.index==game.ground[0].id,"map hit testing finds sword");
  clickWorldOrInventory();check(dragging.place==Place::Ground,"drag begins on nearby ground item through the click handler");mouse=midpoint(bagRect(7));finishDrag();check(game.bag[7].kind==Kind::Sword&&game.bag[7].tier==1,"map to backpack through pointer handlers");
  mouse=midpoint(bagRect(7));beginDrag(hoverSlot());mouse=midpoint(equipRect(0));finishDrag();check(game.equipment[0].tier==1&&game.bag[7].tier==0,"backpack to equipment swaps old weapon");
  mouse=midpoint(bagRect(0));beginDrag(hoverSlot());mouse=midpoint(equipRect(1));finishDrag();check(game.bag[0].count==5&&game.equipment[1].empty(),"invalid equipment drop keeps potion");
- mouse=midpoint(bagRect(7));beginDrag(hoverSlot());mouse=screen(game.player+V{-1,1});finishDrag();check(game.bag[7].empty(),"backpack to ground through pointer handlers");
+ mouse=midpoint(bagRect(7));beginDrag(hoverSlot());mouse=screen(game.player+V{-2.3f,0});finishDrag();
+ check(game.bag[7].kind==Kind::Sword&&game.ground.size()==2,"a nearby drop outside the forest edge keeps the item in the bag");
+ check(game.message.find("wolne pole")!=std::string::npos,"a blocked drop explains the placement error");
+ game.bag[8]=item(Kind::DawnShard,2);mouse=midpoint(bagRect(8));beginDrag(hoverSlot());mouse=screen(game.player+V{-1,1});finishDrag();
+ check(game.bag[8].kind==Kind::DawnShard&&game.ground.size()==2&&game.message.find("Serce Świtu")!=std::string::npos,
+       "a protected shard keeps its own refusal instead of asking for a different tile");
+ game.bag[8]={};
+ mouse=midpoint(bagRect(7));beginDrag(hoverSlot());mouse=screen(game.player+V{-1,1});finishDrag();
+ check(game.bag[7].empty()&&game.ground.size()==3&&game.ground.back().value.kind==Kind::Sword&&
+       distance(game.ground.back().pos,game.player+V{-1,1})<.01f,"backpack to ground through pointer handlers");
  auto n=nearby();int helmet=-1;for(int j=0;j<int(n.size());j++)if(game.get({Place::Ground,n[j]})->kind==Kind::Helmet)helmet=j;
  check(helmet>=0&&helmet<5,"nearby loot tray contains helmet");mouse=midpoint(lootRect(helmet));beginDrag(hoverSlot());mouse=midpoint(equipRect(1));finishDrag();check(game.equipment[1].kind==Kind::Helmet,"loot tray directly to equipment");
  mouse=midpoint(bagRect(2));beginDrag(hoverSlot());mouse=midpoint(equipRect(2));finishDrag();check(game.equipment[2].kind==Kind::Shield,"shield equipped from backpack");

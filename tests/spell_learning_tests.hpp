@@ -110,6 +110,28 @@ void spellLearningTests(){
   const auto elapsed=g.rainAge();g.update(.05f,{},false);
   check(g.rainAge()==elapsed,"the level-up pause freezes the next wave");
  }
+ for(Kind kind:{Kind::Axe,Kind::Spear,Kind::Dagger}){
+  Game g=emptyArena();g.learnedSpells=AllSpells;g.chooseSpell(Spell::FireRain);
+  g.equipment[0]=item(kind);g.xp=experienceForLevel(1)-1;
+  const V distant=g.player+V{-7,0},close=g.player+V{1.1f,0};
+  g.enemies.push_back({713,1,distant,distant,1,1000});
+  g.enemies.push_back({714,1,close,close,1000,1000});
+  const int impact=kind==Kind::Axe?AxeImpactFrame:kind==Kind::Dagger?DaggerImpactFrame:SpearImpactFrame;
+  const int rainFrame=int(RainFirstHit*60);
+  check(g.spell(distant-g.player),"rain targets a distant enemy before swinging at the nearer one");
+  for(int n=0;n<rainFrame;n++){
+   if(n==rainFrame-impact)check(g.attack({1,0}),"time the strike to coincide with the rain");
+   check(g.enemies[1].hp==1000&&!g.allocationRequired,"neither contact happens early");
+   g.update(1.f/60,{},false);
+  }
+  const float after=g.enemies[1].hp;
+  check(g.allocationRequired&&!g.enemies[0].alive&&after<1000,"a level-up on the contact frame preserves the committed hit");
+  Attributes attributes{};attributes[0]=g.attributePoints;
+  SkillRanks skills{};skills[int(Skill::StrongCut)]=g.skillPoints;
+  check(g.distribute(attributes)&&g.trainSkills(skills),"finish both level-up panels");
+  g.update(1.f/60,{},false);
+  check(g.enemies[1].hp==after,"resuming after the contact never repeats damage");
+ }
  Game full=lessonTower();for(auto& item:full.bag)item=ember::item(Kind::Crystal,0,99);
  check(full.learnSpell(Spell::IceShard)==LearnSpellResult::Success&&full.knowsSpell(Spell::IceShard)&&full.bag[0].count==99,"knowledge can be learned with a full bag without discarding loot");
 }

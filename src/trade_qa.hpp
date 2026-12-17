@@ -131,6 +131,15 @@ bool runTradeQA(){
   point(merchantTradeRect());clickTowerPanel();
   check(game.bag[18].kind==offer.kind&&game.bag[18].count==limit&&game.goldBalance()==100-limit*cost,
         "the selected offer takes the exact slot freed by payment");
+  std::fill(game.bag.begin(),game.bag.end(),item(Kind::Crystal,0,99));
+  game.gold=4*cost+1;game.bag[14]=item(Kind::Gold,0,cost);
+  game.merchantArrows=MerchantArrowCapacity;
+  point(merchantMaxRect());clickTowerPanel();
+  check(merchantQuantity==5&&selectedMerchantStatus()==TradeResult::Success,
+        "MAX reserves an affordable coin slot even if smaller purchases fit the wallet alone");
+  point(merchantTradeRect());clickTowerPanel();
+  check(game.bag[14].kind==offer.kind&&game.bag[14].count==5&&game.goldBalance()==1,
+        "MAX keeps its selection and spends the right total on confirmation");
  }
  reset();nearestTowerInteraction();game.bag[5]=item(Kind::CobraScale,0,8);
  game.gold=GoldLimit-2*itemSellValue(game.bag[5]);

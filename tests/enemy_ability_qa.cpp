@@ -1,4 +1,3 @@
-#define EMBERFALL_PLAYER_BUILD 1
 #define main emberfallApplicationMain
 #include "../src/main.cpp"
 #undef main
@@ -35,9 +34,25 @@ int main(int argc,char** argv){
   check(enemy.abilityCasts==1,"rendered ability respects cooldown / "+prefix);
   check(game.hp<game.maxHp()&&game.hp>0,"stationary target receives finite damage / "+prefix);
   if(side==0){
-   renderScene();Vector2 at=screen(enemy.pos);mouse={at.x,at.y-22};hovered=pickWorld(mouse);
+   // The sentinel has a gap between the boots. Point at his breastplate.
+   renderScene();Vector2 at=screen(enemy.pos);
+   mouse={at.x,at.y-(type==ObsidianSentinelType?enemyInfo(type).visualHeight*.5f:22.f)};
+   hovered=pickWorld(mouse);
    check(hovered.kind==HoverKind::Enemy&&hovered.index==enemy.id,"real body picking / "+prefix);
-   auto info=inspectWorld(hovered);check(!info.secondary.empty()&&textWidth(info.secondary,14)<=301,"ability counter tip fits inspection HUD / "+prefix);capture(prefix+"-inspection");
+   const auto info=inspectWorld(hovered);
+   check(info.source==HoverKind::None&&info.secondary.empty(),"enemy hover leaves the sidebar clear / "+prefix);
+   capture(prefix+"-inspection");
+   const auto bar=enemyHealthBar(enemy,at);
+   const float halfName=textWidth(enemyInfo(type).name,15)*.5f;
+   Image frame=LoadImageFromTexture(canvas.texture);ImageFlipVertical(&frame);
+   int namePixels=0,healthPixels=0;
+   for(int y=-19;y<5;++y)for(int x=-int(halfName);x<=int(halfName);++x){
+    const Color c=GetImageColor(frame,int((at.x+x+.5f)*renderScale),int((bar.y+y+.5f)*renderScale));
+    if(y<0)namePixels+=c.r>160&&c.g>160&&c.b>160;
+    else if(std::abs(x)<bar.width*.5f)healthPixels+=std::abs(int(c.r)-175)<=3&&std::abs(int(c.g)-86)<=3&&std::abs(int(c.b)-75)<=3;
+   }
+   UnloadImage(frame);
+   check(namePixels>20&&healthPixels>100,"hover draws a name and a health bar above the animated target / "+prefix);
   }
  }
  // Varkhor and the cinder caster share the same production renderer as the elites.
@@ -72,7 +87,8 @@ int main(int argc,char** argv){
  }
  check(actor_art::creatureCapacity==capacity,"abilities reuse preloaded actor buffer");
  check(shadow_geometry::allocations==allocations,"abilities do not grow shadow storage");
- check(PlayerBuild&&!developerActive,"renderer uses player edition without developer mode");
+ check(!developerActive&&!game.developerSession&&!developerMenuOpen,"enemy abilities run in an ordinary session");
+ check(IsWindowHidden()&&!IsAudioDeviceReady(),"the ability test keeps the window hidden and audio device closed");
  check(!audioSystem.available&&audioSystem.playedEffects==0,"no audio device opened or effects played");
  std::ofstream out(root/"summary.json");out<<"{\"status\":\""<<(failures?"FAIL":"PASS")<<"\",\"checks\":"<<checks<<",\"failures\":"<<failures<<",\"abilities\":4,\"directions\":8,\"captured_frames\":"<<captures<<",\"authored_encounters\":4,\"hidden\":true,\"audio_opened\":false,\"presentation_measured\":false}";
  std::cout<<"Elite ability integration: "<<checks<<" checks, "<<failures<<" failures\n";

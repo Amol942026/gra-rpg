@@ -32,8 +32,7 @@ int merchantQuantityLimit(){
  const int stock=value.kind==Kind::Arrow?game.merchantArrows:99;
  const int limit=int(std::min<std::int64_t>(stock,game.goldBalance()/price));
  if(limit<=1)return 1;
- const auto coins=std::max<std::int64_t>(0,std::int64_t(limit)*price-game.gold);
- return std::clamp(game.exchangeSpace(Kind::Gold,coins,value).capacity(),1,limit);
+ return std::clamp(game.exchangeSpace(Kind::Gold,std::int64_t(limit)*price,value).capacity(),1,limit);
 }
 void syncMerchantSelection(){
  if(!merchantBuying){Item value=merchantSelectedItem();if(value.kind!=merchantSaleSnapshot.kind||value.tier!=merchantSaleSnapshot.tier){merchantSale={};merchantSaleSnapshot={};merchantQuantity=1;}}

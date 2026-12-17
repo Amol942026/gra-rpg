@@ -194,7 +194,7 @@ inline void buildHero(Rig& rig,float lift,float stride,float cycle,float tuck,
             else hero_weapon_motion::carry(pose,weapon);
         }
     }
-    if(swordStrike)hero_carry::melee(pose,1-hero_motion::ease(strikeProgress/.12f)*hero_motion::ease((1-strikeProgress)/.20f));
+    if(swordStrike)hero_carry::strikeGrip(pose,strikeProgress);
     const float spearSlide=spearing?spear_motion::apply(pose,held.value.kind,attackPose&&stowPhase<=0?strikeProgress:-1,moving,stride):0;
     auto stow=weapon==Kind::Sword&&(!swordStrike||stowPhase>0)?hero_sheath::apply(pose,stowPhase):sword_stow::sample(0);
     if(overhead)power_motion::overheadGrip(pose,power,powerProgress,charging,1-hero_motion::ease(stowPhase/(extraStow?.08f:.26f)));

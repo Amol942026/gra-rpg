@@ -1,5 +1,4 @@
 // Real player UI, finite merchant supply, XP/save migration and Krita corpse.
-#define EMBERFALL_PLAYER_BUILD 1
 #define main emberfallApplicationMain
 #include "../src/main.cpp"
 #include <iostream>
@@ -13,7 +12,8 @@ int main(int argc,char** argv){
  auto reset=[](){game=Game{};intro={};towerStory={};clearTransientUi();welcome=help=paused=false;mouse={0,0};};
  auto point=[](Rectangle r){mouse={r.x+r.width/2,r.y+r.height/2};};
  auto shot=[&](const char* name){renderScene();saveTexture(canvas,(root/(std::string(name)+".png")).string());};
- check(PlayerBuild&&!audioSystem.available,"player code and all diagnostics keep the audio device closed");
+ check(!developerActive&&!game.developerSession&&!developerMenuOpen,"ordinary session starts outside the developer tools");
+ check(IsWindowHidden()&&!audioSystem.available&&!IsAudioDeviceReady(),"all diagnostics keep the window hidden and audio device closed");
  check(runProgressionQA(),"existing real stat allocation and spell UI regression suite");
  check(runSkillsQA(),"existing real skill unlocking, refund and confirmation regression suite");prepareCanvas(1);
  reset();openStats();mouse={0,0};shot("stats-readonly");
@@ -52,17 +52,30 @@ int main(int argc,char** argv){
  check(game.desertBossDead&&game.merchantArrows==20&&!boss->alive,"second boss death triggers exactly one replenishment event");
  if(game.attributePoints){Attributes points{};points[0]=game.attributePoints;check(game.distribute(points),"boss XP attributes can be confirmed under the slower curve");}
  if(game.skillAllocationPending()){SkillRanks points{};points[0]=game.skillPoints;check(game.trainSkills(points),"boss XP skill point remains gated until confirmation");}
+ for(int i=0;i<240&&boss->dying();++i)game.advanceEnemyDeaths(1.f/60);
+ check(boss->corpseGrounded()&&!boss->dying(),"the defeated boss has completed the fall before testing the resting body");
  clearTransientUi();game.effects.clear();game.messageTime=0;mouse={0,0};shot("dune-fallen-world");
  Vector2 p=screen(boss->pos);bool picked=false;
  for(int y=-60;y<38&&!picked;y+=3)for(int x=-86;x<86&&!picked;x+=3){mouse={p.x+x,p.y+y};auto hit=pickWorld(mouse);picked=hit.kind==HoverKind::Corpse&&hit.index==DesertBossId;}
  check(picked&&rightClickWorldOrInventory()&&game.openedCorpse==DesertBossId,"new fallen art remains selectable through real PPM corpse looting");shot("dune-fallen-loot");game.closeCorpse();mouse={0,0};
  for(int direction=0;direction<8;direction++){
-  const auto& sprite=fallen_art::sprites[DesertBossType][direction];im=LoadImageFromTexture(sprite.body);pixels=LoadImageColors(im);int solid=0,border=0,badAlpha=0,mismatch=0;
+  Enemy sample=*boss;sample.animation.direction=Direction(direction);
+  const auto& sprite=fallen_art::spriteFor(sample);im=LoadImageFromTexture(sprite.body);
+  check(im.data&&im.width>0&&im.height>0,"resting sprite available for each direction");
+  if(!im.data)continue;
+  const auto bounds=GetImageAlphaBorder(im,0);
+  const auto rest=corpseDrawPoint(sample,p);
+  check(std::abs(std::hypot(rest.x-p.x,rest.y-p.y)-9.f)<.001f,"boss comes to rest nine pixels from his standing anchor");
+  pixels=LoadImageColors(im);int solid=0,border=0,badAlpha=0,mismatch=0;
   for(int y=0;y<im.height;y++)for(int x=0;x<im.width;x++){
    Color c=pixels[y*im.width+x];solid+=c.a>=128;border+=c.a>32&&(x<4||y<4||x>=im.width-4||y>=im.height-4);badAlpha+=c.r>c.a||c.g>c.a||c.b>c.a;
-   if(x%11==0&&y%11==0){Vector2 at{p.x+(x+.5f)/2-fallen_art::OriginX,p.y+(y+.5f)/2-fallen_art::OriginY};Enemy sample=*boss;sample.animation.direction=Direction(direction);mismatch+=corpseArt(sample,p.x,p.y,BLANK,&at)!=(c.a>=128);}
+   // The renderer trims each facing separately, preserving its world anchor.
+   Vector2 at{rest.x+(x+.5f)/fallen_art::Density-sprite.origin.x,rest.y+(y+.5f)/fallen_art::Density-sprite.origin.y};
+   mismatch+=corpseArt(sample,p.x,p.y,BLANK,&at)!=(c.a>=128);
   }
-  check(im.width==384&&im.height==256&&solid>4000&&border==0,"Krita corpse is complete in facing "+std::to_string(direction));check(badAlpha==0&&mismatch==0,"premultiplied edges and the cursor mask match the new corpse pixels");
+  check(bounds.x>=4&&bounds.y>=4&&bounds.x+bounds.width<=im.width-4&&bounds.y+bounds.height<=im.height-4&&
+        solid>30000&&border==0,"the complete boss silhouette has a transparent rim in facing "+std::to_string(direction));
+  check(badAlpha==0&&mismatch==0,"premultiplied edges and the cursor mask match every corpse pixel");
   check(ExportImage(im,(root/"corpse-views"/(std::to_string(direction)+".png")).string().c_str()),"new runtime corpse texture exported");UnloadImageColors(pixels);UnloadImage(im);
  }
  snap.game=game;store.save(1,snap);auto restored=store.load(1);check(restored.game.desertBossDead&&restored.game.merchantArrows==20&&restored.game.findCorpse(DesertBossId),"boss death, remains and replenished arrows survive a real saved game");

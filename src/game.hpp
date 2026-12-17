@@ -89,6 +89,7 @@ inline void advanceHighlandGait(AnimationState& state,int type,float dx,float dy
 inline constexpr const ChargeProfile& chargeProfile(int type){return type==FrostLynx?LynxPounce:type==SlateIbex?IbexCharge:type==CinderhornType?CinderhornCharge:BoarCharge;}
 inline constexpr bool chargingSpecies(int type){return type==BoarType||type==CinderhornType||type==SlateIbex||type==FrostLynx;}
 constexpr float MeleeRange=2.1f, SwingDuration=.32f;
+constexpr float MeleeCoverPadding=.04f, CinderRadius=.12f;
 constexpr float RollDuration=.4f, RollSpeed=7.f, RollCooldown=1.2f, RollProtection=.28f;
 constexpr float FireballCost=10,FireballCooldown=.8f,FireballSpeed=8,FireballRange=8,ManaRegenInterval=5;
 constexpr float BoulderWindup=guardian_motion::Windup,BoulderRecovery=guardian_motion::Recovery,BoulderFirstDelay=.5f,BoulderCooldown=3.5f;
@@ -203,12 +204,12 @@ struct Enemy {
  float deathWindup=0,deathStrike=0,deathFlash=0,deathCharge=-1;
  bool deathChargeHit=false;
  marsh_leech::Grip crawlGrip{};
- // A local turn can be recomputed after loading. The last seen position and
- // search time use the saved goal and wait clock while behavior is Chase.
+ // Replanning from a slightly different position can change the next hit.
+ // Save the remaining route and the timers that govern rerouting and queues.
  struct Detour {
   std::vector<V> turns;
   V target{},progressFrom{};
-  float progressTime=0;
+  float progressTime=0,queueDelay=0;
   bool unreachable=false;
  } detour{};
  bool dying()const{return !alive&&deathElapsed>=0;}
@@ -449,6 +450,9 @@ struct Game {
  }
  int worldExpansionVersion=WorldExpansionRevision;
  std::array<TreasureChest,TreasureCount> chests{};int openedChest=-1;
+ template<std::size_t N>static int lootCount(const std::array<Item,N>& loot){
+  return int(std::count_if(loot.begin(),loot.end(),[](const Item& i){return !i.empty();}));
+ }
  TreasureChest* findChest(int id){for(auto& c:chests)if(c.id==id&&c.location==location)return &c;return nullptr;}
  const TreasureChest* findChest(int id)const{for(const auto& c:chests)if(c.id==id&&c.location==location)return &c;return nullptr;}
  bool chestReachable(int id)const{auto* c=findChest(id);return c&&distance(player,c->pos)<=ChestUseRange;}
@@ -458,7 +462,7 @@ struct Game {
   if(!chestReachable(id)){say("Podejdź do skrzyni (maks. 2,5 pola).");return false;}
   if(openedChest!=id)sound(Cue::ChestOpen,chest->pos);
   cancelBow();openedCorpse=-1;openedChest=id;chest->opened=true;
-  say("Skrzynia otwarta. Przeciągnij wyposażenie do plecaka.");return true;
+  say(lootCount(chest->loot)?"Skrzynia otwarta.":"Skrzynia jest pusta.");return true;
  }
  bool openNearestChest(){
   int id=-1;float nearest=ChestUseRange;
@@ -854,6 +858,28 @@ struct Game {
  void completeDawnFragmentPickup(){
   collectedFragments=inRidge()?5:inMarsh()?4:inVolcano()?3:inDesert()?2:1;dawnQuest=DawnQuest::Returning;towerReturnPending=true;cancelBow();say(inRidge()?"Piąty odłamek odzyskany. W oknie wieży płonie światło Eldrina.":inMarsh()?"Odłamek Dzwonnika odzyskany. Eldrin przywołuje cię do wieży…":inVolcano()?"Odłamek Varkhora odzyskany. Eldrin przywołuje cię do wieży…":inDesert()?"Odłamek Żywej Wydmy odzyskany. Eldrin przywołuje cię do wieży…":"Pierwszy odłamek Serca Świtu odzyskany. Eldrin przywołuje cię do wieży…");
  }
+ // A boss can leave several backpack stacks in one loot slot. The source is
+ // outside the destination pack. A drag into a free slot gets first choice.
+ static bool packItems(std::vector<Item>& pack,Item& source,Item* firstEmpty=nullptr){
+  if(source.empty())return false;
+  const int before=source.count;
+  const bool stack=stackable(source.kind);
+  auto fill=[&](Item& target){
+   if(target.empty()){target=source;target.count=0;}
+   const int n=std::min(source.count,(stack?99:1)-target.count);
+   target.count+=n;source.count-=n;
+  };
+  if(firstEmpty)fill(*firstEmpty);
+  if(stack&&source.count)for(auto& target:pack){
+   if(!target.empty()&&target.kind==source.kind&&target.tier==source.tier&&target.count<99)fill(target);
+   if(!source.count)break;
+  }
+  if(source.count)for(auto& target:pack)if(target.empty()){
+   fill(target);if(!source.count)break;
+  }
+  if(!source.count)source={};
+  return source.count!=before;
+ }
  bool transfer(Slot from,Slot to){
   if(dead()||allocationRequired||storyBlocked()||(from.place==to.place&&from.index==to.index&&from.owner==to.owner)||to.place==Place::Corpse||to.place==Place::Forage||to.place==Place::Chest)return false;
   Item* a=get(from);Item* b=get(to);if(!a||!b||a->empty())return false;
@@ -871,6 +897,10 @@ struct Game {
    if(spare>=0)bag[spare]=*b;*b=*a;*a={};
   }
   else if(stackable(a->kind)&&a->kind==b->kind&&a->tier==b->tier){int n=std::min(a->count,99-b->count);if(n<=0)return false;b->count+=n;a->count-=n;if(a->count==0)*a={};}
+  else if(to.place==Place::Bag&&from.place!=Place::Bag&&stackable(a->kind)&&a->count>99){
+   if(!b->empty()){say("Przeciągnij ten stos na wolne pole w plecaku.");return false;}
+   packItems(bag,*a,b);
+  }
   else std::swap(*a,*b);
   if(from.place==Place::Ground&&a->empty())discardEmptyGround();
   if((from.place==Place::Equip&&from.index==2)||(to.place==Place::Equip&&to.index==2))resetShieldGuard();
@@ -888,16 +918,12 @@ struct Game {
   if(source.place!=Place::Corpse&&source.place!=Place::Chest)return false;
   if(source.place==Place::Corpse&&openedCorpse!=source.owner)return false;
   if(!reachable(source)){say("Podejdź bliżej, aby podnieść przedmiot.");return false;}
-  bool moved=false;
-  if(stackable(value->kind))for(int i=0;i<int(bag.size());i++){
-   value=get(source);if(!value||value->empty())return moved;
-   if(!bag[i].empty()&&bag[i].kind==value->kind&&bag[i].tier==value->tier&&bag[i].count<99)moved=transfer(source,{Place::Bag,i})||moved;
-  }
-  for(int i=0;i<int(bag.size());i++){
-   value=get(source);if(!value||value->empty())return moved;
-   if(bag[i].empty())moved=transfer(source,{Place::Bag,i})||moved;
-  }
-  if(!moved)say("Brak miejsca w plecaku.");return moved;
+  const bool fragment=newDawnFragment(source,*value);
+  if(!packItems(bag,*value)){say("Brak miejsca w plecaku.");return false;}
+  sound(Cue::Pickup,player);
+  if(fragment)completeDawnFragmentPickup();
+  else say(value->empty()?"Przedmiot przeniesiony.":"Plecak pełny. Część łupu pozostała do zebrania.");
+  return true;
  }
  bool takeAllLoot(){
   if(dead()||allocationRequired||storyBlocked())return false;
@@ -912,12 +938,9 @@ struct Game {
   auto result=bag;bool any=false,fragment=false;
   for(int slot=0;slot<count;slot++){
    Slot source{place,slot,owner};const Item* value=get(source);if(!value||value->empty())continue;
-   any=true;fragment=fragment||newDawnFragment(source,*value);int remaining=value->count;
-   if(stackable(value->kind))for(auto& target:result)if(!target.empty()&&target.kind==value->kind&&target.tier==value->tier&&target.count<99){
-    int added=std::min(remaining,99-target.count);target.count+=added;remaining-=added;
-   }
-   for(auto& target:result)if(target.empty()&&remaining>0){int added=stackable(value->kind)?std::min(remaining,99):1;target=*value;target.count=added;remaining-=added;}
-   if(remaining>0)return reject("Brak miejsca w plecaku na cały łup. Zwolnij miejsce i spróbuj ponownie.");
+   any=true;fragment=fragment||newDawnFragment(source,*value);
+   Item remaining=*value;packItems(result,remaining);
+   if(!remaining.empty())return reject("Brak miejsca w plecaku na cały łup. Zwolnij miejsce i spróbuj ponownie.");
   }
   if(!any){say("Nie ma już nic do zebrania.");return false;}
   bag=result;for(int slot=0;slot<count;slot++)if(Item* value=get({place,slot,owner}))*value={};
@@ -928,8 +951,10 @@ struct Game {
  bool drop(Slot from,V p){
   Item* a=get(from);
   if(a&&a->kind==Kind::DawnShard){say("Serce Świtu jest zbyt cenne, by je porzucić.");return false;}
-  if(from.place==Place::Corpse||from.place==Place::Forage||from.place==Place::Chest||dead()||allocationRequired||storyBlocked()||
-     !a||a->empty()||!reachable(from)||distance(player,p)>2.5f||!walkable(p))return false;
+  if(from.place==Place::Corpse||from.place==Place::Forage||from.place==Place::Chest||dead()||allocationRequired||storyBlocked()||!a||a->empty())return false;
+  if(!reachable(from)||distance(player,p)>2.5f||!walkable(p)){
+   say("Odłóż przedmiot bliżej postaci, na wolne pole.");return false;
+  }
   if(from.place==Place::Equip&&from.index==0){cancelBow();swing=0;swingStrong=false;}
   if(from.place==Place::Equip&&from.index==2)resetShieldGuard();
   if(from.place==Place::Ground){
@@ -1169,7 +1194,7 @@ struct Game {
   for(auto& enemy:enemies)if(enemy.alive){
    const V offset=enemy.pos-player;
    if(forwardOnly&&offset.x*axis.x+offset.y*axis.y<0)continue;
-   if(length(offset)<=MeleeRange+.00001f&&weaponContactBlock(offset,.04f)>1)hit(enemy,amount,DamageType::Physical,critical);
+   if(length(offset)<=MeleeRange+.00001f&&weaponContactBlock(offset,MeleeCoverPadding)>1)hit(enemy,amount,DamageType::Physical,critical);
   }
  }
  bool spell(V aim={}){
@@ -1457,8 +1482,10 @@ struct Game {
     manaRegenTime=mana>=maxMana()?0.:std::max(0.,manaRegenTime-ManaRegenInterval);
    }
   }else manaRegenTime=0;
-  advanceAdvancedMagic(dt);if(allocationRequired)return;
+  advanceAdvancedMagic(dt);
   if(inTower())return; // The forest remains intact but does not simulate in the tower.
+  // The swing clock already advanced. Resolve contacts crossed in this
+  // frame even when rain just earned a level, then pause before new input.
   if(!wasRolling&&!wasKnockedBack){updateTimedWeaponAttack(previousSwing);updatePowerMelee(previousSwing);}
   if(allocationRequired)return;
   if(attackPressed&&!wasRolling&&!wasKnockedBack)attack();
@@ -1487,21 +1514,26 @@ struct Game {
     continue;
    }
    const bool visible=canSeePlayer(e);
-   const bool ranged=(inVolcano()||testSummon(e.id))&&volcanoRanged(e.type);
+   const bool ranged=usesCinders(e);
    const bool large=e.type==DesertBossType||e.type==VolcanoBossType;
    const float reach=enemyInfo(e.type).attackReach;
    const float attackRange=ranged?4.5f:large?1.9f:reach;
+   const bool inPosition=visible&&d<attackRange&&clearStrikeLane(e,e.pos,player);
    // Avoid starting the same impossible chase every frame at a narrow gap.
    // A moving target, an open approach or an attack in range ends the wait.
    if(e.detour.unreachable&&(distance(player,e.detour.target)>.4f||
-      (visible&&(d<attackRange||clearEnemySegment(e.pos,player,e.radius())))))e.detour={};
+      inPosition||(visible&&clearEnemySegment(e.pos,player,e.radius()))))e.detour={};
    const bool tracking=visible&&!e.detour.unreachable;
    if(tracking){
     if(e.behavior!=EnemyBehavior::Chase){e.detour={};e.patrolBlocked=0;}
     e.behavior=EnemyBehavior::Chase;
     e.patrolGoal=player;e.patrolGoalActive=true;
     e.patrolWait=pursuitMemory(e);
-   }else if(e.behavior==EnemyBehavior::Chase)tick(e.patrolWait);
+    e.detour.queueDelay=0;
+   }else if(e.behavior==EnemyBehavior::Chase){
+    tick(e.patrolWait);
+    followBridgeTrail(e);
+   }
    // Combat time, including ordinary attack windups, advances this independent cooldown.
    if((inDesert()||testSummon(e.id))&&e.type==DesertBossType&&visible){
     e.sandPrisonCd-=dt;
@@ -1527,7 +1559,7 @@ struct Game {
     }else if(e.strike<=0)e.varkhorPunch={};
    }
    if(e.windup>0){float impactTime=e.windup;e.windup-=dt;if(e.windup<=(heavyMelee?.00001f:0.f)){e.windup=0;e.strike=meleeRecovery(e.type)-(heavyMelee?std::max(0.f,dt-impactTime):0.f);if(!ranged)sound(enemyAttackCue(e.type),e.pos);if(ranged){if(visible&&d<EnemySightRange)launchCinder(e);}
-   else if(d<contactReach&&visible){
+   else if(d<contactReach&&visible&&clearStrikeLane(e,e.pos,player)){
     if(wasRolling&&!heroImmobilized()&&rollElapsed+impactTime<RollProtection){sound(Cue::Dodge,player);effects.push_back({player,"UNIK",.65f,3});}
     else if(!dead()){
      const V away=player-e.pos;
@@ -1550,7 +1582,7 @@ struct Game {
    const bool searching=e.behavior==EnemyBehavior::Chase&&e.patrolGoalActive&&e.patrolWait>0&&
                         distance(player,e.patrolGoal)<EnemySightRange+1.5f&&distance(e.pos,e.patrolGoal)>.28f;
    if(tracking||searching){
-    if(visible&&d<attackRange&&e.attack<=0){
+    if(inPosition&&e.attack<=0){
      e.detour.turns.clear();
      const V toHero=player-e.pos;
      if(e.type==BellKeeper){
@@ -1566,7 +1598,7 @@ struct Game {
      faceEnemyTowards(e,toHero);e.attack=enemyInfo(e.type).cooldown;e.windup=meleeWindup(e.type);
      if(e.type==VolcanoBossType)e.varkhorPunch={player,toHero.x-toHero.y<-.08f?4:5};
     }
-    else if(e.sandCastPulse<=0&&(!visible||d>(ranged?3.5f:large?1.7f:reach-.2f))){
+    else if(e.sandCastPulse<=0&&(!inPosition||d>(ranged?3.5f:large?1.7f:reach-.2f))){
      desired[i]=pursuitVelocity(e,dt,attackRange,visible);
      if(e.detour.unreachable)desired[i]=patrolVelocity(e,dt);
     }

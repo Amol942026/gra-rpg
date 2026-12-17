@@ -19,6 +19,14 @@ bool runRarityQA(){
   std::string label=rarityName(itemRarity(value));
   if(regionalGear(value.kind))label+=std::string(" · ")+RegionNames[regionalRealm(value.kind)];
   check(text.label==label&&text.instruction.empty(),"every item tooltip keeps its actual rarity without interaction instructions");
+  if(isAmmo(value.kind)){
+   const auto chosen=game.activeAmmo().kind;
+   check((text.stat.find("W KOŁCZANIE")!=std::string::npos)==(chosen==value.kind),"the active type is marked separately from rarity");
+   check(game.quickTransfer({Place::Bag,10})&&itemTooltipText(value,{Place::Bag,10}).stat.find("W KOŁCZANIE")!=std::string::npos,
+         "selecting ammunition updates its status in the backpack");
+  }
+  if(archetype(value.kind)==Kind::Shield)
+   check(text.stat.find(shieldCondition(value))!=std::string::npos,"shield condition remains visible in the compact tooltip");
   BeginTextureMode(sample);ClearBackground(Ink);tooltip();EndTextureMode();
   Image im=LoadImageFromTexture(sample.texture);ImageFlipVertical(&im);Color* pixels=LoadImageColors(im);int colored=0;
   for(int y=int(box.y)+34;y<int(box.y)+59;y++)for(int x=int(box.x)+17;x<int(box.x+box.width)-15;x++){

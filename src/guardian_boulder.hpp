@@ -96,7 +96,10 @@ void updateBoulders(float dt,V playerBefore,bool wasRolling=false,float rollElap
       clearHeroHitReaction();
       heroKnockback=normalized(away)*(BoulderKnockbackDistance*(1-.6f*std::clamp(proximity/BoulderKnockbackRadius,0.f,1.f)));
       heroKnockbackRemaining=BoulderKnockbackDuration;heroKnockdownRemaining=HeroKnockdownDuration;
-      heroKnockdownFacing=animation.facingInitialized?animation.facingAngle:int(animation.direction)*3.14159265f/4;player=heroAtImpact;
+      // Older saves can still carry an unwrapped heading at the moment of impact.
+      const float heading=animation.facingInitialized?animation.facingAngle:int(animation.direction)*AnimationPi/4;
+      heroKnockdownFacing=std::remainder(heading,2*AnimationPi);
+      player=heroAtImpact;
       facing=normalized(away)*-1;animation.face(facing.x,facing.y);animation.targetAngle=std::atan2((facing.x+facing.y)*.5f,facing.x-facing.y);
       cancelBow();rollRemaining=0;swing=0;swingStrong=false;animation.moving=false;animation.stopSprint();stepDistance=0;
       hurt=BoulderKnockbackDuration;updateHeroKnockback(std::max(0.f,dt-impactTime));

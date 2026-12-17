@@ -63,7 +63,7 @@ void updatePowerMelee(float previousSwing){
    const float along=offset.x*axis.x+offset.y*axis.y;
    const bool area=style==PowerStyle::Sword?along>=distance(player,enemy.pos)*.26f&&length(offset)<=attack.reach+enemy.radius()*.25f
                      :distance(center,enemy.pos)<=1.18f+enemy.radius()*.35f;
-   if(area&&weaponContactBlock(offset,.04f)>1)hit(enemy,amount,DamageType::Physical,critical);
+   if(area&&weaponContactBlock(offset,MeleeCoverPadding)>1)hit(enemy,amount,DamageType::Physical,critical);
   }
   return;
  }

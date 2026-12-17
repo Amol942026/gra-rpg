@@ -74,7 +74,7 @@ void updateTimedWeaponAttack(float previousSwing){
    for(auto& enemy:enemies)if(enemy.alive&&!enemy.highOwl()){
     const V offset=enemy.pos-player;
     const float reach=length(offset);
-    if(reach<=SkillAxeReach&&offset.x*axis.x+offset.y*axis.y>=reach*.32f&&weaponContactBlock(offset,.04f)>1)
+    if(reach<=SkillAxeReach&&offset.x*axis.x+offset.y*axis.y>=reach*.32f&&weaponContactBlock(offset,MeleeCoverPadding)>1)
      hit(enemy,amount,DamageType::Physical,critical);
    }
    return;

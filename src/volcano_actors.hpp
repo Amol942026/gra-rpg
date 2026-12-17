@@ -331,7 +331,7 @@ inline void driveBossShoulder(Part& part,int plate,float forward,float side,vark
 }
 inline Vector2 bossPunchEndpoint(int plate,float forward,float side,Vector2 target){
  constexpr auto impact=varkhor_motion::strike[27];
- Part root;
+ Part root{};
  bossPlateRoot(root,plate,forward,side,impact,1.f);
  driveBossShoulder(root,plate,forward,side,impact);
  const Vector2 local{target.x-(root.pivot.x-64+root.shift.x),target.y-(root.pivot.y-115+root.shift.y)};

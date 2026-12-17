@@ -11,9 +11,9 @@ TradeResult merchantPurchasePlan(int index,int quantity,std::vector<Item>& resul
  if(offer.kind==Kind::Arrow&&quantity>merchantArrows)return TradeResult::OutOfStock;
  std::int64_t cost=std::int64_t(itemBuyPrice(offer))*quantity;
  if(cost>goldBalance())return TradeResult::NotEnoughGold;
- const auto fromWallet=std::min(gold,cost);wallet=gold-fromWallet;
+ wallet=gold;
  offer.count=quantity;
- return planBagExchange(Kind::Gold,cost-fromWallet,offer,result)?TradeResult::Success:TradeResult::NoSpace;
+ return planBagExchange(Kind::Gold,cost,offer,result,&wallet)?TradeResult::Success:TradeResult::NoSpace;
 }
 TradeResult buyMerchantItem(int index,int quantity=1){
  std::vector<Item> result;std::int64_t wallet=0;TradeResult status=merchantPurchasePlan(index,quantity,result,wallet);

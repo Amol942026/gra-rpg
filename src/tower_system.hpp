@@ -47,31 +47,32 @@ ExchangeSpace exchangeSpace(Kind payment,std::int64_t amount,Item product)const{
  for(int i=0;i<int(bag.size());++i){
   const auto& slot=bag[i];
   if(slot.empty())return {99,-1};
-  if(slot.kind==payment&&slot.count<=amount&&plan.spendFirst<0)plan.spendFirst=i;
-  if(slot.kind==product.kind&&slot.tier==product.tier&&stackable(product.kind))plan.room+=99-slot.count;
+  if(slot.kind==payment&&slot.count<=amount&&(plan.spendFirst<0||slot.count<bag[plan.spendFirst].count))plan.spendFirst=i;
+  if(slot.kind==product.kind&&slot.tier==product.tier&&stackable(product.kind))plan.room+=std::max(0,99-slot.count);
  }
  return plan;
 }
-bool planBagExchange(Kind payment,std::int64_t amount,Item product,std::vector<Item>& result)const{
+bool planBagExchange(Kind payment,std::int64_t amount,Item product,std::vector<Item>& result,std::int64_t* wallet=nullptr)const{
  const auto plan=exchangeSpace(payment,amount,product);
  if(product.count>plan.capacity())return false;
  result=bag;
- // Keep normal bag order whenever the product fits without freeing a slot.
+ // Spend a whole pile only if it frees a needed slot. Use the wallet first
+ // for the rest, including the entire purchase when there's already space.
  if(product.count>plan.room){
   amount-=result[plan.spendFirst].count;
   result[plan.spendFirst]={};
  }
+ const auto fromWallet=wallet?std::min(amount,*wallet):0;
+ amount-=fromWallet;
  for(auto& slot:result)if(amount>0&&slot.kind==payment&&!slot.empty()){
   const int used=int(std::min<std::int64_t>(amount,slot.count));
   slot.count-=used;amount-=used;if(slot.empty())slot={};
  }
  if(amount)return false;
- if(stackable(product.kind))for(auto& slot:result)if(slot.kind==product.kind&&slot.tier==product.tier&&!slot.empty()){
-  const int added=std::min(product.count,99-slot.count);
-  slot.count+=added;product.count-=added;if(!product.count)return true;
- }
- for(auto& slot:result)if(slot.empty()){slot=product;return true;}
- return false;
+ packItems(result,product);
+ if(!product.empty())return false;
+ if(wallet)*wallet-=fromWallet;
+ return true;
 }
 bool brewTowerPotion(int index,Kind output){
  if(!towerObjectReachable(index)||towerFloor!=2||towerFurnishings(towerFloor)[index].type!=7||(output!=Kind::Health&&output!=Kind::Mana))return false;

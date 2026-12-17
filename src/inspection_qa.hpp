@@ -4,7 +4,42 @@ bool runInspectionQA(const fs::path& output) {
     fs::create_directories(output);std::ofstream report(output/"inspection-tests.txt");int checks=0,failures=0;
     auto check=[&](bool ok,const char* text){checks++;if(!ok)failures++;report<<(ok?"PASS: ":"FAIL: ")<<text<<'\n';report.flush();};
     auto reset=[](){game=Game{};game.props.clear();game.enemies.clear();game.ground.clear();game.forage.clear();weaponWheelOpen=false;welcome=paused=help=audioOpen=false;dragging={};mouse={0,0};};
-    reset();prepareCanvas(1.2f);
+    reset();
+    // Missing atlas entries render as '?', even when the source string and
+    // measured width look right. Compare the rendered glyphs in the actual UI fonts.
+    auto punctuation=[&](bool title,float size,std::initializer_list<const char*> symbols){
+        constexpr int cell=64;
+        const int stride=cell*(1+int(symbols.size()));
+        auto strip=LoadRenderTexture(stride,cell);
+        BeginTextureMode(strip);ClearBackground(BLACK);
+        // Use the HUD camera so each logical position maps to its 64-pixel cell.
+        BeginMode2D({{0,0},{0,0},0,renderScale});
+        txt("?",0,2,size,WHITE,title);
+        int x=0;
+        for(const auto glyph:symbols){x+=cell;txt(glyph,x/renderScale,2,size,WHITE,title);}
+        EndMode2D();EndTextureMode();
+        auto image=LoadImageFromTexture(strip.texture);
+        auto* pixels=LoadImageColors(image);
+        bool ok=pixels!=nullptr;
+        for(int start=cell;pixels&&start<stride;start+=cell){
+            bool visible=false,distinct=false;
+            for(int y=0;y<cell;y++)for(int col=0;col<cell;col++){
+                int i=y*stride+col;
+                visible|=pixels[i+start].r>0;
+                distinct|=pixels[i+start].r!=pixels[i].r;
+            }
+            if(!visible||!distinct)report<<"Glyph "<<symbols.begin()[start/cell-1]<<" visible="<<visible<<" distinct="<<distinct<<'\n';
+            ok&=visible&&distinct;
+        }
+        UnloadImageColors(pixels);UnloadImage(image);UnloadRenderTexture(strip);
+        return ok;
+    };
+    for(float scale:{.8f,1.f,1.2f}){
+        prepareCanvas(scale);
+        report<<"Glyph scale: "<<renderScale<<'\n';
+        check(punctuation(false,14,{"„","”","…","—","–","↑","↓","→"}),"loot quotes, dialogue ellipsis and menu symbols have distinct glyphs");
+        check(punctuation(true,26,{"…"}),"Eldrin travel title renders the ellipsis");
+    }
     for(int type=0;type<4;type++){
         reset();const auto& stats=enemyInfo(type);V position=game.player+V{1,-2};
         game.enemies.push_back({73,type,position,position,stats.health,stats.health});
@@ -63,11 +98,30 @@ bool runInspectionQA(const fs::path& output) {
     const auto entries=nearbyEntries();
     check(entries.size()==2&&entries[0].target.kind==HoverKind::Chest&&entries[1].target.kind==HoverKind::Corpse,
           "nearby panel finds chests and fallen enemies alongside normal pickups");
+    if(entries.size()!=2)return false;
+    const auto chestHit=entries[0].target,bodyHit=entries[1].target;
+    check(inspectWorld(bodyHit).detail.find("PPM")!=std::string::npos,"a closed body explains how to open the loot");
     mouse={lootRect(1).x+26,lootRect(1).y+18};renderScene();saveTexture(canvas,(output/"nearby-containers.png").string());
     leftClickGameplay({});
     check(game.openedCorpse==95&&hoverSlot().place==Place::Corpse,"left click opens the corpse loot in the nearby panel");
+    const auto bodyTip=inspectWorld(bodyHit);
+    check(bodyTip.detail.find("Weź wszystko")!=std::string::npos&&textWidth(bodyTip.detail,14)<=301,
+          "the open body offers collection instead of another open prompt");
+    check(game.takeAllLoot()&&inspectWorld(bodyHit).detail=="Ciało jest puste."&&inspectWorld(bodyHit).secondary.empty(),
+          "empty remains no longer invite a collection or drag");
     game.closeCorpse();mouse={lootRect(0).x+26,lootRect(0).y+18};
     check(rightClickWorldOrInventory()&&game.openedChest==game.chests[0].id,"right click opens a nearby chest");
+    const auto chestTip=inspectWorld(chestHit);
+    check(chestTip.secondary.find("Weź wszystko")!=std::string::npos&&textWidth(chestTip.secondary,14)<=301,
+          "the active chest offers its collect action");
+    game.closeCorpse();
+    check(inspectWorld(chestHit).secondary.find("otworzyć")!=std::string::npos,
+          "closing a partially looted chest restores the prompt to open it");
+    check(game.openChest(chestHit.index)&&game.takeAllLoot()&&inspectWorld(chestHit).secondary.empty(),
+          "an emptied chest has no stale instruction");
+    game.closeCorpse();
+    check(game.openChest(chestHit.index)&&game.message=="Skrzynia jest pusta.",
+          "reopening the empty chest reports its real contents");
     game.closeCorpse();game.player=game.player+V{6,0};
     check(nearbyEntries().empty(),"out-of-reach bodies and chests leave the tray");
     {

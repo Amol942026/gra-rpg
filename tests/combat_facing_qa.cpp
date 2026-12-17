@@ -1,5 +1,4 @@
 // Exercise real player input, picking and rendered combat facing, always silent.
-#define EMBERFALL_PLAYER_BUILD 1
 #define main emberfallApplicationMain
 #include "../src/main.cpp"
 #undef main
@@ -14,7 +13,8 @@ int main(int argc,char** argv){
  if(!IsWindowReady())return 4;audioSystem.init(false,false);
  makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();
  makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();prepareCanvas(1);
- check(PlayerBuild&&!audioSystem.available,"real player code uses no audio device");
+ check(!developerActive&&!game.developerSession&&!developerMenuOpen,"combat uses ordinary player controls");
+ check(IsWindowHidden()&&!audioSystem.available&&!IsAudioDeviceReady(),"combat checks stay hidden and silent");
  auto reset=[](){
   game=Game{};game.props.clear();game.enemies.clear();game.forage.clear();game.player={20,20};game.messageTime=0;
   intro={};towerStory={};clearStoryMenus();welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=weaponWheelOpen=false;

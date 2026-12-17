@@ -48,6 +48,27 @@ void combatObstacleTests(){
  check(g.strongCut({1,0})&&e.hp==health,"strong cut cannot cross rock");
  g.props.clear();g.attackCd=0;
  check(g.attack({1,0})&&e.hp<health,"the same swing lands without cover");
+
+ // At the willow a sight ray misses a root by less than the width of a
+ // strike. Cover must work both before the windup and on the impact frame.
+ for(bool winding:{false,true})for(int hz:{20,60,120}){
+  Game swamp(74209);swamp.activateField(WorldLocation::Swamp);
+  swamp.player={53.6859f,25.1141f};
+  const V start={52.1563f,25.1453f};
+  swamp.enemies={swamp.makeEnemy(4009,MarshLight,start)};
+  auto& light=swamp.enemies.front();
+  light.abilityCd=30;
+  if(winding)light.windup=.005f;
+  const float before=light.hp;
+  check(swamp.canSeePlayer(light)&&swamp.attack(start-swamp.player)&&light.hp==before,
+        "root leaves the hero visible but stops the sword");
+  const float hp=swamp.hp;
+  swamp.update(1.f/hz,{},false);
+  check(swamp.hp==hp&&light.windup<=0,"root blocks a new attack and an incoming blow");
+  for(int i=1;i<3*hz&&swamp.hp==hp;i++)swamp.update(1.f/hz,{},false);
+  check(swamp.hp<hp&&distance(light.pos,start)>.01f&&swamp.weaponContactBlock(light.pos-swamp.player,MeleeCoverPadding)>1,
+        "enemy steps around the root and strikes from a clear position");
+ }
 }
 
 void spellCoverTests(){

@@ -171,7 +171,12 @@ void main(){
     vec2 screen=fragTexCoord-origin;
     vec2 d=screen/vec2(40.0,20.0);
     vec2 world=vec2(d.y+d.x,d.y-d.x)*.5;
-    float bank=bankDistance(world,farBank);
+    // The full bank offset is bounded by 1.28 tiles. Neither the coast
+    // nor its foam varies past nine more tiles of open water.
+    vec4 margins=vec4(world-.5,vec2(farBank)-world);
+    float closest=min(min(margins.x,margins.y),min(margins.z,margins.w));
+    if(closest>4.8) discard;
+    float bank=closest< -10.3 ? -9. : bankDistance(world,farBank);
     if(bank>3.5) discard;
     float shore=max(0.,-bank);
 

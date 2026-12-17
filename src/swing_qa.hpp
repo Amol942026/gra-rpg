@@ -26,7 +26,7 @@ bool runSwordMotionQA(){
     for(int y=0;y<image.height;y++)for(int x=0;x<image.width;x++)if(pixels[y*image.width+x].a>210){solid++;clipped+=x<2||y<2||x>=image.width-2||y>=image.height-2;}
     check(solid>900&&clipped==0,"each of eight directions has a complete visible pose without cropped limbs or blade");
     UnloadImageColors(pixels);
-    auto pose=actor_art::forwardStrike(progress,std::sin(state.idleTime*2.4f)*.6f,strong);
+    auto pose=actor_art::forwardStrike(state,progress,strong,Kind::Sword);
     actor_art::Rig projected(160,185,1.65f,state.direction);
     Vector2 edge=projected.project(pose.hand+pose.blade*.94f);
     check(actor_art::draw(0,160,185,1.65f,state,std::sin(progress*PI),true,true,Kind::Sword,false,BLANK,&edge,-1,progress,-1,0,strong),"the real physical blade matches its pose and mouse silhouette");
@@ -49,6 +49,23 @@ bool runSwordMotionQA(){
   saveTexture(sheet,file(strong?"strong-cut-directions.png":"sword-directions.png"));UnloadRenderTexture(sheet);
  }
  UnloadRenderTexture(sample);
+ // Check the drawn silhouettes with a moving grip and each actual blade
+ // length/curvature, including the blends into and out of a swing.
+ for(int k=1;k<ItemKindCount;k++){
+  const Kind kind=Kind(k);
+  if(archetype(kind)!=Kind::Sword)continue;
+  for(int dir=0;dir<8;dir++)for(float progress:{.09f,.48f,.90f}){
+   AnimationState state;state.direction=Direction(dir);state.motionInitialized=state.moving=true;
+   state.phase=(dir+.5f)/8;state.moveBlend=.85f;state.idleTime=1.1f;
+   const bool strong=dir%2==1;
+   const auto pose=actor_art::forwardStrike(state,progress,strong,kind);
+   actor_art::Rig projected(160,185,1.65f,state.direction);
+   const Vector2 edge=projected.project(pose.hand+pose.blade*.94f);
+   const bool hit=actor_art::draw(0,160,185,1.65f,state,std::sin(progress*PI),true,true,kind,false,BLANK,&edge,-1,progress,-1,0,strong);
+   if(!hit)report<<"kind "<<k<<" direction "<<dir<<" progress "<<progress<<'\n';
+   check(hit,"moving sword tip follows equipped blade geometry");
+  }
+ }
  RenderTexture2D movie=LoadRenderTexture(680,240);
  for(int frame=0;frame<32;frame++){
   BeginTextureMode(movie);ClearBackground(Ink);

@@ -77,8 +77,9 @@ bool runPerformanceQA(){
     game.player={72,72};
     check(collect(screenFlat({0,0}),1.4f).count==0,"raised waves are culled in the interior of the forest");
     UnloadRenderTexture(sample);refreshDisplayLayout();size_t prepared=typography.atlasCount();
-    for(int scenario=0;scenario<10;scenario++){
+    for(int scenario=0;scenario<13;scenario++){
         game=Game{};welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=false;mouse={0,0};dragging={};
+        quickPickerSlot=-1;towerStory={};
         if(scenario==1){game.enemies[0].pos=game.player+V{2,-2};Vector2 p=screen(game.enemies[0].pos);mouse={p.x,p.y-18};}
         if(scenario==2){game.hit(game.enemies[0],1000);game.player=game.enemies[0].pos;game.openCorpse(game.enemies[0].id);}
         if(scenario==3){game.attack();game.effects.push_back({game.player,"-120",.8f,4});}
@@ -88,10 +89,14 @@ bool runPerformanceQA(){
         if(scenario==7)openSpellBook();
         if(scenario==8)audioOpen=true;
         if(scenario==9)game.hp=0;
+        if(scenario==10)openSkills();
+        if(scenario==11)quickPickerSlot=SkillSlotCount;
+        if(scenario==12){game.enterMageTower();towerStory.phase=TowerPhase::TravelOut;}
         renderScene();
         report<<"Typography scenario "<<scenario<<": "<<prepared<<" -> "<<typography.atlasCount()<<'\n';
         check(typography.atlasCount()==prepared,"first use of combat, hover and menu text does not load font atlases mid-frame");
     }
+    towerStory={};quickPickerSlot=-1;
     game=Game{};welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=false;mouse={0,0};dragging={};refreshDisplayLayout();renderScene();
     BeginDrawing();ClearBackground(BLACK);presentCanvas();Image screenshot=presentedImage();ExportImage(screenshot,"qa-v18/optimized-fullscreen.png");UnloadImage(screenshot);EndDrawing();finishFramePacing();
     report<<"Checks: "<<checks<<"; failures: "<<failures<<'\n';return failures==0;

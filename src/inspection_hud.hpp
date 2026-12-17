@@ -33,16 +33,22 @@ Inspection inspectWorld(WorldHover hit) {
     }else if(hit.kind==HoverKind::Corpse){
         const Enemy* e=game.findCorpse(hit.index);if(!e)return info;
         info.source=hit.kind;info.name=e->type==CopperOwl?"Miedziana Sowa":std::string("Ciało: ")+enemyInfo(e->type).name;info.kind=e->type==CopperOwl?"Uwolniona strażniczka":"Pokonany potwór";
-        int count=0;for(const auto& value:e->loot)if(!value.empty())count++;
-        info.detail=count?"Otwórz łup w panelu W zasięgu.":e->type==CopperOwl?"Sowa czuwa nad doliną.":"Ciało jest puste.";
-        info.secondary=game.corpseReachable(e->id)?"Przeciągnij przedmioty do plecaka.":"Podejdź do ciała (maks. 2,5 pola).";
+        if(e->type==CopperOwl&&e->dying())info.detail="Zaczekaj, aż Sowa osiądzie.";
+        else if(!Game::lootCount(e->loot))info.detail=e->type==CopperOwl?"Sowa czuwa nad doliną.":"Ciało jest puste.";
+        else if(!game.corpseReachable(e->id))info.detail="Podejdź bliżej (maks. 2,5 pola).";
+        else if(game.openedCorpse==e->id)info.detail="Wybierz przedmiot lub „Weź wszystko”.";
+        else info.detail="Kliknij PPM, aby zobaczyć łup.";
     }else if(hit.kind==HoverKind::Chest){
         const auto* c=game.findChest(hit.index);if(!c)return info;
         info.source=hit.kind;info.name="Skrzynia skarbów";info.kind="Pojemnik z wyposażeniem";
-        int count=0;for(const auto& value:c->loot)count+=!value.empty();
+        const int count=Game::lootCount(c->loot);
         info.detail=!c->opened?"W środku znajdziesz też sprzęt z tej krainy.":
             count?"Pozostało w skrzyni: "+std::to_string(count):"Skrzynia jest pusta.";
-        info.secondary=game.chestReachable(c->id)?"E / LPM / PPM: otwórz łup.":"Podejdź bliżej (maks. 2,5 pola).";
+        if(!c->opened||count){
+            if(!game.chestReachable(c->id))info.secondary="Podejdź bliżej (maks. 2,5 pola).";
+            else if(game.openedChest==c->id)info.secondary="Wybierz przedmiot lub „Weź wszystko”.";
+            else info.secondary="E / LPM / PPM, aby otworzyć skrzynię.";
+        }
     }else if(hit.kind==HoverKind::Prop&&hit.index>=0&&hit.index<int(game.props.size())){
         const auto& prop=propInfo(game.props[hit.index].type);
         info.source=hit.kind;info.name=prop.name;info.kind=prop.kind;
@@ -53,7 +59,7 @@ Inspection inspectWorld(WorldHover hit) {
     }else if(hit.kind==HoverKind::Forage){
         const Item* value=game.get({Place::Forage,hit.index});if(!value||value->empty())return info;
         info.source=hit.kind;info.name=itemName(*value);info.nameColor=rarity(*value);info.kind="Grzyb jadalny";info.detail="Pospolity · +10 HP.";
-        info.secondary=game.reachable({Place::Forage,hit.index})?"Przeciągnij do plecaka; PPM, aby zjeść.":"Podejdź bliżej, aby zebrać.";
+        info.secondary=game.reachable({Place::Forage,hit.index})?"Przenieś do plecaka. Tam użyj PPM.":"Podejdź bliżej, aby zebrać.";
     }else if(hit.kind==HoverKind::Ground){
         const Item* value=game.get({Place::Ground,hit.index});if(!value||value->empty())return info;
         info.source=hit.kind;info.name=itemName(*value);info.nameColor=rarity(*value);

@@ -16,6 +16,51 @@ void roundtrip(const saves::Snapshot& snapshot){auto bytes=saves::encode(snapsho
 #include "marsh_campaign_tests.hpp"
 #include "field_return_save_tests.hpp"
 
+void combatInterruptionSaveTests(){
+ // Circle the target several times in either direction before a knockdown.
+ for(int sign:{-1,1}){
+  Game g;
+  g.props.clear();g.player={30,30};
+  g.enemies={g.makeEnemy(13,StoneGuardianType,{26,30})};
+  for(int step=0;step<40;++step){
+   const float angle=sign*step*AnimationPi/4;
+   g.animation.faceAim(std::cos(angle)+2*std::sin(angle),2*std::sin(angle)-std::cos(angle),true);
+   for(int frame=0;frame<6;++frame)g.animation.advanceFacing(1.f/60,0);
+   check(std::abs(g.animation.facingAngle)<=AnimationPi,"circling a target keeps an equivalent bounded heading");
+  }
+  // An old save can resume just before landing, with no new turn between frames.
+  g.animation.facingAngle+=sign*4*AnimationPi;
+  const float heading=g.animation.facingAngle;
+  const V origin=g.player-V{3,0};
+  g.enemies.front().boulderCd=BoulderCooldown-BoulderMinFlight;
+  g.boulders.push_back({origin,g.player,origin,0,BoulderMinFlight,0,0,5,13});
+  g.updateBoulders(BoulderMinFlight,g.player);
+  check(g.knockedBack()&&std::abs(std::remainder(g.heroKnockdownFacing-heading,2*AnimationPi))<.00001f,
+        "the guardian preserves the orientation on impact after several turns");
+  auto loaded=saves::decode(saves::encode({g,{},{},{}})).game;
+  check(loaded.heroKnockdownFacing==g.heroKnockdownFacing&&loaded.heroKnockdownRemaining==g.heroKnockdownRemaining,
+        "a save at the start of the fall preserves the knockdown");
+  for(int frame=0;frame<120;frame++)loaded.update(1.f/60,{},false);
+  check(!loaded.knockedBack()&&!loaded.dead(),"the hero can get up after loading");
+ }
+ for(int type:{FireImpType,AshWraithType})for(float gap:{0.f,.00072f})for(bool roll:{false,true}){
+  Game g;
+  g.activateField(WorldLocation::Volcano);
+  g.player=VolcanoArrival;
+  g.enemies={g.makeEnemy(2033,type,g.player+V{gap,0})};
+  g.enemies.front().animation.face(1,-1);
+  if(roll)check(g.startRoll({0,1}),"start rolling through the caster");
+  g.launchCinder(g.enemies.front());
+  check(g.cinders.size()==1&&std::abs(length(g.cinders.front().velocity)-7.5f)<.001f,
+        "a point-blank projectile always leaves the caster at full speed");
+  auto loaded=saves::decode(saves::encode({g,{},{},{}})).game;
+  const float hp=loaded.hp;
+  loaded.updateVolcanoAttacks(1.f/60,loaded.player,loaded.rolling(),0);
+  check(loaded.cinders.empty()&&(roll?loaded.hp==hp:loaded.hp<hp),
+        "after loading, a point-blank shot resolves once and respects the dodge");
+ }
+}
+
 void dialogueSaveTests(){
  saves::Snapshot expedition;
  auto& g=expedition.game;
@@ -83,6 +128,7 @@ int main(int argc,char** argv){
   groundLifetimeTests();
   dialogueSaveTests();
   fieldReturnSaveTests();
+  combatInterruptionSaveTests();
   for(int hz:{72,125,240}){
    saves::Snapshot run;
    auto& g=run.game;g.enterMageTower();g.mana=0;
@@ -483,6 +529,32 @@ int main(int argc,char** argv){
          "a restored charged melee swing advances at the new release speed");
   }
   auto envelope=[](saves::Snapshot snapshot,int version){saves::Archive payload(false,{},std::min(version,saves::CurrentVersion));payload(snapshot);saves::Archive file(false);std::string magic="EMBERFALL-SAVE";size_t size=payload.bytes.size();uint64_t hash=saves::checksum(payload.bytes);file(magic,version,size,hash);return file.bytes+payload.bytes;};
+  {
+   saves::Snapshot pursuit;auto& live=pursuit.game;
+   live.props.clear();live.player={21,20};
+   live.enemies={live.makeEnemy(304,0,{17,20})};
+   auto& actor=live.enemies.front();
+   actor.behavior=EnemyBehavior::Chase;actor.patrolGoal=live.player;actor.patrolGoalActive=true;
+   actor.detour={{{19,20.8f},{17.4f,20.8f}},live.player,actor.pos,.28f,.61f,false};
+   auto legacy=saves::decode(envelope(pursuit,57)).game;
+   check(legacy.enemies.front().detour.turns.empty()&&legacy.enemies.front().patrolGoalActive,
+         "pre-route saves retain the last sighting and replan as before");
+   auto again=saves::decode(saves::encode(pursuit)).game;
+   again.ensureEnemyFooting();
+   const auto& resumed=again.enemies.front();
+   check(resumed.detour.turns.size()==2&&resumed.detour.progressTime==.28f&&resumed.detour.queueDelay==.61f,
+         "route, progress clock and queue wait survive loading");
+   for(int step=0;step<60;step++){
+    live.update(.05f,{},false);again.update(.05f,{},false);
+    check(distance(actor.pos,resumed.pos)<.00001f&&actor.windup==resumed.windup&&live.hp==again.hp,
+          "loading a turn keeps the next attack on the same frame");
+   }
+   check(actor.pos.y>20||live.hp<live.maxHp(),"the resumed pursuit advances");
+   actor.detour.turns={{-200,400}};
+   rejects([&]{saves::decode(envelope(pursuit,58));},"reject a waypoint outside the game world");
+   actor.detour.turns.clear();actor.detour.queueDelay=-1;
+   rejects([&]{saves::encode(pursuit);},"reject a negative queue wait");
+  }
   {
    saves::Snapshot active;auto& g=active.game;
    check(developerStart(g,0,true)&&g.learnedSpells==AllSpells,"all lessons available on DEV start");

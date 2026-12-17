@@ -80,7 +80,8 @@ struct AnimationState {
     void advanceFacing(float dt,float maxTurnRate) {
         const float turn=std::remainder(targetAngle-facingAngle,2*AnimationPi);
         if(maxTurnRate<=0) {
-            facingAngle+=turn*(1-std::exp(-22.f*dt));
+            // Repeated turns must not accumulate revolutions in the saved pose.
+            facingAngle=std::remainder(facingAngle+turn*(1-std::exp(-22.f*dt)),2*AnimationPi);
             return;
         }
         if(dt<=0)return;

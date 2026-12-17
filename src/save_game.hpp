@@ -25,10 +25,10 @@
 namespace ember::saves {
 namespace fs=std::filesystem;
 constexpr size_t MaxBytes=4*1024*1024,MaxEntries=8192;
-constexpr int CurrentVersion=57;
+constexpr int CurrentVersion=58;
 struct Error:std::runtime_error {using std::runtime_error::runtime_error;};
 inline void require(bool ok){if(!ok)throw Error("Nieprawidłowy lub niezgodny zapis gry.");}
-struct Snapshot {Game game;IntroSequence intro;TowerSequence tower;std::string date;};
+struct Snapshot {Game game{};IntroSequence intro{};TowerSequence tower{};std::string date{};};
 
 // Explicit little-endian fields, never compiler structs, pointers or padding.
 // The version and checksum protect against partial/incompatible files. Reads
@@ -102,6 +102,10 @@ inline void visit(Archive& a,Enemy& v){
   if(a.version>=41)a(v.keeperRootsCd,v.keeperRootsCasting,v.keeperRootsTarget);
   else if(a.reading){v.keeperRootsCd=MarshRootsFirstDelay;v.keeperRootsCasting=false;v.keeperRootsTarget={};}
  }
+ if(a.version>=58){
+  auto& route=v.detour;
+  a(route.turns,route.target,route.progressFrom,route.progressTime,route.queueDelay,route.unreachable);
+ }else if(a.reading)v.detour={};
  if(a.reading&&a.version>=2&&a.version<6){v.boulderCd*=BoulderCooldown/4.5f;v.boulderWindup*=BoulderWindup/2.2f;v.boulderRecovery*=BoulderRecovery/.6f;}
 }
 EF_SAVE(FieldState,v.enemies,v.props,v.forage)
@@ -242,6 +246,11 @@ inline void validateField(const std::vector<Enemy>& enemies,const std::vector<Pr
  std::set<int> ids;
  for(const auto& e:enemies){require(e.id>=0&&ids.insert(e.id).second&&range(e.behavior,4)&&e.type>=0&&e.type<EnemyTypeCount&&e.hp>=0&&e.maxHp>0&&e.hp<=e.maxHp&&e.sandPrisonCasts>=0);validatePos(e.pos);validatePos(e.home);validateAnimation(e.animation);for(auto& i:e.loot)validateItem(i);}
  for(const auto& e:enemies){
+  const auto& route=e.detour;
+  validatePos(route.target);validatePos(route.progressFrom);
+  for(V turn:route.turns)validatePos(turn);
+  // Both pursuit clocks can cross a threshold by one simulation step.
+  require(route.progressTime>=-.051f&&route.progressTime<=.551f&&route.queueDelay>=0&&route.queueDelay<=20.051f);
   const float impulse=length(e.deathDirection);
   require(impulse==0||(!e.alive&&std::abs(impulse-1)<.001f));
  }

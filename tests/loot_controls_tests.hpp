@@ -9,6 +9,21 @@ void lootControlsTests(){
  };
  auto source=[](bool chest){return Slot{chest?Place::Chest:Place::Corpse,0,chest?0:77};};
  auto count=[](const Game& g){int n=total(g);for(const auto& c:g.chests)for(Item v:c.loot)if(!v.empty())n+=v.count;return n;};
+ for(bool chest:{false,true})for(bool quick:{false,true}){
+  Game g=arena(chest);Slot from=source(chest);
+  *g.get(from)=item(Kind::Gold,0,270);
+  std::fill(g.bag.begin(),g.bag.end(),item(Kind::Helmet));
+  g.bag[0]=item(Kind::Gold,0,95);g.bag[5]={};g.bag[12]={};
+  const int before=count(g);
+  auto take=[&](int i){return quick?g.quickTransfer(from):g.transfer(from,{Place::Bag,i});};
+  check(!g.takeAllLoot()&&g.get(from)->count==270&&g.bag[0].count==95&&g.bag[12].empty(),
+        "take all rejects a multi-stack reward without changing any slot");
+  check(take(12)&&g.bag[12].count==99&&g.bag[5].count==99&&g.bag[0].count==99&&
+        g.get(from)->count==68&&count(g)==before,"a boss-sized reward fills real stack space and leaves the excess in the container");
+  g.bag[2]={};g.bag[16]={};
+  check(take(16)&&g.get(from)->empty()&&g.bag[quick?2:16].count==68&&g.bagCount(Kind::Gold)==365,
+        "the remainder fits a chosen slot on drag or the first free slot on double-click");
+ }
  for(bool chest:{false,true})for(int k=1;k<ItemKindCount;k++){
   Kind kind=Kind(k);int slot=gearSlot(kind);if(slot<0)continue;
   Game g=arena(chest);Slot from=source(chest);*g.get(from)=item(kind,2);g.equipment[slot]=item(archetype(kind));int before=count(g);

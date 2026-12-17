@@ -1,5 +1,4 @@
 // Exercise the real player press/release handlers with deterministic click times.
-#define EMBERFALL_PLAYER_BUILD 1
 #define main emberfallApplicationMain
 #include "../src/main.cpp"
 #undef main
@@ -11,7 +10,8 @@ int main(int argc,char** argv){
  SetTraceLogLevel(LOG_ERROR);SetConfigFlags(FLAG_WINDOW_HIDDEN);sync_present::useOpenGL();InitWindow(W,H,"Emberfall loot controls QA --no-audio");
  if(!IsWindowReady())return 4;audioSystem.init(false,false);
  makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();prepareCanvas(1);
- check(PlayerBuild&&!audioSystem.available,"loot controls use player code with no audio device");
+ check(!developerActive&&!game.developerSession&&!developerMenuOpen,"loot controls use an ordinary session");
+ check(IsWindowHidden()&&!audioSystem.available&&!IsAudioDeviceReady(),"loot checks stay hidden and silent");
  auto reset=[](){
   game=Game(9876);game.props.clear();game.enemies.clear();game.forage.clear();std::fill(game.bag.begin(),game.bag.end(),Item{});game.player={15,15};game.messageTime=0;
   intro={};towerStory={};clearStoryMenus();welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=weaponWheelOpen=false;developerActive=developerMenuOpen=false;dragging={};inventoryClicks.clear();mouse={0,0};nearbyPage=corpsePage=0;corpsePageOwner=-1;
