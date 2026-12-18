@@ -4,10 +4,10 @@ std::array<RenderTexture2D,4> mountainArt{};
 Texture2D sandPlume{},desertPanorama{},paintedRidge{},outsideSand{};
 RenderTexture2D mountainBackdrop{};
 Shader outsideGroundShader{},foothillBoundaryShader{};
-int groundOriginLocation=-1,groundTransitionLocation=-1,foothillOriginLocation=-1;
+int groundOriginLocation=-1,groundTransitionLocation=-1,groundViewLocation=-1,foothillOriginLocation=-1;
 int foothillContactLocation=-1;
 bool optimizeBackdrop=true,backdropDrawn=true,backdropReady=false;
-Vector2 backdropCamera{};
+Vector2 backdropCamera{},backdropView{};
 float backdropScale=-1;
 unsigned backdropBuilds=0;
 constexpr float MountainWidth=600,MountainHeight=440,MountainFoot=360,MountainSpacing=3.55f;
@@ -74,6 +74,9 @@ float duneEdge(float along,float side){
 void main(){
  vec2 q=fragTexCoord*viewSize;
  vec2 p=worldOrigin+vec2(q.x/80.0+q.y/40.0,-q.x/80.0+q.y/40.0);
+ // The outermost tongue ends at -4.6 tiles, plus at most 2.08
+ // tiles of edge displacement and 0.312 tiles of texture detail.
+ if(transition!=0&&landInset(p,worldSize-1.5)<-7.01)discard;
  vec3 sand;
  if(painted==1)sand=groundColor(texture0,p);
  else{
@@ -97,7 +100,7 @@ void main(){
  outsideGroundShader=LoadShaderFromMemory(nullptr,fragment.c_str());
  groundOriginLocation=GetShaderLocation(outsideGroundShader,"worldOrigin");
  groundTransitionLocation=GetShaderLocation(outsideGroundShader,"transition");
- Vector2 dimensions{float(WorldW),float(WorldH)};SetShaderValue(outsideGroundShader,GetShaderLocation(outsideGroundShader,"viewSize"),&dimensions,SHADER_UNIFORM_VEC2);
+ groundViewLocation=GetShaderLocation(outsideGroundShader,"viewSize");
  const float worldSize=MapSize;
  SetShaderValue(outsideGroundShader,GetShaderLocation(outsideGroundShader,"worldSize"),&worldSize,SHADER_UNIFORM_FLOAT);
  SetShaderValue(outsideGroundShader,GetShaderLocation(outsideGroundShader,"painted"),&painted,SHADER_UNIFORM_INT);
@@ -108,10 +111,41 @@ void drawOutsideGround(bool transition=false){
  const Vector2 world{-origin.x/80-origin.y/40,origin.x/80-origin.y/40};
  const int mode=transition?1:0;
  BeginShaderMode(outsideGroundShader);
+ // The window can be wider than the design viewport and change after
+ // shader creation. Keep the apron in the same world space as the sand.
+ const Vector2 dimensions{float(WorldW),float(WorldH)};
+ SetShaderValue(outsideGroundShader,groundViewLocation,&dimensions,SHADER_UNIFORM_VEC2);
  SetShaderValue(outsideGroundShader,groundOriginLocation,&world,SHADER_UNIFORM_VEC2);
  SetShaderValue(outsideGroundShader,groundTransitionLocation,&mode,SHADER_UNIFORM_INT);
  DrawTexturePro(outsideSand,{0,0,float(outsideSand.width),float(outsideSand.height)},{0,0,WorldW,WorldH},{0,0},0,WHITE);
  EndShaderMode();
+}
+// The wide ridge cells overlap heavily at the rim. Trim transparent
+// margins once, then submit all the visible bands in the same batch.
+std::array<prop_coverage::Coverage<12>,4> ridgeCoverage{};
+void drawMountain(int variant,Rectangle dest,Color tint){
+ const auto tex=mountainArt[variant].texture;
+ const auto& profile=ridgeCoverage[variant];
+ if(!tex.id||profile.texture!=tex.id||!optimizeBackdrop){
+  DrawTexturePro(tex,{0,0,float(tex.width),-float(tex.height)},dest,{},0,tint);
+  return;
+ }
+ const int count=int(profile.strips.size());
+ rlCheckRenderBatchLimit(4*count);rlSetTexture(tex.id);rlBegin(RL_QUADS);
+ rlColor4ub(tint.r,tint.g,tint.b,tint.a);
+ for(int i=0;i<count;i++){
+  const auto band=profile.strips[i];if(band.empty())continue;
+  const float v0=i/float(count),v1=(i+1)/float(count);
+  const float y0=dest.y+dest.height*v0,y1=dest.y+dest.height*v1;
+  if(y1<0||y0>WorldH)continue;
+  const float x0=dest.x+dest.width*band.left,x1=dest.x+dest.width*band.right;
+  if(x1<0||x0>WorldW)continue;
+  rlTexCoord2f(band.left,1-v0);rlVertex2f(x0,y0);
+  rlTexCoord2f(band.left,1-v1);rlVertex2f(x0,y1);
+  rlTexCoord2f(band.right,1-v1);rlVertex2f(x1,y1);
+  rlTexCoord2f(band.right,1-v0);rlVertex2f(x1,y0);
+ }
+ rlEnd();rlSetTexture(0);
 }
 void drawFoothills(){
  for(const auto& range:foothillRanges()){
@@ -119,8 +153,7 @@ void drawFoothills(){
   const float width=MountainWidth*range.size,height=MountainHeight*range.height;
   const Rectangle dest={p.x-width*.5f,p.y-MountainFoot*range.height,width,height};
   if(dest.x+dest.width<0||dest.x>WorldW||dest.y+dest.height<0||dest.y>WorldH)continue;
-  const Texture2D texture=mountainArt[range.variant].texture;
-  DrawTexturePro(texture,{0,0,float(texture.width),-float(texture.height)},dest,{},0,rgb(247,238,224));
+  drawMountain(range.variant,dest,rgb(247,238,224));
  }
 }
 void makeFoothillBoundary(){
@@ -157,8 +190,18 @@ void main(){
  vec2 s=scenePixel-origin;
  vec2 p=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
  vec4 edge=vec4(p-vec2(limits.x),vec2(limits.y)-p);
- edge+=vec4(toe(p.y,0.),toe(p.x,1.),toe(p.y,2.),toe(p.x,3.));
- float inside=roundedJoin(roundedJoin(edge.x,edge.z),roundedJoin(edge.y,edge.w));
+ // Each edge moves at most .53 tiles. Only the two nearest edges
+ // at a corner can participate in the .90 tile rounded join.
+ float nearest=min(min(edge.x,edge.z),min(edge.y,edge.w));
+ float inside=nearest;
+ if(nearest>=-1.20&&nearest<=1.55){
+  float limit=nearest+1.97;
+  if(edge.x<limit)edge.x+=toe(p.y,0.);
+  if(edge.y<limit)edge.y+=toe(p.x,1.);
+  if(edge.z<limit)edge.z+=toe(p.y,2.);
+  if(edge.w<limit)edge.w+=toe(p.x,3.);
+  inside=roundedJoin(roundedJoin(edge.x,edge.z),roundedJoin(edge.y,edge.w));
+ }
  float aa=.56*length(vec2(dFdx(inside),dFdy(inside)));
  // Resolve the silhouette at the pixel scale and round the corners in
  // world space. Near the join, the shaded strip belongs to the sand.
@@ -266,6 +309,16 @@ void main(){
   }
   rlSetTexture(0);rlDrawRenderBatchActive();rlDisableDepthTest();native_world::endBlendMode();EndMode2D();EndTextureMode();SetTextureFilter(mountainArt[variant].texture,TEXTURE_FILTER_BILINEAR);
  }
+ for(int i=0;i<int(mountainArt.size());++i){
+  auto& profile=ridgeCoverage[i];profile={};
+  const auto tex=mountainArt[i].texture;
+  if(!tex.id)continue;
+  Image ink=LoadImageFromTexture(tex);
+  if(!ink.data)continue;
+  if(ink.format==PIXELFORMAT_UNCOMPRESSED_R8G8B8A8)
+   profile.prepare(tex,static_cast<const Color*>(ink.data),true);
+  UnloadImage(ink);
+ }
  if(IsShaderValid(ridgeDetail)&&ridgeDetail.id!=rlGetShaderIdDefault())UnloadShader(ridgeDetail);
  Image plume=GenImageColor(192,64,BLANK);Color* pixels=(Color*)plume.data;
  for(int y=0;y<plume.height;y++)for(int x=0;x<plume.width;x++){
@@ -278,7 +331,7 @@ void main(){
 void unloadScenery(){
  backdropReady=false;backdropScale=-1;backdropDrawn=true;
  if(IsShaderValid(outsideGroundShader)&&outsideGroundShader.id!=rlGetShaderIdDefault())UnloadShader(outsideGroundShader);
- outsideGroundShader={};groundOriginLocation=groundTransitionLocation=-1;
+ outsideGroundShader={};groundOriginLocation=groundTransitionLocation=groundViewLocation=-1;
  if(foothillOriginLocation>=0)UnloadShader(foothillBoundaryShader);
  foothillBoundaryShader={};foothillOriginLocation=-1;
  if(mountainBackdrop.id)UnloadRenderTexture(mountainBackdrop);
@@ -314,9 +367,8 @@ void drawBackdrop(bool mountains=true,bool paintDistance=true,bool foreground=tr
   const Vector2 p=screenFlat(pos);
   const Rectangle dest{p.x-MountainWidth*.5f*size,p.y-MountainFoot*rise,MountainWidth*size,MountainHeight*rise};
   if(dest.x+dest.width<0||dest.x>WorldW||dest.y+dest.height<0||dest.y>WorldH)continue;
-  const auto& tex=mountainArt[(seed>>13)%mountainArt.size()].texture;
   Color tint=distanceToMap>15?rgb(217,213,203):distanceToMap>7?rgb(238,229,211):WHITE;
-  DrawTexturePro(tex,{0,0,float(tex.width),-float(tex.height)},dest,{},0,tint);
+  drawMountain(int((seed>>13)%mountainArt.size()),dest,tint);
  }
  // The sand apron joins the distant ranges to the terrain. The nearest
  // rock faces sit in front of it, so their bases keep their painted opacity.
@@ -330,8 +382,9 @@ void renderBackdrop(float pixelsPerUnit){
  const float resolution=pixelsPerUnit;
  const int width=std::max(1,int(std::ceil(WorldW*resolution))),height=std::max(1,int(std::ceil(WorldH*resolution)));
  const Vector2 camera=screenFlat({0,0});
- if(optimizeBackdrop&&backdropReady&&backdropScale==resolution&&backdropCamera.x==camera.x&&backdropCamera.y==camera.y)return;
- backdropCamera=camera;backdropScale=resolution;backdropReady=true;backdropBuilds++;
+ if(optimizeBackdrop&&backdropReady&&backdropScale==resolution&&backdropCamera.x==camera.x&&backdropCamera.y==camera.y&&
+    backdropView.x==WorldW&&backdropView.y==WorldH)return;
+ backdropCamera=camera;backdropView={float(WorldW),float(WorldH)};backdropScale=resolution;backdropReady=true;backdropBuilds++;
  // Opaque interior terrain completely covers the distant background. Keep
  // a generous tile inset so filtered map edges and shores still render it.
  bool covered=optimizeBackdrop;
@@ -340,11 +393,19 @@ void renderBackdrop(float pixelsPerUnit){
  if(backdropDrawn){
   if(!mountainBackdrop.id||mountainBackdrop.texture.width!=width||mountainBackdrop.texture.height!=height){
    if(mountainBackdrop.id)UnloadRenderTexture(mountainBackdrop);
-   mountainBackdrop=render_targets::colorOnly(width,height);
+   mountainBackdrop=LoadRenderTexture(width,height);
+   if(!mountainBackdrop.id||!mountainBackdrop.texture.id){
+    if(mountainBackdrop.id)UnloadRenderTexture(mountainBackdrop);
+    mountainBackdrop={};backdropReady=false;return;
+   }
    SetTextureFilter(mountainBackdrop.texture,TEXTURE_FILTER_BILINEAR);
   }
   BeginTextureMode(mountainBackdrop);ClearBackground(rgb(211,170,112));
-  BeginMode2D({{0,0},{0,0},0,resolution});drawBackdrop(true,true,foothillOriginLocation<0);EndMode2D();EndTextureMode();
+  BeginMode2D({{0,0},{0,0},0,resolution});
+  backdrop_visibility::behindLand(optimizeBackdrop&&terrain_paint::ready[false],[]{
+   drawBackdrop(true,true,foothillOriginLocation<0);
+  });
+  EndMode2D();EndTextureMode();
  }
 }
 void drawCachedBackdrop(){

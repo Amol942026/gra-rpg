@@ -3,11 +3,13 @@
 constexpr int RidgeVaultChest=10,TreasureCount=11,LegacyChestSlots=3;
 constexpr int RegionalChestSlot=LegacyChestSlots,AmmoChestSlot=RegionalChestSlot+1,ChestLootSize=AmmoChestSlot+1;
 constexpr float ChestUseRange=2.5f,ChestRadius=.65f;
+constexpr float ChestOpenTime=.8f;
 inline constexpr int ForestCircleChestId=1;
 inline constexpr int MarshFerryChestId=8,MarshMillChestId=9;
 struct TreasureChest {
  int id;V pos;WorldLocation location;bool opened=false;
  std::array<Item,ChestLootSize> loot{};
+ float lidTimeLeft=0; // Transient. A loaded chest resumes in its final pose.
 };
 inline constexpr std::array<TreasureChest,TreasureCount> TreasureLayout{{
  {0,{12,41},WorldLocation::Forest},

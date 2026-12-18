@@ -154,6 +154,7 @@ inline void drawPropContact(const Prop& prop){
  rlPopMatrix();
 }
 inline constexpr float BoundaryLow=MapWalkMin-.25f,BoundaryHigh=MapWalkMax+.25f;
+inline bool solidBasalt=false;
 inline std::array<int,4> boundarySides{};
 inline std::vector<CanyonFace> abyssFaces,abyssFalls;
 inline std::vector<std::array<V,4>> abyssLips;
@@ -228,6 +229,7 @@ inline void make(){
  channelWall=LoadTexture("assets/volcano/channel-wall.png");SetTextureFilter(channelWall,TEXTURE_FILTER_BILINEAR);SetTextureWrap(channelWall,TEXTURE_WRAP_REPEAT);
  extraScenery=LoadTexture("assets/volcano/scenery-extra.png");extraSceneryEdge=LoadTexture("assets/volcano/scenery-extra-edge.png");SetTextureFilter(extraScenery,TEXTURE_FILTER_BILINEAR);SetTextureFilter(extraSceneryEdge,TEXTURE_FILTER_BILINEAR);
  const Texture2D basaltPaint=terrain_paint::load("caldera-ground.png",true);
+ solidBasalt=basaltPaint.id!=0;
  const Texture2D trackPaint=terrain_paint::load("caldera-path.png",true);
  if(basaltPaint.id){UnloadTexture(tiles);tiles=basaltPaint;}
  if(trackPaint.id){UnloadTexture(road);road=trackPaint;}

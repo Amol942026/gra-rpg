@@ -68,7 +68,7 @@ void volcanoSaveTests(){
   for(const auto& old:previous){
    if(Game::legacyDesertGroveProp(old))continue;
    check(index<current.size()&&current[index].type==old.type&&current[index].size==old.size&&
-         distance(current[index].pos,old.pos)==0,"v8 desert keeps scenery outside the grove redesign");
+         distance(current[index].pos,expectedDesertPosition(old))==0,"v8 desert keeps scenery outside the grove and chest corrections");
    ++index;
   }
   current=previous;
@@ -104,6 +104,18 @@ void volcanoSaveTests(){
  auto encounter=s;encounter.game.enemies.clear();encounter.game.props.clear();encounter.game.player={16,50};float hp=enemyInfo(VolcanoBossType).health;
  encounter.game.enemies.push_back({VolcanoBossId,VolcanoBossType,{12,50},{12,50},hp,hp});encounter.game.enemies[0].eruptionCd=0;
  encounter.game.update(.05f,{},false);check(encounter.game.fissures.size()==3,"save fixture contains actual active eruption warnings");roundtrip(encounter);
+ for(int frames:{0,20}){
+  auto stacked=encounter;
+  auto& g=stacked.game;
+  g.fissures[0].pos=g.fissures[2].pos=g.player;
+  for(int n=0;n<frames;n++)g.updateVolcanoAttacks(.05f,g.player,false,0);
+  auto restored=saves::decode(saves::encode(stacked));
+  auto& loaded=restored.game;
+  check(loaded.fissures.size()==1&&loaded.fissures[0].struck==(frames>0),"a legacy stack keeps the central warning and its impact state");
+  for(int n=frames;n<26;n++)loaded.updateVolcanoAttacks(.05f,loaded.player,false,0);
+  check(std::abs(loaded.hp-(loaded.maxHp()-loaded.incomingDamage(g.fissures[1].damage,DamageType::Magic)))<.001f,
+        "loading before or after eruption cannot repeat damage");
+ }
  auto resumed=saves::decode(saves::encode(encounter));for(int i=0;i<95;i++){encounter.game.update(1.f/60,{},false);resumed.game.update(1.f/60,{},false);}
  check(saves::encode(encounter)==saves::encode(resumed),"v9 restores exact eruption damage, expiry, movement and RNG");
  {

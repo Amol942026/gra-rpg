@@ -21,8 +21,7 @@ static BoulderSocket boulderHand(const Enemy& e,float progress){
 float updateHeroKnockback(float dt){
  if(!knockedBack()||dt<=0)return 0;
  const float lockedTime=std::min(dt,std::max(heroKnockdownRemaining,heroKnockbackRemaining));
- heroKnockdownRemaining=std::max(0.f,heroKnockdownRemaining-dt);
- if(heroKnockdownRemaining<.00001f)heroKnockdownRemaining=0;
+ tickActionTimer(heroKnockdownRemaining,dt);
  const float step=std::min(dt,heroKnockbackRemaining);
  const float from=heroKnockbackRemaining/BoulderKnockbackDuration;
  heroKnockbackRemaining=std::max(0.f,heroKnockbackRemaining-step);
@@ -67,7 +66,7 @@ bool updateGuardianThrow(Enemy& e,float dt,bool visible,float distanceToPlayer){
  }
  return false;
 }
-void updateBoulders(float dt,V playerBefore,bool wasRolling=false,float rollElapsed=0){
+void updateBoulders(float dt,V playerBefore,bool wasRolling=false,float rollElapsed=0,CombatStep* combat=nullptr){
  if(dt<=0||boulders.empty())return;
  for(size_t i=0;i<boulders.size();){
   auto& b=boulders[i];float elapsed=std::min(dt,std::max(0.f,b.duration-b.age));
@@ -76,7 +75,7 @@ void updateBoulders(float dt,V playerBefore,bool wasRolling=false,float rollElap
   for(const auto& p:props)block=std::min(block,segmentCircle(b.pos,delta,p.pos,propRadius(p.type)+BoulderRadius));
   if(block<=1||next>=b.duration-.00001f){
    const bool blocked=block<=1;V impact=blocked?b.pos+delta*block:b.target;float impactTime=elapsed*(blocked?block:1);
-   float amount=b.damage;V incoming=end-b.origin;bool dodged=wasRolling&&rollElapsed+impactTime<RollProtection;
+   float amount=b.damage;V incoming=end-b.origin;bool dodged=wasRolling&&rollProtects(rollElapsed+impactTime);
    boulders.erase(boulders.begin()+i);
    if(boulderImpacts.size()<MaxBoulderImpacts)boulderImpacts.push_back({impact});sound(Cue::GuardianCrash,impact);
    // Interpolate the actual hero movement at landing, independent of FPS.
@@ -90,8 +89,9 @@ void updateBoulders(float dt,V playerBefore,bool wasRolling=false,float rollElap
      V away=heroAtImpact-impact;
      if(length(away)<.001f)away=incoming;
      if(length(away)<.001f)away={1,0};
+     if(combat)combat->interrupt(impactTime);
      if(proximity<=BoulderImpactRadius)
-      takeMonsterDamage(incomingDamage(amount,DamageType::Physical),heroAtImpact,0,away,DamageType::Physical,DamageSource::Boss);
+      applyEnemyHit(combat,{impactTime,amount,heroAtImpact,0,away,DamageType::Physical,DamageSource::Boss});
      if(!dead()){
       clearHeroHitReaction();
       heroKnockback=normalized(away)*(BoulderKnockbackDistance*(1-.6f*std::clamp(proximity/BoulderKnockbackRadius,0.f,1.f)));

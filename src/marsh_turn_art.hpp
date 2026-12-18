@@ -29,6 +29,11 @@ struct PaintPage {
 struct Painting {
  std::vector<PaintPage> pages;
  std::vector<ViewRect> views;
+ // The packed ViewRect remains byte-compatible with every existing atlas.
+ // One bit per original rig cell, in undeformed texture coordinates.
+ static_assert(Divisions<=16);
+ using Occupancy=std::array<std::uint16_t,Divisions>;
+ std::vector<Occupancy> occupancy;
 };
 struct MotionAtlas {
  std::vector<Offset> offsets;
@@ -388,6 +393,27 @@ inline bool readViews(int s,Painting& painting,const char* path,int count){
  UnloadFileData(data);
  return valid;
 }
+inline Painting::Occupancy paintedCells(const PaintPage& page,const ViewRect& rect,int w,int h){
+ Painting::Occupancy rows{};
+ // Match the shader's clamp to the outer texel centres, even on legacy
+ // pages with opaque edge texels. Keep the bilinear footprint either side.
+ for(int y=0;y<Divisions;y++){
+  const int t=std::clamp(y*h/Divisions-rect.top-1,0,rect.h-1);
+  const int b=std::clamp((y+1)*h/Divisions-rect.top+1,0,rect.h-1);
+  for(int x=0;x<Divisions;x++){
+   const int l=std::clamp(x*w/Divisions-rect.left-1,0,rect.w-1);
+   const int r=std::clamp((x+1)*w/Divisions-rect.left+1,0,rect.w-1);
+   for(int line=t;line<=b;line++){
+    const auto* start=page.alpha.data()+(rect.y+line)*page.texture.width+rect.x;
+    if(std::any_of(start+l,start+r+1,[](unsigned char v){return v!=0;})){
+     rows[y]|=1u<<x;
+     break;
+    }
+   }
+  }
+ }
+ return rows;
+}
 inline bool loadPaintings(int s,Painting& painting,bool walk,const char* alternate=nullptr){
  char path[96];
  const char* prefix=alternate?alternate:walk?"walk":"views";
@@ -421,10 +447,12 @@ inline bool loadPaintings(int s,Painting& painting,bool walk,const char* alterna
   std::transform(color,color+page.alpha.size(),page.alpha.begin(),[](Color c){return c.a;});
   UnloadImage(image);
  }
+ painting.occupancy.clear();painting.occupancy.reserve(painting.views.size());
  for(const auto& rect:painting.views){
   if(rect.page>=painting.pages.size()||rect.w<2||rect.h<2||rect.left+rect.w>w||rect.top+rect.h>h)return false;
   const auto& texture=painting.pages[rect.page].texture;
   if(rect.x+rect.w>texture.width||rect.y+rect.h>texture.height)return false;
+  painting.occupancy.push_back(paintedCells(painting.pages[rect.page],rect,w,h));
  }
  return true;
 }
@@ -628,7 +656,10 @@ inline void loadActors(){
  uniform int mode;
  out vec4 finalColor;
  vec4 bellTile(vec2 p,float tile,vec2 grid){
-  return texture(bellTexture,(p+vec2(mod(tile,grid.x),floor(tile/grid.x)))/grid);
+  // A reciprocal rounded down by the driver can put column zero in
+  // the previous row. Classify the tile centre, then reuse that row.
+  float row=floor((tile+.5)/grid.x);
+  return texture(bellTexture,(p+vec2(tile-row*grid.x,row))/grid);
  }
  vec4 directionalBell(vec2 uv,vec2 grid,float facings,float openings){
   float heading=fract(bellView.x)*facings,lift=bellView.z*(openings-1.);

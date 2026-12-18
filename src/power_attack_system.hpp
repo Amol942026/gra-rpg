@@ -46,37 +46,38 @@ bool releaseMeleeHold(V aim){
  sound(Cue(int(Cue::PowerSword)+int(style)),player);
  return true;
 }
-void updatePowerMelee(float previousSwing){
+void updatePowerMelee(const MeleeStep& step){
  const auto style=activePowerMelee();
  if(style==PowerStyle::Count||heroImmobilized()||knockedBack()||rolling()||inTower())return;
  const auto& attack=powerAttack(style);
- auto crossed=[&](float at){const float clock=attack.duration-at+.00001f;return previousSwing>clock&&swing<=clock;};
- if(!crossed(attack.contact)&&!(attack.second>0&&crossed(attack.second)))return;
+ const bool followUp=attack.second>0&&crossesStrike(step,attack.second);
+ if(!followUp&&!crossesStrike(step,attack.contact))return;
+ const auto [origin,pose,when]=meleeContact(step,followUp?attack.second:attack.contact);
  const V axis=normalized(facing);
  const float amount=float(damage())*attack.multiplier;
  const bool critical=rollCritical();
  if(style==PowerStyle::Sword||style==PowerStyle::Axe){
-  const float travel=weaponContactBlock(axis*1.42f,.10f);
-  const V center=player+axis*(1.42f*std::min(1.f,travel));
+  const float travel=weaponContactBlock(origin,axis*1.42f,.10f);
+  const V center=origin+axis*(1.42f*std::min(1.f,travel));
   for(auto& enemy:enemies)if(enemy.alive&&!enemy.highOwl()){
-   const V offset=enemy.pos-player;
+   const V position=targetAt(enemy,when),offset=position-origin;
    const float along=offset.x*axis.x+offset.y*axis.y;
-   const bool area=style==PowerStyle::Sword?along>=distance(player,enemy.pos)*.26f&&length(offset)<=attack.reach+enemy.radius()*.25f
-                     :distance(center,enemy.pos)<=1.18f+enemy.radius()*.35f;
-   if(area&&weaponContactBlock(offset,MeleeCoverPadding)>1)hit(enemy,amount,DamageType::Physical,critical);
+   const bool area=style==PowerStyle::Sword?along>=length(offset)*.26f&&length(offset)<=attack.reach+enemy.radius()*.25f
+                     :distance(center,position)<=1.18f+enemy.radius()*.35f;
+   if(area&&weaponContactBlock(origin,offset,MeleeCoverPadding)>1)hitWeapon(enemy,amount,critical,offset,when);
   }
   return;
  }
  const bool spear=style==PowerStyle::Spear;
- const V ray=spear?spearContact(true).ray:axis*attack.reach;
+ const V ray=spear?spearContact(true,pose).ray:axis*attack.reach;
  const float padding=spear?0.f:SpearTipRadius;
- const float block=weaponContactBlock(ray,padding);
+ const float block=weaponContactBlock(origin,ray,padding);
  Enemy* first=nullptr;Enemy* second=nullptr;float near=block,far=block;
  for(auto& enemy:enemies)if(enemy.alive&&!enemy.highOwl()){
-  const float t=segmentCircle(player,ray,enemy.pos,enemy.radius()+padding);
+  const float t=segmentCircle(origin,ray,targetAt(enemy,when),enemy.radius()+padding);
   if(t<near){far=near;second=first;near=t;first=&enemy;}
   else if(t<far){far=t;second=&enemy;}
  }
- if(first&&near<=1)hit(*first,amount,DamageType::Physical,critical,ray);
- if(spear&&second&&far<=1)hit(*second,amount*.62f,DamageType::Physical,critical,ray);
+ if(first&&near<=1)hitWeapon(*first,amount,critical,ray,when);
+ if(spear&&second&&far<=1)hitWeapon(*second,amount*.62f,critical,ray,when);
 }

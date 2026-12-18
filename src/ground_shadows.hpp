@@ -66,10 +66,10 @@ void main(){
  footprintShader=LoadShaderFromMemory(nullptr,footprintCode);
  footprintUniforms={GetShaderLocation(footprintShader,"bounds"),GetShaderLocation(footprintShader,"knots[0]"),
                     GetShaderLocation(footprintShader,"count")};
- shadow_geometry::prepareBatch();
+ shadow_geometry::prepareBatch();actor_art::creaturePreparation.init();
  uniforms={GetShaderLocation(softShader,"texel"),GetShaderLocation(softShader,"strength"),GetShaderLocation(softShader,"ink"),GetShaderLocation(softShader,"receiver"),GetShaderLocation(softShader,"logicalSize")};
 }
-inline void unload(){shadow_geometry::unloadBatch();if(mask.id)UnloadRenderTexture(mask);if(softMask.id)UnloadRenderTexture(softMask);softMask={};if(maskShader.id)UnloadShader(maskShader);if(softShader.id)UnloadShader(softShader);if(footprintShader.id)UnloadShader(footprintShader);mask={};maskShader={};softShader={};footprintShader={};uniforms={};footprintUniforms={};ready=false;}
+inline void unload(){actor_art::creaturePreparation.shutdown();shadow_geometry::unloadBatch();if(mask.id)UnloadRenderTexture(mask);if(softMask.id)UnloadRenderTexture(softMask);softMask={};if(maskShader.id)UnloadShader(maskShader);if(softShader.id)UnloadShader(softShader);if(footprintShader.id)UnloadShader(footprintShader);mask={};maskShader={};softShader={};footprintShader={};uniforms={};footprintUniforms={};ready=false;}
 inline void quad(Texture2D texture,const std::array<Vector2,4>& p,const std::array<Vector2,4>& uv){
  const bool reverse=(p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[1].y-p[0].y)*(p[2].x-p[0].x)>0;
  const int normal[]={0,1,2,3},flipped[]={0,3,2,1};const int* order=reverse?flipped:normal;
@@ -141,15 +141,25 @@ inline void prop(const Prop& value){
  // Use the exact same connected wind strips as the crown artwork.
  const auto& wind=tree_wind::samples(value,game.time);
  const int step=graphicsQuality.detail().plantStep;
+ rlCheckRenderBatchLimit(46*4);rlSetTexture(texture.id);rlBegin(RL_QUADS);rlColor4ub(255,255,255,255);
  for(int y=0;y<230;y+=step){
   const int end=std::min(y+step,230);
+  const auto band=prop_coverage::profiles[value.type].strip(y,end,texture.id);
+  if(band.empty())continue;
   float top=base.y+(y-208)*size,bottom=base.y+(end-208)*size;
   float left0=base.x+(-90+(tree_wind::cached?wind.bends[y/5]:treeBend(value,float(y),game.time)))*size;
   float left1=base.x+(-90+(tree_wind::cached?wind.bends[end/5]:treeBend(value,float(end),game.time)))*size;
-  std::array<Vector2,4> p={projected({left0,top},base.y),projected({left1,bottom},base.y),
-      projected({left1+180*size,bottom},base.y),projected({left0+180*size,top},base.y)};
-  quad(texture,p,{{{0,1-y/230.f},{0,1-end/230.f},{1,1-end/230.f},{1,1-y/230.f}}});
+  const float a=band.left*180*size,b=band.right*180*size;
+  const auto vertex=[&](float x,float yy,float u,float v){
+   auto q=projected({x,yy},base.y);rlTexCoord2f(u,v);rlVertex2f(q.x,q.y);
+  };
+  // Projecting onto the ground reverses the winding of the upright strip.
+  vertex(left0+a,top,band.left,1-y/230.f);
+  vertex(left0+b,top,band.right,1-y/230.f);
+  vertex(left1+b,bottom,band.right,1-end/230.f);
+  vertex(left1+a,bottom,band.left,1-end/230.f);
  }
+ rlEnd();rlSetTexture(0);
 }
 template<class Draw>inline void billboard(float anchorY,Draw draw){
  // The affine ground projection is also used for vector art such as Eldrin.
@@ -420,7 +430,7 @@ inline void prepare(bool chamber=false){
  }
  if(!mask.id||!IsShaderValid(maskShader)||!IsShaderValid(softShader))return;
  struct FlatScope{bool previous;FlatScope(bool active):previous(flatGroundProjection){flatGroundProjection=active;}~FlatScope(){flatGroundProjection=previous;}} flatScope(raised);
- actor_art::beginShadowFrame();shadow_geometry::beginBatch();BeginTextureMode(mask);ClearBackground(BLANK);BeginMode2D({{maskOffset.x*maskScale,maskOffset.y*maskScale},{0,0},0,maskScale});
+ actor_art::beginShadowFrame();shadow_geometry::beginBatch(maskShader);BeginTextureMode(mask);ClearBackground(BLANK);BeginMode2D({{maskOffset.x*maskScale,maskOffset.y*maskScale},{0,0},0,maskScale});
  BeginShaderMode(maskShader);beginMaskBlend();rlDisableBackfaceCulling();
  if(chamber){
   float time=intro.chamber()?intro.time:towerStory.time;
@@ -447,19 +457,24 @@ inline void prepare(bool chamber=false){
   }
   if(game.inMarsh())for(const auto& chest:game.chests)if(chest.location==game.location){
    Vector2 at=screen(chest.pos);if(!near(at,120))continue;
-   int frame=treasure_art::frame(chest);
-   marshSprite(frame?marsh_footprints::OpenChest:marsh_footprints::ClosedChest,treasure_art::atlas,
-    {float(frame*treasure_art::Cell),float(3*treasure_art::Cell),256,256},{-38,25,256,256},at,treasure_art::Scale);
+   const bool raised=chest.opened&&treasure_art::lidFrame(chest)>=0;
+   treasure_art::layers(chest,[&](Texture2D tex,Texture2D,const unsigned char*,Rectangle src){
+    marshSprite(raised?marsh_footprints::OpenChest:marsh_footprints::ClosedChest,tex,src,{-38,25,256,256},at,treasure_art::Scale);
+   });
    visibleCasters++;
   }
   if(game.inRidge())for(const auto& chest:game.chests)if(chest.location==game.location){
    const auto at=screen(chest.pos);if(!near(at,110))continue;
    const Rectangle r=treasure_art::bounds(chest,at);
-   const float u=treasure_art::frame(chest)/3.f,v=4.f/5;
-   quad(treasure_art::atlas,{{projected({r.x,r.y},at.y),projected({r.x,r.y+r.height},at.y),
-        projected({r.x+r.width,r.y+r.height},at.y),projected({r.x+r.width,r.y},at.y)}},
-        {{{u,v},{u,1},{u+1.f/3,1},{u+1.f/3,v}}});visibleCasters++;
+   treasure_art::layers(chest,[&](Texture2D tex,Texture2D,const unsigned char*,Rectangle src){
+    const float u=src.x/tex.width,v=src.y/tex.height,u1=(src.x+src.width)/tex.width,v1=(src.y+src.height)/tex.height;
+    quad(tex,{{projected({r.x,r.y},at.y),projected({r.x,r.y+r.height},at.y),
+         projected({r.x+r.width,r.y+r.height},at.y),projected({r.x+r.width,r.y},at.y)}},
+         {{{u,v},{u,v1},{u1,v1},{u1,v}}});
+   });
+   visibleCasters++;
   }
+  actor_art::creaturePreparation.begin();
   for(const auto& e:game.enemies){
    if(!view.actor(e))continue;
    Vector2 p=e.alive?livingEnemyScreen(e):corpseDrawPoint(e,screen(e.pos));
@@ -530,6 +545,7 @@ inline void prepare(bool chamber=false){
     if(near(p,200))sprite(guardian_art::stone,{p.x-BoulderSpriteSize*.5f,p.y-socket.height-BoulderSpriteSize*.5f,BoulderSpriteSize,BoulderSpriteSize},p,false);
    }
   }
+  actor_art::creaturePreparation.dispatch();
   for(int k=0;k<Game::ShrineCount;k++)if(const auto* s=game.shrine(k)){
    const auto p=screen(s->pos);
    if(near(p,200)){billboard(p.y,[&]{shrine_art::draw(k,p,1.f,true);});visibleCasters++;}
@@ -549,7 +565,8 @@ inline void prepare(bool chamber=false){
  for(const auto& item:game.ground)if(game.groundVisible(item)&&!item.value.empty()&&near(screen(item.pos),40)&&(dragging.place!=Place::Ground||dragging.index!=item.id)){
   Vector2 p=screen(item.pos);billboard(p.y,[&]{icon(item.value,p.x,p.y-14,.58f);});visibleCasters++;
  }
- shadow_geometry::flushBatch(maskShader);
+ actor_art::creaturePreparation.finish();
+ shadow_geometry::flushBatch();
  // A sprite-only batch may still be queued when there are no mesh casters.
  EndBlendMode();EndShaderMode();rlEnableBackfaceCulling();EndMode2D();EndTextureMode();
  preparedActors=int(actor_art::frameRigs.size());actor_art::endShadowPreparation();ready=true;soften();

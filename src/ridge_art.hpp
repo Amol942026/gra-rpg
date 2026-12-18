@@ -1,6 +1,7 @@
 #pragma once
 #include "copper_owl_atlas.hpp"
 #include "ridge_residents.hpp"
+#include "ground_cache.hpp"
 namespace ridge_art {
 inline Texture2D scenery{},passArt{},panorama{},rock{},field{},mini{},stairArt{},stairFlight{},stairStone{},mirrorFootprint{};
 inline Shader terrain{};
@@ -17,6 +18,8 @@ inline int domeEllipse=-1;
 inline int lightTime=-1,lightLength=-1;
 inline int originLoc=-1,clockLoc=-1,driftLoc=-1,mineralLoc=-1,skyLoc=-1;
 inline int iceToesLoc=-1;
+inline int layerLoc=-1,scrollLoc=-1;
+inline ground_cache::Layer cliffs{};
 inline Texture2D texture(const char* name){
  const std::string path=std::string("assets/media/gran-zacmienia/")+name;
  Texture2D t=LoadTexture(path.c_str());
@@ -76,6 +79,7 @@ inline void load(){
  originLoc=GetShaderLocation(terrain,"origin");clockLoc=GetShaderLocation(terrain,"moment");
  driftLoc=GetShaderLocation(terrain,"cameraDrift");mineralLoc=GetShaderLocation(terrain,"mineral");skyLoc=GetShaderLocation(terrain,"horizon");
  iceToesLoc=GetShaderLocation(terrain,"iceToes[0]");
+ layerLoc=GetShaderLocation(terrain,"layer");scrollLoc=GetShaderLocation(terrain,"scroll");
  weatherLoc=GetShaderLocation(terrain,"weatherMask");
  const float extent=float(MapSize);SetShaderValue(terrain,GetShaderLocation(terrain,"extent"),&extent,SHADER_UNIFORM_FLOAT);
 }
@@ -143,18 +147,41 @@ inline void paintPorchWall(int strip){
  DrawTexturePro(porchWalls,{x,0,PorchStrip,172},
                 {base.x+(272-360+x)*scale,base.y+(660-4*ridge::RefugeFoot)*scale,PorchStrip*scale,172*scale},{},0,WHITE);
 }
-inline void ground(){
- const auto origin=screen({0,0});const Vector2 drift{(game.player.x-game.player.y)*.00047f,(game.player.x+game.player.y-140)*.00065f};
- BeginShaderMode(terrain);
- SetShaderValue(terrain,originLoc,&origin,SHADER_UNIFORM_VEC2);SetShaderValue(terrain,driftLoc,&drift,SHADER_UNIFORM_VEC2);
- SetShaderValue(terrain,clockLoc,&game.time,SHADER_UNIFORM_FLOAT);
- const bool closed[]={!game.ridgeLight.steps,!game.ridgeLight.gate,!game.ridgeLight.vault};
+inline int iceMask(){
+ return (!game.ridgeLight.steps?1:0)|(!game.ridgeLight.gate?2:0)|(!game.ridgeLight.vault?4:0);
+}
+inline void rockInputs(Vector2 origin,int ice){
+ SetShaderValue(terrain,originLoc,&origin,SHADER_UNIFORM_VEC2);
  std::array<Vector3,3> ends{};
- for(int i=0;i<3;i++){const V p=ridge::iceSpan(i).front;ends[i]={p.x,p.y,closed[i]?1.f:0.f};}
+ for(int i=0;i<3;i++){const V p=ridge::iceSpan(i).front;ends[i]={p.x,p.y,(ice&(1<<i))?1.f:0.f};}
  SetShaderValueV(terrain,iceToesLoc,ends.data(),SHADER_UNIFORM_VEC3,3);
- SetShaderValueTexture(terrain,mineralLoc,rock);SetShaderValueTexture(terrain,skyLoc,panorama);
+}
+inline void prepareGround(){
+ const ground_cache::View view{screen({0,0}),iceMask()};
+ cliffs.update(view,terrain,layerLoc,scrollLoc,field,[&]{
+  rockInputs({},view.variant);
+  SetShaderValueTexture(terrain,mineralLoc,rock);
+ });
+}
+inline void ground(bool useCache=true){
+ const ground_cache::View view{screen({0,0}),iceMask()};
+ const int layer=useCache&&cliffs.matches(view)?2:0;
+ const Vector2 drift{(game.player.x-game.player.y)*.00047f,(game.player.x+game.player.y-140)*.00065f};
+ BeginShaderMode(terrain);
+ if(layerLoc>=0)SetShaderValue(terrain,layerLoc,&layer,SHADER_UNIFORM_INT);
+ const auto input=layer?cliffs.surface.texture:field;
+ if(layer){
+  const Vector3 scroll=cliffs.coordinates(view);
+  SetShaderValue(terrain,scrollLoc,&scroll,SHADER_UNIFORM_VEC3);
+ }else{
+  rockInputs(view.origin,view.variant);
+  SetShaderValueTexture(terrain,mineralLoc,rock);
+ }
+ SetShaderValue(terrain,driftLoc,&drift,SHADER_UNIFORM_VEC2);
+ SetShaderValue(terrain,clockLoc,&game.time,SHADER_UNIFORM_FLOAT);
+ SetShaderValueTexture(terrain,skyLoc,panorama);
  SetShaderValueTexture(terrain,weatherLoc,weatherMask);
- DrawTexturePro(field,backdropCrop(field),{0,0,WorldW,WorldH},{},0,WHITE);EndShaderMode();
+ DrawTexturePro(input,backdropCrop(input),{0,0,WorldW,WorldH},{},0,WHITE);EndShaderMode();
 }
 inline void segment(V a,V b,Color c,float width=1,float rise=0){
  auto x=screen(a),y=screen(b);line(x.x,x.y-rise,y.x,y.y-rise,c,width);
@@ -270,6 +297,7 @@ inline void routes(){
  for(int i=0;i<3;i++)ray(i,false);
 }
 inline void unload(){
+ cliffs.unload();
  for(auto tex:{ridgeContacts,weatherMask})if(tex.id)UnloadTexture(tex);
  ridgeContacts=weatherMask={};
  ridge_residents::unload();

@@ -122,12 +122,45 @@ void groundLifetimeTests(){
  roundtrip(loaded);
 }
 
+void fieldInteractionSaveTests(){
+ saves::Snapshot saved;
+ auto& g=saved.game;
+ g.player=g.chests[0].pos+V{1.5f,0};
+ check(g.openNearestChest()&&g.chests[0].lidTimeLeft>0,"save begins at the latch");
+ for(int i=0;i<6;i++)g.update(.05f,{},false);
+ g.sounds.clear(); // AudioSystem drains the frame before the save menu opens.
+ auto open=saves::decode(saves::encode(saved));
+ const auto& c=open.game.chests[0];
+ check(c.opened&&!c.lidTimeLeft&&open.game.openChest(c.id)&&open.game.sounds.empty()&&c.loot[0].kind==g.chests[0].loot[0].kind,
+       "loading settles the lid without replaying audio or rerolling treasure");
+ g.closeCorpse();
+ g.player=g.speedShrine()->pos+V{1.5f,0};
+ check(g.useSpeedShrine()&&g.speedShrine()->pulseLeft>0,"save begins in a shrine pulse");
+ auto gift=saves::decode(saves::encode(saved));
+ check(gift.game.speedShrine()->spent&&!gift.game.speedShrine()->pulseLeft&&gift.game.speedSeconds==Game::ShrineDuration,
+       "resume a blessing without replaying the activation");
+ g.enterMageTower();g.activateField(WorldLocation::Forest);
+ check(!g.chests[0].lidTimeLeft&&!g.speedShrine()->pulseLeft&&g.chests[0].opened&&g.speedShrine()->spent,
+       "field travel ends only the local visuals");
+ g.activateField(WorldLocation::Desert);
+ auto obelisk=std::find_if(g.props.begin(),g.props.end(),[](const auto& p){return p.type==10&&distance(p.pos,Game::SunObelisk)<.01f;});
+ check(obelisk!=g.props.end(),"the obelisk no longer hides the desert lock");
+ obelisk->pos={46,17};
+ g.player=Game::SunObelisk;
+ auto desert=saves::decode(saves::encode(saved));
+ const auto& field=desert.game;
+ check(field.walkable(g.player)&&distance(field.player,g.player)<.001f&&
+       std::none_of(field.props.begin(),field.props.end(),[](const auto& p){return p.type==10&&distance(p.pos,{46,17})<.01f;}),
+       "old obelisk clears the chest and avoids a saved hero at the new location");
+}
+
 int main(int argc,char** argv){
  if(argc<2||std::string(argv[1])!="--no-audio")return 3;
  try{
   groundLifetimeTests();
   dialogueSaveTests();
   fieldReturnSaveTests();
+  fieldInteractionSaveTests();
   combatInterruptionSaveTests();
   for(int hz:{72,125,240}){
    saves::Snapshot run;
@@ -529,6 +562,59 @@ int main(int argc,char** argv){
          "a restored charged melee swing advances at the new release speed");
   }
   auto envelope=[](saves::Snapshot snapshot,int version){saves::Archive payload(false,{},std::min(version,saves::CurrentVersion));payload(snapshot);saves::Archive file(false);std::string magic="EMBERFALL-SAVE";size_t size=payload.bytes.size();uint64_t hash=saves::checksum(payload.bytes);file(magic,version,size,hash);return file.bytes+payload.bytes;};
+  {
+   saves::Snapshot turning;auto& live=turning.game;live=enemyAbilityArena(CopperOwl,1.1f);
+   auto& bird=live.enemies.front();
+   for(int frame=0;frame<100&&std::abs(bird.animation.turnLean)<.25f;frame++)live.update(1.f/30,{},false);
+   check(std::abs(bird.animation.turnLean)>=.25f,"save the owl in the middle of an accelerating turn");
+   auto older=saves::decode(envelope(turning,58));
+   check(older.game.enemies.front().animation.facingAngle==bird.animation.facingAngle&&
+         older.game.enemies.front().animation.turnLean==0,"a v58 save retains its heading and defaults the missing angular velocity");
+   auto resumed=saves::decode(saves::encode(turning));
+   for(int frame=0;frame<75;frame++){
+    live.update(1.f/30,{},false);resumed.game.update(1.f/30,{},false);
+    const auto& other=resumed.game.enemies.front();
+    check(other.animation.facingAngle==bird.animation.facingAngle&&other.animation.turnLean==bird.animation.turnLean&&
+          other.owlClock==bird.owlClock&&other.owlClockCarry==bird.owlClockCarry&&resumed.game.hp==live.hp,
+          "the owl follows exactly the same arc, flight clock and hit timeline after loading");
+   }
+   bird.animation.turnLean=1.5f;
+   rejects([&]{saves::decode(envelope(turning,saves::CurrentVersion));},"reject impossible turn rates");
+  }
+  {
+   saves::Snapshot crawling;crawling.game=enemyAbilityArena(MarshLeech,1.1f);
+   auto& leech=crawling.game.enemies.front();auto& grip=leech.crawlGrip;
+   leech.animation.travelAxis={.6f,.8f};
+   marsh_leech::advance(grip,0,.1f,0,.12f,{2,1},true,.02f);
+   marsh_leech::advance(grip,.1f,.2f,.12f,.25f,{2,1},true,.02f);
+   const auto loaded=saves::decode(saves::encode(crawling));
+   const auto& other=loaded.game.enemies.front();
+   check(grip.active&&other.crawlGrip.active&&other.crawlGrip.history==grip.history&&
+         other.crawlGrip.offset.x==grip.offset.x&&other.animation.travelAxis.y==.8f,
+         "loading preserves the curved leech trail, anchors and movement direction");
+   grip.newest=grip.Samples;
+   rejects([&]{saves::decode(envelope(crawling,saves::CurrentVersion));},"reject a leech history index outside its sample buffer");
+  }
+  {
+   saves::Snapshot falling;auto& g=falling.game;
+   g.activateField(WorldLocation::Ridge);g.player=ridge::Roost;g.level=20;
+   g.ridgeLight.steps=g.ridgeLight.gate=true;g.collectedFragments=4;g.dawnQuest=DawnQuest::AtTower;
+   auto bird=std::find_if(g.enemies.begin(),g.enemies.end(),[](const Enemy& e){return e.type==CopperOwl;});
+   check(bird!=g.enemies.end()&&g.walkable(g.player),"the roost is a legal place to wait for the final shard");
+   bird->owlFlight=ridge::Flight::Above;bird->owlClock=.3f;
+   g.hit(*bird,10000,DamageType::Physical,false,{0,-1},HitSource::BowArrow,Kind::Arrow);
+   g.advanceEnemyDeaths(.04f);
+   const V midair=bird->pos;
+   check(bird->dying()&&distance(midair,ridge::Roost)>2.5f&&!g.pickRidgeShard(),"the owl is still descending outside pickup range");
+   // Raw archive reproduces saves made before landing was resolved on write.
+   for(const auto& bytes:{saves::encode(falling),envelope(falling,saves::CurrentVersion)}){
+    auto loaded=saves::decode(bytes).game;
+    const auto* body=loaded.findCorpse(bird->id);
+    check(body&&distance(body->pos,ridge::Roost)<.001f&&loaded.pickRidgeShard()&&loaded.towerReturnPending&&
+          loaded.recoveredDawnFragments()==5&&!loaded.pickRidgeShard(),"the owl lands at the roost and grants exactly one final shard on reload");
+   }
+   check(bird->dying()&&distance(bird->pos,midair)==0,"writing the save preserves the live landing animation");
+  }
   {
    saves::Snapshot pursuit;auto& live=pursuit.game;
    live.props.clear();live.player={21,20};

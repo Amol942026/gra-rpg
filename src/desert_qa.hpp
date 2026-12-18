@@ -86,7 +86,25 @@ bool runDesertQA(){
  for(int i=0;i<360;i++)towerAction(false,false,1.f/60);check(towerStory.phase==TowerPhase::Choice&&game.inTower(),"waiting or dialogue advancement never substitutes for selecting travel");
  for(float s:{.8f,1.f,1.2f}){prepareCanvas(s);shot("mage-choice-"+std::to_string(int(s*100)));}refreshDisplayLayout();
  mouse={desertStayButton().x+20,desertStayButton().y+20};check(clickMageTravelChoice()&&!towerStory.active()&&game.inTower(),"staying option closes dialogue and retains the tower");talkToMage();choice();auto bag=game.bag;int level=game.level;mouse={desertTravelButton().x+20,desertTravelButton().y+20};check(clickMageTravelChoice()&&towerStory.phase==TowerPhase::TravelOut&&game.inTower(),"travel mouse button begins departure fade before changing region");float age=towerStory.age;towerAction(true,true,.1f,false);check(towerStory.age==age&&game.inTower(),"lost focus freezes teleport and ignores all controls");
- for(int i=0;i<150&&towerStory.phase!=TowerPhase::TravelIn;i++)towerAction(false,false,1.f/60);check(game.inDesert()&&towerStory.phase==TowerPhase::TravelIn&&game.walkable(game.player)&&game.level==level&&game.bag[8].kind==bag[8].kind,"fade changes to the real desert and keeps the hero and first fragment");shot("desert-teleport-arrival");for(int i=0;i<120&&towerStory.active();i++)towerAction(false,false,1.f/60);check(!towerStory.active()&&gameplayInputAllowed()&&game.inDesert(),"arrival reveal finishes and restores movement and combat");
+ for(int i=0;i<150&&towerStory.phase!=TowerPhase::TravelIn;i++)towerAction(false,false,1.f/60);
+ check(game.inDesert()&&towerStory.phase==TowerPhase::TravelIn&&game.walkable(game.player)&&game.level==level&&game.bag[8].kind==bag[8].kind,"fade changes to the real desert and keeps the hero and first fragment");
+ // The map swap is fully black by design. Capture the reveal itself.
+ check(towerStory.fade()>.99f,"the cut between maps is covered");
+ for(int i=0;i<90&&towerStory.phase==TowerPhase::TravelIn&&towerStory.fade()>.42f;i++)towerAction(false,false,1.f/60);
+ shot("desert-teleport-arrival");
+ Image arrival=LoadImageFromTexture(canvas.texture);
+ int visibleSamples=0;
+ if(arrival.data){
+  for(int y=arrival.height/4;y<3*arrival.height/4;y+=20)for(int x=arrival.width/5;x<arrival.width/2;x+=20){
+   const auto c=GetImageColor(arrival,x,y);
+   if(c.r>20&&c.g>10)++visibleSamples;
+  }
+  UnloadImage(arrival);
+ }
+ check(towerStory.phase==TowerPhase::TravelIn&&towerStory.fade()>.25f&&visibleSamples>20,
+       "the desert and the arrival effect are visible before control resumes");
+ for(int i=0;i<120&&towerStory.active();i++)towerAction(false,false,1.f/60);
+ check(!towerStory.active()&&gameplayInputAllowed()&&game.inDesert(),"arrival reveal finishes and restores movement and combat");
  // The portal uses normal world picking and PPM, without resetting the desert.
  const auto portal=std::find_if(game.props.begin(),game.props.end(),[](const Prop& p){return p.type==13&&distance(p.pos,DesertPortal)<.001f;});
  game.messageTime=0;check(portal!=game.props.end()&&locate(HoverKind::Prop,int(portal-game.props.begin()),DesertPortal)&&inspectWorld(pickWorld(mouse)).name=="Brama Eldrina","desert gate has accurate picking and an inspection HUD");shot("gate-hover");check(rightClickWorldOrInventory()&&game.inTower()&&!towerStory.active(),"PPM on the gate returns through the same game handler");game.player={12,12};talkToMage();choice();mouse={desertTravelButton().x+20,desertTravelButton().y+20};clickMageTravelChoice();for(int i=0;i<150;i++)towerAction(false,false,1.f/60);

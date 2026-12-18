@@ -12,7 +12,47 @@ void bowTests(){
  Game full;for(auto& value:full.bag)value=item(Kind::Armor);full.bag[10]=item(Kind::Axe);full.bindWeapon({Place::Bag,10},2);
  check(full.selectWeapon(2)&&full.equipment[0].kind==Kind::Axe&&full.bag[10].kind==Kind::Sword,"switching works with full backpack using an exact swap");
  auto arena=[](){Game a;a.props.clear();a.enemies.clear();a.forage.clear();a.player={15,15};a.selectWeapon(1);return a;};
- auto finishTap=[](Game& game){for(int i=0;i<60&&game.bowReleaseQueued;i++)game.update(1.f/60,{},false);};
+ // Inspect launch parameters at release, before the arrow travels any distance.
+ auto finishTap=[](Game& game){
+  for(int i=0;i<60&&game.bowReleaseQueued;i++)
+   game.update(std::min(1.f/60,BowMinDrawTime-game.bowDrawTime),{},false);
+ };
+ for(int hz:{20,24,30,60,144,240})for(bool pierce:{false,true}){
+  auto tap=arena();const V from=tap.player;
+  tap.skillRanks[int(Skill::PiercingArrow)]=1;
+  if(pierce)check(tap.preparePiercingArrow(),"prepare a timed piercing tap");
+  check(tap.beginBow({1,0})&&tap.releaseBow(),"queue an immediate tap at any update rate");
+  const float until=.75f,flight=until-BowNockDuration-BowMinDrawTime;
+  for(int i=0;float(i)/hz<until;i++)tap.update(std::min(1.f/hz,until-float(i)/hz),{0,1},false);
+  check(tap.ammoCount()==19&&tap.mana==(pierce?100-PiercingArrowCost:100)&&tap.arrows.size()==1,
+        "a moving quick shot spends its resources exactly once");
+  check(std::abs(tap.attackCd-(BowCooldown-flight))<.00002f&&
+        std::abs(tap.arrows[0].pos.x-from.x-tap.arrows[0].velocity.x*flight)<.001f&&
+        tap.arrows[0].pos.y<tap.player.y,"the shot leaves the moving archer and flies for all time after minimum tension");
+ }
+ for(int hz:{20,24,60}){
+  auto tap=arena();auto wolf=tap.makeEnemy(8261,1,tap.player+V{enemyInfo(1).radius+.34f,0});
+  wolf.attack=2;tap.enemies.push_back(wolf);
+  tap.beginBow({1,0});tap.releaseBow();
+  for(int i=0;i<hz*3/4;i++)tap.update(1.f/hz,{},false);
+  check(tap.enemies.front().hp<wolf.maxHp&&tap.ammoCount()==19,"a point-blank tap hits by 750 ms even on long frames");
+ }
+ for(bool pierce:{false,true})for(float held:{-BowNockDuration,0.f,BowMinDrawTime,PowerHoldTime-.01f,PowerHoldTime,BowDrawDuration}){
+  Game a=arena();a.skillRanks[int(Skill::PiercingArrow)]=1;
+  if(pierce)check(a.preparePiercingArrow(),"prepare bow skill for guide test");
+  a.beginBow({1,0});a.bowDrawTime=held;
+  const auto predicted=a.bowShot(true);
+  const bool heavy=!pierce&&held>=PowerHoldTime;
+  const float range=Game::bowRange(std::max(BowMinDrawTime,held)/BowDrawDuration)*(heavy?powerAttack(PowerStyle::Bow).reach:1.f);
+  check(predicted.power==heavy&&std::abs(predicted.range-range)<.001f,"guide accounts for minimum draw, power threshold and piercing exception");
+  a.releaseBow(true);finishTap(a);
+  check(a.arrows.size()==1&&std::abs(predicted.range-a.arrows.front().remaining)<.001f&&predicted.power==a.arrows.front().power,
+        "guide and actual arrow agree for instant and held releases");
+ }
+ g=arena();g.props.push_back({{17,15},0,1});
+ const float wall=g.arrowObstruction(g.player,{10,0})*10;
+ check(wall>0&&wall<2&&g.arrowObstruction(g.player,{-10,0})>1,"guide stops on the near side of a tree and clears open terrain");
+ check(std::abs(g.arrowObstruction({2,15},{-10,0})-.1f)<.0001f,"guide ends at the near map boundary");
  g=arena();int swordDamage=Game{}.damage();
  check(g.arrowDamage(0)>swordDamage&&g.arrowDamage(1)>g.arrowDamage(0),"even shortest arrow shot is stronger than initial sword and full draw increases damage");
  check(!g.attack()&&g.swing==0,"equipped bow never performs sword melee attack");

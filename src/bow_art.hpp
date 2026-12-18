@@ -17,7 +17,7 @@ inline hero_quiver::CarriedArrow flight(const Arrow& arrow){
  const hero_quiver::CarriedArrow cruising{Vec{0,0,arrow.heightAt()}-along*length,along,forwardAcross,length};
  const auto& launch=arrow.launch;
  if(launch.charge<0)return cruising;
- const float range=Game::bowRange(launch.charge)*(arrow.power?powerAttack(PowerStyle::Bow).reach:1.f);
+ const float range=Game::bowRange(launch.charge,arrow.power);
  const float age=(range-arrow.remaining)/std::max(.001f,ember::length(arrow.velocity));
  constexpr float departure=.14f;
  if(age>=departure)return cruising;

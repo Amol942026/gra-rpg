@@ -99,7 +99,8 @@ inline bool runForestSquirrelsQA(const char* review){
  float farthestSite=0;
  const char* farthestSiteId="";
  bool land=true,distinct=true,connected=true,canopyRest=true,leaps=true;
- for(unsigned seed:{12593u,42u,9997u}){
+ // Also cover a sparse entrance and a long crossing at the Fern Pass.
+ for(unsigned seed:{12593u,42u,9997u,2415085441u,2767441629u}){
   game=Game(seed);
   const auto candidates=makeRuns(game);
   minimum=std::min(minimum,int(candidates.size()));maximum=std::max(maximum,int(candidates.size()));
@@ -113,6 +114,9 @@ inline bool runForestSquirrelsQA(const char* review){
    }
    connected&=distance(route.treeA.pos,route.start)<.9f&&distance(route.treeB.pos,route.end)<.9f&&
               distance(route.treeA.pos,route.treeB.pos)>2.7f;
+   // The sampled animation can skip the exact frame the feet touch down.
+   land&=game.walkable(route.start)&&game.walkable(route.end);
+   steps+=2;
    const float clock=period(route)-route.offset;
    for(bool second:{false,true}){
     const float arrive=clock+(second?route.waitA+route.seconds:0.f),wait=second?route.waitB:route.waitA;
@@ -152,7 +156,7 @@ inline bool runForestSquirrelsQA(const char* review){
  check(minimumSectors>=SectorCount-1,"tree-to-tree runs reach the interior and outskirts of the forest on different saves");
  check(farthestSite<=12.f,"every named forest location has a tree-to-tree run nearby");
  check(connected&&pairs>0,"every run starts and stops alongside two existing trunks");
- check(land&&steps>0,"all runs stay on solid ground and clear scenery and treasure chests");
+ check(land&&steps>0,"all runs and landings clear tree roots, scenery, shrines and chests");
  check(distinct,"ground paths connect the two jumps without a horizontal snap");
  check(canopyRest&&pairs>0,"every squirrel rests fully hidden at both trunks");
  check(leaps&&pairs>0,"every route climbs both trunks and lands before running to the next");
@@ -195,6 +199,20 @@ inline bool runForestSquirrelsQA(const char* review){
  game.activateField(WorldLocation::Forest);
  game.enemies.clear(); // Keep local wildlife in view during the capture.
  forgetScenery();
+ {
+  // Reproduce a title-screen restart without depending on allocator reuse.
+  std::vector<DrawObject> objects;
+  appendVisible(objects);
+  auto& site=game.shrines[Game::SpeedGift][regionIndex(WorldLocation::Forest)];
+  const auto old=site;
+  if(!routes.empty())site.pos=point(routes.front(),.5f);
+  objects.clear();appendVisible(objects);
+  bool clear=!routes.empty();
+  for(const auto& route:routes)for(int step=0;step<=24;step++)
+   clear&=!game.shrineBlocks(point(route,step/24.f),HeroBodyRadius);
+  check(clear,"changing only the shrine positions invalidates cached paths after a restart");
+  site=old;forgetScenery();
+ }
  const auto target=LoadRenderTexture(WorldW,H);
  check(target.id!=0,"world capture target created");
  if(!target.id||candidates.empty()){

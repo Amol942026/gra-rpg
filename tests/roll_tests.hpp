@@ -5,6 +5,43 @@ Game emptyArena() {
     return g;
 }
 void rollTests() {
+    // Sample both sides of the action boundary independently of the visual
+    // end of the roots or the end of the guardian's knockback impulse.
+    for(int hz:{30,60,90,120,144,165,240,360})for(int kind=0;kind<3;kind++){
+        Game g=emptyArena();
+        if(kind==0)g.bindMarshRoots();
+        if(kind==1)g.sandPrisonRemaining=SandPrisonDuration;
+        if(kind==2)g.heroKnockdownRemaining=HeroKnockdownDuration;
+        const double hold=kind==0?MarshRootsHold:kind==1?SandPrisonDuration:HeroKnockdownDuration;
+        const int steps=int((hold-.001)*hz);
+        for(int i=0;i<steps;i++)g.update(1.f/hz,{},false);
+        g.update(float(hold-.001-double(steps)/hz),{},false);
+        check(!g.attack(),"cannot strike a millisecond before a hold ends");
+        g.update(.001f,{},false);
+        check(g.attack()&&(kind||g.marshRootsRemaining>0),"the first press at release is accepted even while roots recede");
+    }
+    // At 20 Hz the hero covers up to .19 walking units during one step.
+    // Only the position at the actual contact determines whether the hit lands.
+    for(int type:{0,1,7,BellKeeper})for(float dir:{1.f,-1.f}){
+        Game g=emptyArena();
+        const float reach=enemyInfo(type).attackReach+(type==BellKeeper?0.f:.35f);
+        g.enemies={g.makeEnemy(11,type,g.player-V{reach-dir*.07f,0})};
+        auto& e=g.enemies.front();e.windup=.005f;e.attack=.5f;
+        g.update(.05f,{dir,0},false);
+        check((g.hp<100)==(dir>0),"leaving or entering melee range after contact cannot change the hit");
+        check(std::abs(e.strike-(meleeRecovery(type)-.045f))<.00001f,"unused windup time advances recovery");
+    }
+    // Pin the roll against a rock so the attacker stays within reach.
+    for(int hz:{25,30,50,60,75,90,120,144,165,240})for(int offset:{-1,0,1}){
+        Game g=emptyArena();
+        g.props={{{15+propRadius(1)+HeroBodyRadius+.001f,15},1,1}};
+        g.enemies={g.makeEnemy(10,1,{13.80f,15.f})};
+        auto& e=g.enemies.front();e.windup=RollProtection+.001f*offset;e.attack=1;
+        const int steps=int(std::ceil(e.windup*hz-.00002f));
+        check(g.startRoll({1,0}),"roll before a timed attack");
+        for(int i=0;i<steps;i++)g.update(1.f/hz,{},false);
+        check(!e.windup&&(g.hp<100)==(offset>=0),"roll protection ends at the same instant at every frame rate");
+    }
     for(bool boots:{false,true}){
         Game g=emptyArena();if(boots)g.equipment[4]=item(Kind::Boots);
         float travelled=0;for(int i=0;i<20;i++){V before=g.player;g.update(.05f,{1,0},false);travelled+=g.surfaceDistance(before,g.player);}

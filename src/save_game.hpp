@@ -25,7 +25,7 @@
 namespace ember::saves {
 namespace fs=std::filesystem;
 constexpr size_t MaxBytes=4*1024*1024,MaxEntries=8192;
-constexpr int CurrentVersion=58;
+constexpr int CurrentVersion=59;
 struct Error:std::runtime_error {using std::runtime_error::runtime_error;};
 inline void require(bool ok){if(!ok)throw Error("Nieprawidłowy lub niezgodny zapis gry.");}
 struct Snapshot {Game game{};IntroSequence intro{};TowerSequence tower{};std::string date{};};
@@ -59,6 +59,8 @@ struct Archive {
 };
 #define EF_SAVE(Type,...) inline void visit(Archive& a,Type& v){a(__VA_ARGS__);}
 EF_SAVE(V,v.x,v.y)
+EF_SAVE(ActorFacing,v.x,v.y)
+EF_SAVE(marsh_leech::Grip,v.history,v.newest,v.pending,v.yaw,v.rest,v.front,v.rear,v.rearPin,v.offset,v.active,v.registered)
 inline void visit(Archive& a,Item& v){
  a(v.kind,v.tier,v.count);
  if(a.version>=53)a(v.shieldWear);
@@ -106,6 +108,20 @@ inline void visit(Archive& a,Enemy& v){
   auto& route=v.detour;
   a(route.turns,route.target,route.progressFrom,route.progressTime,route.queueDelay,route.unreachable);
  }else if(a.reading)v.detour={};
+ // Ground turns integrate angular velocity. Loading the angle alone made an
+ // enemy restart the turn from rest, sometimes even taking the opposite arc.
+ auto& motion=v.animation;
+ if(a.version>=59){
+  a(motion.turnLean,motion.travelAxis);
+  if(v.flash>0)a(v.hitDirection);
+  if(v.type==SlagCrawlerType||v.type==FireImpType)a(motion.pivotPhase);
+  if(v.type==DuneJackalType)a(motion.celFacing);
+  if(v.type==MarshLeech)a(v.crawlGrip);
+  if(v.type==CopperOwl)a(v.owlClockCarry);
+ }else if(a.reading){
+  motion.turnLean=motion.pivotPhase=0;motion.travelAxis={};motion.celFacing=-1;
+  v.hitDirection={};v.crawlGrip={};v.owlClockCarry=0;
+ }
  if(a.reading&&a.version>=2&&a.version<6){v.boulderCd*=BoulderCooldown/4.5f;v.boulderWindup*=BoulderWindup/2.2f;v.boulderRecovery*=BoulderRecovery/.6f;}
 }
 EF_SAVE(FieldState,v.enemies,v.props,v.forage)
@@ -246,6 +262,18 @@ inline void validateField(const std::vector<Enemy>& enemies,const std::vector<Pr
  std::set<int> ids;
  for(const auto& e:enemies){require(e.id>=0&&ids.insert(e.id).second&&range(e.behavior,4)&&e.type>=0&&e.type<EnemyTypeCount&&e.hp>=0&&e.maxHp>0&&e.hp<=e.maxHp&&e.sandPrisonCasts>=0);validatePos(e.pos);validatePos(e.home);validateAnimation(e.animation);for(auto& i:e.loot)validateItem(i);}
  for(const auto& e:enemies){
+  const auto& m=e.animation;
+  require(std::abs(m.turnLean)<=1.001f&&std::hypot(m.travelAxis.x,m.travelAxis.y)<=1.001f);
+  require(m.pivotPhase>=0&&m.pivotPhase<1&&m.celFacing>=-1&&m.celFacing<desert_motion::JackalFacings);
+  if(e.flash>0)require(length(e.hitDirection)<=1.001f);
+  if(e.type==MarshLeech){
+   const auto& grip=e.crawlGrip;
+   require(grip.newest>=0&&grip.newest<grip.Samples&&grip.pending>=0&&grip.pending<grip.Step);
+   require(grip.rest>=0&&(!grip.active||grip.registered));
+   require(std::hypot(grip.front.x,grip.front.y)<256&&std::hypot(grip.rear.x,grip.rear.y)<256);
+   require(std::hypot(grip.offset.x,grip.offset.y/ActorGroundSquash)<=grip.MaxOffset+.001f&&
+           std::hypot(grip.rearPin.x,grip.rearPin.y/ActorGroundSquash)<=grip.MaxRearReach+.001f);
+  }
   const auto& route=e.detour;
   validatePos(route.target);validatePos(route.progressFrom);
   for(V turn:route.turns)validatePos(turn);
@@ -269,6 +297,7 @@ inline void validateField(const std::vector<Enemy>& enemies,const std::vector<Pr
   if(e.varkhorPunch.arm)validatePos(e.varkhorPunch.target);
  }
  for(const auto& e:enemies)if(e.type==CopperOwl){
+  require(std::abs(e.owlClockCarry)<=.000001f);
   require(range(e.owlFlight,int(ridge::Flight::Settle)+1)&&e.owlClock>=0&&e.owlClock<=ridge::duration(e.owlFlight)+.1f&&e.owlCooldown>=0&&e.owlCooldown<=2);
   require(e.owlStormCd>=0&&e.owlStormCd<=ridge::StormCooldown&&e.owlStormHit>=0&&e.owlStormHit<=ridge::StormHitInterval);
   require(length(e.owlStormVelocity)<=ridge::StormSpeed+.001f);
@@ -391,6 +420,9 @@ inline void validate(const Snapshot& s){
 }
 inline uint64_t checksum(const std::string& data){uint64_t h=14695981039346656037ULL;for(unsigned char c:data){h^=c;h*=1099511628211ULL;}return h;}
 inline std::string encode(Snapshot snapshot){
+ // Death animation clocks are transient. Store the landing point in the
+ // snapshot only, leaving the live animation and its sound cues intact.
+ snapshot.game.settleEnemyDeaths();
  validate(snapshot);
  int version=CurrentVersion;
  Archive payload(false,{},version);payload(snapshot);
@@ -421,6 +453,16 @@ inline Snapshot decode(const std::string& bytes){
   }
  }
  validate(result);
+ // Older eruptions could put a delayed flank directly on the central
+ // warning. Keep the original warning, including its already struck state.
+ auto& fissures=result.game.fissures;
+ for(size_t i=fissures.size();i>0;--i){
+  const auto& f=fissures[i-1];
+  if(f.delay>VarkhorFirstFissure&&std::any_of(fissures.begin(),fissures.end(),[&](const LavaFissure& center){
+   return center.owner==f.owner&&center.age==f.age&&center.delay==VarkhorFirstFissure&&
+          center.pos.x==f.pos.x&&center.pos.y==f.pos.y;
+  }))fissures.erase(fissures.begin()+i-1);
+ }
  if(version<43){
   Game& g=result.game;
   for(auto* field:{&g.enemies,&g.forestState.enemies,&g.desertState.enemies,&g.volcanoState.enemies,&g.marshState.enemies})
@@ -440,6 +482,10 @@ inline Snapshot decode(const std::string& bytes){
   auto& props=active?g.props:g.ridgeState.props;
   auto& residents=active?g.enemies:g.ridgeState.enemies;
   for(auto& p:props)if(p.type==RidgeGate&&distance(p.pos,ridge::Gate+V{-1.6f,-1.6f})<.03f)p.pos=ridge::SolarArch;
+  // A save taken mid-fall used to strand the final shard in midair.
+  // Only the campaign owl has this fixed landing point.
+  for(auto& e:residents)if(!e.alive&&e.type==CopperOwl&&!summonedEnemyId(e.id)&&
+      e.owlTarget.x==ridge::Roost.x&&e.owlTarget.y==ridge::Roost.y)e.pos=ridge::Roost;
   for(auto& e:residents)if(e.alive){
    ridge::separateRefuge(e.home,e.radius());
    ridge::separateBridgePosts(e.home,e.radius());
@@ -460,7 +506,7 @@ inline Snapshot decode(const std::string& bytes){
  if(version<26)result.game.refreshForestScenery();
  if(version<27)result.game.refreshDesertGroves();
  if(version<33)result.game.restoreDesertReinforcements();
- result.game.restoreOasisPassage();
+ result.game.restoreDesertPassages();
  if(version<45&&result.game.marshCreated){
   auto& g=result.game;
   const bool current=g.fieldLocation==WorldLocation::Swamp;

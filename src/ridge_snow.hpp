@@ -1,5 +1,6 @@
 #pragma once
 #include "generated/ridge_snow_data.hpp"
+#include "instanced_triangles.hpp"
 
 namespace wind_post::snow {
 struct Flake {
@@ -25,13 +26,75 @@ inline Vector4 motion(float t){
 }
 inline float wrap(float x,float span){return x-span*std::floor(x/span);}
 
+inline InstancedTriangles snowflakes;
+inline int pointLoc=-1,alphaLoc=-1;
+inline constexpr Vector2 rim[]={{1,0},{.71f,-.71f},{0,-1},{-.71f,-.71f},
+                                {-1,0},{-.71f,.71f},{0,1},{.71f,.71f}};
+inline void load(){
+ if(!snowflakes.load(R"GLSL(#version 330
+uniform mat4 mvp;
+uniform vec2 rim[8];
+uniform vec4 flakes[112];
+uniform float opacity[112];
+out float alpha;
+void main(){
+ int triangle=gl_VertexID/3,corner=gl_VertexID%3;
+ vec4 f=flakes[gl_InstanceID];
+ vec2 p=f.xy;
+ if(corner!=0){
+  vec2 v=rim[(triangle+corner-1)%8];
+  p+=f.zw*vec2(v.x+.17*v.y,v.y);
+ }
+ alpha=corner==0?opacity[gl_InstanceID]:0.;
+ gl_Position=mvp*vec4(p,0.,1.);
+}
+)GLSL",R"GLSL(#version 330
+in float alpha;
+out vec4 finalColor;
+void main(){finalColor=vec4(233.,244.,255.,alpha)/255.;}
+)GLSL"))return;
+ const auto shader=snowflakes.shader;
+ pointLoc=GetShaderLocation(shader,"flakes[0]");
+ alphaLoc=GetShaderLocation(shader,"opacity[0]");
+ const int ring=GetShaderLocation(shader,"rim[0]");
+ if(pointLoc<0||alphaLoc<0||ring<0){snowflakes.unload();return;}
+ SetShaderValueV(shader,ring,rim,SHADER_UNIFORM_VEC2,8);
+}
+
+// Two uniform arrays fit the GL 3.3 minimum even with vec4 scalar padding.
+struct Batch {
+ std::array<Vector4,112> shape;
+ std::array<float,112> opacity;
+ int count=0;
+ void flush(){
+  if(!count)return;
+  const bool drawn=snowflakes.draw(8*3,count,[&]{
+   rlSetUniform(pointLoc,shape.data(),SHADER_UNIFORM_VEC4,count);
+   rlSetUniform(alphaLoc,opacity.data(),SHADER_UNIFORM_FLOAT,count);
+  });
+  if(!drawn){
+   rlCheckRenderBatchLimit(count*8*3);rlBegin(RL_TRIANGLES);
+   for(int i=0;i<count;i++){
+    const auto f=shape[i];
+    auto vertex=[&](Vector2 v,int a){
+     rlColor4ub(233,244,255,a);rlTexCoord2f(0,0);
+     rlVertex2f(f.x+f.z*(v.x+.17f*v.y),f.y+f.w*v.y);
+    };
+    for(int j=0;j<8;++j){
+     vertex({0,0},int(opacity[i]));vertex(rim[j],0);vertex(rim[(j+1)%8],0);
+    }
+   }
+   rlEnd();
+  }
+  count=0;
+ }
+};
+
 inline void draw(){
  const auto origin=screenFlat({0,0}),hero=screen(game.player);
  const float t=game.time;
  const float gust=motion(t).x;
- constexpr Vector2 rim[]={{1,0},{.71f,-.71f},{0,-1},{-.71f,-.71f},
-                          {-1,0},{-.71f,.71f},{0,1},{.71f,.71f}};
- rlBegin(RL_TRIANGLES);
+ Batch batch;
  // A stable subset keeps the surviving flakes on their original trajectories.
  const int density=graphicsQuality.detail().particlePercent;
  for(int i=0;i<int(flakes.size());++i){
@@ -50,18 +113,12 @@ inline void draw(){
    const float radius=1.28f+1.83f*d;
    // A soft subpixel footprint keeps tiny flakes moving at walking speed
    // without snapping their centres to the pixel grid.
-   auto vertex=[&](Vector2 v,int opacity){
-    rlColor4ub(233,244,255,opacity);
-    rlTexCoord2f(0,0);
-    rlVertex2f(x+radius*(v.x+.17f*v.y),y+radius*(1.12f+.12f*flutter.w)*v.y);
-   };
-   // The full field exceeds a batch. Split only between visible flakes.
-   rlCheckRenderBatchLimit(8*3);
-   for(int j=0;j<8;++j){
-    vertex({0,0},int(alpha));vertex(rim[j],0);vertex(rim[(j+1)%8],0);
-   }
+   if(int(alpha)==0)continue;
+   batch.shape[batch.count]={x,y,radius,radius*(1.12f+.12f*flutter.w)};
+   batch.opacity[batch.count++]=float(int(alpha));
+   if(batch.count==int(batch.shape.size()))batch.flush();
   }
  }
- rlEnd();
+ batch.flush();
 }
 }

@@ -187,20 +187,15 @@ inline void drawLeg(Mesh& mesh,const Pose& r,bool front,int flank){
 }
 
 inline const Mesh& frame(const Pose& r){
- thread_local Mesh mesh;
- thread_local std::array<float,13> previous{};
+ thread_local art::PoseCache cache;
  const std::array<float,13> key{r.axes.x,r.axes.y,r.phase,r.pace,r.bob,r.reach,r.gape,r.sway,
                                r.tailWave,r.fall,r.side,r.rollCos,r.rollSin};
- if(key!=previous){
-  mesh.triangles.clear();
-  if(mesh.triangles.capacity()<1250)mesh.triangles.reserve(1250);
+ return cache.get(key,[&](Mesh& mesh){
   drawBody(mesh,r);
   for(bool front:{false,true})for(int flank:{-1,1})drawLeg(mesh,r,front,flank);
   drawScutes(mesh,r);
   drawHead(mesh,r);
-  previous=key;
- }
- return mesh;
+ });
 }
 
 inline bool draw(float x,float y,float scale,const AnimationState& state,float action,float fall,int side,

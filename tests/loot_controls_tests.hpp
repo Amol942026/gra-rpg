@@ -9,6 +9,34 @@ void lootControlsTests(){
  };
  auto source=[](bool chest){return Slot{chest?Place::Chest:Place::Corpse,0,chest?0:77};};
  auto count=[](const Game& g){int n=total(g);for(const auto& c:g.chests)for(Item v:c.loot)if(!v.empty())n+=v.count;return n;};
+ for(int state=0;state<4;state++){
+  auto restrictHero=[&](Game& g){
+   if(state==0)check(g.startRoll({1,0}),"start roll during looting");
+   if(state==1)g.heroKnockdownRemaining=.2f;
+   if(state==2)g.sandPrisonRemaining=.2f;
+   if(state==3)g.bindMarshRoots();
+  };
+  for(bool chest:{false,true}){
+   Game g=arena(chest);const Slot from=source(chest);
+   *g.get(from)=item(Kind::Helmet);
+   restrictHero(g);
+   check(!g.transfer(from,{Place::Bag,0})&&!g.transfer(from,{Place::Equip,1})&&!g.quickTransfer(from)&&!g.takeAllLoot()&&
+         g.get(from)->kind==Kind::Helmet,"an open container cannot bypass a roll or lost control by drag, equip, double click or take all");
+   check(!(chest?g.openChest(0):g.openCorpse(77)),"cannot open a container while control is locked");
+   g.rollRemaining=0;g.clearHeroKnockback();g.clearSandPrison();g.clearMarshRoots();
+   check(g.quickTransfer(from)&&g.bag[0].kind==Kind::Helmet&&g.get(from)->empty(),"loot remains available after standing up");
+  }
+  Game g=emptyArena();restrictHero(g);
+  g.location=WorldLocation::Desert;g.player=DesertPortal;
+  check(!g.useDesertPortal(),"no desert escape while control is locked");
+  g.location=WorldLocation::Volcano;g.player=VolcanoPortal;
+  check(!g.useVolcanoPortal(),"no caldera escape while control is locked");
+  g.location=WorldLocation::Swamp;g.player=marsh::Portal;
+  check(!g.useMarshPortal(),"no swamp escape while control is locked");
+  g.location=WorldLocation::Ridge;g.player=ridge::Portal;
+  check(!g.useRidgePortal(),"no ridge escape while control is locked");
+  g.player=ridge::Mirrors[0];check(!g.useRidgeMirror(0)&&!g.ridgeLight.steps,"no remote activation while control is locked");
+ }
  for(bool chest:{false,true})for(bool quick:{false,true}){
   Game g=arena(chest);Slot from=source(chest);
   *g.get(from)=item(Kind::Gold,0,270);

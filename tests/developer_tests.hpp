@@ -164,6 +164,15 @@ void developerTests(){
  check(developerStart(g,0,false)&&!g.inTower()&&!g.storyBlocked()&&!g.towerReturnPending&&!g.rolling()&&!g.bowDrawing&&!g.piercingArrowArmed&&g.openedCorpse==-1&&g.fireballs.empty()&&g.arrows.empty()&&g.effects.empty(),"jump during active story or combat clears old transient actions without leaving blocked control");
  g.attributePoints=5;g.skillPoints=1;g.allocationRequired=true;check(developerStart(g,11,false)&&g.attributePoints==5&&g.skillPoints==1&&!g.allocationRequired,"developer transfer keeps earned points and opens play immediately");
  check(developerStart(g,1,true)&&unlocked(g)&&g.xp==0&&g.dawnQuest==DawnQuest::Seeking&&!g.bossDead&&g.enemies.back().alive,"new forest session resets boss and quest with the developer loadout");
+ {
+  Game jump=g;auto& caster=jump.enemies.back();caster.boulderWindup=.08f;caster.boulderTarget=jump.player;
+  const V oldTarget=jump.player;
+  jump.boulders.push_back({caster.pos,oldTarget,caster.pos,0,1,80,80,BoulderDamage,caster.id});
+  check(jumpToDeveloperSite(jump,FieldSites[5])&&distance(caster.pos,jump.player)>BoulderMaxRange,
+        "jump via a distant field marker during a lift");
+  check(caster.boulderWindup==0&&caster.boulderCd>=BoulderFirstDelay&&jump.boulders.size()==1&&
+        distance(jump.boulders.front().target,oldTarget)<.001f,"a far jump cancels tracking but not a previously released boulder");
+ }
  if(auto* guardian=g.findEnemy(13))g.hit(*guardian,10000);
  check(g.bossDead&&g.level==100&&g.xp==0&&!g.allocationRequired,"developer combat preserves level 100 without triggering mandatory progression");
  auto before=g.bag;V pos=g.player;check(!developerStart(g,-1,true)&&!developerStart(g,DeveloperDestinationCount,true)&&same(before,g.bag)&&distance(pos,g.player)==0,"invalid developer destination is rejected without modifying game state");

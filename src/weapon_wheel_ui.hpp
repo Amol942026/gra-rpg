@@ -22,7 +22,10 @@ bool weaponWheelInput(){
  if(weaponWheelOpen){
   if(!IsWindowFocused()||game.dead()||game.allocationRequired){closeWeaponWheel();if(!IsWindowFocused())paused=true;return true;}
   if(IsKeyPressed(KEY_Q)||IsKeyPressed(KEY_ESCAPE)){closeWeaponWheel();return true;}
-  if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)&&dragging.place==Place::None)clickWeaponWheel();
+  if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)&&dragging.place==Place::None){
+   clickWeaponWheel();
+   if(!weaponWheelOpen)return true;
+  }
   if(IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)){int index=weaponWheelHit(mouse);if(index>=0)game.clearWeaponBinding(index);}
   if(IsMouseButtonReleased(MOUSE_BUTTON_LEFT))finishDrag();return true;
  }
@@ -51,18 +54,25 @@ void drawWeaponWheel(){
  center("Q / ESC: zamknij · Gra jest wstrzymana",wheelCenter().x,extraHeight()*.5f+708,15,Muted);
  center(game.message,wheelCenter().x,extraHeight()*.5f+743,14,Text);
 }
+Vector2 bowGuidePoint(float distance){
+ const auto p=screen(game.player+game.bowAim*distance);
+ return {p.x,p.y-Arrow::flightHeight(distance,game.bowRisePerTile)};
+}
 void drawBowHud(){
  if(archetype(game.equipment[0].kind)!=Kind::Bow||!gameplayInputAllowed())return;
  const auto ammo=game.activeAmmo();
  icon(item(ammo.kind),211,127,.64f,ammo.empty()?.45f:1.f);
  txt(TextFormat("%s  %d",ammoType(ammo.kind).label,ammo.count),232,119,15,ammo.empty()?rgb(236,132,105):Gold);
- if(game.bowDrawing){bar(387,124,118,8,game.bowCharge(),1,Gold);txt(TextFormat("%.0f%%  ·  ZASIĘG %.1f",game.bowCharge()*100,Game::bowRange(game.bowCharge())),520,119,14,Gold);}
+ const float range=game.bowShot(true).range;
+ if(game.bowDrawing){bar(387,124,118,8,game.bowCharge(),1,Gold);txt(TextFormat("%.0f%%  ·  ZASIĘG %.1f",game.bowCharge()*100,range),520,119,14,Gold);}
  if(!worldPointerAllowed(mouse)||dragging.place!=Place::None||game.dead())return;
- float charge=game.bowDrawing?game.bowCharge():0;V direction=game.bowDrawing?game.bowAim:normalized(combatAimFromPointer());
+ float charge=game.bowDrawing?game.bowCharge():0;
  Color color=!ammo.empty()?(game.piercingArrowArmed?rgb(126,215,232):Gold):rgb(236,132,105);clip(0,116,WorldW,WorldH-222);
- if(game.bowDrawing){float range=Game::bowRange(charge);int dots=std::max(2,int(range*3));
-  for(int i=1;i<=dots;i++){Vector2 p=screen(game.player+direction*(range*i/dots));DrawCircleV({p.x,p.y-35},i==dots?4:1.6f,Fade(color,i==dots?.9f:.5f));}
-  Vector2 end=screen(game.player+direction*range);DrawCircleLines(int(end.x),int(end.y-35),8,color);
+ if(game.bowDrawing){
+  const float path=range*std::min(1.f,game.arrowObstruction(game.player,game.bowAim*range));
+  const int dots=std::max(2,int(path*3));
+  for(int i=1;i<=dots;i++)DrawCircleV(bowGuidePoint(path*i/dots),i==dots?4:1.6f,Fade(color,i==dots?.9f:.5f));
+  const auto end=bowGuidePoint(path);DrawCircleLines(int(end.x),int(end.y),8,color);
  }
  float radius=14-5*charge;DrawCircleLines(int(mouse.x),int(mouse.y),radius,Fade(color,.65f));
  for(float sign:{-1.f,1.f}){line(mouse.x+sign*(radius+4),mouse.y,mouse.x+sign*(radius+10),mouse.y,color,1.6f);line(mouse.x,mouse.y+sign*(radius+4),mouse.x,mouse.y+sign*(radius+10),color,1.6f);}

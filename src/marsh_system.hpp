@@ -206,6 +206,6 @@ bool travelToMarsh(){
  say("Mokradła Cichych Dzwonów. Grobla prowadzi przez zatopioną osadę do dzwonnicy.");return true;
 }
 bool useMarshPortal(){
- if(!inMarsh()||dead()||allocationRequired||storyBlocked()||heroImmobilized()||rolling()||knockedBack()||distance(player,marsh::Portal)>2.8f)return false;
+ if(!inMarsh()||!canUseFieldObject()||distance(player,marsh::Portal)>2.8f)return false;
  enterMageTower();sound(Cue::TeleportArrival,player);dawnQuest=DawnQuest::AtTower;return true;
 }

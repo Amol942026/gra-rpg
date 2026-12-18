@@ -134,10 +134,8 @@ void make(){
   Color* pixels=LoadImageColors(source);
   masks[i].resize(ArtWidth*ArtHeight);for(int n=0;n<ArtWidth*ArtHeight;n++)masks[i][n]=pixels[n].a>=210?255:0;UnloadImageColors(pixels);UnloadImage(source);
   Image border=GenImageColor(ArtWidth,ArtHeight,BLANK);auto* out=static_cast<Color*>(border.data);
-  for(int y=4;y<ArtHeight-4;y++)for(int x=4;x<ArtWidth-4;x++)if(!masks[i][y*ArtWidth+x]){
-   bool edge=false;for(int dy=-4;dy<=4&&!edge;dy++)for(int dx=-4;dx<=4;dx++)if(dx*dx+dy*dy<=16&&masks[i][(y+dy)*ArtWidth+x+dx]){edge=true;break;}
-   if(edge)out[y*ArtWidth+x]=WHITE;
-  }outlines[i]=LoadTextureFromImage(border);SetTextureFilter(outlines[i],TEXTURE_FILTER_BILINEAR);UnloadImage(border);
+  sprite_outline::paint(out,ArtWidth,ArtWidth,ArtHeight,sprite_outline::Tower,[&](int n){return masks[i][n];});
+  outlines[i]=LoadTextureFromImage(border);SetTextureFilter(outlines[i],TEXTURE_FILTER_BILINEAR);UnloadImage(border);
  }
 }
 void unload(){for(int i=0;i<2;i++){shadow_geometry::unload(groundShadows[i]);if(art[i].id)UnloadRenderTexture(art[i]);if(outlines[i].id)UnloadTexture(outlines[i]);art[i]={};outlines[i]={};masks[i].clear();}}

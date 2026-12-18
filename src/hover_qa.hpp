@@ -17,7 +17,18 @@ bool runHoverQA() {
         check(!pickWorld(p).tileValid,"HUD, minimap and outside viewport do not select terrain");
     paused=true;check(!at({12,16}).tileValid,"pause disables world hover");paused=false;
     welcome=true;check(!at({12,16}).tileValid,"welcome disables world hover");welcome=false;
+    mouse={};renderScene();
+    auto ground=LoadImageFromTexture(canvas.texture);
     mouse=screen({12,16});renderScene();saveTexture(canvas,"qa-v04/hover-terrain.png");
+    auto pointed=LoadImageFromTexture(canvas.texture);
+    int changed=0;
+    for(int y=-29;y<=29;y++)for(int x=-53;x<=53;x++){
+        const int px=int(mouse.x*renderScale)+x,py=ground.height-int(mouse.y*renderScale)+y;
+        const auto a=GetImageColor(ground,px,py),b=GetImageColor(pointed,px,py);
+        changed+=std::abs(a.r-b.r)+std::abs(a.g-b.g)+std::abs(a.b-b.b)>12;
+    }
+    check(changed==0,"pointing at bare terrain leaves every pixel of the tile unchanged");
+    UnloadImage(ground);UnloadImage(pointed);
 
     game.props.push_back({{14,16},0,1});Vector2 base=screen({14,16});mouse={base.x,base.y-100};
     auto hit=pickWorld(mouse);check(hit.kind==HoverKind::Prop&&hit.index==0,"tree silhouette is selected");

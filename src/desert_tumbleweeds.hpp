@@ -164,12 +164,7 @@ inline void prepareVisible(){
   cached=false;
   return;
  }
- bool moved=false;
- for(int k=0;k<Game::ShrineCount;k++){
-  const auto* s=game.shrine(k);
-  const V at=s?s->pos:V{};
-  if(distance(cachedShrines[k],at)>0){cachedShrines[k]=at;moved=true;}
- }
+ const bool moved=game.refreshShrinePositions(cachedShrines);
  if(!cached||scenery!=game.props.data()||propCount!=game.props.size()||moved){
   routes=buildRoutes(game);
   scenery=game.props.data();

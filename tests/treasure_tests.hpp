@@ -1,5 +1,34 @@
 #pragma once
 void treasureTests(){
+ {
+  Game g(19334);
+  for(auto realm:FieldRealms){
+   g.activateField(realm);g.enemies.clear();
+   for(auto& c:g.chests)if(c.location==realm){
+    g.sounds.clear();g.player=c.pos+V{1.5f,0};
+    check(g.openChest(c.id)&&c.lidTimeLeft==ChestOpenTime&&cueCount(g,Cue::ChestOpen)==1,
+          "every physical lid starts with one spatial latch");
+    g.update(.05f,{},false);
+    const float t=c.lidTimeLeft;
+    g.closeCorpse();
+    check(t>0&&t<ChestOpenTime&&g.openChest(c.id)&&c.lidTimeLeft==t&&cueCount(g,Cue::ChestOpen)==1,
+          "closing and reopening the panel does not restart a moving lid");
+    for(int n=0;n<50;n++)g.update(1.f/60,{},false);
+    check(c.lidTimeLeft==0&&c.opened&&g.lootCount(c.loot)>0,"the lid settles without changing loot");
+   }
+   for(int k=0;k<Game::ShrineCount;k++){
+    const auto* s=g.shrine(k);
+    if(!s){check(false,"missing shrine");continue;}
+    g.player=s->pos+V{1.5f,0};
+    g.*Game::ShrineTypes[k].timer=0;
+    check(g.useShrine(k)&&s->pulseLeft==Game::ShrinePulseDuration,"a successful gift ignites its own shrine");
+    g.update(.05f,{},false);
+    check(!g.useShrine(k)&&s->pulseLeft<Game::ShrinePulseDuration&&s->pulseLeft>0,"spent shrines cannot restart the burst");
+    for(int n=0;n<31;n++)g.update(.05f,{},false);
+    check(!s->pulseLeft&&g.shrineSeconds(k)>58,"the visual fades independently of the blessing");
+   }
+  }
+ }
  int common=0,rare=0;std::array<bool,EquipSize> slots{};bool varied=false;
  constexpr std::array realms{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp};
  std::array<std::array<bool,ItemKindCount>,realms.size()> weaponsByRealm{};

@@ -91,7 +91,7 @@ void main(){
 )GLSL");
 }
 
-inline void draw(){
+inline void draw(bool occluder=false){
  constexpr float margin=34.f;
  const V p=game.player;
  if(std::min({p.x-MapWalkMin,p.y-MapWalkMin,MapWalkMax-p.x,MapWalkMax-p.y})>margin)return;
@@ -106,7 +106,9 @@ inline void draw(){
    const auto tint=point.tint;
    if(textured)rlColor4ub(tint.r,tint.g,tint.b,tint.a);
    else rlColor4ub(tint.r/4,tint.g/3,tint.b/3,tint.a);
-   rlTexCoord2f(point.uv.x,point.uv.y);rlVertex2f(point.position.x+origin.x,point.position.y+origin.y);
+   const float x=point.position.x+origin.x,y=point.position.y+origin.y;
+   rlTexCoord2f(point.uv.x,point.uv.y);
+   if(occluder)rlVertex3f(x,y,-.5f);else rlVertex2f(x,y);
   }
  }
  rlEnd();rlSetTexture(0);if(textured)EndShaderMode();

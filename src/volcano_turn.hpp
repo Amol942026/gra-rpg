@@ -94,7 +94,7 @@ inline float reaperY(int frame,float y){
 static_assert(dune_jackal_turn_atlas::Count==glass_reaper_turn_atlas::Count);
 static_assert(dune_jackal_turn_atlas::Count%8==0);
 inline bool singleDirectionalPaint(const Artwork& art){return &art==&jackal||&art==&reaper;}
-inline Shader program{};
+inline Shader program{},warriorProgram{};
 inline bool filtered(){return program.id && program.id!=rlGetShaderIdDefault();}
 inline bool continuousImp(){return impCels.color.id&&impContour.ready()&&filtered();}
 inline const Artwork* forType(int type){
@@ -227,6 +227,26 @@ inline View view(const AnimationState& state,const Artwork& art){
 struct SwordJoint {
  Vector2 center{},axis{};
  float angle=0;
+ // unbend() only rotates between zero and angle. For an arc of at most
+ // half a turn, every point lies within the sagitta of its endpoint
+ // chord. Enclose both rectangle poses, then pad for the longest arc.
+ Rectangle sweep(Rectangle source)const{
+  float l=source.x,t=source.y,r=l+source.width,b=t+source.height;
+  const float c=std::cos(angle),s=std::sin(angle);
+  float radius2=0;
+  for(float x:{source.x,source.x+source.width})for(float y:{source.y,source.y+source.height}){
+   const float dx=x-center.x,dy=y-center.y;
+   const float u=center.x+c*dx-s*dy,v=center.y+s*dx+c*dy;
+   l=std::min(l,u);r=std::max(r,u);t=std::min(t,v);b=std::max(b,v);
+   radius2=std::max(radius2,dx*dx+dy*dy);
+  }
+  const float radius=std::sqrt(radius2);
+  if(std::abs(angle)>=PI)return {center.x-radius,center.y-radius,radius*2,radius*2};
+  const float pad=radius*(1-std::cos(angle*.5f))+.25f;
+  l=std::max(l-pad,center.x-radius);r=std::min(r+pad,center.x+radius);
+  t=std::max(t-pad,center.y-radius);b=std::min(b+pad,center.y+radius);
+  return {l,t,r-l,b-t};
+ }
  Vector2 map(Vector2 point,bool inverse)const{
   if(angle==0)return point;
   const Vector2 v{point.x-center.x,point.y-center.y};
@@ -298,7 +318,7 @@ struct Locations {
  int jointBox,jointAxis,impNode,edgeJaw,shellAngle,solidLayerOrder,legU,legV,legSplit,reaperCoat,reaperShoulders;
  int heldInk,heldU,heldV,heldActive,forearmU,forearmV,forearmSplit;
 };
-inline Locations loc{};
+inline Locations loc{},warriorLoc{};
 inline void unloadCelPages(Artwork& art){
  for(auto& page:art.cels){
   if(page.color.id)UnloadTexture(page.color);
@@ -320,18 +340,25 @@ inline void unload(){
  unloadPages(drake);unloadPages(crawler);unloadPages(imp);unloadPages(sentinel);unloadPages(cinderhorn);
  unloadPages(jackal);unloadPages(reaper);
  if(filtered())UnloadShader(program);
- program={};
+ if(warriorProgram.id&&warriorProgram.id!=rlGetShaderIdDefault())UnloadShader(warriorProgram);
+ program={};warriorProgram={};
 }
 inline void loadProgram(){
  if(program.id)return;
  // Resolve the projected parts and their depth before compositing over the ground.
- const auto fragment=std::string("#version 330\n")+painted_turn_shape::shaderCode+R"GLSL(
+ const auto body=std::string(painted_turn_shape::shaderCode)+R"GLSL(
 in vec2 fragTexCoord;
 in vec4 fragColor;
 out vec4 finalColor;
 uniform sampler2D texture0, page1, material, turnFlow;
-uniform int flowView,impNode,edgeJaw;
+uniform int flowView;
+#ifdef LIVE_WARRIOR
+const int impNode=-1,edgeJaw=0,solidLayerOrder=0;
+const float shellAngle=-1.;
+#else
+uniform int impNode,edgeJaw,solidLayerOrder;
 uniform float shellAngle;
+#endif
 uniform vec4 uv0[6], uv1[6], guide0[6], guide1[6];
 uniform vec3 axisU[6], axisV[6], lighting[6];
 uniform int order0[6],order1[6];
@@ -345,7 +372,6 @@ uniform sampler2D heldInk;
 uniform vec3 heldU,heldV;
 uniform int heldActive;
 uniform vec3 forearmU,forearmV,forearmSplit;
-uniform int solidLayerOrder;
 vec2 unbend(vec2 uv,vec4 box,vec3 axis){
     vec2 q=(uv-box.xy)*box.zw;
     if(dot(q,q)<.000001)return uv;
@@ -481,6 +507,7 @@ void main() {
         layers[i]=vec4(0.0);
         if(group>0 && i!=group-1)continue;
         vec3 samplePoint=point;
+#ifndef LIVE_WARRIOR
         if(i>=4){
             vec4 shoulder=reaperShoulders[i-4];
             if(shoulder.z!=0.){
@@ -500,6 +527,9 @@ void main() {
             else if(dot(legSplit[shin],point)>0.)
                 at=vec2(dot(legU[shin],point),dot(legV[shin],point));
         }
+#else
+        vec2 at=vec2(dot(axisU[i],point),dot(axisV[i],point));
+#endif
         if(jointAxis[i].z!=0.)at=unbend(at,jointBox[i],jointAxis[i]);
         if(any(lessThan(at,vec2(0))) || any(greaterThan(at,vec2(1))))continue;
         if(i==3&&!mask&&!shadow)
@@ -532,6 +562,7 @@ void main() {
             float opacity=mix(paint.a,smoothstep(.10,.90,paint.a),k);
             paint*=opacity/paint.a;
         }
+#ifndef LIVE_WARRIOR
         if(!mask && phase.z>0.0 && paint.a>0.0039){
             vec2 ga=guide0[i].xy+at*guide0[i].zw,gb=guide1[i].xy+at*guide1[i].zw;
             vec4 guide=mix(texture(material,ga),texture(material,gb),phase.y);
@@ -548,6 +579,7 @@ void main() {
                    pow(max(0.,dot(normal,normalize(vec3(-.22,.55,.81)))),5.);
             paint.rgb=mix(paint.rgb,cooled*paint.a,phase.z);
         }
+#endif
         layers[i]=paint;
     }
     vec4 left=vec4(0),right=vec4(0);
@@ -617,17 +649,24 @@ void main() {
     if(mixed.a<.0039)discard;
     finalColor=vec4(mask?fragColor.rgb:mixed.rgb/mixed.a,mixed.a*fragColor.a);
 })GLSL";
- program=LoadShaderFromMemory(nullptr,fragment.c_str());
- if(filtered()){
-  auto location=[](const char* name){return GetShaderLocation(program,name);};
-  loc={location("uv0[0]"),location("uv1[0]"),location("axisU[0]"),location("axisV[0]"),
+ const auto compile=[&](const char* defines,Locations& fields){
+  const auto fragment=std::string("#version 330\n")+defines+body;
+  const auto shader=LoadShaderFromMemory(nullptr,fragment.c_str());
+  if(!shader.id||shader.id==rlGetShaderIdDefault())return Shader{};
+  auto location=[&](const char* name){return GetShaderLocation(shader,name);};
+  fields={location("uv0[0]"),location("uv1[0]"),location("axisU[0]"),location("axisV[0]"),
        location("guide0[0]"),location("guide1[0]"),location("order0[0]"),location("order1[0]"),
        location("lighting[0]"),location("phase"),location("page1"),location("material"),
        location("turnFlow"),location("flowView"),location("jointBox[0]"),location("jointAxis[0]"),location("impNode"),location("edgeJaw"),location("shellAngle"),location("solidLayerOrder"),
        location("legU[0]"),location("legV[0]"),location("legSplit[0]"),location("reaperCoat"),location("reaperShoulders[0]"),
        location("heldInk"),location("heldU"),location("heldV"),location("heldActive"),
        location("forearmU"),location("forearmV"),location("forearmSplit")};
- }
+  return shader;
+ };
+ program=compile("",loc);
+ // Let the shader compiler discard all of the sickle rig, death relief
+ // and other creatures' interpolation paths for the common six-layer pose.
+ if(filtered())warriorProgram=compile("#define LIVE_WARRIOR\n",warriorLoc);
 }
 inline void calibrateRegisteredViews(Artwork& art){
  const auto& page=art.pages[0];
@@ -1254,10 +1293,7 @@ struct Rig {
     joint=&art==&jackal?jackalKnee(view,p,k.pivot,footTip(art,view,p),k.elbow):
           p<3?reaperKnee(k.pivot,footTip(art,view,p),k.elbow):
           &art==&imp?impElbow(view,p,k.elbow):&art==&reaper?reaperElbow(view,p,k.elbow):swordJoint(view,k.elbow);
-    const float rx=std::max(std::abs(bounds.x-joint.center.x),std::abs(bounds.x+bounds.width-joint.center.x));
-    const float ry=std::max(std::abs(bounds.y-joint.center.y),std::abs(bounds.y+bounds.height-joint.center.y));
-    const float radius=std::hypot(rx,ry);
-    envelope={joint.center.x-radius,joint.center.y-radius,2*radius,2*radius};
+    envelope=joint.sweep(bounds);
    }
    const auto extend=[&](Vector2 at){
     left=std::min(left,at.x);right=std::max(right,at.x);
@@ -1386,6 +1422,9 @@ struct Rig {
  void begin(Texture2D relief,float collapse){
   materialWeight=collapse;
   if(!filtered())return;
+  const bool warrior=warriorProgram.id&& &art==&sentinel&&collapse==0&&!art.signedEdges&&!art.directCels();
+  const Shader program=warrior?warriorProgram:turn_art::program;
+  const auto& loc=warrior?warriorLoc:turn_art::loc;
   BeginShaderMode(program);
   Vector3 axes[6]{};Vector4 boxes[6]{};
   for(int p=0;p<6;p++){
@@ -1393,25 +1432,27 @@ struct Rig {
    axes[p]={joint.axis.x,joint.axis.y,joint.angle};
    if(joint.angle!=0)boxes[p]={(joint.center.x-box.x)/box.width,(joint.center.y-box.y)/box.height,box.width,box.height};
   }
-  auto send=[](int loc,const void* ptr,int type){SetShaderValueV(program,loc,ptr,type,6);};
+  auto send=[&](int loc,const void* ptr,int type){SetShaderValueV(program,loc,ptr,type,6);};
   send(loc.jointAxis,axes,SHADER_UNIFORM_VEC3);send(loc.jointBox,boxes,SHADER_UNIFORM_VEC4);
-  SetShaderValueV(program,loc.legU,lowerLegU,SHADER_UNIFORM_VEC3,4);
-  SetShaderValueV(program,loc.legV,lowerLegV,SHADER_UNIFORM_VEC3,4);
-  SetShaderValueV(program,loc.legSplit,legSplit,SHADER_UNIFORM_VEC3,4);
-  SetShaderValue(program,loc.reaperCoat,&coat,SHADER_UNIFORM_VEC3);
-  SetShaderValueV(program,loc.reaperShoulders,shoulders,SHADER_UNIFORM_VEC4,2);
-  const Vector3 armSplit=sickleArm.active?sickleArm.split:Vector3{};
-  SetShaderValue(program,loc.forearmSplit,&armSplit,SHADER_UNIFORM_VEC3);
-  if(sickleArm.active){
-   SetShaderValue(program,loc.forearmU,&forearmU,SHADER_UNIFORM_VEC3);
-   SetShaderValue(program,loc.forearmV,&forearmV,SHADER_UNIFORM_VEC3);
-  }
-  const int heldActive=held.id!=0;
-  SetShaderValue(program,loc.heldActive,&heldActive,SHADER_UNIFORM_INT);
-  if(heldActive){
-   SetShaderValueTexture(program,loc.heldInk,held);
-   SetShaderValue(program,loc.heldU,&heldU,SHADER_UNIFORM_VEC3);
-   SetShaderValue(program,loc.heldV,&heldV,SHADER_UNIFORM_VEC3);
+  if(!warrior){
+   SetShaderValueV(program,loc.legU,lowerLegU,SHADER_UNIFORM_VEC3,4);
+   SetShaderValueV(program,loc.legV,lowerLegV,SHADER_UNIFORM_VEC3,4);
+   SetShaderValueV(program,loc.legSplit,legSplit,SHADER_UNIFORM_VEC3,4);
+   SetShaderValue(program,loc.reaperCoat,&coat,SHADER_UNIFORM_VEC3);
+   SetShaderValueV(program,loc.reaperShoulders,shoulders,SHADER_UNIFORM_VEC4,2);
+   const Vector3 armSplit=sickleArm.active?sickleArm.split:Vector3{};
+   SetShaderValue(program,loc.forearmSplit,&armSplit,SHADER_UNIFORM_VEC3);
+   if(sickleArm.active){
+    SetShaderValue(program,loc.forearmU,&forearmU,SHADER_UNIFORM_VEC3);
+    SetShaderValue(program,loc.forearmV,&forearmV,SHADER_UNIFORM_VEC3);
+   }
+   const int heldActive=held.id!=0;
+   SetShaderValue(program,loc.heldActive,&heldActive,SHADER_UNIFORM_INT);
+   if(heldActive){
+    SetShaderValueTexture(program,loc.heldInk,held);
+    SetShaderValue(program,loc.heldU,&heldU,SHADER_UNIFORM_VEC3);
+    SetShaderValue(program,loc.heldV,&heldV,SHADER_UNIFORM_VEC3);
+   }
   }
   send(loc.uv0,uv0,SHADER_UNIFORM_VEC4);send(loc.uv1,uv1,SHADER_UNIFORM_VEC4);
   send(loc.axisU,axisU,SHADER_UNIFORM_VEC3);send(loc.axisV,axisV,SHADER_UNIFORM_VEC3);
@@ -1425,13 +1466,15 @@ struct Rig {
   const bool deform=&art==&imp&&continuousImp();
   const int impNode=&art==&reaper?-6:art.directCels()?-5:singleDirectionalPaint(art)?-3:&art!=&imp?-1:
                     deform?-4:impCels.color.id?-3:art.flow.id?angle.base*5+angle.sample%4:-2;
-  SetShaderValue(program,loc.impNode,&impNode,SHADER_UNIFORM_INT);
-  const int edgeJaw=art.signedEdges?jaw+1:0;
-  SetShaderValue(program,loc.edgeJaw,&edgeJaw,SHADER_UNIFORM_INT);
-  const int solidOrder=singleDirectionalPaint(art)&&!art.signedEdges;
-  SetShaderValue(program,loc.solidLayerOrder,&solidOrder,SHADER_UNIFORM_INT);
-  const float shell=rigidShell(art,3)?angle.t:-1;
-  SetShaderValue(program,loc.shellAngle,&shell,SHADER_UNIFORM_FLOAT);
+  if(!warrior){
+   SetShaderValue(program,loc.impNode,&impNode,SHADER_UNIFORM_INT);
+   const int edgeJaw=art.signedEdges?jaw+1:0;
+   SetShaderValue(program,loc.edgeJaw,&edgeJaw,SHADER_UNIFORM_INT);
+   const int solidOrder=singleDirectionalPaint(art)&&!art.signedEdges;
+   SetShaderValue(program,loc.solidLayerOrder,&solidOrder,SHADER_UNIFORM_INT);
+   const float shell=rigidShell(art,3)?angle.t:-1;
+   SetShaderValue(program,loc.shellAngle,&shell,SHADER_UNIFORM_FLOAT);
+  }
   const ImpCelView cel(angle);
   const int flowView=deform?cel.first:art.flow.id&& &art!=&imp?angle.sample:-1;
   SetShaderValue(program,loc.flowView,&flowView,SHADER_UNIFORM_INT);

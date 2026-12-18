@@ -71,7 +71,12 @@ inline bool runEnemyDeathQA(){
  };
  auto snapshot=[&](const Enemy& e,bool live,bool centered=false,Color outline=BLANK){
   return capturePixels([&]{
-   if(live)actor_art::drawEnemy(e,anchor.x,anchor.y);
+   if(live){
+    // In the world, livingEnemyScreen supplies the fractional position.
+    // The ridge corpse path restores that same offset inside corpseArt.
+    const auto at=ridgeResident(e.type)?fractionalActorAnchor(e.pos,anchor):anchor;
+    actor_art::drawEnemy(e,at.x,at.y);
+   }
    else if(centered)restingCorpseArt(e,anchor.x,anchor.y);
    else corpseArt(e,anchor.x,anchor.y,outline);
   });
@@ -186,7 +191,13 @@ inline bool runEnemyDeathQA(){
   const auto liveBounds=bounds(living);
   const auto moving=samplePose(fallen,contact*.70f);
   const auto middle=snapshot(moving,false);
-  check(overlap(living,first)>.89f,type,direction,"initial silhouette follows the previous living pose");
+  const float continuity=overlap(living,first);
+  check(continuity>.89f,type,direction,"initial silhouette follows the previous living pose");
+  if(type==EclipseMoth){
+   report<<"Moth wing overlap "<<direction<<' '<<side<<' '<<continuity<<'\n';
+   check(continuity>.99f&&fallen.deathSpecial==live.lunarWingPhase(game.time),type,direction,
+         "both wings retain their exact beat and anchor on the lethal frame");
+  }
   check(overlap(first,middle)<.96f&&overlap(middle,last)<.99f,type,direction,"the in-flight pose changes before becoming the corpse");
   if(type==StoneGuardianType&&direction==int(Direction::SE)){
    constexpr Color forest{61,72,47,255};

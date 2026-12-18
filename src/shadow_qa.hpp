@@ -128,7 +128,7 @@ bool runShadowQA(){
     world_shadows::billboard(85,draw);
    else draw();
   };
-  begin();shadow_geometry::beginBatch();cast();shadow_geometry::flushBatch(world_shadows::maskShader);Image im=end();valid(im);
+  begin();shadow_geometry::beginBatch(world_shadows::maskShader);cast();shadow_geometry::flushBatch();Image im=end();valid(im);
   actor_art::shadowCull=false;begin();cast();Image full=end();actor_art::shadowCull=true;
   Color* a=LoadImageColors(im),*b=LoadImageColors(full);int difference=0;
   for(int i=0;i<im.width*im.height;i++)difference+=(a[i].a>200)!=(b[i].a>200);

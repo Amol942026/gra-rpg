@@ -124,7 +124,12 @@ inline bool runFourRegionsSceneryQA(const char* review){
   const auto crest=frogPose(route,Emerge+.46f*FirstLeap);
   const auto land=frogPose(route,Emerge+FirstLeap+.10f);
   const auto ending=frogPose(route,SplashAt+.32f);
-  validCrossings+=safe&&crest.lift>18.f&&distance(land.position,route.bank)<.01f&&land.lift==0&&
+  const bool clear=safe&&game.walkable(route.bank)&&marsh::shore(route.bank)>.4f&&
+                   marsh::shore(route.from)<=-.9f&&marsh::shore(route.to)<=-.9f&&
+                   lakeAt(route.from)==route.source&&lakeAt(route.to)==route.destination&&
+                   game.solidContact(route.from,route.bank-route.from,FrogClearance)>1.f&&
+                   game.solidContact(route.bank,route.to-route.bank,FrogClearance)>1.f;
+  validCrossings+=clear&&crest.lift>18.f&&distance(land.position,route.bank)<.01f&&land.lift==0&&
                   distance(ending.position,route.to)<.01f&&ending.opacity==0;
  }
  log<<"Pond-to-pond frog crossings with a dry landing: "<<validCrossings<<'/'<<std::size(Passages)<<'\n';

@@ -336,7 +336,9 @@ void icon(Item i,float x,float y,float s=1,float alpha=1){
 #include "forest_shore.hpp"
 #include "terrain_surface.hpp"
 #include "terrain_paint.hpp"
+#include "backdrop_visibility.hpp"
 #include "forest_cliff.hpp"
+#include "prop_coverage.hpp"
 #include "desert_art.hpp"
 #include "caldera_attack_art.hpp"
 #include "caldera_magma.hpp"
@@ -540,16 +542,30 @@ void main(){
 #include "map_labels.hpp"
 #include "enemy_ability_art.hpp"
 #include "enemy_death_fx.hpp"
-void drawWorld(){
- if(game.inTower()){drawTowerWorld();return;}
- clip(0,0,WorldW,WorldH);
- ClearBackground(game.inVolcano()?rgb(43,33,48):game.inDesert()?rgb(163,121,74):rgb(22,44,47));
+Color worldClearColor(){
+ return game.inTower()?Ink:game.inVolcano()?rgb(43,33,48):game.inDesert()?rgb(163,121,74):rgb(22,44,47);
+}
+void drawWorldBackground(bool cleared=false){
+ if(game.inTower()){
+  drawTowerBackground();
+  performance.end(RenderStage::Water,true);
+  return;
+ }
+ if(!cleared)ClearBackground(worldClearColor());
  if(game.inRidge())ridge_art::ground();
- else if(game.inMarsh()){marsh_art::ground();marsh_pond_life::drawSurface();marsh_ducks::draw();}
- else if(game.inVolcano())volcano_art::backdrop();
+ else if(game.inMarsh()){marsh_art::ground(true,true,true);marsh_pond_life::drawSurface();marsh_ducks::draw();}
+ else if(game.inVolcano())backdrop_visibility::behindLand(volcano_art::solidBasalt,[]{volcano_art::backdrop();});
  else if(game.inDesert())desert_art::drawCachedBackdrop();
- else{forest_water::draw();forest_water::drawRaisedCrests();forest_cliff::draw();}
- performance.end(RenderStage::Water,true);
+ else backdrop_visibility::behindLand(terrain_paint::ready[true],[](bool masked){
+  // The rock faces are opaque. With a depth mask they can reject hidden
+  // water fragments between the turf (-.25) and the far plane (-1).
+  const bool earlyCliff=masked&&forest_water::valley.id;
+  if(earlyCliff){
+   rlEnableDepthMask();forest_cliff::draw(true);rlDrawRenderBatchActive();rlDisableDepthMask();
+  }
+  forest_water::draw();forest_water::drawRaisedCrests();
+  if(!earlyCliff)forest_cliff::draw();
+ });
  if(game.inDesert())BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
  if(!game.inRidge()&&!game.inMarsh())terrain_surface::draw(game.inVolcano()?volcano_art::terrain.texture:game.inDesert()?desert_art::terrain.texture:terrain.texture);
  if(game.inDesert()){
@@ -560,7 +576,14 @@ void drawWorld(){
  if(game.location==WorldLocation::Forest)for(int i=0;i<32*graphicsQuality.detail().particlePercent/100;i++){float x=std::fmod(i*167.3f+game.time*(3+i%3),float(WorldW)),y=std::fmod(i*92.7f+std::sin(game.time*.6f+i)*13,740.f)+90;DrawCircle(int(x),int(y),i%3==0?2:1,Fade(Gold,.15f+.2f*std::sin(game.time+i)));}
  desert_tumbleweeds::prepareVisible();
  if(game.inRidge())ridge_art::routes();
+ performance.end(RenderStage::Water,true);
+}
+void drawWorld(bool backgroundReady=false){
+ clip(0,0,WorldW,WorldH);
+ if(!backgroundReady)drawWorldBackground();
  world_shadows::draw();
+ if(backgroundReady)native_world::submitLayer();
+ if(game.inTower()){drawTowerForeground();return;}
  const WorldView viewBounds;
  if(game.inRidge()){
   for(const auto& prop:game.props){
@@ -590,7 +613,6 @@ void drawWorld(){
  }
  if(game.inVolcano())for(const auto& prop:game.props)if(viewBounds.prop(prop))volcano_art::drawPropContact(prop);
  Vector2 pp=screen(game.player);terrain_surface::ring(game.player,.44f,Fade(Gold,.7f));
- drawHoveredTile();
  guardian_art::ground();if(game.inVolcano()||game.developerSession||!game.fissures.empty())volcano_art::groundAttacks();
  enemy_ability_art::ground();
  if(game.marshRootsRemaining>0){
@@ -690,11 +712,14 @@ void drawWorld(){
    marsh_lantern::draw(p,treasure_art::bounds(chest,p),[&]{drawTreasureChest(chest);});
   }
   else if(obj.type==shrine_art::DrawType){
-   const auto p=screen(game.shrine(obj.index)->pos);
+   const auto* shrine=game.shrine(obj.index);
+   const auto p=screen(shrine->pos);
    const auto area=shrine_art::bounds(p);
    const float opacity=heroDrawn?occluderOpacity(area,pp,heroSilhouette,[](float){return true;},
        [&](Vector2 point){return shrine_art::contains(obj.index,p,point);}):1.f;
+   shrine_art::activation(obj.index,p,shrine->pulseLeft,opacity,false);
    marsh_lantern::draw(p,area,[&]{shrine_art::draw(obj.index,p,opacity);});
+   shrine_art::activation(obj.index,p,shrine->pulseLeft,opacity,true);
   }
   else if(obj.type==12){
    const auto p=screen(game.fountains()[obj.index]);
@@ -834,6 +859,15 @@ Vector2 minimapHeroHeading(const AnimationState& animation,float mapSquash){
 void drawMinimapHero(Vector2 position,float mapSquash){
  minimap_marker::draw(position,minimapHeroHeading(game.animation,mapSquash));
 }
+void drawEnemyMarkers(Rectangle map){
+ std::array<Vector2,minimap_marker::BatchSize> centers;
+ int count=0;
+ for(const auto& e:game.enemies)if(e.alive&&!enemyBoss(e.type)){
+  centers[count++]=fieldMinimapPoint(map,e.pos);
+  if(count==int(centers.size())){minimap_marker::enemies(centers.data(),count);count=0;}
+ }
+ minimap_marker::enemies(centers.data(),count);
+}
 void minimap(){const Rectangle r=minimapRect();panel(r,Fade(Panel,.92f));
  if(game.inTower()){
   rect(r.x+1,r.y+1,r.width-2,r.height-2,rgb(24,23,40));txt("WIEŻA ELDRINA",r.x+14,r.y+11,11,Gold);
@@ -856,7 +890,7 @@ void minimap(){const Rectangle r=minimapRect();panel(r,Fade(Panel,.92f));
  else txt(game.inRidge()?"GRAŃ ZAĆMIENIA":game.inVolcano()?"KALDERA POPIOŁU":game.inDesert()?"MORZE PIASKÓW":"WIELKA KNIEJA",r.x+14,r.y+11,11,Gold);
  auto point=[&](V p){return fieldMinimapPoint(r,p);};
  DrawTexture(game.inRidge()?ridge_art::mini:game.inMarsh()?marsh_art::mini:game.inVolcano()?volcano_art::minimap:game.inDesert()?desert_art::minimap:minimapTerrain,int(r.x),int(r.y+37),WHITE);
- for(const auto& e:game.enemies)if(e.alive&&!enemyBoss(e.type))DrawCircleV(point(e.pos),1.25f,rgb(166,90,75));
+ drawEnemyMarkers(r);
  drawFieldSiteMarkers(r,game.location);
  for(const auto& c:game.chests)if(c.location==game.location){
   const Vector2 p=point(c.pos);diamond(p.x,p.y,1.7f,1.7f,c.opened?Muted:Gold);
@@ -1119,14 +1153,14 @@ void input(float dt){
  if(IsKeyPressed(KEY_E)&&!game.inTower()&&game.openNearestChest()){dragging={};return;}
  if(IsKeyPressed(KEY_E))if(const int k=game.nearbyShrine();k>=0){game.useShrine(k);dragging={};return;}
  if(IsKeyPressed(KEY_E)&&game.useNearestFountain()){dragging={};return;}
- if(IsKeyPressed(KEY_E)&&game.inRidge()&&(game.useRidgeMirror(game.ridgeMirrorAt(game.player,2.9f),IsKeyDown(KEY_LEFT_SHIFT)||IsKeyDown(KEY_RIGHT_SHIFT))||game.pickRidgeShard()||game.useRidgePortal())){dragging={};return;}
+ if(IsKeyPressed(KEY_E)&&game.inRidge()&&(game.useRidgeMirror(game.ridgeMirrorAt(game.player,2.9f),gameplayShiftDown())||game.pickRidgeShard()||game.useRidgePortal())){dragging={};return;}
  if(IsKeyPressed(KEY_E)&&game.inMarsh()&&game.useMarshPortal()){dragging={};nearbyPage=0;return;}
  if(IsKeyPressed(KEY_E)&&game.inVolcano()&&game.useVolcanoPortal()){dragging={};nearbyPage=0;return;}
  if(IsKeyPressed(KEY_E)&&game.inDesert()&&game.useDesertPortal()){dragging={};nearbyPage=0;return;}
  if(IsKeyPressed(KEY_E)&&game.inTower()){nearestTowerInteraction();if(towerStory.active()||towerPanelOpen)return;}
  V move{};if(IsKeyDown(KEY_D))move=move+V{1,-1};if(IsKeyDown(KEY_A))move=move+V{-1,1};if(IsKeyDown(KEY_S))move=move+V{1,1};if(IsKeyDown(KEY_W))move=move+V{-1,-1};
  if(IsKeyPressed(KEY_SPACE))game.startRoll(move);
- const bool running=IsKeyDown(KEY_LEFT_SHIFT)||IsKeyDown(KEY_RIGHT_SHIFT);
+ const bool running=gameplayShiftDown();
  gameplayShortcuts(IsKeyPressed);
  if(IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))rightClickWorldOrInventory();
  if(towerStory.active()||towerPanelOpen)return;

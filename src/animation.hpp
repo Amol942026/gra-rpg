@@ -37,9 +37,9 @@ struct AnimationState {
     float shieldRaise = 0, shieldRecoil = 0; // Transient, driven by live guard input and blocked impacts.
     float moveBlend = 0, facingAngle = AnimationPi/4, targetAngle = AnimationPi/4;
     bool motionInitialized = false, facingInitialized = false;
-    ActorFacing travelAxis{}; // Transient locomotion direction in unsquashed screen coordinates.
+    ActorFacing travelAxis{}; // Locomotion direction in unsquashed screen coordinates.
     float turnLean=0; // Filtered turning velocity for articulated directional sprites.
-    float pivotPhase=0; // Transient footwork driven by angular travel while turning.
+    float pivotPhase=0; // Footwork driven by angular travel while turning.
     int celFacing=-1; // Hysteresis for directional cels, initialized by their locomotion.
     void stopSprint(){sprinting=false;runBlend=0;}
 

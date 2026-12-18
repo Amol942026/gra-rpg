@@ -1,6 +1,7 @@
 #pragma once
 
 #include "generated/caldera_quadruped_curves.hpp"
+#include "sprite_mesh_stream.hpp"
 
 namespace caldera_quadruped {
 
@@ -148,6 +149,15 @@ struct Triangle {Vertex a,b,c;Material material;};
 struct Joint {Vector2 point;float radius;};
 struct Mesh {
  std::vector<Triangle> triangles;
+ Rectangle bounds() const {
+  if(triangles.empty())return {};
+  Vector2 lo=triangles.front().a.point,hi=lo;
+  for(const auto& t:triangles)for(const auto p:{t.a.point,t.b.point,t.c.point}){
+   lo.x=std::min(lo.x,p.x);lo.y=std::min(lo.y,p.y);
+   hi.x=std::max(hi.x,p.x);hi.y=std::max(hi.y,p.y);
+  }
+  return {lo.x,lo.y,hi.x-lo.x,hi.y-lo.y};
+ }
  void triangle(Vertex a,Vertex b,Vertex c,Material material){
   const float area=cross(sub(b.point,a.point),sub(c.point,a.point));
   if(std::abs(area)<.005f)return;
@@ -264,29 +274,50 @@ struct Mesh {
  void paint(Texture2D atlas,Color tint,float opacity,bool solid,Vector2 offset={},Vector2 depthBand={},bool castMask=false)const{
   const bool textured=atlas.id&&!solid;
   const unsigned texture=textured?atlas.id:rlGetTextureIdDefault();
-  rlCheckRenderBatchLimit(static_cast<int>(triangles.size()*4)+4);
-  // Submit each triangle as a quad with a degenerate second triangle. This
-  // keeps the actor, its flash and the following effect in the sprite batch.
-  rlBegin(RL_QUADS);rlSetTexture(texture);
-  const auto emit=[&](Vertex v,Material material){
-   const Color c=solid?tint:textured&&material!=Paint?textureLight(v.color,material):v.color;
+  const bool hd=atlas.id==drakeGrain.id;
+  const auto pack=[&](const Vertex& v,Material material){
+   Color c=solid?tint:textured&&material!=Paint?textureLight(v.color,material):v.color;
    const float coverage=solid?v.color.a/255.f:1.f;
-   rlColor4ub(c.r,c.g,c.b,static_cast<unsigned char>(c.a*opacity*coverage+.5f));
+   c.a=static_cast<unsigned char>(c.a*opacity*coverage+.5f);
+   Vector2 uv{};
    if(textured){
-    if(material==Paint){
-     const bool hd=atlas.id==drakeGrain.id;
-     rlTexCoord2f(hd?.375f:4.f/1024,hd?.75f:4.f/512);
-    }
-    else rlTexCoord2f((material%4+.035f+.93f*v.uv.x)/4,(material/4+.035f+.93f*v.uv.y)/2);
-   }else rlTexCoord2f(0,0);
-   if(depthBand.y>0)rlVertex3f(v.point.x+offset.x,v.point.y+offset.y,depthBand.x+v.depth*depthBand.y);
-   else rlVertex2f(v.point.x+offset.x,v.point.y+offset.y);
+    if(material==Paint)uv={hd?.375f:4.f/1024,hd?.75f:4.f/512};
+    else uv={(material%4+.035f+.93f*v.uv.x)/4,(material/4+.035f+.93f*v.uv.y)/2};
+   }
+   const float z=depthBand.y>0?depthBand.x+v.depth*depthBand.y:0;
+   return sprite_stream::MeshStream::Packed{{v.point.x+offset.x,v.point.y+offset.y,z},uv,c};
   };
-  for(const auto& t:triangles){
-   // The ground pass softens the mask once. The transparent painted fringe is not a caster.
-   if(castMask&&(t.a.color.a<255||t.b.color.a<255||t.c.color.a<255))continue;
-   emit(t.a,t.material);emit(t.b,t.material);emit(t.c,t.material);emit(t.c,t.material);
+  const auto visit=[&](auto emit){
+   for(const auto& t:triangles){
+    // The transparent painted fringe is not a caster.
+    if(castMask&&(t.a.color.a<255||t.b.color.a<255||t.c.color.a<255))continue;
+    emit(pack(t.a,t.material));emit(pack(t.b,t.material));emit(pack(t.c,t.material));
+   }
+  };
+  // Keep the triangle order and the exact positions of the original rig.
+  // One interleaved upload replaces thousands of individual rlgl calls.
+  auto& batch=sprite_stream::stream;
+  if(batch.vao&&triangles.size()<=batch.points.size()/3){
+   const Matrix m=rlGetMatrixTransform();
+   auto* out=batch.points.data();
+   visit([&](auto v){
+    const auto p=v.position;
+    v.position={m.m0*p.x+m.m4*p.y+m.m8*p.z+m.m12,m.m1*p.x+m.m5*p.y+m.m9*p.z+m.m13,
+                m.m2*p.x+m.m6*p.y+m.m10*p.z+m.m14};
+    *out++=v;
+   });
+   const int count=int(out-batch.points.data());
+   const Shader shader=shadow_geometry::recording?shadow_geometry::batchShader:
+                       Shader{rlGetShaderIdDefault(),rlGetShaderLocsDefault()};
+   if(!count||batch.submit(texture,shader,count))return;
   }
+  rlCheckRenderBatchLimit(int(triangles.size()*3)+3);
+  rlBegin(RL_TRIANGLES);rlSetTexture(texture);
+  visit([&](const auto& v){
+   rlColor4ub(v.color.r,v.color.g,v.color.b,v.color.a);rlTexCoord2f(v.uv.x,v.uv.y);
+   if(depthBand.y>0)rlVertex3f(v.position.x,v.position.y,v.position.z);
+   else rlVertex2f(v.position.x,v.position.y);
+  });
   rlEnd();
  }
 };
@@ -642,19 +673,31 @@ inline Rectangle footprint(int type,const AnimationState& state,int side){
  return {anchor.x-width,anchor.y-7,width*2,13};
 }
 
-inline bool draw(int type,float x,float y,float size,const AnimationState& state,float attack,float breath,float fall,int side,
-                 Color outline,const Vector2* probe,bool shadow,bool flash,float opacity){
- thread_local Mesh mesh;
- thread_local std::array<float,13> previous{};
- const auto current=pose(type,state,attack,breath,fall,float(side));
+// A shadow, picking and colour pass can visit the same poses in different
+// orders. Reuse geometry only on an exact match, never a nearby animation tick.
+struct PoseCache {
+ struct Entry {std::array<float,13> key{};Mesh mesh;};
+ std::array<Entry,8> entries{};
+ size_t next=0;
+ template<class Build>const Mesh& get(const std::array<float,13>& key,Build build){
+  for(auto& entry:entries)if(entry.key==key&&!entry.mesh.triangles.empty())return entry.mesh;
+  auto& entry=entries[next++%entries.size()];
+  entry.key=key;
+  entry.mesh.triangles.clear();entry.mesh.triangles.reserve(1400);
+  build(entry.mesh);
+  return entry.mesh;
+ }
+};
+inline const Mesh& frame(int type,const Pose& current){
+ thread_local PoseCache cache;
  const std::array<float,13> key{float(type),current.axes.x,current.axes.y,current.gait,current.pace,current.bob,
                                 current.advance,current.jaw,current.fall,current.fold,current.flank,current.tilt,current.pitch};
- if(key!=previous){
-  mesh.triangles.clear();
-  if(mesh.triangles.capacity()<1400)mesh.triangles.reserve(1400);
-  build(mesh,current);
-  previous=key;
- }
+ return cache.get(key,[&](Mesh& mesh){build(mesh,current);});
+}
+inline bool draw(int type,float x,float y,float size,const AnimationState& state,float attack,float breath,float fall,int side,
+                 Color outline,const Vector2* probe,bool shadow,bool flash,float opacity){
+ const auto current=pose(type,state,attack,breath,fall,float(side));
+ const auto& mesh=frame(type,current);
  if(probe)return mesh.includes({(probe->x-x)/size,(probe->y-y)/size});
  rlPushMatrix();
  if(shadow){

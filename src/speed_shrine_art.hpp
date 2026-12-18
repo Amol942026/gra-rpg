@@ -56,9 +56,104 @@ inline void draw(int kind,Vector2 p,float opacity=1.f,bool shadow=false){
  ellipse(p.x,p.y+3,34,10,Fade(BLACK,.28f));
  if(hovered.kind==HoverKind::Shrine&&hovered.index==kind)
   DrawTexturePro(outline,frame,area,{},0,spent?Muted:accent(kind));
- DrawTexturePro(atlas,frame,area,{},0,Fade(spent?rgb(110,121,125):stone[index],opacity));
+ const float fading=spent?std::clamp(1.f-s->pulseLeft/Game::ShrinePulseDuration,0.f,1.f):0.f;
+ DrawTexturePro(atlas,frame,area,{},0,Fade(ColorLerp(stone[index],rgb(110,121,125),fading),opacity));
  static const Color light[Rows]={rgb(255,191,73),rgb(255,74,37),rgb(41,154,255)};
  if(!spent)ridge_art::radiance({p.x,p.y-60},60,56,Fade(light[kind],.23f*opacity));
+}
+// Split the orbit at the pedestal, keeping the luminous trails outside the
+// shadow and the marsh lantern's material pass. No particles live past the gift.
+inline void activation(int kind,Vector2 p,float left,float opacity,bool front){
+ if(left<=0)return;
+ const float time=Game::ShrinePulseDuration-left;
+ const float strength=interaction_motion::sample(interaction_motion::Burst,time)*opacity;
+ if(strength<=0)return;
+ const float rise=interaction_motion::sample(interaction_motion::Rise,time);
+ const Color hue=kind==Game::SpeedGift?rgb(255,182,46):kind==Game::AttackGift?rgb(255,67,22):rgb(48,163,255);
+ const Color core=ColorLerp(hue,WHITE,.76f);
+ auto stroke=[&](Vector2 a,Vector2 b,float width,float intensity){
+  const float power=strength*intensity;
+  line(a.x,a.y,b.x,b.y,Fade(hue,.20f*power),width*3.1f);
+  line(a.x,a.y,b.x,b.y,Fade(hue,.78f*power),width*1.35f);
+  line(a.x,a.y,b.x,b.y,Fade(core,power),std::max(.65f,width*.54f));
+ };
+ // A ripple on the ground ties the blessing to the actual base, even on a slope.
+ const float radius=38+rise*41;
+ const auto rim=[&](float a){return Vector2{p.x+radius*std::cos(a),p.y+radius*.34f*std::sin(a)};};
+ if(!front){
+  ridge_art::radiance(p,184,68,Fade(hue,.67f*strength));
+  ridge_art::radiance({p.x,p.y-68},200,220,Fade(hue,.52f*strength));
+ }
+ for(int i=0;i<32;i++){
+  const float a=(i+(front?0:32))*PI/32.f;
+  stroke(rim(a),rim(a+PI/32.f),1.6f,.68f*(1-rise));
+ }
+ if(kind==Game::SpeedGift){
+  // Fast, tapering ribbons climb in helices around the winged boot.
+  for(int arm=0;arm<3;arm++){
+   const float phase=time*8.6f+arm*2*PI/3;
+   auto wind=[&](float t){
+    const float a=phase-2.95f*t,r=46+10*std::sin(PI*rise)+arm*3;
+    return Vector2{p.x+r*std::cos(a),p.y-16-98*rise-arm*13+28*t+17*std::sin(a)};
+   };
+   for(int i=0;i<24;i++){
+    const float t=i/24.f;
+    if((std::sin(phase-2.95f*t)>0)!=front)continue;
+    stroke(wind(t),wind(t+1/24.f),.65f+3.1f*std::sin(PI*(t+.02f)),1-t*.86f);
+   }
+   if((std::sin(phase)>0)==front)ridge_art::radiance(wind(0),25,21,Fade(core,.9f*strength));
+  }
+ }
+ if(!front)return;
+ const Vector2 emblem{p.x,p.y-58};
+ ridge_art::radiance(emblem,89,87,Fade(hue,.54f*strength));
+ if(kind==Game::AttackGift){
+  // Stagger the strokes so the second blade cuts across the first.
+  for(int side:{-1,1}){
+   const float head=(time-(side>0?.16f:.035f))/.34f;
+   auto blade=[&](float t){
+    return Vector2{emblem.x+side*(113*t-56+9*std::sin(PI*t)),emblem.y+53-122*t};
+   };
+   for(int i=0;i<32;i++){
+    const float t=i/32.f,age=head-t;
+    if(age<0||age>1.55f)continue;
+    stroke(blade(t),blade(t+1/32.f),1.2f+5*std::sin(PI*t),std::min(1.f,1.55f-age));
+   }
+   if(head>0&&head<1)ridge_art::radiance(blade(head),36,33,Fade(core,strength*std::sin(PI*head)));
+  }
+ }else if(kind==Game::DefenseGift){
+  // Facets and two nested rims grow outwards from the shield on the stone.
+  const float s=15+38*rise;
+  const Vector2 c{emblem.x,emblem.y-15*rise};
+  for(float size:{s,.83f*s}){
+   const Vector2 ring[]={{0,-1},{.45f,-.79f},{.88f,-.69f},{.79f,.13f},{.53f,.62f},{0,1.04f},
+                         {-.53f,.62f},{-.79f,.13f},{-.88f,-.69f},{-.45f,-.79f}};
+   auto vertex=[&](int i){return Vector2{c.x+size*ring[i%10].x,c.y+size*ring[i%10].y};};
+   for(int i=0;i<10;i++){
+    const auto a=vertex(i),b=vertex(i+1);
+    if(size==s)poly({c,a,b},Fade(hue,(i%2?.24f:.12f)*strength));
+    stroke(a,b,size==s?2.8f:1.2f,size==s?1.f:.74f);
+   }
+  }
+  ridge_art::radiance({c.x,c.y-s},38,25,Fade(core,strength));
+ }
+ // Sparks are keyed to the event, never to the global or loot RNG.
+ for(int i=0;i<24;i++){
+  const float t=(time-.018f*((i*7)%23))/(kind==Game::AttackGift?.66f:1.04f);
+  if(t<=0||t>=1)continue;
+  const float a=i*2.399963f,r=35.f+(i*17)%40;
+  const float x=std::cos(a)*r,y=std::sin(a)*r;
+  auto point=[&](float u){
+   if(kind==Game::AttackGift)return Vector2{emblem.x+x*u,emblem.y+(y-30)*u+31*u*u};
+   const float angle=a+(kind==Game::SpeedGift?5.f:1.f)*u;
+   return Vector2{p.x+r*std::cos(angle),p.y+16*std::sin(angle)-u*(90+(i*13)%70)};
+  };
+  const float power=strength*std::sin(t*PI);
+  const auto tip=point(t);
+  if(kind==Game::DefenseGift)diamond(tip.x,tip.y,2.4f,4.2f,Fade(core,power));
+  else stroke(tip,point(t-.065f),1.7f,std::sin(t*PI));
+  ridge_art::radiance(tip,15,15,Fade(hue,.8f*power));
+ }
 }
 inline void chevrons(Vector2 center,float size){
  for(float dx:{-.95f,.05f}){

@@ -31,11 +31,11 @@ inline constexpr int CinderhornWalkView[]={0,1,2,1,0,4,3,4};
 inline constexpr const char* Names[]={"sporekin","dune-eye","cinderhorn"};
 static_assert(cinderhorn_gait::Frames%Columns==0);
 
-inline Rectangle cellBounds(const Atlas& atlas,int frame){
+inline Rectangle cellBounds(const Atlas& atlas,int frame,unsigned char cutoff=110){
  if(!atlas.art.id)return {};
  const int sx=frame%Columns*Stride+Pad,sy=frame/Columns*Stride+Pad;
  int left=Cell,top=Cell,right=-1,bottom=-1;
- for(int y=0;y<Cell;y++)for(int x=0;x<Cell;x++)if(atlas.alpha[(sy+y)*atlas.art.width+sx+x]>=110){
+ for(int y=0;y<Cell;y++)for(int x=0;x<Cell;x++)if(atlas.alpha[(sy+y)*atlas.art.width+sx+x]>=cutoff){
   left=std::min(left,x);top=std::min(top,y);right=std::max(right,x);bottom=std::max(bottom,y);
  }
  return right>=left?Rectangle{float(left),float(top),float(right-left+1),float(bottom-top+1)}:Rectangle{};
@@ -88,9 +88,11 @@ inline void loadAtlas(Atlas& atlas,const char* name,int rows=Rows,bool calibrate
     pixels[p]={255,255,255,pixels[p].a};
    }
    if(rows==Rows)for(int i=0;i<FallFrames;i++)atlas.fallBounds[i]=cellBounds(atlas,FallStart+i);
-   if(calibrateAll){
+   if(calibrateAll||rows==Rows){
     atlas.cellExtents.resize(Columns*rows);
-    for(int i=0;i<Columns*rows;i++)atlas.cellExtents[i]=cellBounds(atlas,i);
+    // Keep the original contact threshold for death calibration. The
+    // antialiasing pass must also retain faint pixels on the live sprite.
+    for(int i=0;i<Columns*rows;i++)atlas.cellExtents[i]=cellBounds(atlas,i,calibrateAll?110:1);
    }
    atlas.silhouette=LoadTextureFromImage(image);
    SetTextureFilter(atlas.art,TEXTURE_FILTER_BILINEAR);

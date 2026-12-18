@@ -43,6 +43,24 @@ inline float landMargin(V p){
 inline float margin(V p){
  return std::max(landMargin(p),1.58f-bridge(p));
 }
+inline bool outsideLand(V p,float required){
+ // Each shelf, trail and bridge distance changes by at most one per tile.
+ // The two rim waves add at most .42*|(.62,.27)|+.29*|(-.21,1.03)|.
+ // From a cell centre to its corner the combined change is below 1.13.
+ // Keep the exact calculation throughout this band, including narrow ledges.
+ if(p.x>=0&&p.x<MapSize&&p.y>=0&&p.y<MapSize){
+  static const auto centres=[]{
+   std::array<float,MapSize*MapSize> values{};
+   for(int y=0;y<MapSize;++y)for(int x=0;x<MapSize;++x)
+    values[y*MapSize+x]=margin({x+.5f,y+.5f});
+   return values;
+  }();
+  const float centre=centres[int(p.y)*MapSize+int(p.x)];
+  if(centre>required+1.14f)return false;
+  if(centre<required-1.14f)return true;
+ }
+ return margin(p)<required;
+}
 inline float road(V p){
  float nearest=100;
  for(const auto& span:Trail)nearest=std::min(nearest,segment(p,span.a,span.b));
@@ -262,7 +280,7 @@ struct Light {
          (!gate&&across(p,1,pad))||(!vault&&across(p,2,pad));
  }
  bool blocked(V p,float pad=0,float bodyRadius=-1)const{
-  return structureBlocked(p,pad,bodyRadius)||margin(p)<.12f+pad;
+  return structureBlocked(p,pad,bodyRadius)||outsideLand(p,.12f+pad);
  }
  V beamEnd()const{
   constexpr V directions[]={{1,0},{0,-1},{-1,0},{0,1}};

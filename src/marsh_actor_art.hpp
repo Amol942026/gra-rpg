@@ -1523,8 +1523,11 @@ inline MossContact mossContact(const Sleeve& arm){
   const float center=std::clamp(.34f*upper.x,-10.f,10.f);
   const float direct=1.f-marsh_leech::ease(std::abs(arm.outward)/.38f);
   const float height=(13.f+4.f*direct)*arm.canopyLift;
+  // End-on, spread the pressure across the visible tips on both sides
+  // of the shoulder. Keep the stitched root and peak lift fixed.
+  const float radius=27.f+3.f*direct;
   for(std::size_t col=0;col<contact.rim.size();col++){
-   const float t=(RimColumns[col]-center)/27.f;
+   const float t=(RimColumns[col]-center)/radius;
    const float support=std::max(0.f,1.f-t*t);
    contact.rim[col]=height*support*support;
   }
@@ -1889,9 +1892,7 @@ inline float coverage(const Leg& leg,int part,Vector2 point){
                     interpolate(get(0,1),get(1,1),x-ix),y-iy)/255.f;
 }
 
-template<class Project>inline void draw(const Leg& leg,Color tint,Project project){
- rlCheckRenderBatchLimit(12);rlSetTexture(leg.front?frontInk.id:limbInk.id);rlBegin(RL_QUADS);
- rlColor4ub(tint.r,tint.g,tint.b,tint.a);
+template<class Visit>inline void corners(const Leg& leg,Visit visit){
  for(int part=0;part<3;part++){
   const bool planar=part==2&&(leg.front?frontDorsal:hindDorsal);
   const float end=part==2?leg.footEnd:float(PartH);
@@ -1900,13 +1901,19 @@ template<class Project>inline void draw(const Leg& leg,Color tint,Project projec
    auto p=keeper::rotate(local,leg.angle[part]);
    if(planar)
     p={leg.palmAcross.x*local.x+leg.palmAlong.x*local.y,leg.palmAcross.y*local.x+leg.palmAlong.y*local.y};
-   const auto at=project(Vector2{leg.at[part].x+p.x,leg.at[part].y+p.y});
    const float texX=planar&&leg.mirrorPalm?PartW-corner.x:corner.x;
    const float u=(PartW*part+texX)/(3*PartW);
-   rlTexCoord2f(u,corner.y/PartH);
-   rlVertex2f(at.x,at.y);
+   visit(Vector2{leg.at[part].x+p.x,leg.at[part].y+p.y},u,corner.y/PartH);
   }
  }
+}
+template<class Project>inline void draw(const Leg& leg,Color tint,Project project){
+ rlCheckRenderBatchLimit(12);rlSetTexture(leg.front?frontInk.id:limbInk.id);rlBegin(RL_QUADS);
+ rlColor4ub(tint.r,tint.g,tint.b,tint.a);
+ corners(leg,[&](Vector2 v,float u,float w){
+  const auto at=project(v);
+  rlTexCoord2f(u,w);rlVertex2f(at.x,at.y);
+ });
  rlEnd();rlSetTexture(0);
 }
 }
@@ -2009,10 +2016,22 @@ inline bool hit(const ActorFrame& pose,const Surface& mesh,Vector2 point){
  const float coverage=bronze+(1.f-bronze)*bodyCoverage(pose,mesh,point);
  return coverage*coverage>=8.f/255;
 }
-template<class Project>inline void drawSurface(const ActorFrame& p,const Surface& mesh,Color tint,Project project){
- const auto& rect=viewRect(p);
- const auto& texture=viewPainting(p).pages[rect.page].texture;
- const float pad=walkingIndex(p)>=0?2*WalkMargin:0;
+// Isolated reference draws without layer metadata use the complete grid.
+struct BodyLayers {
+ int pass=0;
+ Vector4 sockets{},bell{};
+ Vector3 bellView{};
+ const FoliagePose* leaves=nullptr;
+};
+template<class Project>inline void drawSurface(const ActorFrame& p,const Surface& mesh,Color tint,Project project,BodyLayers layers={}){
+ const auto& [pass,sockets,bell,bellView,foliage]=layers;
+ const auto& leaves=foliage?*foliage:FoliagePose{};
+ const int walk=walkingIndex(p),index=walk>=0?walk:viewIndex(p);
+ const auto& painting=viewPainting(p);
+ const auto& rect=painting.views[index];
+ const auto& texture=painting.pages[rect.page].texture;
+ const auto* cells=foliage&&painting.occupancy.size()==painting.views.size()?&painting.occupancy[index]:nullptr;
+ const float pad=walk>=0?2*WalkMargin:0;
  const float w=turn::CellW[p.species]+pad,h=turn::CellH[p.species]+pad;
  std::array<Vector2,Vertices> points;
  std::array<float,Side> us,vs;
@@ -2024,7 +2043,32 @@ template<class Project>inline void drawSurface(const ActorFrame& p,const Surface
  rlCheckRenderBatchLimit(Divisions*Divisions*4);rlSetTexture(texture.id);rlBegin(RL_QUADS);
  rlColor4ub(tint.r,tint.g,tint.b,tint.a);
  auto emit=[&](int x,int y){const auto v=points[y*Side+x];rlTexCoord2f(us[x],vs[y]);rlVertex2f(v.x,v.y);};
- for(int y=0;y<Divisions;y++)for(int x=0;x<Divisions;x++){emit(x,y);emit(x,y+1);emit(x+1,y+1);emit(x+1,y);}
+ // Bell and swinging moss can add pigment outside the original silhouette.
+ // Their shader windows are in posed space, not in the torso's UVs.
+ const bool moving=pass>0&&leaves.motion.w>0.f;
+ const float reach=moving?60.f/std::max(.0001f,leaves.view.x*std::hypot(leaves.axis.x,leaves.axis.y)):0.f;
+ const float bronze=bell.w>0?42.f/std::max(.0001f,bellView.y):0.f;
+ for(int y=0;y<Divisions;y++)for(int x=0;x<Divisions;x++){
+  bool painted=!cells||((*cells)[y]&(1u<<x));
+  if(painted&&pass>0){
+   // mantleAt is zero beyond 24.5 texels sideways or 40.7 below a socket.
+   const float left=w*x/Divisions,right=w*(x+1)/Divisions,top=h*y/Divisions;
+   auto fixed=[&](float u,float v){return right>=u-26&&left<=u+26&&top<=v+42;};
+   painted=fixed(sockets.x,sockets.y)||fixed(sockets.z,sockets.w);
+  }
+  if(!painted){
+   if(!moving&&!bronze)continue;
+   const int i=y*Side+x;
+   const auto a=points[i],b=points[i+1],c=points[i+Side],d=points[i+Side+1];
+   auto spans=[&](float u,float v,float radius){
+    return std::min({a.x,b.x,c.x,d.x})<=u+radius&&std::max({a.x,b.x,c.x,d.x})>=u-radius&&
+           std::min({a.y,b.y,c.y,d.y})<=v+radius&&std::max({a.y,b.y,c.y,d.y})>=v-radius;
+   };
+   if(!(bronze&&spans(bell.x,bell.y,bronze))&&
+      !(moving&&(spans(leaves.roots.x,leaves.roots.y,reach)||spans(leaves.roots.z,leaves.roots.w,reach))))continue;
+  }
+  emit(x,y);emit(x,y+1);emit(x+1,y+1);emit(x+1,y);
+ }
  rlEnd();rlSetTexture(0);
 }
 enum class BarkSection { Whole, Shoulder, AgainstGrass, Swing };
@@ -2132,6 +2176,40 @@ template<class Project>inline void drawStrikeSleeve(const keeper::Sleeve& arm,Co
  EndShaderMode();
 }
 
+template<class Visit>inline void grassVertices(const keeper::Sleeve& arm,const keeper::MossContact& support,
+                                              int rimColumns,Visit visit){
+ using namespace keeper;
+ for(int layer:GrassCover){
+  if(layer*GrassSheetHeight>=shoulderGrass.height)continue;
+  const auto card=grassCard(arm,layer,support);
+  const bool sewnCrown=layer==3&&!arm.striking&&!arm.castingHem;
+  const int columns=sewnCrown?1:rimColumns;
+  const auto vertex=[&](std::size_t row,float column){
+   const auto rib=card.ribs[row];
+   const float x=std::clamp(column,rib.x-GrassOrigin.x,rib.x+GrassW-GrassOrigin.x);
+   const float y=rib.y-GrassOrigin.y;
+   const float lift=carryRim(arm,y,mossLayerLift(arm,layer,rimLift(support.rim,x)));
+   visit(grassPoint(arm,{x,y-lift}),((card.tile%GrassCols)*GrassW+x-rib.x+GrassOrigin.x)/shoulderGrass.width,
+                ((card.tile/GrassCols)*GrassH+GrassRows[row])/shoulderGrass.height);
+  };
+  const std::size_t step=layer==3&&!arm.castingHem?GrassRows.size()-1:1;
+  for(std::size_t row=0;row+step<GrassRows.size();row+=step){
+   float start=-100.f;
+   for(int col=0;col<columns;col++){
+    const float end=col==columns-1?100.f:RimColumns[col];
+    // Both rows are clipped at the same coat coordinate. In each strip the
+    // rim lift is affine, so hit testing can invert the warp on the same ink.
+    const float left=std::min(card.ribs[row].x,card.ribs[row+step].x)-GrassOrigin.x;
+    const float right=std::max(card.ribs[row].x,card.ribs[row+step].x)+GrassW-GrassOrigin.x;
+    if(end>left&&start<right){
+     vertex(row,start);vertex(row+step,start);vertex(row+step,end);vertex(row,end);
+    }
+    start=end;
+   }
+  }
+ }
+}
+
 template<class Project>inline void drawShoulderGrass(const ActorFrame& pose,const keeper::Sleeve& arm,Color tint,float opacity,Project project,int mode=0,const keeper::BellPose* posedBell=nullptr){
  using namespace keeper;
  const auto support=mossContact(arm);
@@ -2169,55 +2247,32 @@ template<class Project>inline void drawShoulderGrass(const ActorFrame& pose,cons
  const int rimColumns=liftingEdge?int(RimColumns.size())+1:1;
  rlCheckRenderBatchLimit(int(4*rimColumns*GrassCover.size()*(GrassRows.size()-1)));rlSetTexture(shoulderGrass.id);rlBegin(RL_QUADS);
  rlColor4ub(tint.r,tint.g,tint.b,tint.a);
- for(int layer:GrassCover){
-  if(layer*GrassSheetHeight>=shoulderGrass.height)continue;
-  const auto card=grassCard(arm,layer,support);
-  const bool sewnCrown=layer==3&&!arm.striking&&!arm.castingHem;
-  const int columns=sewnCrown?1:rimColumns;
-  const auto vertex=[&](std::size_t row,float column){
-   const auto rib=card.ribs[row];
-   const float x=std::clamp(column,rib.x-GrassOrigin.x,rib.x+GrassW-GrassOrigin.x);
-   const float y=rib.y-GrassOrigin.y;
-   const float lift=carryRim(arm,y,mossLayerLift(arm,layer,rimLift(support.rim,x)));
-   const auto at=project(grassPoint(arm,{x,y-lift}));
-   rlTexCoord2f(((card.tile%GrassCols)*GrassW+x-rib.x+GrassOrigin.x)/shoulderGrass.width,
-                ((card.tile/GrassCols)*GrassH+GrassRows[row])/shoulderGrass.height);
-   rlVertex2f(at.x,at.y);
-  };
-  const std::size_t step=layer==3&&!arm.castingHem?GrassRows.size()-1:1;
-  for(std::size_t row=0;row+step<GrassRows.size();row+=step){
-   float start=-100.f;
-   for(int col=0;col<columns;col++){
-    const float end=col==columns-1?100.f:RimColumns[col];
-    // Both rows are clipped at the same coat coordinate. In each strip the
-    // rim lift is affine, so hit testing can invert the warp on the same ink.
-    const float left=std::min(card.ribs[row].x,card.ribs[row+step].x)-GrassOrigin.x;
-    const float right=std::max(card.ribs[row].x,card.ribs[row+step].x)+GrassW-GrassOrigin.x;
-    if(end>left&&start<right){
-     vertex(row,start);vertex(row+step,start);vertex(row+step,end);vertex(row,end);
-    }
-    start=end;
-   }
-  }
- }
+ grassVertices(arm,support,rimColumns,[&](Vector2 v,float u,float w){
+  const auto at=project(v);
+  rlTexCoord2f(u,w);rlVertex2f(at.x,at.y);
+ });
  rlEnd();rlSetTexture(0);
  EndShaderMode();
 }
 
-template<class Project>inline void drawLeg(const keeper::Leg& leg,Color tint,Project project){
+template<class Visit>inline void footCorners(const keeper::Leg& leg,Visit visit){
  constexpr int w=keeper::FootW,h=keeper::FootH;
- rlCheckRenderBatchLimit(8);rlSetTexture(keeper::footInk.id);rlBegin(RL_QUADS);
- rlColor4ub(tint.r,tint.g,tint.b,tint.a);
  for(int part=0;part<2;part++){
   const auto origin=keeper::partOrigin(keeper::footInk,w,h,leg.view,leg.side,part);
   const float angle=part?leg.footAngle:leg.shinAngle,stretch=part?1.f:leg.shinLength;
   for(Vector2 corner:{Vector2{0,0},Vector2{0,h},Vector2{w,h},Vector2{w,0}}){
    const auto offset=keeper::rotate({(corner.x-20.f)*leg.width,(corner.y-40.f)*stretch},angle);
-   const auto at=project(Vector2{leg.ankle.x+offset.x,leg.ankle.y+offset.y});
-   rlTexCoord2f((origin[0]+corner.x)/keeper::footInk.width,(origin[1]+corner.y)/keeper::footInk.height);
-   rlVertex2f(at.x,at.y);
+   visit(Vector2{leg.ankle.x+offset.x,leg.ankle.y+offset.y},(origin[0]+corner.x)/keeper::footInk.width,(origin[1]+corner.y)/keeper::footInk.height);
   }
  }
+}
+template<class Project>inline void drawLeg(const keeper::Leg& leg,Color tint,Project project){
+ rlCheckRenderBatchLimit(8);rlSetTexture(keeper::footInk.id);rlBegin(RL_QUADS);
+ rlColor4ub(tint.r,tint.g,tint.b,tint.a);
+ footCorners(leg,[&](Vector2 v,float u,float w){
+  const auto at=project(v);
+  rlTexCoord2f(u,w);rlVertex2f(at.x,at.y);
+ });
  rlEnd();rlSetTexture(0);
 }
 
@@ -2289,7 +2344,7 @@ template<class Project>inline void drawLayers(const ActorFrame& p,const Surface&
  }
  const auto drawCloth=[&](int pass){
   beginInk(p,mode,bell,bellView,cloak,pass,mantle,foliage);
-  drawSurface(p,mesh,tint,project);
+  drawSurface(p,mesh,tint,project,{pass,mantle,bell,bellView,&foliage});
   EndShaderMode();
  };
  if(view==CoatView::ShoulderYoke){
@@ -2346,6 +2401,59 @@ template<class Project>inline void drawLayers(const ActorFrame& p,const Surface&
  }
 }
 
+inline bool usesLeechParts(const ActorFrame& p){
+ return p.species==leech::Species&&leech::ready()&&(p.clip==clips::Walk||p.melee||p.clip==clips::Death);
+}
+inline auto leechPose(const Enemy& e,const ActorFrame& p){
+ const float facing=p.bearing+p.residual;
+ const auto spine=marsh_leech::follow(e.crawlGrip,p.gaitPhase,facing*(2.f*PI/Facings),p.gaitWeight);
+ auto shape=leech::pose(facing,p.gaitPhase,p.gaitWeight,&spine);
+ if(p.melee)leech::bite(shape,facing,p.phase);
+ return shape;
+}
+inline Rectangle liveBounds(const Enemy& e){
+ if(!e.alive)return {};
+ const auto p=actorFrame(e);
+ if(rigs[p.species].marks.empty())return {};
+ const float scale=actorScale(p.species);
+ const auto offset=leechOffset(e,p);
+ Vector2 lo{1000,1000},hi{-1000,-1000};
+ const auto include=[&](Vector2 v){
+  lo={std::min(lo.x,v.x),std::min(lo.y,v.y)};
+  hi={std::max(hi.x,v.x),std::max(hi.y,v.y)};
+ };
+ if(usesLeechParts(p)){
+  const auto shape=leechPose(e,p);
+  for(int i=0;i<leech::Parts;i++){
+   const auto& k=shape[i];
+   for(auto v:leech::parts[i].corners)include({k.x+k.c*v.x-k.s*v.y,k.y+k.s*v.x+k.c*v.y});
+  }
+ }else{
+  const auto& mesh=surface(p);
+  const auto b=mesh.bounds;
+  include({b.x,b.y});include({b.x+b.width,b.y+b.height});
+  const auto vertex=[&](Vector2 v,float,float){include(v);};
+  if(p.species==3){
+   // The bell is sampled inside the mantle. The feet, moving sleeves
+   // and shoulder moss extend beyond it and use their own geometry.
+   if(keeper::footInk.id)for(const auto& leg:keeper::legs(p,mesh))footCorners(leg,vertex);
+   if(keeper::ink.id)for(const auto& arm:keeper::sleeves(p,mesh)){
+    if(!arm.continuousSkin)return {};
+    for(const auto& row:keeper::skinRows(arm)){
+     include(keeper::skinVertex(row,0));include(keeper::skinVertex(row,52));
+    }
+    if(keeper::shoulderGrass.id&&(arm.coverBlend>0||p.melee))
+     grassVertices(arm,keeper::mossContact(arm),int(keeper::RimColumns.size())+1,vertex);
+   }
+  }
+  if(toad::articulated(p)){
+   for(const auto& leg:toad::legs(p,mesh))toad::corners(leg,vertex);
+   if(toad::frontInk.id)for(const auto& leg:toad::frontLegs(p,mesh))toad::corners(leg,vertex);
+  }
+ }
+ return {offset.x+lo.x*scale,offset.y+lo.y*scale,(hi.x-lo.x)*scale,(hi.y-lo.y)*scale};
+}
+
 inline bool actor(const Enemy& e,float x,float y,Color outline=BLANK,const Vector2* probe=nullptr,
                   bool shadow=false,float size=1,float fall=-1.f){
  const auto p=actorFrame(e,fall);
@@ -2356,12 +2464,10 @@ inline bool actor(const Enemy& e,float x,float y,Color outline=BLANK,const Vecto
  Color tint=!shadow&&fall<0&&e.flash>0?Color{255,214,208,255}:WHITE;
  if(!shadow&&p.clip==clips::Death)
   tint=ColorLerp(WHITE,p.species==2?Color{150,144,108,255}:Color{213,205,187,255},p.phase*p.phase);
- if(p.species==leech::Species&&leech::ready()&&(p.clip==clips::Walk||p.melee||p.clip==clips::Death)){
-  const float facing=p.bearing+p.residual;
-  const auto spine=marsh_leech::follow(e.crawlGrip,p.gaitPhase,facing*(2.f*PI/Facings),p.gaitWeight);
-  auto shape=leech::pose(facing,p.gaitPhase,p.gaitWeight,&spine);
-  if(p.melee)leech::bite(shape,facing,p.phase);
+ if(usesLeechParts(p)){
+  auto shape=leechPose(e,p);
   if(p.clip==clips::Death){
+   const float facing=p.bearing+p.residual;
    if(e.deathWindup>0.f||e.deathStrike>0.f){
     const float started=e.deathWindup>0.f?.5f*(1.f-e.deathWindup/meleeWindup(e.type)):
                                             1.f-.5f*e.deathStrike/meleeRecovery(e.type);

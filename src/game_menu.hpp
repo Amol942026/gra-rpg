@@ -192,6 +192,11 @@ bool moveMenuPointer(){
 bool menuInput(float dt){
  menuClock+=dt;
  if(!IsWindowFocused()){menuHoverTarget=-1;if(!welcome&&!paused)openPauseMenu();return true;}
+ // Escape belongs to the topmost dismissible panel. Required level-up
+ // choices, the prologue and conversations can still be paused.
+ if(!gameMenuActive()&&IsKeyPressed(KEY_ESCAPE)&&
+    (audioOpen||towerPanelOpen||spellBookOpen||weaponWheelOpen||
+     (!game.allocationRequired&&(statsOpen||skillsOpen))))return false;
  const auto delta=GetMouseDelta();
  if(gameMenuActive()&&(delta.x!=0||delta.y!=0)&&moveMenuPointer())
   audioSystem.play(Cue::PauseHover);

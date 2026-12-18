@@ -551,8 +551,9 @@ inline float reaperLegSettlePhase(const Enemy& e){
 }
 
 inline bool draw(const Enemy& e,float x,float y,Color outline,const Vector2* probe,bool shadow,
-                 float scale,float opacity=1,float fall=-1){
+                 float scale,float opacity=1,float fall=-1,Rectangle* boundsOnly=nullptr){
  const bool jackal=e.type==DuneJackalType;
+ if(boundsOnly&&(jackal||fall>=0))return false;
  if(jackal&&jackal_blender::ready())
   return jackal_blender::draw(e,x,y,outline,probe,shadow,scale,opacity,fall);
  if(jackal&&jackal_rig::ready())
@@ -613,6 +614,11 @@ inline bool draw(const Enemy& e,float x,float y,Color outline,const Vector2* pro
  const bool heldInRig=holding&&turn_art::filtered()&&art.signedEdges;
  if(heldInRig)
   rig.hold(sickle,weapon.palm,{Grip.x/96,Grip.y/96},{96*weapon.width,96*SickleHeightScale},weapon.angle);
+ if(boundsOnly){
+  if(turn_art::filtered()&&(!holding||heldInRig)&&rotation==0&&sy==1)
+   *boundsOnly={rig.box.x*size,rig.box.y*size+projection.fit,rig.box.width*size,rig.box.height*size};
+  return false;
+ }
  if(probe){
   if(opacity<.43f)return false;
   const Vector2 screen{(probe->x-x)/size,(probe->y-y)/size};
