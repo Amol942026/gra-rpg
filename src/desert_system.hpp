@@ -161,10 +161,8 @@ bool activateField(WorldLocation next){
 }
 bool canTravelDesert()const{return mageReachable()&&dawnFragments()>=1;}
 bool travelToDesert(){
- if(!canTravelDesert())return false;
- activateField(WorldLocation::Desert);player=DesertArrival;facing={1,0};animation={};animation.face(1,0);
- cancelBow();closeCorpse();rollRemaining=rollCd=swing=attackCd=spellCd=hurt=stepDistance=0;
- arrows.clear();fireballs.clear();explosions.clear();effects.clear();combatImpacts.clear();pierceFlashes.clear();healingPulse=0;
+ if(!canTravelDesert()||!activateField(WorldLocation::Desert))return false;
+ resetFieldArrival(DesertArrival);
  say(desertBossDead?"Morze Piasków. Brama Eldrina prowadzi z powrotem do wieży.":"Morze Piasków. Odnajdź Żywą Wydmę na południowym wschodzie.");sound(Cue::TeleportArrival,player);return true;
 }
 bool useDesertPortal(){

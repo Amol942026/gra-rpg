@@ -25,7 +25,7 @@
 namespace ember::saves {
 namespace fs=std::filesystem;
 constexpr size_t MaxBytes=4*1024*1024,MaxEntries=8192;
-constexpr int CurrentVersion=58;
+constexpr int CurrentVersion=59;
 struct Error:std::runtime_error {using std::runtime_error::runtime_error;};
 inline void require(bool ok){if(!ok)throw Error("Nieprawidłowy lub niezgodny zapis gry.");}
 struct Snapshot {Game game{};IntroSequence intro{};TowerSequence tower{};std::string date{};};
@@ -59,6 +59,8 @@ struct Archive {
 };
 #define EF_SAVE(Type,...) inline void visit(Archive& a,Type& v){a(__VA_ARGS__);}
 EF_SAVE(V,v.x,v.y)
+EF_SAVE(ActorFacing,v.x,v.y)
+EF_SAVE(marsh_leech::Grip,v.history,v.newest,v.pending,v.yaw,v.rest,v.front,v.rear,v.rearPin,v.offset,v.active,v.registered)
 inline void visit(Archive& a,Item& v){
  a(v.kind,v.tier,v.count);
  if(a.version>=53)a(v.shieldWear);
@@ -106,6 +108,20 @@ inline void visit(Archive& a,Enemy& v){
   auto& route=v.detour;
   a(route.turns,route.target,route.progressFrom,route.progressTime,route.queueDelay,route.unreachable);
  }else if(a.reading)v.detour={};
+ // Ground turns integrate angular velocity. Loading the angle alone made an
+ // enemy restart the turn from rest, sometimes even taking the opposite arc.
+ auto& motion=v.animation;
+ if(a.version>=59){
+  a(motion.turnLean,motion.travelAxis);
+  if(v.flash>0)a(v.hitDirection);
+  if(v.type==SlagCrawlerType||v.type==FireImpType)a(motion.pivotPhase);
+  if(v.type==DuneJackalType)a(motion.celFacing);
+  if(v.type==MarshLeech)a(v.crawlGrip);
+  if(v.type==CopperOwl)a(v.owlClockCarry);
+ }else if(a.reading){
+  motion.turnLean=motion.pivotPhase=0;motion.travelAxis={};motion.celFacing=-1;
+  v.hitDirection={};v.crawlGrip={};v.owlClockCarry=0;
+ }
  if(a.reading&&a.version>=2&&a.version<6){v.boulderCd*=BoulderCooldown/4.5f;v.boulderWindup*=BoulderWindup/2.2f;v.boulderRecovery*=BoulderRecovery/.6f;}
 }
 EF_SAVE(FieldState,v.enemies,v.props,v.forage)
@@ -246,6 +262,18 @@ inline void validateField(const std::vector<Enemy>& enemies,const std::vector<Pr
  std::set<int> ids;
  for(const auto& e:enemies){require(e.id>=0&&ids.insert(e.id).second&&range(e.behavior,4)&&e.type>=0&&e.type<EnemyTypeCount&&e.hp>=0&&e.maxHp>0&&e.hp<=e.maxHp&&e.sandPrisonCasts>=0);validatePos(e.pos);validatePos(e.home);validateAnimation(e.animation);for(auto& i:e.loot)validateItem(i);}
  for(const auto& e:enemies){
+  const auto& m=e.animation;
+  require(std::abs(m.turnLean)<=1.001f&&std::hypot(m.travelAxis.x,m.travelAxis.y)<=1.001f);
+  require(m.pivotPhase>=0&&m.pivotPhase<1&&m.celFacing>=-1&&m.celFacing<desert_motion::JackalFacings);
+  if(e.flash>0)require(length(e.hitDirection)<=1.001f);
+  if(e.type==MarshLeech){
+   const auto& grip=e.crawlGrip;
+   require(grip.newest>=0&&grip.newest<grip.Samples&&grip.pending>=0&&grip.pending<grip.Step);
+   require(grip.rest>=0&&(!grip.active||grip.registered));
+   require(std::hypot(grip.front.x,grip.front.y)<256&&std::hypot(grip.rear.x,grip.rear.y)<256);
+   require(std::hypot(grip.offset.x,grip.offset.y/ActorGroundSquash)<=grip.MaxOffset+.001f&&
+           std::hypot(grip.rearPin.x,grip.rearPin.y/ActorGroundSquash)<=grip.MaxRearReach+.001f);
+  }
   const auto& route=e.detour;
   validatePos(route.target);validatePos(route.progressFrom);
   for(V turn:route.turns)validatePos(turn);
@@ -269,6 +297,7 @@ inline void validateField(const std::vector<Enemy>& enemies,const std::vector<Pr
   if(e.varkhorPunch.arm)validatePos(e.varkhorPunch.target);
  }
  for(const auto& e:enemies)if(e.type==CopperOwl){
+  require(std::abs(e.owlClockCarry)<=.000001f);
   require(range(e.owlFlight,int(ridge::Flight::Settle)+1)&&e.owlClock>=0&&e.owlClock<=ridge::duration(e.owlFlight)+.1f&&e.owlCooldown>=0&&e.owlCooldown<=2);
   require(e.owlStormCd>=0&&e.owlStormCd<=ridge::StormCooldown&&e.owlStormHit>=0&&e.owlStormHit<=ridge::StormHitInterval);
   require(length(e.owlStormVelocity)<=ridge::StormSpeed+.001f);

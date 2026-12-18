@@ -7,6 +7,7 @@ std::array<Texture2D,PropTypeCount> propOutlines{};
 void initHoverArt(){
  for(int type=0;type<PropTypeCount;type++){
   Image source=LoadImageFromTexture(propArt[type].texture);ImageFlipVertical(&source);Color* pixels=LoadImageColors(source);int w=source.width,h=source.height,radius=int(3*w/(180*propArtScale(type)));
+  if(tree_wind::moves(type))prop_coverage::profiles[type].prepare(propArt[type].texture,pixels);
   auto& mask=propMasks[type];mask.resize(w*h);for(int i=0;i<w*h;i++)mask[i]=pixels[i].a>=160?255:0;UnloadImageColors(pixels);UnloadImage(source);
   Image border=GenImageColor(w,h,BLANK);auto* out=static_cast<Color*>(border.data);
   sprite_outline::paint(out,w,w,h,{radius,1,1,0,1},[&](int i){return mask[i];});

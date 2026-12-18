@@ -197,7 +197,7 @@ struct Enemy {
  float owlClock=0,owlCooldown=1.f;V owlFrom{},owlTarget{};bool owlWhistled=false;
  // During the storm owlTarget is the funnel's ground contact, independent of the hero.
  float owlStormCd=ridge::StormDelay,owlStormHit=0;
- float owlClockCarry=0; // Sub-ULP remainder of the live clock. Saves retain the rounded clock.
+ float owlClockCarry=0; // Preserve the clock's sub-ULP remainder across saves.
  V owlStormVelocity{};
  float keeperRootsCd=MarshRootsFirstDelay;
  bool keeperRootsCasting=false;
@@ -634,7 +634,7 @@ struct Game {
  #include "marsh_system.hpp"
  #include "ridge_system.hpp"
  #include "regional_enemy_spawns.hpp"
- bool mageReachable()const{return inTower()&&towerFloor==0&&!dead()&&!allocationRequired&&!storyBlocked()&&distance(player,MagePosition)<=MageTalkRange;}
+ bool mageReachable()const{return towerUseAllowed()&&towerFloor==0&&distance(player,MagePosition)<=MageTalkRange;}
  bool takeTowerReturn(){bool pending=towerReturnPending;towerReturnPending=false;return pending;}
  // A trip ends the encounter. Keep health, loot and cooldowns, but never let
  // a suspended field land a previously telegraphed attack on arrival.

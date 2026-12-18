@@ -17,6 +17,7 @@ int total(const Game&g){int n=0;for(auto&i:g.bag)if(!i.empty())n+=i.count;for(au
 #include "corpse_tests.hpp"
 #include "patrol_tests.hpp"
 #include "pursuit_tests.hpp"
+#include "performance_invariants.hpp"
 #include "forest_loot_tests.hpp"
 #include "mushroom_tests.hpp"
 #include "bow_tests.hpp"
@@ -124,6 +125,8 @@ int main(int argc,char** argv){
  corpseTests();
  patrolTests();
  pursuitTests();
+ scrollingSurfaceTests();
+ routeIndexTests();
  forestExpansionTests();
  mushroomTests();
  bowTests();

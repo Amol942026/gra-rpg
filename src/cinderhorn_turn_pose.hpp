@@ -590,21 +590,24 @@ struct Frame {
  Mesh mesh;
  Rectangle body{};
  float riseScale=1,drop=0;
- std::array<float,23> key{};
+ std::array<float,25> key{};
 };
 
 inline const Frame& frame(const Pose& r){
- thread_local Frame current;
- const std::array<float,23> key{r.angle,r.phase,r.pace,r.idle,r.pivot,r.head.x,r.head.y,r.bob,r.pitch,float(r.run),
+ // Shadows are drawn for the whole herd before the colour pass. Keep
+ // several distinct poses so a neighbour does not evict the previous one.
+ thread_local std::array<Frame,8> frames;
+ thread_local unsigned next=0;
+ const std::array<float,25> key{r.angle,r.phase,r.pace,r.idle,r.pivot,r.head.x,r.head.y,r.bob,r.pitch,float(r.run),
    r.roll.x,r.roll.y,r.foreFold.x,r.foreFold.y,r.hindFold.x,r.hindFold.y,r.weightShift.x,r.weightShift.y,
-   r.tail.x,r.tail.y,r.support,r.eyeOpen,1.f};
- if(key!=current.key){
-  current.key=key;current.riseScale=heightScale(r.angle);
-  current.mesh.triangles.clear();
-  if(current.mesh.triangles.capacity()<1500)current.mesh.triangles.reserve(1500);
-  current.body=build(current.mesh,r);
-  current.drop=-r.support*(current.body.y+.80f*current.body.height);
- }
+   r.tail.x,r.tail.y,r.support,r.eyeOpen,r.axes.x,r.axes.y,1.f};
+ for(const auto& cached:frames)if(cached.key==key)return cached;
+ Frame& current=frames[next++%frames.size()];
+ current.key=key;current.riseScale=heightScale(r.angle);
+ current.mesh.triangles.clear();
+ if(current.mesh.triangles.capacity()<1500)current.mesh.triangles.reserve(1500);
+ current.body=build(current.mesh,r);
+ current.drop=-r.support*(current.body.y+.80f*current.body.height);
  return current;
 }
 

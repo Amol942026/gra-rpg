@@ -563,6 +563,39 @@ int main(int argc,char** argv){
   }
   auto envelope=[](saves::Snapshot snapshot,int version){saves::Archive payload(false,{},std::min(version,saves::CurrentVersion));payload(snapshot);saves::Archive file(false);std::string magic="EMBERFALL-SAVE";size_t size=payload.bytes.size();uint64_t hash=saves::checksum(payload.bytes);file(magic,version,size,hash);return file.bytes+payload.bytes;};
   {
+   saves::Snapshot turning;auto& live=turning.game;live=enemyAbilityArena(CopperOwl,1.1f);
+   auto& bird=live.enemies.front();
+   for(int frame=0;frame<100&&std::abs(bird.animation.turnLean)<.25f;frame++)live.update(1.f/30,{},false);
+   check(std::abs(bird.animation.turnLean)>=.25f,"save the owl in the middle of an accelerating turn");
+   auto older=saves::decode(envelope(turning,58));
+   check(older.game.enemies.front().animation.facingAngle==bird.animation.facingAngle&&
+         older.game.enemies.front().animation.turnLean==0,"a v58 save retains its heading and defaults the missing angular velocity");
+   auto resumed=saves::decode(saves::encode(turning));
+   for(int frame=0;frame<75;frame++){
+    live.update(1.f/30,{},false);resumed.game.update(1.f/30,{},false);
+    const auto& other=resumed.game.enemies.front();
+    check(other.animation.facingAngle==bird.animation.facingAngle&&other.animation.turnLean==bird.animation.turnLean&&
+          other.owlClock==bird.owlClock&&other.owlClockCarry==bird.owlClockCarry&&resumed.game.hp==live.hp,
+          "the owl follows exactly the same arc, flight clock and hit timeline after loading");
+   }
+   bird.animation.turnLean=1.5f;
+   rejects([&]{saves::decode(envelope(turning,saves::CurrentVersion));},"reject impossible turn rates");
+  }
+  {
+   saves::Snapshot crawling;crawling.game=enemyAbilityArena(MarshLeech,1.1f);
+   auto& leech=crawling.game.enemies.front();auto& grip=leech.crawlGrip;
+   leech.animation.travelAxis={.6f,.8f};
+   marsh_leech::advance(grip,0,.1f,0,.12f,{2,1},true,.02f);
+   marsh_leech::advance(grip,.1f,.2f,.12f,.25f,{2,1},true,.02f);
+   const auto loaded=saves::decode(saves::encode(crawling));
+   const auto& other=loaded.game.enemies.front();
+   check(grip.active&&other.crawlGrip.active&&other.crawlGrip.history==grip.history&&
+         other.crawlGrip.offset.x==grip.offset.x&&other.animation.travelAxis.y==.8f,
+         "loading preserves the curved leech trail, anchors and movement direction");
+   grip.newest=grip.Samples;
+   rejects([&]{saves::decode(envelope(crawling,saves::CurrentVersion));},"reject a leech history index outside its sample buffer");
+  }
+  {
    saves::Snapshot falling;auto& g=falling.game;
    g.activateField(WorldLocation::Ridge);g.player=ridge::Roost;g.level=20;
    g.ridgeLight.steps=g.ridgeLight.gate=true;g.collectedFragments=4;g.dawnQuest=DawnQuest::AtTower;

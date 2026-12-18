@@ -1,6 +1,28 @@
 #pragma once
 #include "enemy_ability_fixture.hpp"
 void enemyAbilityTests(){
+ for(int type:{EmberDrakeType,EclipseMoth})for(int hz:{20,30,60,144}){
+  auto g=enemyAbilityArena(type,type==EmberDrakeType?5.f:3.f);
+  const auto& e=g.enemies.front();const V start=e.pos;
+  g.update(1.f/hz,{},false);
+  check(!e.abilityBusy()&&e.abilityCd==0&&distance(e.pos,start)>0,"approach a stationary target outside the cone or between pollen patches without wasting a cast");
+  for(int i=1;i<2*hz;i++)g.update(1.f/hz,{},false);
+  check(e.abilityCasts==1&&g.hp<100,"the first special connects after closing the distance");
+ }
+ auto pollen=enemyAbilityArena(EclipseMoth,2.4f);
+ pollen.update(.02f,{},false);
+ check(pollen.enemies.front().abilityBusy(),"the inner pollen patch is in range");
+ pollen.player=pollen.enemies.front().pos+V{3,0};
+ for(int i=0;i<60;i++)pollen.update(1.f/60,{},false);
+ check(pollen.hp==100&&pollen.enemies.front().abilityMask==1,"the gap between patches is safe after the moth commits");
+ for(int type:{CopperScarabType,SandCobraType,EmberDrakeType,ObsidianSentinelType,EclipseMoth,ShardHedgehog,BellKeeper}){
+  auto g=enemyAbilityArena(type,2.4f);auto& e=g.enemies.front();e.keeperRootsCd=60;
+  g.props.push_back({e.pos+V{1.2f,.42f},1,1});
+  check(g.canSeePlayer(e)&&!g.clearEnemySegment(e.pos,g.player,.04f),"a grazing sight line is narrower than the attack");
+  check(!g.prepareEnemyAbility(e,.01f,true,2.4f)&&e.abilityCasts==0&&e.abilityCd==0,"a narrow gap cannot consume an ability cooldown");
+  for(int frame=0;frame<120;frame++)g.update(1.f/60,{},false);
+  check(e.abilityCasts==1&&g.hp<100,"the enemy repositions around cover before the first cast");
+ }
  check(enemyAbility(9)==EnemyAbility::CopperWave&&enemyAbility(10)==EnemyAbility::VenomFan&&enemyAbility(16)==EnemyAbility::ObsidianCleave&&enemyAbility(17)==EnemyAbility::EmberBreath,"two strongest ordinary enemy types in each realm have distinct abilities");
  check(enemyAbility(11)==EnemyAbility::None&&enemyAbility(18)==EnemyAbility::None&&enemyAbility(4)==EnemyAbility::None,"existing bosses and boar retain their separate mechanics");
  check(expandingWaveContact({4,0},{-5,0},1,2,.44f)<1,"expanding wave catches a fast inward crossing even when both frame endpoints miss the band");

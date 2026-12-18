@@ -22,6 +22,7 @@ inline int projection=-1,marshUniform=-1,marshLandUniform=-1,desertUniform=-1,la
 
 inline void load(){
  if(shader.id)return;
+ snow::load();
  shader=LoadShaderFromMemory(nullptr,R"GLSL(#version 330
 in vec2 fragTexCoord;
 in vec4 fragColor;
@@ -106,6 +107,7 @@ void main(){
 }
 
 inline void unload(){
+ snow::snowflakes.unload();
  for(auto& mask:masks){if(mask.id)UnloadTexture(mask);mask={};}
  if(shader.id&&shader.id!=rlGetShaderIdDefault())UnloadShader(shader);
  shader={};

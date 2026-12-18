@@ -76,7 +76,107 @@ bool runPerformanceQA(){
     check(raisedTop>=0&&flatTop<H&&flatTop-raisedTop>=55,"large waves physically extend above their projected water footprint");
     game.player={72,72};
     check(collect(screenFlat({0,0}),1.4f).count==0,"raised waves are culled in the interior of the forest");
-    UnloadRenderTexture(sample);refreshDisplayLayout();size_t prepared=typography.atlasCount();
+    // The same sand pixels must meet the ridge after a window resize.
+    game.activateField(WorldLocation::Desert);
+    game.player={2,41};
+    auto sandApron=[&](){
+        BeginTextureMode(sample);ClearBackground(BLANK);
+        BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);desert_art::drawOutsideGround(true);EndBlendMode();
+        EndTextureMode();
+        Image image=LoadImageFromTexture(sample.texture);ImageFlipVertical(&image);return image;
+    };
+    const Vector2 firstOrigin=screenFlat({});
+    Image originalSand=sandApron();
+    WorldW+=160;WorldH+=80;
+    const Vector2 secondOrigin=screenFlat({});
+    Image resizedSand=sandApron();
+    WorldW-=160;WorldH-=80;
+    const int dx=int(std::round(secondOrigin.x-firstOrigin.x)),dy=int(std::round(secondOrigin.y-firstOrigin.y));
+    int edgePixels=0,shifted=0;
+    if(originalSand.data&&resizedSand.data&&originalSand.format==PIXELFORMAT_UNCOMPRESSED_R8G8B8A8&&resizedSand.format==originalSand.format){
+        const auto* a=static_cast<const Color*>(originalSand.data);
+        const auto* b=static_cast<const Color*>(resizedSand.data);
+        for(int y=0;y<originalSand.height;y+=2)for(int x=0;x<originalSand.width;x+=2){
+            if(x+dx<0||y+dy<0||x+dx>=resizedSand.width||y+dy>=resizedSand.height)continue;
+            const auto p=a[y*originalSand.width+x],q=b[(y+dy)*resizedSand.width+x+dx];
+            if(p.a>0&&p.a<255)++edgePixels;
+            if(std::max({std::abs(p.r-q.r),std::abs(p.g-q.g),std::abs(p.b-q.b),std::abs(p.a-q.a)})>4)++shifted;
+        }
+    }
+    report<<"Sand apron resize: "<<edgePixels<<" edge samples, "<<shifted<<" mismatches"<<'\n';
+    check(edgePixels>100&&shifted<edgePixels/100,"sand transition stays at the same world coordinates in a wider viewport");
+    UnloadImage(originalSand);UnloadImage(resizedSand);
+    UnloadRenderTexture(sample);
+    check(minimap_marker::dots.vao&&wind_post::snow::snowflakes.vao&&sprite_stream::stream.vao,
+          "instanced markers, snow and the shared actor stream are available");
+    check(volcano_actors::turn_art::warriorProgram.id!=0,"the live warrior shader compiled");
+    // Inspect the real, vertically flipped render targets, independently
+    // of the profile scan. A pixel can also influence the neighbouring row.
+    auto coversInk=[](const auto& profile,Texture2D texture){
+        if(!texture.id||profile.texture!=texture.id)return false;
+        Image source=LoadImageFromTexture(texture);
+        if(!source.data)return false;
+        const int w=source.width,h=source.height,n=int(profile.strips.size());
+        const Color* rgba=static_cast<const Color*>(source.data);
+        bool covered=source.format==PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+        for(int i=0;i<n&&covered;i++){
+            const auto band=profile.strips[i];
+            const int first=std::max(0,i*h/n-1),end=std::min(h,((i+1)*h+n-1)/n+1);
+            for(int y=first;y<end&&covered;y++)for(int x=0;x<w;x++){
+                if(rgba[(h-1-y)*w+x].a&&(band.left>x/float(w)||band.right<(x+1)/float(w))){
+                    covered=false;break;
+                }
+            }
+        }
+        UnloadImage(source);
+        return covered;
+    };
+    for(int type=0;type<PropTypeCount;type++)if(tree_wind::moves(type))
+        check(coversInk(prop_coverage::profiles[type],propArt[type].texture),"plant and shadow strips include all painted texels");
+    for(size_t i=0;i<desert_art::mountainArt.size();i++)
+        check(coversInk(desert_art::ridgeCoverage[i],desert_art::mountainArt[i].texture),"desert mountain strips include all painted texels");
+    // Test the actual GPU ring texture, including fractional physical scale,
+    // a small pan, a diagonal wrap, a teleport and a change to the ice seal.
+    for(bool ridgeMap:{false,true}){
+        game=Game{1337151};
+        game.activateField(ridgeMap?WorldLocation::Ridge:WorldLocation::Swamp);
+        auto& layer=ridgeMap?ridge_art::cliffs:marsh_art::peatLayer;
+        const V origin=ridgeMap?ridge::Pass:marsh::Ferry;
+        for(float scale:{1.f,1.1875f}){
+            renderScale=scale;
+            const int w=int(std::ceil(WorldW*scale)),h=int(std::ceil(WorldH*scale));
+            const auto target=render_targets::colorOnly(w,h);
+            if(!target.id){check(false,"ground comparison framebuffer");continue;}
+            auto image=[&](bool cached){
+                BeginTextureMode(target);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,scale});
+                if(ridgeMap)ridge_art::ground(cached);else marsh_art::ground(true,true,cached);
+                EndMode2D();EndTextureMode();
+                return LoadImageFromTexture(target.texture);
+            };
+            for(V delta:{V{0,0},V{.18f,-.21f},V{2.8f,-.4f},V{-1.6f,2.4f},V{39,6},V{0,0}}){
+                game.player=origin+delta;game.time+=.317f;
+                if(ridgeMap&&delta.x==0)game.ridgeLight.steps=!game.ridgeLight.steps;
+                if(ridgeMap)ridge_art::prepareGround();else marsh_art::prepareGround();
+                const ground_cache::View view{ridgeMap?screen({0,0}):screenFlat({0,0}),
+                                              ridgeMap?ridge_art::iceMask():marsh_art::reliefEnabled()};
+                check(layer.matches(view),"ground layer covers the new view and matches its current state");
+                Image a=image(false),b=image(true);
+                bool valid=a.data&&b.data&&a.width==w&&a.height==h&&b.width==w&&b.height==h&&
+                           a.format==PIXELFORMAT_UNCOMPRESSED_R8G8B8A8&&a.format==b.format;
+                int peak=0,large=0,covered=0;
+                if(valid)for(int i=0;i<w*h;i++){
+                    const Color c=static_cast<Color*>(a.data)[i],d=static_cast<Color*>(b.data)[i];
+                    const int error=std::max({std::abs(c.r-d.r),std::abs(c.g-d.g),std::abs(c.b-d.b),std::abs(c.a-d.a)});
+                    peak=std::max(peak,error);large+=error>12;covered+=d.a>250;
+                }
+                report<<(ridgeMap?"Ridge":"Marsh")<<" ground at "<<scale<<"x, peak "<<peak<<", >12 "<<large<<'\n';
+                check(valid&&covered>w*h*.99&&large<w*h/2000&&peak<100,"cached terrain agrees with a full redraw");
+                UnloadImage(a);UnloadImage(b);
+            }
+            UnloadRenderTexture(target);
+        }
+    }
+    refreshDisplayLayout();size_t prepared=typography.atlasCount();
     for(int scenario=0;scenario<13;scenario++){
         game=Game{};welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=false;mouse={0,0};dragging={};
         quickPickerSlot=-1;towerStory={};

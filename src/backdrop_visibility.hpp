@@ -5,7 +5,11 @@
 namespace backdrop_visibility {
 inline bool enabled=true;
 
-template<class Draw> inline void behindLand(bool opaque,Draw draw){
+template<class Draw> inline void behindLand(bool opaque,Draw paint){
+ const auto draw=[&](bool masked=false){
+  if constexpr(std::is_invocable_v<Draw,bool>)paint(masked);
+  else paint();
+ };
  const auto& surface=terrain_surface::surfaces[int(game.location)];
  if(!enabled||!opaque||!surface.texture){draw();return;}
  // Forest turf, basalt and sand are all opaque from 2.25 tiles inwards.
@@ -40,7 +44,7 @@ template<class Draw> inline void behindLand(bool opaque,Draw draw){
  rlDrawRenderBatchActive();
  rlColorMask(true,true,true,true);
  rlDisableDepthMask();
- draw();
+ draw(true);
  rlDrawRenderBatchActive();
  rlEnableDepthMask();
  rlDisableDepthTest();

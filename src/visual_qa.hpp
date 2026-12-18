@@ -81,15 +81,19 @@ void prepareLiveWorld(const RenderTexture2D* background=nullptr){
  // The distant desert panorama has its own economical buffer. It never
  // contains characters, their shadows, or the immediate terrain.
  if(game.inDesert())desert_art::renderBackdrop(renderScale);
+ if(game.inRidge())ridge_art::prepareGround();
+ if(game.inMarsh())marsh_art::prepareGround();
  performance.end(RenderStage::Backdrop,true);
  if(background){
   // The sky and water are independent of actor poses and hit testing.
   // Submit them into the final world target before building the rigs so
   // the GPU can work during the CPU's most expensive part of the frame.
-  BeginTextureMode(*background);ClearBackground(Ink);
+  // The sidebar is opaque. Clear colour and depth once on the entire
+  // attachment, avoiding a second scissored clear of almost every pixel.
+  BeginTextureMode(*background);ClearBackground(worldClearColor());
   BeginMode2D({{0,0},{0,0},0,renderScale});
   native_world::beginOpaqueFrame();clip(0,0,WorldW,WorldH);
-  drawWorldBackground();
+  drawWorldBackground(true);
   EndScissorMode();native_world::finishOpaqueBackground();EndMode2D();EndTextureMode();
   native_world::submitLayer();
  }

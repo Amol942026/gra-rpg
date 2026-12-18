@@ -1,9 +1,33 @@
 // Included inside Game. Patrol choices have a separate deterministic sequence,
 // so wandering never changes the random loot awarded for a kill.
-bool clearEnemySegment(V from,V to,float padding,const std::vector<const Prop*>* nearby=nullptr)const{
+// One broad phase per route, shared by all the little edges expanded by A*
+// and by the return-to-patrol search. Longer sight rays and path smoothing
+// still use the full list. The index never outlives the search that built it.
+struct RouteObstacles {
+ static constexpr float MaxAxis=1.001f;
+ CollisionGrid<MapSize> grid;
+ std::vector<const Prop*> items;
+ RouteObstacles(const Game& g,float radius,const std::vector<const Prop*>* nearby=nullptr)
+     :grid(int(nearby?nearby->size():g.props.size())*3){
+  if(nearby)items=*nearby;
+  else{items.reserve(g.props.size());for(const auto& prop:g.props)items.push_back(&prop);}
+  for(int i=int(items.size())-1;i>=0;--i){
+   const auto& p=*items[i];
+   if(p.type==RidgeRefuge&&g.inRidge())continue;
+   grid.insert(i,p.pos.x,p.pos.y,propCollisionReach(p)+radius+MaxAxis+.01f);
+  }
+ }
+ template<class Test>bool any(V from,Test blocks)const{
+  auto row=grid.at(from.x,from.y);
+  for(int i=row.next(0);i<int(items.size());i=row.next(i+1))if(blocks(*items[i]))return true;
+  return false;
+ }
+};
+bool clearEnemySegment(V from,V to,float padding,const std::vector<const Prop*>* nearby=nullptr,
+                       const RouteObstacles* obstacles=nullptr)const{
  V delta=to-from;
  if(shrineContact(from,delta,padding)<=1)return false;
- if(inRidge()||inMarsh()||inVolcano()){
+ if(inRidge()||inMarsh()||(inVolcano()&&possibleLava(from.x,to.x,padding))){
   const float spacing=padding>0?.09f:(inVolcano()?.35f:.45f);
   const int steps=std::max(1,int(std::ceil(length(delta)/spacing)));
   for(int i=0;i<=steps;i++)if(blockedGround(from+delta*(float(i)/steps),padding))return false;
@@ -11,10 +35,16 @@ bool clearEnemySegment(V from,V to,float padding,const std::vector<const Prop*>*
  if(inDesert()&&segmentCircle(from,delta,DesertOasis,2.45f+padding)<=1)return false;
  if(hasFountains())for(V f:fountains())if(segmentCircle(from,delta,f,FountainRadius+padding)<=1)return false;
  for(const auto& c:chests)if(c.location==location&&segmentCircle(from,delta,c.pos,ChestRadius+padding)<=1)return false;
+ const V middle=from+delta*.5f;
+ const V half{std::abs(delta.x)*.5f+padding+.001f,std::abs(delta.y)*.5f+padding+.001f};
  auto blocks=[&](const Prop& p){
   if(p.type==RidgeRefuge&&inRidge())return false;
+  const float r=propCollisionReach(p);
+  if(std::abs(middle.x-p.pos.x)>half.x+r||std::abs(middle.y-p.pos.y)>half.y+r)return false;
   return anyPropContact(p,[&](V center,float r){return segmentCircle(from,delta,center,r+padding)<=1;});
  };
+ if(obstacles&&std::abs(delta.x)<=RouteObstacles::MaxAxis&&std::abs(delta.y)<=RouteObstacles::MaxAxis)
+  return !obstacles->any(from,blocks);
  if(nearby){for(const auto* p:*nearby)if(blocks(*p))return false;}
  else for(const auto& p:props)if(blocks(p))return false;
  return true;
@@ -35,11 +65,12 @@ static void faceEnemyTowards(Enemy& e,V aim){
  if(length(aim)<=.05f)return;
  e.animation.faceAim(aim.x,aim.y,smoothEnemyTurn(e.type));
 }
-bool enemyPositionClear(V p,float radius,float clearance=.003f)const{
+bool enemyPositionClear(V p,float radius,float clearance=.003f,const RouteObstacles* obstacles=nullptr)const{
  if(shrineBlocks(p,radius+clearance)||blockedGround(p,radius)||(inDesert()&&desertWater(p,radius)))return false;
  if(p.x<MapWalkMin+radius||p.y<MapWalkMin+radius||p.x>MapWalkMax-radius||p.y>MapWalkMax-radius)return false;
  if(hasFountains())for(V f:fountains())if(distance(p,f)<FountainRadius+radius)return false;
  for(const auto& c:chests)if(c.location==location&&distance(p,c.pos)<ChestRadius+radius+clearance)return false;
+ if(obstacles)return !obstacles->any(p,[&](const Prop& prop){return propBlocks(prop,p,radius+clearance);});
  for(const auto& prop:props)if((prop.type!=RidgeRefuge||!inRidge())&&propBlocks(prop,p,radius+clearance))return false;
  return true;
 }
@@ -140,14 +171,16 @@ bool homeWaypoint(const Enemy& e,V& goal)const{
   if(distance(e.pos,e.home)<=PatrolRadius)return false;
  }
  constexpr int Cells=MapSize*MapSize;
+ const RouteObstacles obstacles(*this,radius);
+ auto clearStep=[&](V a,V b){return clearEnemySegment(a,b,radius,nullptr,&obstacles);};
  std::array<int,Cells> parents,queue;parents.fill(-2);
  std::array<signed char,Cells> usable;usable.fill(-1);
  auto position=[](int cell){return V{float(cell%MapSize),float(cell/MapSize)};};
- auto clear=[&](int cell){if(usable[cell]<0)usable[cell]=enemyPositionClear(position(cell),e.radius());return usable[cell]!=0;};
+ auto clear=[&](int cell){if(usable[cell]<0)usable[cell]=enemyPositionClear(position(cell),radius,.003f,&obstacles);return usable[cell]!=0;};
  int start=-1;float nearest=1e9f;int cx=int(std::round(e.pos.x)),cy=int(std::round(e.pos.y));
  for(int y=std::max(1,cy-2);y<=std::min(MapSize-2,cy+2);y++)for(int x=std::max(1,cx-2);x<=std::min(MapSize-2,cx+2);x++){
   int cell=y*MapSize+x;float d=distance(e.pos,position(cell));
-  if(d<nearest&&clear(cell)&&clearEnemySegment(e.pos,position(cell),radius)){nearest=d;start=cell;}
+  if(d<nearest&&clear(cell)&&clearStep(e.pos,position(cell))){nearest=d;start=cell;}
  }
  if(start<0)return false;
  int head=0,tail=0,best=start;float bestDistance=distance(position(start),e.home);
@@ -155,12 +188,12 @@ bool homeWaypoint(const Enemy& e,V& goal)const{
  while(head<tail){
   int cell=queue[head++];V p=position(cell);float d=distance(p,e.home);
   if(d<bestDistance){bestDistance=d;best=cell;}
-  if(d<.8f&&clearEnemySegment(p,e.home,radius)){best=cell;break;}
+  if(d<.8f&&clearStep(p,e.home)){best=cell;break;}
   for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
    if(dx==0&&dy==0)continue;int x=int(p.x)+dx,y=int(p.y)+dy;
    if(x<1||y<1||x>=MapSize-1||y>=MapSize-1)continue;
    int next=y*MapSize+x;
-   if(parents[next]!=-2||!clear(next)||!clearEnemySegment(p,position(next),radius))continue;
+   if(parents[next]!=-2||!clear(next)||!clearStep(p,position(next)))continue;
    parents[next]=cell;queue[tail++]=next;
   }
  }

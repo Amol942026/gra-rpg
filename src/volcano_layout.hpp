@@ -13,15 +13,35 @@ inline constexpr std::array<V,12> VolcanoBridges={{{27,48},{27,22},{50,34},{50,5
  {27,114},{50,114},{27,132},{50,132}}};
 inline constexpr std::array<int,12> VolcanoBridgeRivers={{0,0,1,1,0,1,0,1,0,1,0,1}};
 inline bool nearVolcanoFountain(V p,float padding=0){for(V f:VolcanoFountains)if(distance(p,f)<FountainRadius+padding)return true;return false;}
-inline float lavaCenter(int river,float y){return river==0?27+std::sin(y*.12f)*3.2f:50+std::sin(y*.14f+1)*3.f;}
+inline constexpr float LavaHalfWidth=1.6f;
+struct LavaChannel {
+ float center,sway,frequency,phase;
+ bool overlaps(float lo,float hi)const{
+  const float extent=sway+LavaHalfWidth+.01f;
+  return lo<=center+extent&&hi>=center-extent;
+ }
+};
+inline constexpr LavaChannel LavaChannels[]={{27,3.2f,.12f,0},{50,3.f,.14f,1}};
+inline float lavaCenter(int river,float y){
+ const auto& channel=LavaChannels[river==0?0:1];
+ return channel.center+std::sin(y*channel.frequency+channel.phase)*channel.sway;
+}
+// Conservative horizontal extents of the two meanders plus the lava radius.
+// Most paths never meet either channel, even along their longest diagonal.
+inline bool possibleLava(float start,float end,float pad){
+ const float lo=std::min(start,end)-pad,hi=std::max(start,end)+pad;
+ return LavaChannels[0].overlaps(lo,hi)||LavaChannels[1].overlaps(lo,hi);
+}
 inline bool volcanoBridge(V p,float padding=0){
  for(size_t i=0;i<VolcanoBridges.size();i++){const auto bridge=VolcanoBridges[i];int river=VolcanoBridgeRivers[i];
   if(std::abs(p.y-bridge.y)<=VolcanoBridgeHalfDepth-padding&&std::abs(p.x-lavaCenter(river,p.y))<=VolcanoBridgeHalfSpan)return true;
  }return false;
 }
 inline bool volcanoLava(V p,float padding=0){
- if(p.y<1-padding||p.y>MapSize-1+padding||distance(p,VolcanoBossHome)<7.5f-padding||volcanoBridge(p,padding))return false;
- for(int river=0;river<2;river++)if(std::abs(p.x-lavaCenter(river,p.y))<1.6f+padding)return true;
+ if(!possibleLava(p.x,p.x,padding))return false;
+ if(p.y<1-padding||p.y>MapSize-1+padding)return false;
+ for(int river=0;river<2;river++)if(std::abs(p.x-lavaCenter(river,p.y))<LavaHalfWidth+padding)
+  return distance(p,VolcanoBossHome)>=7.5f-padding&&!volcanoBridge(p,padding);
  return false;
 }
 inline const std::array<std::array<V,6>,15> VolcanoRoads={{

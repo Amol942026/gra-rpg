@@ -5,6 +5,9 @@ in vec2 scenePixel;
 out vec4 finalColor;
 uniform sampler2D texture0,peat,waterDetail,roadDetail,mistBanks;
 uniform int peatRelief;
+// 0 direct, 1 bake a static strip, 2 read dry ground or the soil below the water.
+uniform int soilLayer;
+uniform vec3 scroll;
 uniform int surfaceDetail;
 uniform vec2 origin;
 uniform vec4 waterMotion;
@@ -219,27 +222,60 @@ void main(){
   finalColor=vec4(mix(pigment.rgb,vapor.rgb,vapor.a),pigment.a);
   return;
  }
- vec2 s=scenePixel-origin;
+ vec2 s=soilLayer==1?(floor(scenePixel)+.5+scroll.xy)*scroll.z:scenePixel-origin;
  vec2 p=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
  vec4 m=texture(texture0,p/mapSize);
+ float boundary=min(min(p.x,p.y),mapSize-1.-max(p.x,p.y));
+ float basin=8.*(m.x-.5);
+ float basinDepth=max(0.,-basin);
+ float edgeWidth=min(.08,fwidth(basinDepth));
+ vec2 macroUV=s/vec2(545.,258.);
+ vec2 detailUV=mat2(.97,-.24,.24,.97)*macroUV*1.87+vec2(.31,.17);
+ vec2 macroDx=dFdx(macroUV),macroDy=dFdy(macroUV);
+ vec2 detailDx=dFdx(detailUV),detailDy=dFdy(detailUV);
  vec2 paint=s/vec2(538.,308.);
  vec2 bladeDx=dFdx(paint)*.63,bladeDy=dFdy(paint)*.63;
  vec2 crossPaint=mat2(.80,-.60,.60,.80)*paint+vec2(.37,.61);
+ vec2 grainUV=mat2(.90,-.43,.43,.90)*paint*.58+.27;
+ vec2 fineDx=dFdx(paint),fineDy=dFdy(paint);
+ vec2 crossDx=dFdx(crossPaint),crossDy=dFdy(crossPaint);
+ vec2 grainDx=dFdx(grainUV)*4.,grainDy=dFdy(grainUV)*4.;
+ vec3 haze=vec3(0.);
+ vec4 vapor=vec4(0.),soil=vec4(0.);
+ vec2 lamp=vec2(0.);
+ if(soilLayer!=1){
+  haze=vec3(.65,.92,.80)*(.010+.007*sin((p.x+p.y)*.51+sin(p.y*.25)+waterMotion.w*.44));
+  vapor=floatingMist(s,p,basin,boundary);
+  lamp=lanternLight(s)*smoothstep(.34,.54,m.x);
+ }
+ if(soilLayer==2){
+  // Keep the four extra texture units. The baked layer replaces the road
+  // sampler in this pass. A water pixel still needs the animated shoreline.
+  ivec2 size=textureSize(roadDetail,0);
+  ivec2 uv=ivec2(scroll.xy+floor(scenePixel*scroll.z));
+  if(uv.x>=size.x)uv.x-=size.x;
+  if(uv.y>=size.y)uv.y-=size.y;
+  soil=texelFetch(roadDetail,ivec2(uv.x,size.y-1-uv.y),0);
+  if(soil.a>0.){
+   finalColor=vec4(mix(litGround(soil.rgb+haze,lamp),vapor.rgb,vapor.a),1.);
+   return;
+  }
+ }
  float peatPatch=sin(dot(p,vec2(.34,.15)))+.67*sin(dot(p,vec2(-.14,.42))+.9);
- vec4 peatFine=texture(peat,paint);
- vec4 peatBroad=texture(peat,crossPaint);
+ vec4 peatFine=textureGrad(peat,paint,fineDx,fineDy);
+ vec4 peatBroad=textureGrad(peat,crossPaint,crossDx,crossDy);
  float patchBlend=smoothstep(-.36,.41,peatPatch);
  vec3 peatColor=mix(peatFine.rgb,peatBroad.rgb,patchBlend);
  float grit=dot(peatColor,vec3(.25,.58,.17));
- float grain=dot(texture(peat,mat2(.90,-.43,.43,.90)*paint*.58+.27,2.).rgb,vec3(.27,.55,.18));
+ float grain=dot(textureGrad(peat,grainUV,grainDx,grainDy).rgb,vec3(.27,.55,.18));
  float mottling=clamp((grit-.23)*2.9+(grain-.26)*.7+.5,0.,1.);
  vec3 mud=peatColor*(.95+.17*grain)+vec3(.035,.044,.023)*(grain-.26);
  vec2 trackUV=s/vec2(482.,265.);
  vec2 gravelUV=1.86*mat2(.96,-.27,.27,.96)*trackUV+vec2(.31,.43);
  vec2 trackDx=dFdx(trackUV),trackDy=dFdy(trackUV);
  vec2 gravelDx=dFdx(gravelUV),gravelDy=dFdy(gravelUV);
- vec3 land=mud;
- if(m.y>.015){
+ vec3 land=soilLayer==2?soil.rgb:mud;
+ if(soilLayer!=2&&m.y>.015){
   vec3 earth=textureGrad(roadDetail,trackUV,trackDx,trackDy).rgb;
   vec3 grains=textureGrad(roadDetail,gravelUV,gravelDx,gravelDy).rgb;
   float moisture=mix(earth.b,grains.b,.42);
@@ -260,21 +296,17 @@ void main(){
   float trodden=1.-smoothstep(.92,2.10,shoulder);
   land=mix(mud,track,cover*(.61+.39*trodden));
  }
- float boundary=min(min(p.x,p.y),mapSize-1.-max(p.x,p.y));
  float edge=boundary+.26*sin(p.x+p.y*.41);
- float basin=8.*(m.x-.5);
- float basinDepth=max(0.,-basin);
  float signedBank=basin+1.92*(grit-.30);
  float shoreDistance=min(signedBank,edge-.66);
  float depth=max(0.,-shoreDistance);
- float edgeWidth=min(.08,fwidth(basinDepth));
  // Wet peat carries the same terrain grain through both sides of the waterline.
  float feather=shoreDistance/mix(.93,1.14,mottling)+(grain-.28)*.48;
  float bank=smoothstep(-1.68,.92,feather);
  float wetness=1.-smoothstep(.08,1.62,feather);
  // Alpha carries painted blade relief separately from the peat pixels that
  // determine the wet shoreline, ripples and the verge of the causeway.
- if(peatRelief!=0&&feather>.93&&m.y<.53){
+ if(soilLayer!=2&&peatRelief!=0&&feather>.93&&m.y<.53){
   float density=smoothstep(.93,1.79,feather)*(1.-smoothstep(.13,.53,m.y));
   // The atlas reserves the top of the height channel for painted leaf
   // edges. Both bands share the same camera-stable mip footprint.
@@ -299,14 +331,10 @@ void main(){
  }
  vec3 wetSoil=land*vec3(.79,.85,.82)+vec3(.010,.012,.010);
  vec3 shoreSoil=mix(land,wetSoil,wetness);
- // Keep both scales attached to the ground plane as the camera moves.
- vec2 macroUV=s/vec2(545.,258.);
- vec2 detailUV=mat2(.97,-.24,.24,.97)*macroUV*1.87+vec2(.31,.17);
- vec2 macroDx=dFdx(macroUV),macroDy=dFdy(macroUV);
- vec2 detailDx=dFdx(detailUV),detailDy=dFdy(detailUV);
- vec3 haze=vec3(.65,.92,.80)*(.010+.007*sin((p.x+p.y)*.51+sin(p.y*.25)+waterMotion.w*.44));
- vec4 vapor=floatingMist(s,p,basin,boundary);
- vec2 lamp=lanternLight(s)*smoothstep(.34,.54,m.x);
+ if(soilLayer==1){
+  finalColor=bank>=1.?vec4(shoreSoil,1.):vec4(land,0.);
+  return;
+ }
  if(bank>=1.){
   finalColor=vec4(mix(litGround(shoreSoil+haze,lamp),vapor.rgb,vapor.a),1.);
   return;

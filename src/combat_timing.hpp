@@ -45,6 +45,9 @@ float combatWindow(float remaining,V input,bool running)const{
  float end=remaining;
  auto cut=[&](float at){if(at>.00001f&&at+.00001f<end)end=at;};
  cut(rollRemaining);
+ // A tap queues the release until the minimum draw. The rest of that
+ // frame already belongs to the flying arrow and its cooldown.
+ if(bowReleaseQueued)cut(BowMinDrawTime-bowDrawTime);
  cut(std::max({sandPrisonRemaining,marshRootsRemaining-MarshRootsFade,
                heroKnockbackRemaining,heroKnockdownRemaining}));
  for(const auto& b:boulders)cut(b.duration-b.age);
@@ -54,9 +57,13 @@ float combatWindow(float remaining,V input,bool running)const{
                       (shieldHeld&&!boulders.empty());
  bool rushing=false;
  if(contested)for(const auto& f:fissures)if(!f.struck)cut(f.delay-f.age);
- if(contested||inDesert()||inMarsh()||developerSession)for(const auto& e:enemies)if(e.alive){
+ if(contested||inDesert()||inVolcano()||inMarsh()||developerSession)for(const auto& e:enemies)if(e.alive){
+  // Newly launched shots enter the sweep in the next substep. Keep their
+  // release time and aim independent of frame duration, even without a counterattack.
+  if(contested||(e.windup>0&&usesCinders(e)))cut(e.windup);
+  if(!contested&&e.type==SandCobraType&&e.abilityAge>=0&&!(e.abilityMask&1))
+   cut(e.abilityProfile().windup-e.abilityAge);
   if(contested){
-   cut(e.windup);
    cut(e.boarWindup);cut(e.boarRush);
    rushing|=e.boarRush>0;
    if(e.type==CopperOwl&&e.owlFlight==ridge::Flight::Dive)cut(ridge::duration(e.owlFlight)-e.owlClock);

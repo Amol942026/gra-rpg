@@ -37,6 +37,17 @@ const Shrine* shrine(int kind)const{
 const Shrine* speedShrine()const{return shrine(SpeedGift);}
 const Shrine* attackShrine()const{return shrine(AttackGift);}
 const Shrine* defenseShrine()const{return shrine(DefenseGift);}
+// A new expedition can reuse the old prop allocation while placing its
+// shrines elsewhere. Spending a blessing leaves the same physical base.
+bool refreshShrinePositions(std::array<V,ShrineCount>& previous)const{
+ bool moved=false;
+ for(int k=0;k<ShrineCount;k++){
+  const auto* s=shrine(k);
+  const V at=s?s->pos:V{};
+  if(at.x!=previous[k].x||at.y!=previous[k].y){previous[k]=at;moved=true;}
+ }
+ return moved;
+}
 bool shrineBlocks(V p,float radius)const{
  for(int k=0;k<ShrineCount;k++)if(const auto* s=shrine(k);s&&distance(p,s->pos)<ShrineRadius+radius)return true;
  return false;

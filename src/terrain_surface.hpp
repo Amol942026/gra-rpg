@@ -10,13 +10,19 @@ struct Surface{std::vector<Vertex> vertices;std::vector<Cell> cells;unsigned tex
 inline std::array<Surface,int(WorldLocation::Ridge)+1> surfaces;
 inline Shader lighting{};
 
-// Keep the same two triangles per visible cell, but transform and stream a
-// shared corner only once per pass. The complete map exceeds 16-bit indices,
-// so the index space is local to the visible batch, also on ultrawide screens.
+// Keep a slightly oversized patch of static triangles resident on the GPU.
+// The terrain and the live shadow mask share those vertices. Only projection
+// uniforms change while the camera remains inside the patch.
 struct GroundBatch {
  static constexpr int Capacity=16384;
+ static constexpr float Border=96;
  Mesh mesh{};
  Material material{};
+ Shader projection{};
+ int originLoc=-1,samplingLoc=-1,sizesLoc=-1;
+ const Surface* cached=nullptr;
+ Vector2 anchor{};
+ int width=0,height=0;
  std::array<unsigned short,Nodes*Nodes> slots{};
  int points=0,indices=0;
  bool active=false;
@@ -30,32 +36,69 @@ struct GroundBatch {
   std::fill_n(mesh.vertices,Capacity*3,0.f);std::fill_n(mesh.texcoords,Capacity*2,0.f);
   std::fill_n(mesh.colors,Capacity*4,255);std::fill_n(mesh.indices,Capacity*6,0);
   UploadMesh(&mesh,true);material=LoadMaterialDefault();
-  active=mesh.vaoId&&mesh.vboId&&mesh.vboId[0]&&mesh.vboId[1]&&mesh.vboId[3]&&mesh.vboId[6]&&material.maps;
+  projection=LoadShaderFromMemory(R"GLSL(#version 330
+in vec3 vertexPosition;
+in vec2 vertexTexCoord;
+in vec4 vertexColor;
+uniform mat4 mvp;
+uniform vec2 origin;
+uniform vec3 sampling;
+uniform vec2 dimensions;
+out vec2 fragTexCoord;
+out vec4 fragColor;
+void main(){
+ vec2 p=vertexTexCoord;
+ fragColor=vertexColor;
+ if(sampling.z>0.){
+  p=(p+origin+sampling.xy)*sampling.z;
+  fragColor=vec4(1.);
+ }
+ vec2 uv=p/dimensions;
+ fragTexCoord=vec2(uv.x,1.-uv.y);
+ gl_Position=mvp*vec4(vertexPosition.xy+origin,0.,1.);
+}
+)GLSL",R"GLSL(#version 330
+in vec2 fragTexCoord;
+in vec4 fragColor;
+uniform vec3 sampling;
+uniform sampler2D texture0;
+out vec4 finalColor;
+void main(){
+ vec4 c=texture(texture0,fragTexCoord);
+ finalColor=sampling.z>0.?c:vec4(c.rgb*fragColor.rgb*1.3,c.a*fragColor.a);
+}
+)GLSL");
+  originLoc=GetShaderLocation(projection,"origin");
+  samplingLoc=GetShaderLocation(projection,"sampling");
+  sizesLoc=GetShaderLocation(projection,"dimensions");
+  active=mesh.vaoId&&mesh.vboId&&mesh.vboId[0]&&mesh.vboId[1]&&mesh.vboId[3]&&mesh.vboId[6]&&material.maps&&
+         projection.id&&originLoc>=0&&samplingLoc>=0&&sizesLoc>=0;
  }
  void unload(){
+  if(projection.id&&projection.id!=rlGetShaderIdDefault())UnloadShader(projection);
+  projection={};cached=nullptr;
   UnloadMesh(mesh);mesh={};active=false;
   if(material.maps)MemFree(material.maps);
   material={};
  }
  void reset(){points=indices=0;slots.fill(0);}
- unsigned short add(int index,const Vertex& v,Vector2 offset,Texture2D texture,bool shadow,float scale,Vector2 shift){
+ bool covers(const Surface& surface,Vector2 offset)const{
+  return cached==&surface&&width==WorldW&&height==WorldH&&
+         std::abs(anchor.x-offset.x)<Border-1&&std::abs(anchor.y-offset.y)<Border-1;
+ }
+ unsigned short add(int index,const Vertex& v){
   auto& slot=slots[index];
   if(slot)return slot-1;
   const int i=points++;
   slot=static_cast<unsigned short>(i+1);
-  mesh.vertices[3*i]=v.raised.x+offset.x;mesh.vertices[3*i+1]=v.raised.y+offset.y;
-  const auto uv=shadow?Vector2{(v.flat.x+offset.x+shift.x)*scale/texture.width,
-                              1-(v.flat.y+offset.y+shift.y)*scale/texture.height}:v.uv;
-  mesh.texcoords[2*i]=uv.x;mesh.texcoords[2*i+1]=uv.y;
-  const Color c=shadow?WHITE:v.light;
+  mesh.vertices[3*i]=v.raised.x;mesh.vertices[3*i+1]=v.raised.y;
+  mesh.texcoords[2*i]=v.flat.x;mesh.texcoords[2*i+1]=v.flat.y;
+  const Color c=v.light;
   mesh.colors[4*i]=c.r;mesh.colors[4*i+1]=c.g;mesh.colors[4*i+2]=c.b;mesh.colors[4*i+3]=c.a;
   return static_cast<unsigned short>(i);
  }
- void draw(Texture2D texture,bool shadow){
-  if(!indices)return;
-  rlDrawRenderBatchActive();
-  // Replacing busy storage lets the ground and the shadow receiver use the
-  // same stream without waiting for the GPU to finish the previous draw.
+ void refresh(){
+  // Orphan the old buffers on a camera jump instead of waiting for them.
   static const auto stream=reinterpret_cast<void(*)(unsigned,std::ptrdiff_t,const void*,unsigned)>(glfwGetProcAddress("glBufferData"));
   auto upload=[&](int buffer,void* data,int bytes){
    if(stream){rlEnableVertexBuffer(mesh.vboId[buffer]);stream(0x8892,bytes,data,0x88E0);}
@@ -66,9 +109,19 @@ struct GroundBatch {
   upload(3,mesh.colors,points*4);
   upload(6,mesh.indices,indices*sizeof(unsigned short));
   rlDisableVertexBuffer();
+ }
+ void draw(Texture2D texture,bool shadow,Vector2 offset,float scale,Vector2 shift){
+  if(!indices)return;
+  rlDrawRenderBatchActive();
+  if(!cached)refresh();
+  const Vector3 sampling{shift.x,shift.y,shadow?scale:0};
+  const Vector2 sizes=shadow?Vector2{float(texture.width),float(texture.height)}:Vector2{float(TerrainWidth),float(TerrainHeight)};
+  SetShaderValue(projection,originLoc,&offset,SHADER_UNIFORM_VEC2);
+  SetShaderValue(projection,samplingLoc,&sampling,SHADER_UNIFORM_VEC3);
+  SetShaderValue(projection,sizesLoc,&sizes,SHADER_UNIFORM_VEC2);
   Mesh part=mesh;part.vertexCount=points;part.triangleCount=indices/3;
   Material paint=material;paint.maps[MATERIAL_MAP_DIFFUSE].texture=texture;
-  if(!shadow)paint.shader=lighting;
+  paint.shader=projection;
   Matrix identity{};identity.m0=identity.m5=identity.m10=identity.m15=1;
   DrawMesh(part,paint,identity);
  }
@@ -90,7 +143,7 @@ void main(){vec4 c=texture(texture0,fragTexCoord);finalColor=vec4(c.rgb*fragColo
 )GLSL");
 }
 inline void prepare(WorldLocation realm,Texture2D texture){
- init();auto& surface=surfaces[int(realm)];surface.texture=texture.id;
+ init();batch.cached=nullptr;auto& surface=surfaces[int(realm)];surface.texture=texture.id;
  // The raised mesh extends past the terrain cache. Its transparent border
  // must not wrap to the opposite shore when UVs leave the painted texture.
  SetTextureWrap(texture,TEXTURE_WRAP_CLAMP);
@@ -113,25 +166,30 @@ inline void prepare(WorldLocation realm,Texture2D texture){
 inline void draw(Texture2D texture,bool shadow=false,float maskScale=1,Vector2 maskOffset={}){
  const auto& surface=surfaces[int(game.location)];if(surface.vertices.empty())return;
  Vector2 o=screenFlat({0,0}),offset{o.x-TerrainOriginX,o.y-90};
- if(batch.active)batch.reset();
+ const float padding=batch.active?GroundBatch::Border:0;
+ bool split=false;
+ if(batch.active){
+  if(batch.covers(surface,offset)){batch.draw(texture,shadow,offset,maskScale,maskOffset);return;}
+  batch.cached=nullptr;batch.reset();
+ }
  else if(!shadow)BeginShaderMode(lighting);
  int remaining=0;
  // The raised quads project within this flat screen interval before the
  // exact bounds check. Traversal retains the original back-to-front order.
  for(int row=0;row<Cells;row++){
   float y=Min+row*Step;
-  float left=std::max(y-o.x/40-Step,-y-o.y/20-2*Step);
-  float right=std::min(y+(WorldW-o.x)/40+Step,-y+(WorldH+surface.maxRise-o.y)/20);
+  float left=std::max(y-(o.x+padding)/40-Step,-y-(o.y+padding)/20-2*Step);
+  float right=std::min(y+(WorldW+padding-o.x)/40+Step,-y+(WorldH+padding+surface.maxRise-o.y)/20);
   int start=std::max(0,int(std::floor((left-Min)/Step)));
   int end=std::min(Cells-1,int(std::ceil((right-Min)/Step)));
   for(int column=start;column<=end;column++){
   const auto& cell=surface.cells[row*Cells+column];const auto& b=cell.bounds;
-  if(b.x+offset.x>WorldW||b.x+b.width+offset.x<0||b.y+offset.y>WorldH||b.y+b.height+offset.y<0)continue;
+  if(b.x+offset.x>WorldW+padding||b.x+b.width+offset.x< -padding||b.y+offset.y>WorldH+padding||b.y+b.height+offset.y< -padding)continue;
   if(batch.active){
    if(batch.points+4>GroundBatch::Capacity||batch.indices+6>GroundBatch::Capacity*6){
-    batch.draw(texture,shadow);batch.reset();
+    batch.draw(texture,shadow,offset,maskScale,maskOffset);batch.reset();split=true;
    }
-   auto corner=[&](int i){return batch.add(i,surface.vertices[i],offset,texture,shadow,maskScale,maskOffset);};
+   auto corner=[&](int i){return batch.add(i,surface.vertices[i]);};
    const auto a=corner(cell.index),b=corner(cell.index+Nodes),c=corner(cell.index+Nodes+1),d=corner(cell.index+1);
    auto* out=batch.mesh.indices+batch.indices;
    out[0]=a;out[1]=b;out[2]=c;out[3]=a;out[4]=c;out[5]=d;batch.indices+=6;
@@ -147,7 +205,11 @@ inline void draw(Texture2D texture,bool shadow=false,float maskScale=1,Vector2 m
   if(--remaining==0){rlEnd();rlSetTexture(0);}
   }
  }
- if(batch.active){batch.draw(texture,shadow);return;}
+ if(batch.active){
+  batch.draw(texture,shadow,offset,maskScale,maskOffset);
+  if(!split){batch.cached=&surface;batch.anchor=offset;batch.width=WorldW;batch.height=WorldH;}
+  return;
+ }
  if(remaining)rlEnd();rlSetTexture(0);if(!shadow)EndShaderMode();
 }
 inline void unload(){batch.unload();if(lighting.id)UnloadShader(lighting);lighting={};for(auto& s:surfaces){s.vertices.clear();s.cells.clear();s.texture=0;}}

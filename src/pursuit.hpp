@@ -7,6 +7,7 @@ bool searchRoute(const Enemy& e,V goal,float stop,const std::vector<const Prop*>
                  float step,int half,int budget,const std::vector<const Enemy*>& blockers={})const{
  const int width=half*2+1,cells=width*width,origin=cells/2;
  const float radius=e.radius();
+ const RouteObstacles obstacles(*this,radius,&nearby);
  // Anchor the fine grid in the world. A few milliseconds' difference in
  // arrival time must not move the only passable lane between two obstacles.
  const V base=step>=.375f?e.pos:V{std::round(e.pos.x/step)*step,std::round(e.pos.y/step)*step};
@@ -20,7 +21,7 @@ bool searchRoute(const Enemy& e,V goal,float stop,const std::vector<const Prop*>
    if(blockedGround(stepStart,radius))return false;
   }
   return b.x>=MapWalkMin+radius&&b.y>=MapWalkMin+radius&&b.x<=MapWalkMax-radius&&b.y<=MapWalkMax-radius&&
-         clearEnemySegment(a,b,radius,&nearby);
+         clearEnemySegment(a,b,radius,&nearby,&obstacles);
  };
  // Bounded A* starting at the actual feet, including diagonal edge checks.
  struct Node {

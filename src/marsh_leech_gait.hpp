@@ -41,6 +41,7 @@ inline ActorFacing sucker(bool front,float phase,ActorFacing axis){
 struct Grip {
  static constexpr int Samples=24;
  static constexpr float Step=3.f;
+ static constexpr float MaxOffset=44.f,MaxRearReach=25.f;
  std::array<float,Samples> history{};
  int newest=0;
  float pending=0.f,yaw=0.f,rest=0.f;
@@ -166,10 +167,9 @@ inline void advance(Grip& grip,float before,float after,float oldHeading,float h
  }
  // A blocked or reversing enemy cannot drag its simulated collision body.
  const float length=std::hypot(grip.offset.x,grip.offset.y/ActorGroundSquash);
- constexpr float MaxOffset=44.f;
- if(length>MaxOffset){
-  grip.offset.x*=MaxOffset/length;
-  grip.offset.y*=MaxOffset/length;
+ if(length>Grip::MaxOffset){
+  grip.offset.x*=Grip::MaxOffset/length;
+  grip.offset.y*=Grip::MaxOffset/length;
  }
  grip.rearPin.x-=plantedRear*(movement.x+grip.offset.x-previousOffset.x+rear.x-grip.rear.x);
  grip.rearPin.y-=plantedRear*(movement.y+grip.offset.y-previousOffset.y+rear.y-grip.rear.y);
@@ -177,10 +177,9 @@ inline void advance(Grip& grip,float before,float after,float oldHeading,float h
  grip.rearPin.x*=release;
  grip.rearPin.y*=release;
  const float pull=std::hypot(grip.rearPin.x,grip.rearPin.y/ActorGroundSquash);
- constexpr float MaxRearReach=25.f;
- if(pull>MaxRearReach){
-  grip.rearPin.x*=MaxRearReach/pull;
-  grip.rearPin.y*=MaxRearReach/pull;
+ if(pull>Grip::MaxRearReach){
+  grip.rearPin.x*=Grip::MaxRearReach/pull;
+  grip.rearPin.y*=Grip::MaxRearReach/pull;
  }
  grip.front=next.mouth;grip.rear=rear;
 }

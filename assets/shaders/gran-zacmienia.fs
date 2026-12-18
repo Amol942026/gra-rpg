@@ -11,6 +11,9 @@ uniform vec2 cameraDrift;
 uniform float moment;
 uniform float extent;
 uniform vec3 iceToes[3];
+// 0 draws directly, 1 stores just rock/snow/ice, 2 adds live weather.
+uniform int layer;
+uniform vec3 scroll;
 
 // Each corner is fetched by its absolute lattice coordinate. Adjacent patches
 // share the exact same values, including on drivers with approximate sin().
@@ -97,13 +100,24 @@ vec3 movingSky(vec2 uv){
     return mix(base,vec3(.09,.115,.14),flock(uv)*smoothstep(.04,.5,max(mask.r,mask.g)));
 }
 void main() {
-    vec2 p=world(scenePixel);
     vec2 skyUv=clamp(fragTexCoord*vec2(.80,.72)+vec2(.10,.16)+cameraDrift,0.0,1.0);
+    if(layer==2){
+        ivec2 size=textureSize(texture0,0);
+        ivec2 uv=ivec2(scroll.xy+floor(scenePixel*scroll.z));
+        if(uv.x>=size.x)uv.x-=size.x;
+        if(uv.y>=size.y)uv.y-=size.y;
+        vec4 stone=texelFetch(texture0,ivec2(uv.x,size.y-1-uv.y),0);
+        vec3 result=stone.rgb;
+        if(stone.a<1.)result+=(1.-stone.a)*movingSky(skyUv);
+        finalColor=vec4(result,1.);
+        return;
+    }
+    vec2 p=world(layer==1?(floor(scenePixel)+.5+scroll.xy)*scroll.z:scenePixel);
     vec4 m=field(p);
     float edge=lip(m);
     float edgeAA=clamp(.62*fwidth(edge),.009,.055);
-    vec3 sky=edge<.14?movingSky(skyUv):vec3(0.);
-    if(edge<=-6.8){ finalColor=vec4(sky,1.); return; }
+    vec3 sky=layer==0&&edge<.14?movingSky(skyUv):vec3(0.);
+    if(edge<=-6.8){ finalColor=vec4(sky,layer==1?0.:1.); return; }
     vec2 distort=vec2(noiseAt(p*.17), noiseAt(p*.19+vec2(4.,17.)))-.5;
     vec2 uv=p*.139+distort*.18;
     // Both material reads use continuous world UVs (no fract/rotations per tile).
@@ -131,6 +145,7 @@ void main() {
     }
 
     vec3 back=sky;
+    float opacity=0.;
     // The walkable wooden deck has no rock face. The red field contains only land.
     float previous=edge;
     if(rim<edgeAA) {
@@ -183,12 +198,13 @@ void main() {
                     ice+=vec3(.11,.12,.12)*(1.-smoothstep(.015,.068,breakLine))*smoothstep(.28,.65,cut);
                     face=mix(face,ice*(1.-.33*h),coverage*.94);
                 }
-                back=mix(sky,face,1.-smoothstep(foot-.75,foot+.75,depth));
+                opacity=1.-smoothstep(foot-.75,foot+.75,depth);
+                back=mix(sky,face,opacity);
                 break;
             }
             previous=current;
         }
     }
     float cover=smoothstep(-edgeAA,edgeAA,rim);
-    finalColor=vec4(mix(back,ground,cover),1.);
+    finalColor=vec4(mix(back,ground,cover),layer==1?mix(opacity,1.,cover):1.);
 }

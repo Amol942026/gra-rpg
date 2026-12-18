@@ -13,6 +13,24 @@ void combatTimingTests(){
   auto& e=g.enemies.back();e.windup=impact;e.attack=1;e.abilityCd=2;return e;
  };
  auto near=[](float a,float b){return std::abs(a-b)<.001f;};
+ for(int type:{FireImpType,AshWraithType,SandCobraType})for(bool close:{false,true}){
+  auto g=enemyAbilityArena(type,close?(type==SandCobraType?1.1f:.65f):3.8f);
+  auto& caster=g.enemies.front();
+  if(type==SandCobraType){
+   caster.abilityAge=caster.abilityProfile().windup-.01f;caster.abilityDirection={1,0};caster.abilityCd=4;
+  }else{caster.windup=.01f;caster.attack=1;}
+  const V input=close?V{}:V{0,1};
+  auto split=g;g.update(.05f,input,false);split.update(.01f,input,false);split.update(.04f,input,false);
+  if(close){
+   check(g.hp<100&&near(g.hp,split.hp),"a newly launched shot can hit during the remainder of the same frame");
+  }else if(type==SandCobraType){
+   check(g.venomGlobs.size()==3&&split.venomGlobs.size()==3&&near(g.venomGlobs.front().remaining,6.76f)&&
+         distance(g.venomGlobs.front().pos,split.venomGlobs.front().pos)<.001f,"venom travels for exactly the time since release");
+  }else{
+   check(g.cinders.size()==1&&split.cinders.size()==1&&near(g.cinders.front().remaining,6.7f)&&
+         distance(g.cinders.front().velocity,split.cinders.front().velocity)<.001f,"fire uses the target at release and travels for the rest of the frame");
+  }
+ }
  auto enchant=[&](Game& g,Spell spell){
   g.advancedCooldowns[int(spell)-int(Spell::FireRain)]=spellDefinition(spell).cooldown-EnchantmentDuration+expires;
  };

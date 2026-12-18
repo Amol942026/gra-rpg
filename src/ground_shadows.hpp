@@ -141,15 +141,25 @@ inline void prop(const Prop& value){
  // Use the exact same connected wind strips as the crown artwork.
  const auto& wind=tree_wind::samples(value,game.time);
  const int step=graphicsQuality.detail().plantStep;
+ rlCheckRenderBatchLimit(46*4);rlSetTexture(texture.id);rlBegin(RL_QUADS);rlColor4ub(255,255,255,255);
  for(int y=0;y<230;y+=step){
   const int end=std::min(y+step,230);
+  const auto band=prop_coverage::profiles[value.type].strip(y,end,texture.id);
+  if(band.empty())continue;
   float top=base.y+(y-208)*size,bottom=base.y+(end-208)*size;
   float left0=base.x+(-90+(tree_wind::cached?wind.bends[y/5]:treeBend(value,float(y),game.time)))*size;
   float left1=base.x+(-90+(tree_wind::cached?wind.bends[end/5]:treeBend(value,float(end),game.time)))*size;
-  std::array<Vector2,4> p={projected({left0,top},base.y),projected({left1,bottom},base.y),
-      projected({left1+180*size,bottom},base.y),projected({left0+180*size,top},base.y)};
-  quad(texture,p,{{{0,1-y/230.f},{0,1-end/230.f},{1,1-end/230.f},{1,1-y/230.f}}});
+  const float a=band.left*180*size,b=band.right*180*size;
+  const auto vertex=[&](float x,float yy,float u,float v){
+   auto q=projected({x,yy},base.y);rlTexCoord2f(u,v);rlVertex2f(q.x,q.y);
+  };
+  // Projecting onto the ground reverses the winding of the upright strip.
+  vertex(left0+a,top,band.left,1-y/230.f);
+  vertex(left0+b,top,band.right,1-y/230.f);
+  vertex(left1+b,bottom,band.right,1-end/230.f);
+  vertex(left1+a,bottom,band.left,1-end/230.f);
  }
+ rlEnd();rlSetTexture(0);
 }
 template<class Draw>inline void billboard(float anchorY,Draw draw){
  // The affine ground projection is also used for vector art such as Eldrin.

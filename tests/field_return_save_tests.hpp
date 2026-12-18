@@ -13,8 +13,32 @@ void fieldReturnSaveTests(){
   {SlateIbex,ridge::Portal,&Game::travelToRidge,&Game::useRidgePortal}
  };
  for(auto route:routes){
+  auto dodge=hub;
+  check(dodge.startRoll({1,0})&&!dodge.mageReachable()&&!(dodge.*route.enter)()&&dodge.inTower()&&
+        dodge.spellLessonStatus(Spell::IceShard)==LearnSpellResult::Unavailable,
+        "a roll cannot start Eldrin's dialogue, a spell lesson or a trip");
+  for(int n=0;n<9;++n)dodge.update(.05f,{},false);
+  check(!dodge.rolling()&&dodge.mageReachable(),"Eldrin responds again after the roll");
   auto g=hub;check((g.*route.enter)(),"travel to the encounter");
   const V spawn=g.player,toward=normalized(route.portal-spawn);
+  {
+   auto occupied=g;
+   occupied.enemies={occupied.makeEnemy(4102,route.type,spawn)};
+   occupied.enemies.front().hp-=3;
+   const float health=occupied.enemies.front().hp;
+   occupied.enterMageTower();
+   for(bool saved:{false,true}){
+    auto visit=saved?resume(occupied):occupied;
+    visit.player=hub.player;
+    check((visit.*route.enter)(),"revisit an occupied gate");
+    const auto& guard=visit.enemies.front();
+    check(distance(guard.pos,spawn)<.001f&&guard.hp==health&&
+          distance(visit.player,guard.pos)>=guard.radius()+HeroBodyRadius&&
+          distance(visit.player,spawn)<2.5f&&visit.walkable(visit.player)&&
+          visit.clearEnemySegment(spawn,visit.player,HeroBodyRadius),
+          "arrive beside the waiting enemy without moving it or jumping a barrier");
+   }
+  }
   if(distance(spawn,route.portal)>2.7f)g.player=route.portal-toward*2.52f;
   V p=spawn+V{1.12f,0};
   if(route.type==FireImpType)p=spawn-toward*2.8f;

@@ -239,8 +239,9 @@ void audioEventTests() {
     for(auto [type,cue]:casts){
         abilityCue(cue);
         Game arena=emptyArena();arena.location=enemyInfo(type).realm;
-        // The default empty arena is in deep water on the swamp map.
+        // Keep both actors on dry, open ground in their own realm.
         if(type==BellKeeper)arena.player=marsh::Arrival;
+        if(arena.inRidge())arena.player=ridge::Arena;
         const V at=arena.player+V{2,0};
         Enemy e{1,type,at,at,2500,2500};
         e.abilityCd=0;e.keeperRootsCd=cue==Cue::KeeperRoots?0:30;

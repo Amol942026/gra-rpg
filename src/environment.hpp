@@ -124,14 +124,17 @@ void drawPropTexture(const Prop& prop,Texture2D texture,bool upright,Color tint)
     const int step=graphicsQuality.detail().plantStep;
     for(int y=0;y<230;y+=step){
         const int end=std::min(y+step,230);
+        const auto band=prop_coverage::profiles[prop.type].strip(y,end,texture.id);
+        if(band.empty())continue;
         float top=base.y+(y-208)*size,bottom=base.y+(end-208)*size;
         float left0=base.x+(-90+(tree_wind::cached?wind.bends[y/5]:treeBend(prop,float(y),game.time)))*size;
         float left1=base.x+(-90+(tree_wind::cached?wind.bends[end/5]:treeBend(prop,float(end),game.time)))*size;
         float v0=y/230.f,v1=end/230.f;if(!upright){v0=1-v0;v1=1-v1;}
-        rlTexCoord2f(0,v0);rlVertex2f(left0,top);
-        rlTexCoord2f(0,v1);rlVertex2f(left1,bottom);
-        rlTexCoord2f(1,v1);rlVertex2f(left1+180*size,bottom);
-        rlTexCoord2f(1,v0);rlVertex2f(left0+180*size,top);
+        const float a=band.left*180*size,b=band.right*180*size;
+        rlTexCoord2f(band.left,v0);rlVertex2f(left0+a,top);
+        rlTexCoord2f(band.left,v1);rlVertex2f(left1+a,bottom);
+        rlTexCoord2f(band.right,v1);rlVertex2f(left1+b,bottom);
+        rlTexCoord2f(band.right,v0);rlVertex2f(left0+b,top);
     }
     rlEnd();rlSetTexture(0);
 }
@@ -176,7 +179,17 @@ void main(){
     vec4 margins=vec4(world-.5,vec2(farBank)-world);
     float closest=min(min(margins.x,margins.y),min(margins.z,margins.w));
     if(closest>4.8) discard;
-    float bank=closest< -10.3 ? -9. : bankDistance(world,farBank);
+    // The four sine amplitudes of bankShape sum to 1.20 tiles. A bank more
+    // than 2.4 tiles behind the nearest one can never control the shoreline.
+    float bank=-9.;
+    if(closest>=-10.3){
+        float reach=closest+2.41;
+        if(margins.x<=reach)margins.x+=bankShape(world.y,0.);
+        if(margins.y<=reach)margins.y+=bankShape(world.x,1.);
+        if(margins.z<=reach)margins.z+=bankShape(world.y,2.);
+        if(margins.w<=reach)margins.w+=bankShape(world.x,3.);
+        bank=min(min(margins.x,margins.y),min(margins.z,margins.w));
+    }
     if(bank>3.5) discard;
     float shore=max(0.,-bank);
 
@@ -205,29 +218,31 @@ void main(){
     float slope=.60*swellHeight*cos(swell)+.29*chopHeight*cos(chopPhase)+.11*fineHeight*cos(finePhase);
     float highCrest=smoothstep(.55,.95,swellLight)*smoothstep(.56,1.40,swellHeight);
     float shallow=1.0-smoothstep(.7,5.8,shore);
-    vec3 water=mix(vec3(18,63,93),vec3(25,76,97),shallow);
-    water+=vec3(22,28,30)*(swellNoise.b-.37)
-        +vec3(17,28,31)*(.65*relief+.35*slope)
-        +vec3(14,25,30)*highCrest
-        +vec3(15,20,22)*(.62*(chop.r-.5)+.62*(grain.g-.5))
-        +vec3(5,9,12)*sin(finePhase+.7);
-
     float pockets=smoothstep(.25,.67,.62*chop.b+.23*swellNoise.a+.16*slope);
     float mainGlint=reflectedLine(chopPhase+.38,.05+.051*chopHeight)*pockets
         *mix(.65,1.10,highCrest);
     float fineGlint=waterLayers<3?0.:reflectedLine(finePhase+.12,.035+.031*fineHeight)
         *smoothstep(.37,.77,.67*chop.a+.33*grain.b+.12*swellLight);
-    float trailingGlint=reflectedLine(chopPhase-.44+.35*cos(finePhase),.041)
-        *smoothstep(.50,.78,chop.r)*pockets;
-    float sheen=mainGlint*.78+fineGlint*.45+trailingGlint*.24;
-    water=mix(water,vec3(157,203,217),clamp(sheen,0.0,.84));
-
     // Little broken crests run inward, then dissolve at the foot of the bank.
     float wash=9.4*shore+2.56*age+2.8*warp.x+.35*chop.g;
     float foam=reflectedLine(wash,.20)*smoothstep(.43,.82,.75*chop.b+.25*grain.r)
         *smoothstep(.12,.46,shore)*(1.0-smoothstep(.95,2.05,shore));
-    water=mix(water,vec3(150,192,199),foam*.46);
-    if(paintedValley==0){finalColor=vec4(water/255.,1.);return;}
+    if(paintedValley==0){
+        vec3 water=mix(vec3(18,63,93),vec3(25,76,97),shallow);
+        water+=vec3(22,28,30)*(swellNoise.b-.37)
+            +vec3(17,28,31)*(.65*relief+.35*slope)
+            +vec3(14,25,30)*highCrest
+            +vec3(15,20,22)*(.62*(chop.r-.5)+.62*(grain.g-.5))
+            +vec3(5,9,12)*sin(finePhase+.7);
+
+        float trailingGlint=reflectedLine(chopPhase-.44+.35*cos(finePhase),.041)
+            *smoothstep(.50,.78,chop.r)*pockets;
+        float sheen=mainGlint*.78+fineGlint*.45+trailingGlint*.24;
+        water=mix(water,vec3(157,203,217),clamp(sheen,0.0,.84));
+
+        water=mix(water,vec3(150,192,199),foam*.46);
+        finalColor=vec4(water/255.,1.);return;
+    }
     vec2 view=fragTexCoord/viewportSize;
     vec2 uv=valleyCrop.xy+view*valleyCrop.zw;
     vec3 painted=texture(valleyPaint,uv).rgb;

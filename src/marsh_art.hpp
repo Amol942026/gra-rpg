@@ -4,6 +4,7 @@
 #include "marsh_actor_art.hpp"
 #include "marsh_footprints.hpp"
 #include "marsh_mist_lakes.hpp"
+#include "ground_cache.hpp"
 namespace marsh_art {
 constexpr char SceneryPath[]="assets/media/mokradla-osada/osada.png";
 constexpr char WorksitePath[]="assets/media/mokradla-warsztaty/warsztaty.png";
@@ -86,6 +87,8 @@ inline int surfaceDetailLoc=-1,originLoc=-1,motionLoc=-1,mistLoc=-1,mistBanksLoc
 inline int peatReliefLoc=-1;
 inline bool peatReliefReady=false;
 inline int waterfowlLoc=-1,lampCountLoc=-1,lampsLoc=-1;
+inline ground_cache::Layer peatLayer;
+inline int layerLoc=-1,scrollLoc=-1;
 inline int receiverPassLoc=-1,receiverBaseLoc=-1;
 constexpr int MaxGroundLamps=8; // Matches the shader's visible light budget.
 constexpr Vector2 LanternGroundOffset{24.f,5.f};
@@ -201,6 +204,8 @@ inline void prepareFloor(){
  surfaceDetailLoc=GetShaderLocation(floorShader,"surfaceDetail");
  mistBanksLoc=GetShaderLocation(floorShader,"mistBanks");
  waterfowlLoc=GetShaderLocation(floorShader,"waterfowlPass");
+ layerLoc=GetShaderLocation(floorShader,"soilLayer");
+ scrollLoc=GetShaderLocation(floorShader,"scroll");
  lampCountLoc=GetShaderLocation(floorShader,"groundLampCount");
  lampsLoc=GetShaderLocation(floorShader,"groundLamps[0]");
  receiverPassLoc=GetShaderLocation(floorShader,"lanternReceiverPass");
@@ -259,7 +264,17 @@ inline void endWaterDetail(){
  const int off=0;
  SetShaderValue(floorShader,waterfowlLoc,&off,SHADER_UNIFORM_INT);
 }
-inline void ground(bool withMist=true,bool withRelief=true){
+inline int reliefEnabled(){return peatReliefReady&&graphicsQuality.detail().waterLayers>1;}
+inline void prepareGround(){
+ if(!floorReady)return;
+ const ground_cache::View view{screenFlat({0,0}),reliefEnabled()};
+ peatLayer.update(view,floorShader,layerLoc,scrollLoc,land,[&]{
+  SetShaderValue(floorShader,peatReliefLoc,&view.variant,SHADER_UNIFORM_INT);
+  SetShaderValueTexture(floorShader,detailLoc,peat);
+  SetShaderValueTexture(floorShader,roadLoc,roadDetail.id?roadDetail:peat);
+ },true);
+}
+inline void ground(bool withMist=true,bool withRelief=true,bool useCache=false){
  if(!land.id)return;
  Vector2 origin=screenFlat({0,0});
  if(!floorReady){
@@ -274,14 +289,21 @@ inline void ground(bool withMist=true,bool withRelief=true){
  SetShaderValue(floorShader,motionLoc,&motion,SHADER_UNIFORM_VEC4);
  SetShaderValue(floorShader,mistLoc,&mist,SHADER_UNIFORM_VEC4);
  SetShaderValue(floorShader,surfaceDetailLoc,&graphicsQuality.detail().waterLayers,SHADER_UNIFORM_INT);
- const int relief=peatReliefReady&&withRelief&&graphicsQuality.detail().waterLayers>1;
+ const int relief=withRelief&&reliefEnabled();
+ const ground_cache::View view{origin,relief};
+ const int layer=useCache&&peatLayer.matches(view)?2:0;
+ if(layerLoc>=0)SetShaderValue(floorShader,layerLoc,&layer,SHADER_UNIFORM_INT);
+ if(layer){
+  const auto scroll=peatLayer.coordinates(view);
+  SetShaderValue(floorShader,scrollLoc,&scroll,SHADER_UNIFORM_VEC3);
+ }
  SetShaderValue(floorShader,peatReliefLoc,&relief,SHADER_UNIFORM_INT);
  bindGroundLamps(origin);
  BeginShaderMode(floorShader);SetShaderValueTexture(floorShader,detailLoc,peat);
  SetShaderValueTexture(floorShader,waterLoc,waterDetail.id?waterDetail:peat);
- SetShaderValueTexture(floorShader,roadLoc,roadDetail.id?roadDetail:peat);
+ SetShaderValueTexture(floorShader,roadLoc,layer?peatLayer.surface.texture:(roadDetail.id?roadDetail:peat));
  if(mistBanks.id)SetShaderValueTexture(floorShader,mistBanksLoc,mistBanks);
  DrawTexturePro(land,{0,0,float(land.width),float(land.height)},{0,0,WorldW,WorldH},{},0,WHITE);EndShaderMode();
 }
-inline void unload(){unloadActors();for(auto tex:{land,mini,peat,waterDetail,roadDetail,mistBanks,scenery,worksites,landmarks,contacts})if(tex.id)UnloadTexture(tex);if(floorShader.id&&floorShader.id!=rlGetShaderIdDefault())UnloadShader(floorShader);floorReady=false;}
+inline void unload(){peatLayer.unload();unloadActors();for(auto tex:{land,mini,peat,waterDetail,roadDetail,mistBanks,scenery,worksites,landmarks,contacts})if(tex.id)UnloadTexture(tex);if(floorShader.id&&floorShader.id!=rlGetShaderIdDefault())UnloadShader(floorShader);floorReady=false;}
 }

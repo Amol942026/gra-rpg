@@ -45,7 +45,7 @@ inline int sceneDepthOrder=0;
 inline float sceneDepthStep=.01f;
 inline RenderTexture2D edgeCoverage{};
 inline Shader actorResolve{},actorRim{};
-inline int rimSampleBounds=-1;
+inline int rimSampleBounds=-1,rimFootprint=-1;
 inline void initEdgeCoverage(){
  // One shared scratch target, even on high DPI displays. Only the current
  // actor's rectangle is ever cleared, shaded and read back by the resolve.
@@ -78,10 +78,17 @@ in vec2 fragTexCoord;
 in vec4 fragColor;
 uniform sampler2D texture0;
 uniform vec4 sampleBounds; // UV radius, then last cleared texel in the scratch target
+uniform vec2 footprint;
 out vec4 finalColor;
 float coverage(vec2 axis){
  vec2 uv=fragTexCoord+axis*sampleBounds.xy;
- return texture(texture0,clamp(uv,vec2(.5)/vec2(textureSize(texture0,0)),sampleBounds.zw)).a;
+ uv=clamp(uv,vec2(.5)/vec2(textureSize(texture0,0))+footprint,sampleBounds.zw-footprint);
+ // Resolve the complete physical pixel before taking the outer contour.
+ // Four bilinear taps cover the 4x4 grid. On the 2x2 grid one tap suffices.
+ if(footprint.x==0.)return texture(texture0,uv).a;
+ vec2 d=vec2(footprint.x,-footprint.y);
+ return .25*(texture(texture0,uv-footprint).a+texture(texture0,uv+footprint).a+
+            texture(texture0,uv-d).a+texture(texture0,uv+d).a);
 }
 void main(){
  float center=coverage(vec2(0));
@@ -94,12 +101,15 @@ void main(){
  finalColor=vec4(fragColor.rgb*alpha,alpha);
 })GLSL");
  if(actorRim.id==rlGetShaderIdDefault())actorRim={};
- if(actorRim.id)rimSampleBounds=GetShaderLocation(actorRim,"sampleBounds");
+ if(actorRim.id){
+  rimSampleBounds=GetShaderLocation(actorRim,"sampleBounds");
+  rimFootprint=GetShaderLocation(actorRim,"footprint");
+ }
 }
 inline void unloadEdgeCoverage(){
  if(actorResolve.id)UnloadShader(actorResolve);
  if(actorRim.id)UnloadShader(actorRim);
- actorRim={};rimSampleBounds=-1;
+ actorRim={};rimSampleBounds=rimFootprint=-1;
  if(edgeCoverage.id)UnloadRenderTexture(edgeCoverage);
  actorResolve={};edgeCoverage={};
 }
@@ -110,7 +120,7 @@ inline Vector2 reserveSpriteDepth(){
  if(clear)clear(0x00000100); // GL_DEPTH_BUFFER_BIT
  return {-.95f,.90f};
 }
-template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 depthMin,Vector2 depthMax,Paint&& paint,bool exteriorRim){
+template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 depthMin,Vector2 depthMax,Paint&& paint,float rimRadius,Rectangle visible={}){
     static const auto get=reinterpret_cast<void(*)(unsigned,int*)>(glfwGetProcAddress("glGetIntegerv"));
     static const auto enabled=reinterpret_cast<unsigned char(*)(unsigned)>(glfwGetProcAddress("glIsEnabled"));
     if(shadowBuilding||!get||!enabled||!edgeCoverage.id||depthMax.x<depthMin.x)return false;
@@ -126,15 +136,25 @@ template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 dept
     // Clip only the scratch rectangle. Keep a guard on all four sides,
     // including when a wing or a weapon reaches the viewport edge.
     const int margin=outline.a?6:2;
-    const float left=std::max(0.f,std::floor(depthMin.x*sx+tx))-margin;
-    const float top=std::max(0.f,std::floor(depthMin.y*sy+ty))-margin;
-    const int width=int(std::min(float(viewport[2]),std::ceil(depthMax.x*sx+tx))-left)+margin;
-    const int height=int(std::min(float(viewport[3]),std::ceil(depthMax.y*sy+ty))-top)+margin;
+    float left=std::max(0.f,std::floor(depthMin.x*sx+tx))-margin;
+    float top=std::max(0.f,std::floor(depthMin.y*sy+ty))-margin;
+    int width=int(std::min(float(viewport[2]),std::ceil(depthMax.x*sx+tx))-left)+margin;
+    int height=int(std::min(float(viewport[3]),std::ceil(depthMax.y*sy+ty))-top)+margin;
     if(width<=0||height<=0)return false;
     const auto fits=[&](int n){return width*n<=edgeCoverage.texture.width&&height*n<=edgeCoverage.texture.height;};
     if(!fits(2))return false;
     // Use the physical pixel grid, independent of how an actor was authored.
     const int n=actorResolve.id&&std::max(sx,sy)<=1.65f&&fits(4)?4:2;
+    // Choose the same sample grid as before, then remove whole empty rows and
+    // columns. An animated wing must never change the sample count or phase.
+    if(visible.width>0&&visible.height>0){
+        const float right=std::min(left+width,std::ceil((visible.x+visible.width)*sx+tx)+margin);
+        const float bottom=std::min(top+height,std::ceil((visible.y+visible.height)*sy+ty)+margin);
+        left=std::max(left,std::floor(visible.x*sx+tx)-margin);
+        top=std::max(top,std::floor(visible.y*sy+ty)-margin);
+        width=int(right-left);height=int(bottom-top);
+        if(width<=2||height<=2)return true;
+    }
     const bool clipped=enabled(0x0C11)!=0,world=native_world::drawingWorld,depth=sceneDepth;
     int scissor[4];if(clipped)get(0x0C10,scissor);
     const unsigned framebuffer=rlGetActiveFramebuffer();
@@ -165,11 +185,13 @@ template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 dept
     const int inset=n==4?1:0,w=width-2*inset,h=height-2*inset;
     const Rectangle src={float(inset*n),float(inset*n),float(w*n),-float(h*n)};
     const Rectangle dst={(left+inset-tx)/sx,(top+inset-ty)/sy,w/sx,h/sy};
-    if(exteriorRim){
+    if(rimRadius>0){
         const float tw=edgeCoverage.texture.width,th=edgeCoverage.texture.height;
-        const float bounds[]={1.6f*sx*n/tw,1.6f*sy*n/th,(width*n-.5f)/tw,(height*n-.5f)/th};
+        const float bounds[]={rimRadius*sx*n/tw,rimRadius*sy*n/th,(width*n-.5f)/tw,(height*n-.5f)/th};
+        const Vector2 footprint=n==4?Vector2{1/tw,1/th}:Vector2{};
         BeginShaderMode(actorRim);
         SetShaderValue(actorRim,rimSampleBounds,bounds,SHADER_UNIFORM_VEC4);
+        SetShaderValue(actorRim,rimFootprint,&footprint,SHADER_UNIFORM_VEC2);
         DrawTexturePro(edgeCoverage.texture,src,dst,{},0,outline);
         EndShaderMode();
     }
@@ -180,7 +202,7 @@ template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 dept
     return true;
 }
 template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 low,Vector2 high,Paint&& paint){
- return drawWithEdgeCoverage(outline,low,high,paint,false);
+ return drawWithEdgeCoverage(outline,low,high,paint,0.f);
 }
 struct P3 {
     float r, f, z;
@@ -233,10 +255,12 @@ inline Mesh creatureMesh{};inline Material creatureMaterial{};inline int creatur
 inline std::vector<float> creatureVertices,creatureUV;
 inline std::vector<unsigned char> creatureColors;
 inline void unloadCreatureBatch(){
+ sprite_stream::stream.unload();
  if(creatureMesh.vaoId)UnloadMesh(creatureMesh);if(creatureMaterial.maps)MemFree(creatureMaterial.maps);
  creatureMesh={};creatureMaterial={};creatureCapacity=0;creatureVertices.clear();creatureUV.clear();creatureColors.clear();
 }
 inline void prepareCreatureBatch(int count=196608){
+ sprite_stream::stream.load();
  if(count<=creatureCapacity)return;
  if(creatureMesh.vaoId)UnloadMesh(creatureMesh);creatureMesh={};creatureCapacity=((count+4095)/4096)*4096;
  creatureMesh.vertexCount=creatureCapacity;creatureMesh.triangleCount=creatureCapacity/3;
@@ -998,7 +1022,12 @@ public:
     }
     void draw(Color outline=BLANK,bool coverage=true) {
         if(!opacity)return;
-        if(coverage&&filterEdges&&drawWithEdgeCoverage(outline,depthMin,depthMax,[&]{draw(outline,false);}))return;
+        if(coverage&&filterEdges){
+            // A two-pixel dilation replaces four line quads per face, most
+            // of which would be hidden inside this opaque, depth-tested rig.
+            const bool contour=outline.a&&opacity==255&&softBeams&&gpuCreatureDraw&&actorRim.id&&rimSampleBounds>=0;
+            if(drawWithEdgeCoverage(outline,depthMin,depthMax,[&]{draw(contour?BLANK:outline,false);},contour?2.f:0.f))return;
+        }
         // In transparent targets material decals must not erase the solid
         // skin's alpha where their texture fades out.
         const bool transparentTarget=smoothSurfaces&&!native_world::drawingWorld;
@@ -1093,8 +1122,72 @@ inline WeaponPose forwardStrike(const AnimationState& state,float progress,bool 
 // Layered sprites have no shared vertex buffer. Cover their whole pose,
 // including the hit lean and the animated parts extending beyond the feet.
 // The owl and ridge meshes provide tighter bounds from their live vertices.
+// Measured in the local coordinates used for the live colour pass. Poses
+// with their own hit transform or fall rig retain the full safety bounds.
+inline Rectangle liveCoverage(const Enemy& e,float x,float y){
+ if(!e.alive)return {};
+ const auto lean=e.hitLean();
+ if(lean.x||lean.y)return {};
+ Rectangle b{};
+ if(caldera_quadruped::handles(e.type)){
+  const auto p=caldera_quadruped::pose(e.type,e.animation,e.volcanoAction(),game.volcanoSpecialPose(e));
+  b=caldera_quadruped::frame(e.type,p).bounds();
+ }else if(e.type==LavaSalamanderType&&volcano_actors::salamander_art::ready()){
+  using namespace volcano_actors::salamander_art;
+  b=frame(pose(e.animation,e.volcanoAction(),0,int(e.animation.direction)>3?-1:1)).bounds();
+ }else if(e.type==CinderhornType&&volcano_actors::cinderhorn_turn::ready()){
+  const auto& f=volcano_actors::cinderhorn_turn::frame(e);
+  b=f.mesh.bounds();
+  const float s=cinderhorn_gait::Scale;
+  b={b.x*s,(b.y+f.drop)*s*f.riseScale,b.width*s,b.height*s*f.riseScale};
+ }else if(marshEnemy(e.type)){
+  b=marsh_art::liveBounds(e);
+ }else if(e.type==ObsidianSentinelType){
+  volcano_actors::draw(e.type,0,0,1,e.animation,e.volcanoAction(),BLANK,nullptr,false,false,false,
+                       game.volcanoSpecialPose(e),nullptr,0,1,0,nullptr,{},&b);
+ }else if(e.type==GlassReaperType){
+  volcano_actors::desert_enemy_art::draw(e,0,0,BLANK,nullptr,false,1,1,-1,&b);
+ }else if(e.type==DuneJackalType&&volcano_actors::jackal_blender::ready()){
+  namespace jackal=volcano_actors::jackal_blender;
+  b={-jackal::AnchorX,-jackal::AnchorY,jackal::Width,jackal::Height};
+ }else if(e.type==SporekinType||e.type==DuneEyeType){
+  const auto f=regional_enemy_art::spriteFrame(e);
+  if(f.index>=0&&f.index<int(f.atlas.cellExtents.size()))
+   b=regional_enemy_art::worldBounds(f.atlas.cellExtents[f.index],e.type,e.animation.direction);
+ }else if(e.type==FireImpType||e.type==AshWraithType){
+  const auto species=e.type==FireImpType?caldera_puppets::Imp:caldera_puppets::Wraith;
+  const float action=e.volcanoAction();
+  if(!caldera_puppets::ready(species)||(action>0&&action<.45f))return {}; // light around the held spell
+  const auto p=caldera_puppets::living(species,e.animation,action);
+  Vector2 lo{1000,1000},hi{-1000,-1000};
+  for(size_t i=0;i<p.count;i++){
+   const auto& part=p.pieces[i];
+   const float c=std::abs(std::cos(part.angle)),s=std::abs(std::sin(part.angle));
+   const float dx=c*part.half.x+s*part.half.y,dy=s*part.half.x+c*part.half.y;
+   lo={std::min(lo.x,part.center.x-dx),std::min(lo.y,part.center.y-dy)};
+   hi={std::max(hi.x,part.center.x+dx),std::max(hi.y,part.center.y+dy)};
+  }
+  b={lo.x,lo.y,hi.x-lo.x,hi.y-lo.y};
+ }
+ if(b.width<=0||b.height<=0)return {};
+ return {x+b.x-3,y+b.y-3,b.width+6,b.height+6};
+}
+// A highlighted layered enemy used to repeat the whole rig at four offsets.
+// Dilate the finished alpha instead. Keep each family's logical outline width
+// and the ordinary painting path for probes, fades and unsupported renderers.
+inline float paintedRim(int type,bool live){
+ if(type==FireImpType||type==AshWraithType||type==ObsidianSentinelType)return 1.6f;
+ if(!live)return 0.f;
+ // The wisp's translucent halo adds light at each offset. An exterior
+ // contour would suppress that glow, so keep its original four samples.
+ if(type==PeatToad||type==MarshLeech||type==BellKeeper)return 1.f;
+ if(newDesertEnemy(type))return 1.4f;
+ if(type==SlagCrawlerType||type==EmberDrakeType)return 1.45f;
+ if(type==CinderhornType||type==LavaSalamanderType||type==VolcanoBossType)return 1.5f;
+ return 0.f;
+}
 template<class Paint>
-inline bool drawLayeredActor(const Enemy& e,float x,float y,float size,Color outline,const Vector2* probe,Paint&& paint){
+inline bool drawLayeredActor(const Enemy& e,float x,float y,float size,Color outline,const Vector2* probe,Paint&& paint,bool live=false){
  if(probe||shadowBuilding)return paint(outline);
  const float height=enemyInfo(e.type).visualHeight;
  float side=std::max(98.f,height+12),up=std::max(106.f,height+34),down=49;
@@ -1113,9 +1206,9 @@ inline bool drawLayeredActor(const Enemy& e,float x,float y,float size,Color out
   low.y=std::min(low.y,y+size*(other.y-48));high.y=std::max(high.y,y+size*(other.y+48));
  }
  bool hit=false;
- const bool rim=outline.a&&actorRim.id&&rimSampleBounds>=0&&
-     (e.type==FireImpType||e.type==AshWraithType||e.type==ObsidianSentinelType);
- if(drawWithEdgeCoverage(outline,low,high,[&]{hit=paint(rim?BLANK:outline);},rim))return hit;
+ const float rim=outline.a&&actorRim.id&&rimSampleBounds>=0?paintedRim(e.type,live&&e.alive):0.f;
+ const auto coverage=live?liveCoverage(e,x,y):Rectangle{};
+ if(drawWithEdgeCoverage(outline,low,high,[&]{hit=paint(rim?BLANK:outline);},rim,coverage))return hit;
  return paint(outline);
 }
 
@@ -1272,7 +1365,7 @@ inline bool drawEnemy(const Enemy& e,float x,float y,Color outline=BLANK,const V
    return volcano_actors::draw(e.type,x,y,1,e.animation,action,rim,point,shadowBuilding,false,impactFlash,special,
                                nullptr,0,1,0,nullptr,volcano_actors::punchTarget(e));
   });
- });
+ },true);
  int previous=shadowCacheKey;if(probe&&pickingFromPreparedFrame)shadowCacheKey=100+e.id;
  bool hit=draw(e.type+1,x,y,1,e.animation,e.attackPose(),false,false,Kind::Sword,false,outline,probe,-1,-1,-1,3,false,nullptr,
                e.boulderProgress(),-1,0,-1,PowerStyle::Count,0,-1,e.type==BoarType?e.boarVisualPhase():e.heavyMeleePhase(),lean,

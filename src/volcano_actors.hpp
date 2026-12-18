@@ -527,7 +527,8 @@ inline bool puppetAlive(caldera_puppets::Species species,float x,float y,float s
  return hit;
 }
 
-inline bool draw(int type,float x,float y,float size,const AnimationState& state,float action=-1,Color outline=BLANK,const Vector2* probe=nullptr,bool shadow=false,bool dead=false,bool flash=false,float special=-1,const enemy_death::Key* deathPose=nullptr,int deathScreenSide=0,float opacity=1,float deathPhase=0,const BrokenParts* broken=nullptr,std::optional<varkhor_punch::Target> target={}){
+inline bool draw(int type,float x,float y,float size,const AnimationState& state,float action=-1,Color outline=BLANK,const Vector2* probe=nullptr,bool shadow=false,bool dead=false,bool flash=false,float special=-1,const enemy_death::Key* deathPose=nullptr,int deathScreenSide=0,float opacity=1,float deathPhase=0,const BrokenParts* broken=nullptr,std::optional<varkhor_punch::Target> target={},Rectangle* boundsOnly=nullptr){
+ if(boundsOnly&&(type!=ObsidianSentinelType||dead||deathPose))return false;
  if(type==LavaSalamanderType&&salamander_art::ready())
   return salamander_art::draw(x,y,size,state,action,dead?1.f:deathPose?deathPhase:0.f,
                              deathScreenSide,outline,probe,shadow,flash,opacity);
@@ -676,6 +677,13 @@ inline bool draw(int type,float x,float y,float size,const AnimationState& state
  const float layerAction=dead||(deathPose&&collapse>=.64f)?-1.f:action;
  std::optional<turn_art::Rig> turnRig;
  if(artwork)turnRig.emplace(*artwork,view,jaw,parts,rest.light,turn,layerAction);
+ if(boundsOnly){
+  if(turnRig&&turn_art::filtered()){
+   const auto b=turnRig->box;
+   *boundsOnly={shiftX+s*b.x,shiftY+s*b.y*heightScale,s*b.width,s*b.height*heightScale};
+  }
+  return false;
+ }
  const float ember=fireImp&&!dead&&action>=0&&action<.45f?
      impAnimation.cast.ember*(deathPose?1-enemy_death::window(t,0,.18f):1.f):0.f;
  std::optional<varkhor_punch::Arm> punchArm;

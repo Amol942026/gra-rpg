@@ -149,7 +149,16 @@ void buildVolcano(){
 }
 bool canTravelVolcano()const{return mageReachable()&&desertBossDead;}
 void resetFieldArrival(V arrival){
- player=arrival;facing={1,0};animation={};animation.face(1,0);cancelBow();closeCorpse();openedChest=-1;
+ // A pursuer can still occupy the arrival point when the field resumes.
+ // Leave the encounter intact and land on the same side of walls and banks.
+ player=arrival;
+ const bool open=walkable(arrival);
+ repairFooting(player,[&](V at){
+  for(const auto& e:enemies)if(e.alive&&!e.owlOverhead()&&
+       distance(at,e.pos)<HeroBodyRadius+e.radius()+.025f)return false;
+  return walkable(at)&&(!open||distance(at,arrival)<.001f||clearEnemySegment(arrival,at,HeroBodyRadius));
+ });
+ facing={1,0};animation={};animation.face(1,0);cancelBow();closeCorpse();openedChest=-1;
  rollRemaining=rollCd=swing=attackCd=spellCd=hurt=stepDistance=0;
  arrows.clear();fireballs.clear();explosions.clear();effects.clear();combatImpacts.clear();pierceFlashes.clear();healingPulse=0;cinders.clear();fissures.clear();
 }

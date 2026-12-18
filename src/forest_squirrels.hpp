@@ -14,7 +14,10 @@ constexpr int DrawType=18,Views=33,Frames=24,AtlasColumns=32,Cell=64;
 constexpr int AtlasW=AtlasColumns*Cell,AtlasH=((Views*Frames+AtlasColumns-1)/AtlasColumns)*Cell;
 static_assert(AtlasW<=2048&&AtlasH<=2048);
 constexpr Vector2 Feet{32,54};
-constexpr float SpriteScale=.35f,TurnAtlasScale=2.f/3.f,Clearance=.13f;
+constexpr float SpriteScale=.35f,TurnAtlasScale=2.f/3.f;
+// At the largest bend the curve deviates from its 12 chords by at most
+// 5.25 / (2 * 12 * 12) tiles. Keep the whole footprint outside obstacles.
+constexpr float Clearance=HeroBodyRadius+.02f,LandingGap=Clearance+.03f;
 constexpr const char* AtlasPath="assets/media/wiewiorki-kniei/wiewiorki.png";
 inline Texture2D atlas{};
 
@@ -64,14 +67,15 @@ inline bool pathClear(const Run& run,const std::vector<Obstacle>& obstacles){
 inline std::vector<Run> makeRuns(const Game& world){
  std::vector<Run> runs;
  if(world.location!=WorldLocation::Forest)return runs;
- constexpr std::size_t Shortlist=28;
- constexpr float MaxGap=7.5f,RunSpacing=10.f;
  runs.reserve(SectorCount);
  std::array<bool,SectorCount> occupied{};
  std::vector<const Prop*> trees;
  std::vector<Obstacle> nearby;
- const auto addRunNear=[&](V center,float radius,bool stayInSector){
-  const float treeRange=radius+MaxGap*.5f;
+ const auto addRunNear=[&](V center,float radius,bool stayInSector,bool sparse){
+  // Only widen the search in a clearing without a usable local pair.
+  const std::size_t shortlist=sparse?64:28;
+  const float maxGap=sparse?28.f:7.5f,runSpacing=sparse?7.f:10.f;
+  const float treeRange=radius+maxGap*.5f;
   const float obstacleRange=treeRange+2.f;
   trees.clear();nearby.clear();
   for(const auto& prop:world.props){
@@ -81,8 +85,13 @@ inline std::vector<Run> makeRuns(const Game& world){
   }
   for(const auto& chest:world.chests)if(chest.location==WorldLocation::Forest&&
        !outsideCircleBounds(chest.pos-center,obstacleRange))nearby.push_back({chest.pos,ChestRadius});
+  for(int kind=0;kind<Game::ShrineCount;++kind){
+   const auto* shrine=world.shrine(kind);
+   if(shrine&&!outsideCircleBounds(shrine->pos-center,obstacleRange))
+    nearby.push_back({shrine->pos,Game::ShrineRadius});
+  }
   const auto byCenter=[&](const Prop* a,const Prop* b){return distance(a->pos,center)<distance(b->pos,center);};
-  if(trees.size()>Shortlist){std::partial_sort(trees.begin(),trees.begin()+Shortlist,trees.end(),byCenter);trees.resize(Shortlist);}
+  if(trees.size()>shortlist){std::partial_sort(trees.begin(),trees.begin()+shortlist,trees.end(),byCenter);trees.resize(shortlist);}
   else std::stable_sort(trees.begin(),trees.end(),byCenter);
   Run best{};
   float bestScore=1000.f;
@@ -91,20 +100,23 @@ inline std::vector<Run> makeRuns(const Game& world){
    const auto& second=*trees[b];
    const V delta=second.pos-first.pos,mid=(first.pos+second.pos)*.5f;
    const float gap=length(delta),fromCenter=distance(mid,center);
-   if(gap<2.8f||gap>MaxGap||fromCenter>radius)continue;
+   if(gap<2.8f||gap>maxGap||fromCenter>radius)continue;
    if(stayInSector&&sector(mid)!=sector(center))continue;
    if(std::any_of(runs.begin(),runs.end(),[&](const Run& old){
-       return distance(mid,midpoint(old))<RunSpacing;
+       return distance(mid,midpoint(old))<runSpacing||
+              distance(first.pos,old.treeA.pos)<.01f||distance(first.pos,old.treeB.pos)<.01f||
+              distance(second.pos,old.treeA.pos)<.01f||distance(second.pos,old.treeB.pos)<.01f;
    }))continue;
    // Favor a clear view across a glade, with the two roots still close enough
    // to read as the start and end of the run.
-   const float score=fromCenter+.32f*std::abs(gap-4.8f)-.15f*std::abs(delta.x-delta.y);
+   const float score=fromCenter+(sparse?.85f:.32f)*std::abs(gap-4.8f)-.15f*std::abs(delta.x-delta.y);
    if(score>=bestScore)continue;
    const V along=delta*(1.f/gap),side{-along.y,along.x};
-   for(float detour:{.75f,-.75f,1.35f,-1.35f,0.f}){
+   for(float detour:{.75f,-.75f,1.35f,-1.35f,0.f,2.4f,-2.4f,3.8f,-3.8f,5.25f,-5.25f}){
+    if(!sparse&&std::abs(detour)>1.35f)break;
     const V bend=mid+side*detour;
-    const V from=first.pos+normalized(bend-first.pos)*(propRadius(first.type)+.22f);
-    const V to=second.pos+normalized(bend-second.pos)*(propRadius(second.type)+.22f);
+    const V from=first.pos+normalized(bend-first.pos)*(propRadius(first.type)+LandingGap);
+    const V to=second.pos+normalized(bend-second.pos)*(propRadius(second.type)+LandingGap);
     Run run{first,second,from,bend,to};
     if(!pathClear(run,nearby))continue;
     run.length=distance(from,bend)*.45f+distance(bend,to)*.45f+distance(from,to)*.55f;
@@ -122,19 +134,21 @@ inline std::vector<Run> makeRuns(const Game& world){
    occupied[sector(midpoint(best))]=true;
    runs.push_back(best);
   }
+  return best.seconds>0;
  };
  // Place some runs where players pass through, then fill the parts of the
  // forest away from named locations. The gap between routes keeps them distinct.
  for(const auto& site:FieldSites){
   if(site.realm!=WorldLocation::Forest)continue;
   const V anchor=routeAnchor(site);
-  if(std::none_of(runs.begin(),runs.end(),[&](const Run& run){return distance(midpoint(run),anchor)<=9.f;}))
-   addRunNear(anchor,12.f,false);
+  if(std::none_of(runs.begin(),runs.end(),[&](const Run& run){return distance(midpoint(run),anchor)<=9.f;})&&
+     !addRunNear(anchor,12.f,false,false))
+   addRunNear(anchor,12.f,false,true);
  }
  for(int i=0;i<SectorCount;++i){
   if(occupied[i])continue;
   const V center{(i%SectorsPerSide+.5f)*SectorSize,(i/SectorsPerSide+.5f)*SectorSize};
-  addRunNear(center,SectorSize*.71f,true);
+  if(!addRunNear(center,SectorSize*.71f,true,false))addRunNear(center,SectorSize*.71f,true,true);
  }
  return runs;
 }
@@ -317,11 +331,13 @@ inline std::vector<Run> routes;
 inline std::vector<Visible> visible;
 inline const Prop* scenery=nullptr;
 inline std::size_t propCount=0;
+inline std::array<V,Game::ShrineCount> cachedShrines{};
 inline void forgetScenery(){scenery=nullptr;propCount=0;routes.clear();visible.clear();}
 inline void appendVisible(std::vector<DrawObject>& objects){
  if(game.location!=WorldLocation::Forest){if(scenery)forgetScenery();return;}
  if(!atlas.id)return;
- if(scenery!=game.props.data()||propCount!=game.props.size()){
+ const bool moved=game.refreshShrinePositions(cachedShrines);
+ if(scenery!=game.props.data()||propCount!=game.props.size()||moved){
   routes=makeRuns(game);
   scenery=game.props.data();propCount=game.props.size();
   visible.reserve(routes.size());

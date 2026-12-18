@@ -1,5 +1,6 @@
 #pragma once
 #include "ridge_puppet_geometry.hpp"
+#include "sprite_mesh_stream.hpp"
 
 namespace actor_art {
 inline Vector2 reserveSpriteDepth();
@@ -70,7 +71,31 @@ inline bool touched(const Material& material,const Vertex& a,const Vertex& b,con
  const int y=texel(a.uv.y,b.uv.y,c.uv.y,material.paint.height);
  return material.alpha[y*material.paint.width+x]>=45;
 }
-inline void paint(const Mesh& mesh,Texture2D tex,Color tint,bool lit,Vector2 band={}){
+// Reuse the corners of the deformable grid instead of emitting the same
+// vertex four times for each lit pose and silhouette.
+inline bool drawGrid(const Mesh& mesh,Texture2D texture,Shader shader,Color tint,bool lit,Vector2 band){
+ auto& batch=sprite_stream::stream;
+ if(!batch.vao||!shader.locs||!shader.id||mesh.vertices.size()>batch.points.size()||
+    mesh.faces.empty()||mesh.faces.size()>batch.indices.size()/6)return false;
+ const Matrix m=rlGetMatrixTransform();
+ auto* out=batch.points.data();
+ for(const auto& v:mesh.vertices){
+  const float x=v.xy.x,y=v.xy.y,z=band.y?band.x+band.y*(.5f+v.depth/300.f):-.5f;
+  out->position={m.m0*x+m.m4*y+m.m8*z+m.m12,m.m1*x+m.m5*y+m.m9*z+m.m13,m.m2*x+m.m6*y+m.m10*z+m.m14};
+  out->uv=v.uv;
+  auto shade=[&](unsigned char c){return static_cast<unsigned char>(std::min(255.f,c*v.light));};
+  out->color=lit?Color{shade(tint.r),shade(tint.g),shade(tint.b),tint.a}:tint;
+  ++out;
+ }
+ unsigned short* index=batch.indices.data();
+ for(const auto& f:mesh.faces){
+  *index++=f[0];*index++=f[1];*index++=f[2];
+  *index++=f[0];*index++=f[2];*index++=f[3];
+ }
+ return batch.submit(texture.id,shader,int(mesh.vertices.size()),int(mesh.faces.size()*6));
+}
+inline void paint(const Mesh& mesh,Texture2D tex,Color tint,bool lit,Shader shader,Vector2 band={}){
+ if(drawGrid(mesh,tex,shader,tint,lit,band))return;
  constexpr int group=640;
  for(size_t first=0;first<mesh.faces.size();first+=group){
   const int count=std::min<int>(group,int(mesh.faces.size()-first));
@@ -102,11 +127,14 @@ inline bool draw(const Enemy& e,float x,float y,Color outline,const Vector2* pro
  }
  const auto render=[&]{
   rlPushMatrix();rlTranslatef(x,y,0);rlScalef(scale,scale,1);
-  if(shadow){paint(mesh,material.mask,Fade(WHITE,opacity),false);rlSetTexture(rlGetTextureIdDefault());rlPopMatrix();return;}
+  if(shadow){
+   paint(mesh,material.mask,Fade(WHITE,opacity),false,shadow_geometry::recording?shadow_geometry::batchShader:Shader{});
+   rlSetTexture(rlGetTextureIdDefault());rlPopMatrix();return;
+  }
   BeginShaderMode(material.shader);
   if(outline.a){
    for(const Vector2 offset:{Vector2{-1,0},{1,0},{0,-1},{0,1}}){
-    rlPushMatrix();rlTranslatef(offset.x/scale,offset.y/scale,0);paint(mesh,material.mask,outline,false);rlPopMatrix();
+    rlPushMatrix();rlTranslatef(offset.x/scale,offset.y/scale,0);paint(mesh,material.mask,outline,false,material.shader);rlPopMatrix();
    }
   }
   const auto band=actor_art::reserveSpriteDepth();
@@ -114,10 +142,10 @@ inline bool draw(const Enemy& e,float x,float y,Color outline,const Vector2* pro
   static const auto compare=reinterpret_cast<void(*)(unsigned)>(glfwGetProcAddress("glDepthFunc"));
   if(compare)compare(0x0201); // GL_LESS
   if(opacity<1&&compare){
-   rlColorMask(false,false,false,false);paint(mesh,material.mask,WHITE,false,band);rlDrawRenderBatchActive();
+   rlColorMask(false,false,false,false);paint(mesh,material.mask,WHITE,false,material.shader,band);rlDrawRenderBatchActive();
    rlColorMask(true,true,true,true);compare(0x0202); // Only the visible surface fades.
   }
-  paint(mesh,material.paint,Fade(e.flash>.1f?rgb(255,215,189):WHITE,opacity),true,band);
+  paint(mesh,material.paint,Fade(e.flash>.1f?rgb(255,215,189):WHITE,opacity),true,material.shader,band);
   rlDrawRenderBatchActive();if(compare)compare(0x0201);rlDisableDepthTest();EndShaderMode();
   rlSetTexture(rlGetTextureIdDefault());rlPopMatrix();
  };

@@ -28,7 +28,17 @@ bool prepareEnemyAbility(Enemy& e,float dt,bool visible,float range){
                   !dead()&&inRange(MarshRoots)&&walkable(player);
  const auto& spec=enemyAbilityProfile(e.type);
  if(!roots&&(!inRange(spec)||e.abilityCd>.00001f))return false;
- e.abilityDirection=normalized(player-e.pos);if(length(e.abilityDirection)<.5f)return false;
+ const V aim=normalized(player-e.pos);if(length(aim)<.5f)return false;
+ // Start only from a viable firing position. Once committed, keep the old
+ // aim so the player can still step between patches or take cover.
+ if(!roots){
+  const auto kind=enemyAbility(e.type);
+  if(kind==EnemyAbility::LunarPollen&&!insideLunarPollen(e.pos,aim,player))return false;
+  if(kind==EnemyAbility::VenomFan){
+   if(solidContact(e.pos,player-e.pos,VenomCoverPadding)<=1)return false;
+  }else if(!clearEnemySegment(e.pos,player,kind==EnemyAbility::ShardVolley?ShardCoverPadding:AreaCoverPadding))return false;
+ }
+ e.abilityDirection=aim;
  e.keeperRootsCasting=roots;
  if(roots){e.keeperRootsTarget=player;e.keeperRootsCd=MarshRoots.cooldown;}
  else e.abilityCd=spec.cooldown;
@@ -71,7 +81,7 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
    const V dir=rotateAbilityDirection(e.abilityDirection,angle);
    const V shardA=rootA+dir*radiusA,shardB=rootB+dir*radiusB;
    const float t=segmentCircle(shardA-heroA,(shardB-shardA)-(heroB-heroA),{},HeroBodyRadius+ShardThickness);
-   if(t<earliest&&t<=1&&clearEnemySegment(rootA,shardA+(shardB-shardA)*t,.05f))earliest=t;
+   if(t<earliest&&t<=1&&clearEnemySegment(rootA,shardA+(shardB-shardA)*t,ShardCoverPadding))earliest=t;
   }
   if(earliest<=1){
    e.abilityMask=1;enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,heroA+(heroB-heroA)*earliest,
@@ -82,14 +92,9 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
   e.abilityMask=1;
   const auto [origin,hero]=point(spec.windup);
   sound(Cue::LunarPollen,origin);
-  for(auto patch:PollenPatches){
-   V center=origin+e.abilityDirection*patch.ahead;
-   if(distance(hero,center)<=patch.radius&&clearEnemySegment(origin,hero,.04f)){
-    enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,hero,wasRolling,rollAge,
-                       std::clamp(spec.windup-before,0.f,dt),e.abilityDirection,enemyAttackSource(e.type),combat);
-    break;
-   }
-  }
+  if(insideLunarPollen(origin,e.abilityDirection,hero)&&clearEnemySegment(origin,hero,AreaCoverPadding))
+   enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,hero,wasRolling,rollAge,
+                      std::clamp(spec.windup-before,0.f,dt),e.abilityDirection,enemyAttackSource(e.type),combat);
  }
  if(kind==EnemyAbility::VenomFan&&!(e.abilityMask&1)&&after+.000001f>=spec.windup){
   e.abilityMask|=1;V origin=point(spec.windup).first+e.abilityDirection*.5f;
@@ -98,13 +103,13 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
  }
  if(kind==EnemyAbility::ObsidianCleave&&!(e.abilityMask&1)&&after+.000001f>=spec.windup){
   e.abilityMask|=1;auto [origin,hero]=point(spec.windup);
-  if(insideEnemyCleave(hero-origin,e.abilityDirection)&&clearEnemySegment(origin,hero,.04f))
+  if(insideEnemyCleave(hero-origin,e.abilityDirection)&&clearEnemySegment(origin,hero,AreaCoverPadding))
    enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,hero,wasRolling,rollAge,std::clamp(spec.windup-before,0.f,dt),hero-origin,enemyAttackSource(e.type),combat);
   sound(Cue::ObsidianCleave,e.pos);
  }
  if(kind==EnemyAbility::EmberBreath)for(int pulse=0;pulse<3;pulse++){
   float event=spec.windup+pulse*.35f;if((e.abilityMask&(1<<pulse))||after+.000001f<event)continue;e.abilityMask|=1<<pulse;auto [origin,hero]=point(event);
-  if(insideEmberBreath(hero-origin,e.abilityDirection)&&clearEnemySegment(origin,hero,.04f))
+  if(insideEmberBreath(hero-origin,e.abilityDirection)&&clearEnemySegment(origin,hero,AreaCoverPadding))
    enemyAbilityDamage(e.damage()*spec.damageScale/3,spec.damageType,hero,wasRolling,rollAge,std::clamp(event-before,0.f,dt),e.abilityDirection,enemyAttackSource(e.type),combat);
   if(pulse==0)sound(Cue::FireBreath,origin);
  }
@@ -114,7 +119,7 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
   const float radius=copperWaveRadius((a-spec.windup)/spec.active);
   const float growth=copperWaveRadius((b-spec.windup)/spec.active)-radius;
   float t=expandingWaveContact(heroA-centerA,(heroB-heroA)-(centerB-centerA),radius,growth,.16f+HeroBodyRadius);
-  if(t<=1){V at=heroA+(heroB-heroA)*t,origin=centerA+(centerB-centerA)*t;if(clearEnemySegment(origin,at,.04f)){e.abilityMask|=1;enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,at,wasRolling,rollAge,(a-before)+(b-a)*t,at-origin,enemyAttackSource(e.type),combat);}}
+  if(t<=1){V at=heroA+(heroB-heroA)*t,origin=centerA+(centerB-centerA)*t;if(clearEnemySegment(origin,at,AreaCoverPadding)){e.abilityMask|=1;enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,at,wasRolling,rollAge,(a-before)+(b-a)*t,at-origin,enemyAttackSource(e.type),combat);}}
   if(before<spec.windup)sound(e.type==BellKeeper?Cue::KeeperToll:Cue::CopperWave,e.pos);
  }
  e.abilityAge=after;
@@ -134,7 +139,7 @@ void updateVenomGlobs(float dt,V heroBefore,bool wasRolling,float rollAge,Combat
   const float speed=length(glob.velocity);
   const float step=speed>0?std::min(dt,glob.remaining/speed):0;
   const V delta=glob.velocity*step,heroTravel=(player-heroBefore)*(step/dt);
-  const float obstacle=solidContact(glob.pos,delta,.12f);
+  const float obstacle=solidContact(glob.pos,delta,VenomCoverPadding);
   const float contact=dead()?2:segmentCircle(glob.pos-heroBefore,delta-heroTravel,{},.42f);
   const bool hit=contact<=1&&contact<=obstacle;
   if(hit){

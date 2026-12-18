@@ -61,10 +61,12 @@ constexpr Crossing Passages[]={
  {{39,118.35f},{39,116},{39,113.65f},5,9,24,19.1f},
  {{30.301f,125.751f},{27.5f,125},{25.23f,124.392f},5,12,22,6.f},
  {{43.5f,57.35f},{43.5f,55},{43.5f,52.65f},1,2,27,8.7f},
- {{75.23f,41.608f},{77.5f,41},{79.77f,40.392f},2,3,28,12.4f},
+ // Cross the southern tip of the raised peat bank, from open water on both sides.
+ {{73.5f,42.4f},{77.1f,41.6f},{79.77f,40.392f},2,3,28,12.4f},
  {{90.051f,83.051f},{88,81},{85.949f,78.949f},4,10,26,19.5f},
  {{103.071f,91.581f},{106.5f,92.5f},{109.929f,93.419f},4,11,30,4.7f}
 };
+constexpr float FrogClearance=.14f;
 inline bool findCrossing(const Game& world,Crossing& route){
  if(marsh::shore(route.from)>-.9f||marsh::shore(route.to)>-.9f||
     lakeAt(route.from)!=route.source||lakeAt(route.to)!=route.destination)return false;
@@ -74,7 +76,9 @@ inline bool findCrossing(const Game& world,Crossing& route){
   for(float along:{0.f,.34f,-.34f,.78f,-.78f,1.18f,-1.18f}){
    const V candidate=route.bank+side*shift+forward*along;
    if(marsh::shore(candidate)>.40f&&world.walkable(candidate)&&
-      distance(route.from,candidate)<4.4f&&distance(route.to,candidate)<4.4f){
+      distance(route.from,candidate)<4.4f&&distance(route.to,candidate)<4.4f&&
+      world.solidContact(route.from,candidate-route.from,FrogClearance)>1.f&&
+      world.solidContact(candidate,route.to-candidate,FrogClearance)>1.f){
     route.bank=candidate;
     return true;
    }
@@ -120,6 +124,7 @@ inline std::array<bool,std::size(Passages)> clearBank{};
 inline std::array<Crossing,std::size(Passages)> crossings{};
 inline const Prop* oldScenery=nullptr;
 inline size_t oldCount=0;
+inline std::array<V,Game::ShrineCount> cachedShrines{};
 inline bool routesReady=false;
 
 inline void load(){
@@ -158,7 +163,8 @@ inline bool onView(Vector2 at,float margin){
 inline void drawSurface(){
  frogs.clear();
  if(!game.inMarsh()||!atlas.id){routesReady=false;return;}
- if(!routesReady||oldScenery!=game.props.data()||oldCount!=game.props.size()){
+ const bool moved=game.refreshShrinePositions(cachedShrines);
+ if(!routesReady||oldScenery!=game.props.data()||oldCount!=game.props.size()||moved){
   for(size_t i=0;i<std::size(Passages);++i){
    crossings[i]=Passages[i];clearBank[i]=findCrossing(game,crossings[i]);
   }

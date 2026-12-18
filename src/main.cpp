@@ -338,6 +338,7 @@ void icon(Item i,float x,float y,float s=1,float alpha=1){
 #include "terrain_paint.hpp"
 #include "backdrop_visibility.hpp"
 #include "forest_cliff.hpp"
+#include "prop_coverage.hpp"
 #include "desert_art.hpp"
 #include "caldera_attack_art.hpp"
 #include "caldera_magma.hpp"
@@ -541,19 +542,29 @@ void main(){
 #include "map_labels.hpp"
 #include "enemy_ability_art.hpp"
 #include "enemy_death_fx.hpp"
-void drawWorldBackground(){
+Color worldClearColor(){
+ return game.inTower()?Ink:game.inVolcano()?rgb(43,33,48):game.inDesert()?rgb(163,121,74):rgb(22,44,47);
+}
+void drawWorldBackground(bool cleared=false){
  if(game.inTower()){
   drawTowerBackground();
   performance.end(RenderStage::Water,true);
   return;
  }
- ClearBackground(game.inVolcano()?rgb(43,33,48):game.inDesert()?rgb(163,121,74):rgb(22,44,47));
+ if(!cleared)ClearBackground(worldClearColor());
  if(game.inRidge())ridge_art::ground();
- else if(game.inMarsh()){marsh_art::ground();marsh_pond_life::drawSurface();marsh_ducks::draw();}
+ else if(game.inMarsh()){marsh_art::ground(true,true,true);marsh_pond_life::drawSurface();marsh_ducks::draw();}
  else if(game.inVolcano())backdrop_visibility::behindLand(volcano_art::solidBasalt,[]{volcano_art::backdrop();});
  else if(game.inDesert())desert_art::drawCachedBackdrop();
- else backdrop_visibility::behindLand(terrain_paint::ready[true],[]{
-  forest_water::draw();forest_water::drawRaisedCrests();forest_cliff::draw();
+ else backdrop_visibility::behindLand(terrain_paint::ready[true],[](bool masked){
+  // The rock faces are opaque. With a depth mask they can reject hidden
+  // water fragments between the turf (-.25) and the far plane (-1).
+  const bool earlyCliff=masked&&forest_water::valley.id;
+  if(earlyCliff){
+   rlEnableDepthMask();forest_cliff::draw(true);rlDrawRenderBatchActive();rlDisableDepthMask();
+  }
+  forest_water::draw();forest_water::drawRaisedCrests();
+  if(!earlyCliff)forest_cliff::draw();
  });
  if(game.inDesert())BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
  if(!game.inRidge()&&!game.inMarsh())terrain_surface::draw(game.inVolcano()?volcano_art::terrain.texture:game.inDesert()?desert_art::terrain.texture:terrain.texture);
@@ -848,6 +859,15 @@ Vector2 minimapHeroHeading(const AnimationState& animation,float mapSquash){
 void drawMinimapHero(Vector2 position,float mapSquash){
  minimap_marker::draw(position,minimapHeroHeading(game.animation,mapSquash));
 }
+void drawEnemyMarkers(Rectangle map){
+ std::array<Vector2,minimap_marker::BatchSize> centers;
+ int count=0;
+ for(const auto& e:game.enemies)if(e.alive&&!enemyBoss(e.type)){
+  centers[count++]=fieldMinimapPoint(map,e.pos);
+  if(count==int(centers.size())){minimap_marker::enemies(centers.data(),count);count=0;}
+ }
+ minimap_marker::enemies(centers.data(),count);
+}
 void minimap(){const Rectangle r=minimapRect();panel(r,Fade(Panel,.92f));
  if(game.inTower()){
   rect(r.x+1,r.y+1,r.width-2,r.height-2,rgb(24,23,40));txt("WIEŻA ELDRINA",r.x+14,r.y+11,11,Gold);
@@ -870,7 +890,7 @@ void minimap(){const Rectangle r=minimapRect();panel(r,Fade(Panel,.92f));
  else txt(game.inRidge()?"GRAŃ ZAĆMIENIA":game.inVolcano()?"KALDERA POPIOŁU":game.inDesert()?"MORZE PIASKÓW":"WIELKA KNIEJA",r.x+14,r.y+11,11,Gold);
  auto point=[&](V p){return fieldMinimapPoint(r,p);};
  DrawTexture(game.inRidge()?ridge_art::mini:game.inMarsh()?marsh_art::mini:game.inVolcano()?volcano_art::minimap:game.inDesert()?desert_art::minimap:minimapTerrain,int(r.x),int(r.y+37),WHITE);
- for(const auto& e:game.enemies)if(e.alive&&!enemyBoss(e.type))DrawCircleV(point(e.pos),1.25f,rgb(166,90,75));
+ drawEnemyMarkers(r);
  drawFieldSiteMarkers(r,game.location);
  for(const auto& c:game.chests)if(c.location==game.location){
   const Vector2 p=point(c.pos);diamond(p.x,p.y,1.7f,1.7f,c.opened?Muted:Gold);
