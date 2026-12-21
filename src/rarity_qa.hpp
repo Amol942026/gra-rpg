@@ -65,14 +65,14 @@ bool runRarityQA(){
   for(int i=0;i<CorpseLootSize;i++)body->loot[i]=item(static_cast<Kind>(int(Kind::WolfKnife)+i));
   check(game.openCorpse(909)&&corpsePages()==3,"a full body exposes all fifteen slots across three HUD pages");
   mouse={lootRect(4).x+20,lootRect(4).y+20};check(hoverSlot().index==4,"first page points to its actual fifth item");
-  mouse={1390,679};leftClickGameplay({});check(corpsePage==1,"real next-page mouse handler selects the second corpse page");
+  mouse={lootPageRect().x+102,lootPageRect().y+12};leftClickGameplay({});check(corpsePage==1,"real next-page mouse handler selects the second corpse page");
   leftClickGameplay({});check(corpsePage==2,"real next-page mouse handler selects the third corpse page");
   leftClickGameplay({});check(corpsePage==2,"next-page button cannot exceed the body page count");
   mouse={lootRect(4).x+20,lootRect(4).y+20};check(hoverSlot().index==14&&hoverSlot().owner==909,"third-page mouse hit preserves the actual slot and corpse ID");
   hovered={};renderScene();saveTexture(canvas,TextFormat("qa-v39/corpse-page-three-%d.png",int(factor*100)));
   beginDrag(hoverSlot());mouse={bagRect(24).x+20,bagRect(24).y+20};finishDrag();
   check(game.bag[24].kind==Kind::GelAmulet&&body->loot[14].empty(),"last-page loot drags through real pointer handlers into the far-right backpack slot");
-  mouse={1300,679};leftClickGameplay({});check(corpsePage==1,"previous-page button restores the second page");
+  mouse={lootPageRect().x+14,lootPageRect().y+12};leftClickGameplay({});check(corpsePage==1,"previous-page button restores the second page");
   game.closeCorpse();check(game.openCorpse(909),"reopening the body preserves remaining contents");syncCorpsePage();
   // Resetting the page on a reopen is optional; it must stay valid and resolve the same owner.
   check(corpsePage>=0&&corpsePage<corpsePages(),"reopened corpse page stays within the remaining contents");

@@ -175,17 +175,18 @@ static bool volcanoRanged(int type){return type==14||type==15;}
 static void advanceVolcanoAnimation(Enemy& e,V movement,float dt,bool faceMovement){
  const float phase=e.animation.phase;
  const float previousAngle=e.animation.facingAngle;
- const bool plantedTurn=(e.type==SlagCrawlerType||e.type==FireImpType)&&e.animation.facingInitialized;
- const float maxTurnRate=smoothEnemyTurn(e.type)?7.f:0.f;
- e.animation.advance(movement.x,movement.y,dt,false,faceMovement,true,maxTurnRate);
+ const bool heavy=e.type==VolcanoBossType;
+ const bool plantedTurn=(heavy||e.type==SlagCrawlerType||e.type==FireImpType)&&e.animation.facingInitialized;
+ const float maxTurnRate=heavy?4.7f:smoothEnemyTurn(e.type)?7.f:0.f;
+ e.animation.advance(movement.x,movement.y,dt,false,faceMovement,true,maxTurnRate,heavy?TurnPlane::Ground:TurnPlane::Screen);
  if(plantedTurn){
   const float arc=std::abs(std::remainder(e.animation.facingAngle-previousAngle,2*AnimationPi));
   e.animation.pivotPhase=std::fmod(e.animation.pivotPhase+arc*(1.9f/AnimationPi),1.f);
  }
  const float screenX=(movement.x-movement.y)*40,screenY=(movement.x+movement.y)*20;
- // The drake's contact curves are in ground units, so its cadence is
+ // The drake and Varkhor contact curves are in ground units, so its cadence is
  // independent of how much the camera foreshortens a step.
- const float strideY=e.type==EmberDrakeType?screenY/ActorGroundSquash:screenY;
+ const float strideY=(heavy||e.type==EmberDrakeType)?screenY/ActorGroundSquash:screenY;
  e.animation.phase=std::fmod(phase+std::hypot(screenX,strideY)/VolcanoStrides[e.type-VolcanoFirstType],1.f);
 }
 void cancelVolcanoAttacks(){

@@ -2067,7 +2067,7 @@ struct Game {
     e.animation.facingAngle=e.animation.targetAngle=std::atan2(std::sin(yaw)*ActorGroundSquash,std::cos(yaw));
     e.animation.facingInitialized=true;
    }
-   if(e.type==CopperOwl&&!e.animation.facingInitialized){
+   if((e.type==CopperOwl||e.type==VolcanoBossType)&&!e.animation.facingInitialized){
     e.animation.facingAngle=e.animation.targetAngle=int(e.animation.direction)*AnimationPi/4;
     e.animation.facingInitialized=true;
    }

@@ -1,0 +1,26 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\gra-tafle-fontann-20261221\\pack.json",
+  "destination": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\tafle-fontann",
+  "files": [
+    {
+      "path": "C:\\Users\\Amadeusz\\Documents\\GitHub\\gra-rpg\\assets\\media\\tafle-fontann\\tafle.png",
+      "sha256": "25dcd9d39a89de62a4a5653795ce33c529b3cb2074fad066617e37217728b9d5",
+      "bytes": 380827,
+      "role": "2D refraction and reflected light / left mana, right health"
+    }
+  ],
+  "provenance": {
+    "author": "Emberfall",
+    "source": "Original GPT Image material sheet, RealESRGAN general x4v3 via local CPU ComfyUI, painted highlights in Krita 5.3.4, 2D rig via Blender 5.3 MCP",
+    "externalArtwork": false,
+    "project": "C:\\AI2D\\sprites\\tafle-fontann-20261221\\Zrodla.kra",
+    "comfyGraph": "C:\\AI2D\\pipeline\\runs\\gra-tafle-fontann-20261221\\tafle.json",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\gra-tafle-fontann-20261221\\prompt.txt",
+    "animationSource": "C:/AI2D/animations/tafle-fontann-20261221/Zrodla.blend",
+    "model": "realesr-general-x4v3",
+    "modelLicense": "BSD-3-Clause, Real-ESRGAN (Xintao Wang). No weights distributed."
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

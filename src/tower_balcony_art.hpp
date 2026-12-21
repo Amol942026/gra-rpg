@@ -1,5 +1,6 @@
 #pragma once
 #include "tower_atmosphere.hpp"
+#include "observatory_deck.hpp"
 
 namespace tower_balcony {
 Texture2D valley{},effects{},back{},front{};
@@ -21,11 +22,14 @@ void load(){
   if(valley.id)UnloadTexture(valley);
   valley=LoadTexture("assets/sprites/tower-valley.png");
  }
- back=LoadTexture("assets/sprites/tower-balcony-back.png");
- front=LoadTexture("assets/sprites/tower-balcony-front.png");
+ if(!observatory_deck::load()){
+  back=LoadTexture("assets/sprites/tower-balcony-back.png");
+  front=LoadTexture("assets/sprites/tower-balcony-front.png");
+ }
  for(auto texture:{valley,back,front})if(texture.id)SetTextureFilter(texture,TEXTURE_FILTER_BILINEAR);
 }
 void unload(){
+ observatory_deck::unload();
  for(auto texture:{valley,effects,back,front})if(texture.id)UnloadTexture(texture);
  if(flowShader.id&&flowShader.id!=rlGetShaderIdDefault())UnloadShader(flowShader);
  valley=effects=back=front={};flowShader={};effectsLoc=motionLoc=clockLoc=riverLoc=-1;
@@ -74,8 +78,9 @@ void panorama(float time,bool withBirds=true){
  if(withBirds)birds(time);
 }
 void terrace(bool foreground){
- auto texture=foreground?front:back;if(!texture.id)return;
  Vector2 anchor=screen(towerBalconyPoint(6.1f));
+ if(observatory_deck::layers[foreground].id){observatory_deck::draw(anchor,foreground);return;}
+ auto texture=foreground?front:back;if(!texture.id)return;
  DrawTexturePro(texture,{0,0,480,320},{anchor.x-64,anchor.y-160,480,320},{0,0},0,WHITE);
 }
 }

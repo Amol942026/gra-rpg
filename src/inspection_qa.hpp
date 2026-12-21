@@ -123,7 +123,7 @@ bool runInspectionQA(const fs::path& output) {
     check(game.openChest(chestHit.index)&&game.message=="Skrzynia jest pusta.",
           "reopening the empty chest reports its real contents");
     for(int i=0;i<7;++i)game.addGround(item(Kind::Sword),game.player+V{1,0});
-    mouse={extraWidth()+1390,678};
+    mouse={lootPageRect().x+102,lootPageRect().y+12};
     leftClickGameplay({});changeLootPage(1);
     check(nearbyEntries().size()>5&&nearbyPage==0,"click and scroll in a chest cannot page the hidden nearby list");
     game.closeCorpse();leftClickGameplay({});leftClickGameplay({});
@@ -147,6 +147,28 @@ bool runInspectionQA(const fs::path& output) {
     nearbyPage=0;
     game.closeCorpse();game.player=game.player+V{6,0};
     check(nearbyEntries().empty(),"out-of-reach bodies and chests leave the tray");
+    {
+        reset();nearbyPage=0;game.player={15,14};game.messageTime=0;
+        check(std::all_of(nearby_art::ready.begin(),nearby_art::ready.end(),[](bool built){return built;}),
+              "every enemy and boss has a living thumbnail");
+        for(int i=0;i<7;i++){
+            const V pos=game.player+(i==6?V{2.51f,0}:V{float(i%3)-1,float(i/3)+1});
+            game.enemies.push_back({900+i,i,pos,pos,30,50});
+        }
+        check(nearbyEntries().size()==6&&nearbyPages(nearbyEntries().size())==2,
+              "only live opponents in reach appear and can be paged");
+        mouse={lootRect(0).x+20,lootRect(0).y+18};
+        renderScene();saveTexture(canvas,(output/"nearby-living.png").string());
+        check(hovered.kind==HoverKind::Enemy&&hovered.index==900&&!clickWorldOrInventory()&&
+              !rightClickWorldOrInventory()&&game.swing==0&&game.openedCorpse<0&&dragging.place==Place::None,
+              "hover identifies the live enemy without attacking or opening loot");
+        changeLootPage(1);
+        check(nearbyUnderPointer().target.index==905,"the next page refers to the right living actor");
+        auto& lost=game.enemies[5];lost.alive=false;lost.hp=0;lost.loot[0]=item(Kind::Gold,0,1);
+        check(nearbyEntries().size()==6&&nearbyUnderPointer().target.kind==HoverKind::Corpse&&
+              clickWorldOrInventory()&&game.openedCorpse==905,"the dead opponent becomes one lootable body in the same slot");
+        game.closeCorpse();nearbyPage=0;reset();
+    }
     {
         const Rectangle card=lootRect(0);
         check(fallen_art::ThumbnailWidth==fallen_art::ThumbnailDensity*(card.width-2)&&

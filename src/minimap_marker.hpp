@@ -12,29 +12,32 @@ inline int centersLoc=-1;
 constexpr int BatchSize=128;
 
 inline void load(){
- // One copy of the exact 36-point circle, instanced at the positions of
- // all live enemies. The only per-frame upload is two floats per marker.
+ // One quad per opponent. Distance to the centre is evaluated per pixel
+ // so a subpixel step changes coverage instead of snapping to a new pixel.
  if(dots.load(R"GLSL(#version 330
 uniform mat4 mvp;
 uniform vec2 centers[128];
-uniform vec2 perimeter[36];
+out vec2 offset;  // map pixels relative to the live actor
 void main(){
- int triangle=gl_VertexID/3,corner=gl_VertexID%3;
- vec2 p=centers[gl_InstanceID];
- if(corner!=0)p+=perimeter[(triangle+2-corner)%36];
- gl_Position=mvp*vec4(p,0.,1.);
+ const vec2 quad[6]=vec2[](vec2(-1,-1),vec2(-1,1),vec2(1,1),
+                          vec2(-1,-1),vec2(1,1),vec2(1,-1));
+ offset=quad[gl_VertexID]*3.25;
+ gl_Position=mvp*vec4(centers[gl_InstanceID]+offset,0.,1.);
 }
 )GLSL",R"GLSL(#version 330
+in vec2 offset;
 out vec4 finalColor;
-void main(){finalColor=vec4(166.,90.,75.,255.)/255.;}
+void main(){
+ float r=length(offset);
+ float aa=max(.12,.53*length(vec2(dFdx(r),dFdy(r))));
+ float fill=1.-smoothstep(1.55-aa,1.55+aa,r);
+ float alpha=1.-smoothstep(2.21-aa,2.21+aa,r);
+ vec3 red=mix(vec3(1.,.34,.27),vec3(.90,.052,.055),smoothstep(.0,2.05,length(offset+vec2(.39,.48))));
+ finalColor=vec4(mix(vec3(.20,.045,.045),red,fill),alpha);
+}
 )GLSL")){
   centersLoc=GetShaderLocation(dots.shader,"centers[0]");
-  const int perimeter=GetShaderLocation(dots.shader,"perimeter[0]");
-  if(centersLoc>=0&&perimeter>=0){
-   std::array<Vector2,36> ring{};
-   for(int i=0;i<36;i++)ring[i]={1.25f*std::cos((10*i)*DEG2RAD),1.25f*std::sin((10*i)*DEG2RAD)};
-   SetShaderValueV(dots.shader,perimeter,ring.data(),SHADER_UNIFORM_VEC2,int(ring.size()));
-  }else dots.unload();
+  if(centersLoc<0)dots.unload();
  }
  shape=LoadShaderFromMemory(R"GLSL(#version 330
 in vec3 vertexPosition;
@@ -79,8 +82,17 @@ void main(){
 
 inline void enemies(const Vector2* points,int count){
  if(!count)return;
- if(dots.draw(36*3,count,[&]{rlSetUniform(centersLoc,points,SHADER_UNIFORM_VEC2,count);}))return;
- for(int i=0;i<count;i++)DrawCircleV(points[i],1.25f,{166,90,75,255});
+ if(dots.draw(6,count,[&]{rlSetUniform(centersLoc,points,SHADER_UNIFORM_VEC2,count);}))return;
+ for(int i=0;i<count;i++){
+  DrawCircleV(points[i],2.21f,{51,12,12,255});
+  DrawCircleV(points[i],1.55f,{250,47,40,255});
+ }
+}
+inline void boss(Vector2 p){
+ DrawCircleV(p,4.2f,{44,15,12,255});
+ DrawCircleV(p,3.55f,{247,200,101,255});
+ DrawCircleV(p,2.5f,{235,32,31,255});
+ DrawCircleV({p.x-.65f,p.y-.65f},1.f,{255,89,65,255});
 }
 inline void draw(Vector2 position,Vector2 heading){
  if(centerLoc<0||headingLoc<0){

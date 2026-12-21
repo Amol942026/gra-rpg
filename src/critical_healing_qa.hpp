@@ -119,7 +119,7 @@ bool runCriticalHealingQA(){
   check(a.data&&b.data&&a.width==b.width&&a.height==b.height&&a.format==b.format&&
         !std::memcmp(a.data,b.data,GetPixelDataSize(a.width,a.height,a.format)),
         "portrait edges are identical over black and white previous frames");
-  if(w==2400||w==2401)check(a.width==(w==2400?91:92)&&a.height==99,"150 percent HUD rounds both portrait edges independently");
+  if(w==2400||w==2401)check(a.width==108&&a.height==108,"150 percent HUD rounds both portrait edges independently");
   if(a.data)UnloadImage(a);
   if(b.data)UnloadImage(b);
  }

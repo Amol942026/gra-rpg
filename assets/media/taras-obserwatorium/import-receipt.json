@@ -1,0 +1,72 @@
+{
+  "status": "PASS",
+  "sources": [
+    "GPT Image, oryginalne elementy z opisu, bez zdjęć zewnętrznych",
+    "ComfyUI lokalnie, maski i RealESRGAN general x4v3 na filarze",
+    "Krita, ręcznie zdefiniowane światła i relief na oddzielnej warstwie"
+  ],
+  "input_sha256": "f04409010a0e30130dad533f087240523ade212d5df6bb94959ee664e3dd3292",
+  "workflow": "C:/AI2D/pipeline/runs/gra-hud-varkhor-20261221/terrace.json",
+  "files": [
+    {
+      "path": "bluszcz.png",
+      "role": "Taras Obserwatorium",
+      "size": [
+        177,
+        308
+      ],
+      "sha256": "65f20fabc2f04006068d9e37cfbfcfff176f3ecfb4f8c217297e6db164e59fbc",
+      "bytes": 61956,
+      "source": "C:/AI2D/sprites/obserwatorium-20261221/bluszcz.kra",
+      "source_sha256": "3e3bc139fc9514470619e4a8c0dd80663df8562b7710545c1caef39f2f2e2101"
+    },
+    {
+      "path": "filar.png",
+      "role": "Taras Obserwatorium",
+      "size": [
+        376,
+        860
+      ],
+      "sha256": "244bdf9ed46e714b2e875f1de875c55a9d810e6033a7bcc13d3399fe2b1915f1",
+      "bytes": 449016,
+      "source": "C:/AI2D/sprites/obserwatorium-20261221/filar.kra",
+      "source_sha256": "cf06e1a1461832e31c400490c6e355a79c2b187f8e09d22aaafa27a8f90b5fe6"
+    },
+    {
+      "path": "gzyms.png",
+      "role": "Taras Obserwatorium",
+      "size": [
+        704,
+        167
+      ],
+      "sha256": "4da9b4b6261826ebaa730d3c7d852264f4cf4625adf000aaf279b720d25c04df",
+      "bytes": 233550,
+      "source": "C:/AI2D/sprites/obserwatorium-20261221/gzyms.kra",
+      "source_sha256": "39a779ec30ec74d4cf0c6119f0244c5bdcdf1511ec3ee7253ca862975ec16d40"
+    },
+    {
+      "path": "luk.png",
+      "role": "Taras Obserwatorium",
+      "size": [
+        696,
+        252
+      ],
+      "sha256": "b50c464f261df1fedf7b4328651d2787a0d18ee6ef029fd72dd09b7480831287",
+      "bytes": 304817,
+      "source": "C:/AI2D/sprites/obserwatorium-20261221/luk.kra",
+      "source_sha256": "2634318605da536abd1c3f2d9d7602fed5dd02f9fcedec0652d0c556aa2f75d5"
+    },
+    {
+      "path": "rosa.png",
+      "role": "Taras Obserwatorium",
+      "size": [
+        763,
+        742
+      ],
+      "sha256": "2ace50541d6e28dde23eea0b69931a05c7a48087d4e4213a06312b275d029061",
+      "bytes": 1329161,
+      "source": "C:/AI2D/sprites/obserwatorium-20261221/rosa.kra",
+      "source_sha256": "5ab5edf56675e905b52fa068d72845e95e6abb5190a09886436e24f52181df68"
+    }
+  ]
+}

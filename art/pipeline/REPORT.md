@@ -1,5 +1,71 @@
 # Raport konfiguracji — 19.10.2026
 
+**Woda many i krew w kapliczkach życia, 21.12.2026**
+
+Wspólna tekstura `assets/media/tafle-fontann/tafle.png` mieści dwa pola
+384 × 384. Wzór powstał w GPT Image, po czym lokalny RealESRGAN general
+x4v3 w ComfyUI wydobył krawędzie. Osobne warstwy refleksów znajdują się
+w `C:\AI2D\sprites\tafle-fontann-20261221\Zrodla.kra`. Licencję modelu
+zawiera `art/menu/comfy/ostrosc/Real-ESRGAN-LICENSE.txt`. Wagi modelu
+pozostają poza dystrybucją. Oryginały kamiennych mis pozostały bez zmian.
+
+Źródłem ruchu jest `C:\AI2D\animations\tafle-fontann-20261221\Zrodla.blend`.
+Aby odtworzyć projekt, wykonaj `tools/media/fountain_motion_blender.py`
+w nowej sesji Blendera 5.3 przez MCP. Podaj ścieżkę PNG jako `MATERIAL`
+i nowy folder jako `DEST`. Skopiuj `spring_motion.hpp` do `src/generated`.
+Każdy obieg trwa trzy sekundy. Ruch strugi, spadanie kropli i zanik fali
+są związane z czasem gry, a siłę dopływu i wysokość tafli wyznacza zegar
+opróżniania misy. `src/fountain_liquid.hpp` rysuje światło i załamanie
+obrazu. Poprzednie atlasy obsługują awaryjnie brak programu cieniującego.
+
+Do kontroli klatek ustaw dodatkowo `EMBERFALL_SPRING_REVIEW` obok
+`EMBERFALL_HUD_SCENERY_REVIEW` i użyj `--no-audio --background-test --inspection-qa`.
+Każda sekwencja ma 180 klatek obiegu, 60 klatek odpływu i 18 klatek
+pustej misy. Profilowanie mierzy ukończenie renderu przed odczytem i zapisem.
+
+**Ramiona Varkhora, minimapa i podstawy fontann, 21.12.2026**
+
+W Blenderze 5.3 otwórz bazowy `Varkhor.blend` z katalogu opisanego poniżej
+i wykonaj przez MCP `tools/media/varkhor_shoulders_blender.py` z nowym
+katalogiem `DEST`. Kopia z punktami mocowania ramion znajduje się w
+`C:\AI2D\animations\varkhor-ramiona-20261221\Varkhor-ramiona.blend`.
+Przenieś tabelę `varkhor_shoulders.hpp` do `src/generated`. Oba barki
+obracają się wokół osi napierśnika. Pierwsza i ostatnia poza robocza
+zamykają cykl, w tabeli jest 160 różnych kierunków.
+
+Test `EMBERFALL_HUD_SCENERY_REVIEW` obejmuje też ruch kropek na pięciu
+mapach, mocowanie ramion oraz położenie sześciu fontann przed użyciem,
+podczas opróżniania i po nim. Po wymianie atlasów sprawdź w
+`src/fountain_art.hpp` środek kamiennej podstawy i oba promienie jej
+rzutu na ziemię. Dla każdej klatki w zestawie muszą być jednakowe.
+
+**HUD, wydmy, Varkhor i taras Obserwatorium, 21.12.2026**
+
+Portret Wędrowca pochodzi z atlasu dialogowego. Gra tworzy miniatury żywych
+przeciwników przy ładowaniu. Na pustyni `src/desert_support.hpp` opisuje
+podstawy 11 rodzajów obiektów w układzie 180 × 230. Po wymianie grafiki
+sprawdź położenie stóp, obrysu kursora i cienia na pochyłym gruncie.
+
+Taras składa się z pięciu elementów `assets/media/taras-obserwatorium`.
+Źródła KRA znajdują się w `C:\AI2D\sprites\obserwatorium-20261221`.
+Grafiki powstały z opisu w GPT Image, w lokalnym ComfyUI i w Kricie.
+Plik `import-receipt.json` zawiera pochodzenie i sumy kontrolne.
+Gra składa tylny i przedni plan podczas ładowania. Współrzędne obrysu
+w `src/observatory_deck.hpp` odpowiadają dotychczasowej posadzce.
+
+Animację Varkhora można odtworzyć w Blenderze 5.3 przez
+`tools/media/varkhor_turn_blender.py` z parametrami `ROOT` (repozytorium)
+i `DEST` (nowy katalog roboczy). Podstawą jest własny atlas `varkhor.png`.
+Wyniki w `C:\AI2D\animations\varkhor-20261221-04` to projekt BLEND, atlas
+`varkhor-azymut.png` (16 × 10 pól o wymiarach 128 × 176) oraz 96 faz
+kroku w `varkhor_step.hpp`. Kod rysuje jeden kąt naraz. Kontur musi
+odpowiadać przedniej masce korpusu na każdym ujęciu.
+
+Do kontroli ustaw `EMBERFALL_HUD_SCENERY_REVIEW` na nowy katalog raportu
+i uruchom kopię gry w tle z `--no-audio --background-test --inspection-qa`.
+Test zapisze widok tarasu i wydm, obie strony uderzenia oraz obrót w ruchu.
+Pomiary obejmują zakończenie renderu przed odczytem obrazu, bez prezentacji.
+
 **Miron, wyposażenie Wieży Eldrina i leśne runo, 20.12.2026**
 
 W `assets/media/pracownia-eldrina` są 21 grafik wyposażenia, atlas Mirona

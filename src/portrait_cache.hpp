@@ -2,11 +2,9 @@
 namespace hero_portrait {
 inline bool enabled=true,ready=false;
 inline RenderTexture2D art{};
-inline std::array<Item,EquipSize> equipment{};
 inline float pixelScale=-1;
 inline int cachedWorldWidth=-1;
-inline int arrows=-1;
-inline Kind ammunition=Kind::None;
+inline unsigned portraitId=0;
 inline unsigned builds=0;
 struct PixelBounds {
  int left,top,width,height;
@@ -22,15 +20,12 @@ PixelBounds innerPixels(){
 }
 void drawModel(){
  const Rectangle r=portraitRect();
- hero(r.x+30,r.y+r.height+1,.8f,true);
+ dialogue_portraits::draw(dialogue_portraits::Speaker::Wanderer,r,Gold);
 }
 void unload(){if(art.id)UnloadRenderTexture(art);art={};ready=false;pixelScale=-1;}
 void prepare(){
  if(!enabled)return;
- const auto ammo=game.activeAmmo();
- bool same=ready&&pixelScale==renderScale&&cachedWorldWidth==WorldW&&ammunition==ammo.kind&&arrows==std::min(3,ammo.count);
- for(int i=0;i<EquipSize;i++)same&=equipment[i].kind==game.equipment[i].kind&&equipment[i].tier==game.equipment[i].tier&&equipment[i].empty()==game.equipment[i].empty();
- if(same)return;
+ if(ready&&pixelScale==renderScale&&cachedWorldWidth==WorldW&&portraitId==dialogue_portraits::portraits.id)return;
  ready=false;
  if(!canvas.id)return;
  static const auto copy=reinterpret_cast<void(*)(unsigned,int,int,int,int,int,int,int)>(glfwGetProcAddress("glCopyTexSubImage2D"));
@@ -47,7 +42,7 @@ void prepare(){
  DrawRectangleRec(portraitRect(),rgb(37,54,51));drawModel();rlDrawRenderBatchActive();
  rlEnableTexture(art.texture.id);copy(0x0DE1,0,0,0,left,canvas.texture.height-top-height,width,height);rlDisableTexture();
  native_world::finishOpaqueBackground();EndScissorMode();EndMode2D();EndTextureMode();actor_art::sceneDepth=depth;
- equipment=game.equipment;ammunition=ammo.kind;arrows=std::min(3,ammo.count);pixelScale=renderScale;cachedWorldWidth=WorldW;ready=true;builds++;
+ portraitId=dialogue_portraits::portraits.id;pixelScale=renderScale;cachedWorldWidth=WorldW;ready=true;builds++;
 }
 void draw(){
  const auto bounds=innerPixels();

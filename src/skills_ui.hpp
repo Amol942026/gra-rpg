@@ -100,7 +100,7 @@ PotionPickerChoices potionPickerChoices(int slot){
 }
 Rectangle quickPickerBounds(int slot,int rowCount){
  const float height=78.f+57.f*rowCount;
- return {quickPickerTile(slot).x,WorldH-108.f-height,350,height};
+ return {std::min(quickPickerTile(slot).x,WorldW-362.f),WorldH-108.f-height,350,height};
 }
 Rectangle quickPickerOption(Rectangle bounds,int row){
  return {bounds.x+12,bounds.y+52.f+57.f*row,bounds.width-24,49};

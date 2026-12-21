@@ -92,7 +92,7 @@ int main(int argc,char** argv){
    shot(std::string(c.name)+"-"+std::to_string(index));
   }
   if(c.parts>0&&!(flags&Return)){
-   check(textWidth(dawnQuestHint(game),11)<=journalRect().width-26,std::string(c.name)+" journal hint fits the gameplay panel");
+   check(textWidth(dawnQuestHint(game),11)<=journalRect().width-2*JournalPadding,std::string(c.name)+" journal hint fits the gameplay panel");
    towerStory.nextLine();
    check(towerStory.phase==TowerPhase::Choice,std::string(c.name)+" reaches the choice panel");
    if(!towerStory.offerRidge){

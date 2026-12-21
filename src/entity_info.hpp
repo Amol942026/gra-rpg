@@ -25,7 +25,7 @@ constexpr int marshMotionFamily(int type){return type==PeatToad?0:type==MarshLee
 constexpr bool newDesertEnemy(int type){return type==DuneJackalType||type==GlassReaperType;}
 constexpr bool smoothEnemyTurn(int type){
  return type==SlagCrawlerType||type==LavaSalamanderType||type==EmberDrakeType||type==FireImpType||type==AshWraithType||
-        type==ObsidianSentinelType||type==CinderhornType||ridgeResident(type)||type==CopperOwl||newDesertEnemy(type)||marshEnemy(type);
+        type==ObsidianSentinelType||type==CinderhornType||type==VolcanoBossType||ridgeResident(type)||type==CopperOwl||newDesertEnemy(type)||marshEnemy(type);
 }
 constexpr int ForestDecorationStart=18,DesertDecorationStart=23,VolcanoDecorationStart=28;
 constexpr int DecorationsPerRealm=5,VolcanoLandmarkCount=4;

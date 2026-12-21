@@ -17,8 +17,8 @@ bool runDeveloperQA(const char* review){
  auto shot=[&](const char* name){std::string path=qaDir+name+".png";renderScene();BeginDrawing();presentCanvas();Image im=presentedImage();check(im.data&&im.width==GetRenderWidth()&&im.height==GetRenderHeight(),"developer screen reaches real presentation at current window size");if(im.data)ExportImage(im,path.c_str());UnloadImage(im);EndDrawing();finishFramePacing();};
  refreshDisplayLayout();
  for(const auto realm:{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano}){
-  const Rectangle map{0,0,180,155};
-  const auto marks=LoadRenderTexture(180,155);
+  const Rectangle map{0,0,MinimapWidth,MinimapHeight};
+  const auto marks=LoadRenderTexture(int(map.width),int(map.height));
   BeginTextureMode(marks);ClearBackground(BLANK);drawFieldSiteMarkers(map,realm);EndTextureMode();
   Image pixels=LoadImageFromTexture(marks.texture);ImageFlipVertical(&pixels);
   unsigned quadrants=0;int sites=0,drawn=0;bool hoveredNames=true;

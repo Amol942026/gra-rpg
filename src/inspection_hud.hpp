@@ -83,17 +83,30 @@ Inspection inspectWorld(WorldHover hit) {
     return info;
 }
 void drawInspectionHud() {
-    if(hovered.kind==HoverKind::Enemy)return;
     const WorldHover nearbyTarget=nearbyUnderPointer().target;
+    const auto* enemy=nearbyTarget.kind==HoverKind::Enemy?game.findEnemy(nearbyTarget.index):nullptr;
+    if(hovered.kind==HoverKind::Enemy&&!enemy)return;
     const Inspection info=inspectWorld(nearbyTarget.kind==HoverKind::None?hovered:nearbyTarget);
-    const float sx=extraWidth(),dy=extraHeight()*.5f;
-    panel({sx+1078,705,326,169.f+extraHeight()},rgb(16,26,28));
-    if(info.source==HoverKind::None){
-        txt("Najedź na przeciwnika lub obiekt.",sx+1090,dy+750,16,Text);
-        txt("Tutaj zobaczysz informacje o nim.",sx+1090,dy+777,14,Muted);
-        return;
+    const float x=extraWidth()+1078.f;
+    const bool empty=info.source==HoverKind::None;
+    const float h=empty?70.f:info.secondary.empty()?97.f:122.f;
+    const float start=LootTop+86;
+    const float y=std::round((start+WorldH-26-h)*.5f);
+    panel({x,y,326,h},rgb(16,26,28));
+    auto label=[&](const std::string& value,float offset,float size,Color color){
+        const float width=textWidth(value,size);
+        txt(value,x+12,y+offset,width>302.f?size*302.f/width:size,color);
+    };
+    if(enemy){
+        label(enemyInfo(enemy->type).name,10,19,Gold);
+        label(enemyBoss(enemy->type)?"Boss w zasięgu":"Przeciwnik w zasięgu",39,14,Muted);
+    }else if(empty){
+        label("Najedź na przeciwnika lub obiekt.",11,16,Text);
+        label("Tutaj zobaczysz informacje o nim.",38,14,Muted);
+    }else{
+        label(info.name,10,21,info.nameColor);
+        label("Rodzaj: "+info.kind,37,14,Muted);
+        label(info.detail,65,14,Gold);
+        if(!info.secondary.empty())label(info.secondary,90,14,Muted);
     }
-    txt(info.name,sx+1090,dy+735,info.name.size()>24?16:22,info.nameColor);
-    txt("Rodzaj: "+info.kind,sx+1090,dy+760,14,Muted);
-    txt(info.detail,sx+1090,dy+796,14,Gold);txt(info.secondary,sx+1090,dy+826,14,Muted);
 }

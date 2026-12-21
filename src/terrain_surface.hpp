@@ -10,6 +10,18 @@ struct Surface{std::vector<Vertex> vertices;std::vector<Cell> cells;unsigned tex
 inline std::array<Surface,int(WorldLocation::Ridge)+1> surfaces;
 inline Shader lighting{};
 
+// Evaluate the very triangles that receive the shadow mask. Looking up
+// only the hill function at the object's centre can miss a steep lip.
+inline float supportHeight(WorldLocation realm,V pos){
+ const auto& mesh=surfaces[int(realm)].vertices;
+ const float x=(pos.x-Min)/Step,y=(pos.y-Min)/Step;
+ if(mesh.empty()||x<0||y<0||x>=Cells||y>=Cells)return terrain_height::pixels(realm,pos);
+ const int i=int(y)*Nodes+int(x);
+ const auto h=[&](int j){return mesh[j].flat.y-mesh[j].raised.y;};
+ const float u=x-int(x),v=y-int(y);
+ return h(i)*(1-std::max(u,v))+h(i+Nodes+1)*std::min(u,v)+h(i+(v>u?Nodes:1))*std::abs(v-u);
+}
+
 // Keep a slightly oversized patch of static triangles resident on the GPU.
 // The terrain and the live shadow mask share those vertices. Only projection
 // uniforms change while the camera remains inside the patch.

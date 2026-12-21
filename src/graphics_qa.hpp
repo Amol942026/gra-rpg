@@ -3872,7 +3872,7 @@ inline bool captureMarshFountains(const fs::path& output){
   game.player=game.fountains()[id]+V{1.6f,0};
   game.hp=17;game.mana=6;
   prepareLiveWorld();
-  const auto anchor=screen(game.fountains()[id]);
+  const auto anchor=fountain_art::anchor(id);
   const auto capture=[&](const char* state){
    Image image=marshReviewImage(target);
    if(!image.data)return false;
@@ -4713,8 +4713,10 @@ bool runGraphicsQA(const char* marshReview=nullptr){
   renderScene();saveTexture(canvas,TextFormat("qa-v21/trail-%s.png",realm.second));
   if(game.hasFountains()){
    const bool volcanic=game.inVolcano();
-   const auto& water=volcanic?fountain_art::volcanoAtlas:fountain_art::atlas;
-   check(water[0].id&&water[1].id&&water[0].width==1024&&water[0].height==960,"regional fountains provide complete fill and drain animations");
+   const auto& bowls=volcanic?fountain_art::volcanoDry:fountain_art::dry;
+   check(bowls[0].id&&bowls[1].id&&fountain_liquid::ready()&&
+         std::size(spring_motion::flow[0])==180&&std::size(spring_motion::drain)==61,
+         "regional fountains provide both liquid materials, a complete loop and a drain track");
    const V gate=volcanic?VolcanoPortal:DesertPortal;
    const auto gateProp=std::find_if(game.props.begin(),game.props.end(),[&](const Prop& p){return p.type==13&&distance(p.pos,gate)<.01f;});
    check(volcano_art::gateFrame().id&&gateProp!=game.props.end()&&IsShaderValid(volcano_art::portalClip),"regional portal loads its frame and the aperture shader");

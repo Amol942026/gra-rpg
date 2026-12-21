@@ -6,7 +6,8 @@ namespace varkhor_death_art {
 constexpr int PileWidth=256,PileHeight=128,PuffSize=64;
 constexpr int AirCloudSize=256;
 constexpr unsigned TorsoParts=(1u<<0)|(1u<<3);
-constexpr Rectangle PileArea{-112,-51,224,76};
+// The collapsed shoulders widen the deposit on both sides of the foot anchor.
+constexpr Rectangle PileArea{-117,-51,234,76};
 inline Texture2D ash{},edge{},airborneAsh{};
 inline Shader dissolve{};
 inline int phaseLocation=-1;
@@ -71,6 +72,9 @@ vec2 fractures(vec2 p){
 void main(){
  vec4 paint=texture(texture0,fragTexCoord)*fragColor;
  vec2 part=fragTexCoord*vec2(8.0,6.0);
+ // Convert a cropped, rotated breastplate to the original local fracture coordinates.
+ if(textureSize(texture0,0).y==1760)
+  part=vec2(2.,3.)+(fract(fragTexCoord*vec2(16.,10.))*vec2(128.,176.)+vec2(64.,32.))/256.;
  vec2 local=fract(part);
  int partIndex=clamp(int(part.y),0,5);
  float wear=phase[partIndex];
@@ -129,7 +133,7 @@ inline float side(const Enemy& e){
  const int flank=e.deathScreenSide();
  return flank!=0?float(flank):e.animation.direction<=Direction::S?1.f:-1.f;
 }
-inline Rectangle footprint(const Enemy&){return {-58,-9,116,23};}
+inline Rectangle footprint(const Enemy&){return {-61,-9,122,23};}
 
 inline bool ashes(const Enemy& e,float x,float y,float fill,Color outline,const Vector2* probe,float opacity){
  if(fill<=0||!ash.id)return false;

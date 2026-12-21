@@ -103,7 +103,7 @@ bool propVisible(const Prop& prop,Vector2 base){
 void drawPropTexture(const Prop& prop,Texture2D texture,bool upright,Color tint,plant_filter::Batch* group=nullptr){
     if(prop.type==13&&volcano_art::gateFrame().id){volcano_art::drawPortal(prop,upright,tint);return;}
     if(volcanoSceneryProp(prop.type)){volcano_art::drawProp(prop,upright,tint);return;}
-    Vector2 base=screen(prop.pos);
+    Vector2 base=desert_support::mount(prop,screen(prop.pos));
     if(caldera_tree_fit::supports(prop.type)){
         caldera_tree_fit::draw(caldera_tree_fit::mount(prop,base),texture,upright,tint);
         return;

@@ -174,6 +174,10 @@ void renderScene() {
         }
     }else{invalidatePausedWorld();prepareLiveWorld(earlyBackground?&(separateWorld?worldCanvas:canvas):nullptr);}
     actor_art::pickingFromPreparedFrame=!freeze||refresh;hovered=pickWorld(mouse);actor_art::pickingFromPreparedFrame=false;
+    if(!freeze&&gameplayInputAllowed()&&hovered.kind==HoverKind::None){
+        const auto card=nearbyUnderPointer().target;
+        if(card.kind==HoverKind::Enemy)hovered=card;
+    }
     performance.end(RenderStage::Picking);
     if(separateWorld){
         BeginTextureMode(worldCanvas);if(!earlyBackground)ClearBackground(worldClearColor());BeginMode2D({{0,0},{0,0},0,renderScale});

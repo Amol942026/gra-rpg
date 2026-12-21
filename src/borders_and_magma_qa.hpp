@@ -143,7 +143,7 @@ inline bool runBordersAndMagmaQA(const char* review){
   if(map.data){ImageCrop(&map,minimapRect());ExportImage(map,(out/"Strzalka-na-minimapie.png").string().c_str());UnloadImage(map);}
  }
  game.location=WorldLocation::MageTower;game.player={12,12};game.towerFloor=0;
- const Vector2 center{minimapRect().x+90,minimapRect().y+87};
+ const auto center=towerMinimapCenter(minimapRect(),false);
  for(int i=0;i<16;i+=2)headings+=testArrow(i,center,.5f);
  log<<"Minimap arrow raster headings: "<<headings<<"/24\n";
  check(headings==24,"the rendered arrow follows the visible facing angle on field and tower maps");

@@ -179,7 +179,7 @@ struct PropMaskRow {
     }
     bool contains(float x)const{return coverage(x)>=160;}
 };
-PropMaskRow propMaskRow(const Prop& prop,Vector2 base,float worldY){
+PropMaskRow mountedPropMaskRow(const Prop& prop,Vector2 base,float worldY){
     const float size=propArtSize(prop);
     const float sourceY=(worldY-base.y)/size+propFootRow(prop.type);
     const auto texture=propArt[prop.type].texture;
@@ -226,6 +226,9 @@ bool calderaTreeContains(const caldera_tree_fit::Mount& mount,Vector2 point){
     const int x=int(pixel.x*texture.width/180),y=int(pixel.y*texture.height/230);
     return mask[y*texture.width+x];
 }
+PropMaskRow propMaskRow(const Prop& prop,Vector2 base,float worldY){
+    return mountedPropMaskRow(prop,desert_support::mount(prop,base),worldY);
+}
 bool propContains(const Prop& prop,Vector2 point) {
     if(prop.type==13&&volcano_art::gateFrame().id)return volcano_art::portalContains(prop,point);
     if(volcanoSceneryProp(prop.type))return volcano_art::propContains(prop,point);
@@ -261,6 +264,7 @@ float occluderOpacity(Rectangle art,Vector2 player,actor_art::Silhouette& silhou
 float propOpacity(const Prop& prop,Vector2 base,Vector2 player,bool inFront,actor_art::Silhouette& silhouette){
     if(!inFront)return 1.f;
     const float size=propArtSize(prop);
+    base=desert_support::mount(prop,base);
     const bool settled=caldera_tree_fit::supports(prop.type);
     const Rectangle art={base.x-110*size,base.y-propFootRow(prop.type)*size,220*size,(settled?260:230)*size};
     const bool atlas=(prop.type==13&&volcano_art::gateFrame().id)||volcanoSceneryProp(prop.type);
@@ -268,7 +272,7 @@ float propOpacity(const Prop& prop,Vector2 base,Vector2 player,bool inFront,acto
     PropMaskRow mask{};
     return occluderOpacity(art,player,silhouette,[&](float y){
         if(atlas||settled)return true;
-        mask=propMaskRow(prop,base,y);
+        mask=mountedPropMaskRow(prop,base,y);
         return mask.pixels!=nullptr;
     },[&](Vector2 point){
         if(settled&&atlas)return volcano_art::propMask(prop,fit.local(point));

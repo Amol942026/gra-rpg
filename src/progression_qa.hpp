@@ -7,8 +7,8 @@ bool runProgressionQA(){
     game=Game{};game.props.clear();game.enemies.clear();game.ground.clear();game.player={15,15};game.learnedSpells=spellBit(Spell::Fireball);
     welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=false;statDraft={};draftForLevel=-1;dragging={};
     prepareCanvas(1.2f);
-    const Rectangle journal=journalRect(),lastAction=actionRect(4),lastEquip=equipRect(EquipSize-1);
-    check(journal.x>lastAction.x+lastAction.width&&journal.x+journal.width<WorldW&&
+    const Rectangle journal=journalRect(),firstSkill=skillActionRect(0),lastEquip=equipRect(EquipSize-1);
+    check(journal.x>0&&journal.x+journal.width<firstSkill.x&&actionRect(4).x+actionRect(4).width<WorldW&&
           !worldPointerAllowed({journal.x+8,journal.y+5})&&worldPointerAllowed({29,730}),
           "journal fits beside the action bar and only its new position blocks world selection");
     check(skillsButton().y>lastEquip.y+lastEquip.height&&statsButton().y==skillsButton().y&&

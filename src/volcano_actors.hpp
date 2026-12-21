@@ -1,6 +1,8 @@
 #pragma once
 #include <cstring>
 #include <optional>
+#include "generated/varkhor_step.hpp"
+#include "generated/varkhor_shoulders.hpp"
 #include "generated/ember_drake_turn_atlas.hpp"
 #include "generated/slag_crawler_turn_atlas.hpp"
 #include "generated/drake_direction_cels.hpp"
@@ -69,6 +71,7 @@ struct Atlas {
  bool authoredRest=false;
 };
 inline std::array<Atlas,7> atlases{};
+inline Texture2D varkhorTorso{};
 inline void calibrateContact(Atlas& atlas,int species);
 inline void load(){
  if(!volcano_corpse_material::shader.id)volcano_corpse_material::init();
@@ -84,6 +87,12 @@ inline void load(){
  if(!a.authoredRest)a.relief=volcano_corpse_material::buildGuide(a.alpha,a.cell,im.width,im.height);
  a.silhouette=LoadTextureFromImage(im);UnloadImage(im);SetTextureFilter(a.art,TEXTURE_FILTER_BILINEAR);SetTextureFilter(a.silhouette,TEXTURE_FILTER_BILINEAR);
 }
+ if(!varkhorTorso.id){
+  auto t=LoadTexture("assets/volcano/varkhor-azymut.png");
+  if(t.id&&t.width==2048&&t.height==1760){
+   SetTextureFilter(t,TEXTURE_FILTER_BILINEAR);varkhorTorso=t;
+  }else if(t.id)UnloadTexture(t);
+ }
  varkhor_death_art::init();
  drake_mouth::load();
  caldera_puppets::load();
@@ -124,6 +133,7 @@ inline void unload(){
  jackal_blender::unload();
  desert_enemy_art::unload();
  wraith_death_art::unload();
+ if(varkhorTorso.id){UnloadTexture(varkhorTorso);varkhorTorso={};}
  varkhor_death_art::unload();
 }
 struct FallStyle {
@@ -361,6 +371,7 @@ inline std::optional<varkhor_punch::Target> punchTarget(const Enemy& e){
  return varkhor_punch::Target{{(delta.x-delta.y)*40,(delta.x+delta.y)*20-elevation-72},e.varkhorPunch.arm};
 }
 #include "volcano_turn.hpp"
+#include "varkhor_locomotion.hpp"
 #include "jackal_skin.hpp"
 #include "jackal_cels.hpp"
 #include "jackal_puppet.hpp"
@@ -554,8 +565,25 @@ inline bool draw(int type,float x,float y,float size,const AnimationState& state
  const bool directionalCrawler=type==SlagCrawlerType&&artwork;
  const auto view=artwork?turn_art::view(state,*artwork):turn_art::View{direction,direction*4,0,0};
  if(artwork)direction=view.nearestBase();
- const bool varkhorMelee=type==VolcanoBossType&&action>=0&&special<0&&!dead&&!deathPose;
- const float heading=varkhorMelee&&state.facingInitialized?state.targetAngle:turn_art::heading(view);
+ const bool boss=type==VolcanoBossType&&!dead&&!deathPose;
+ const bool anchoredBoss=boss&&varkhorTorso.id;
+ const bool varkhorMelee=boss&&action>=0&&special<0;
+ float heading=varkhorMelee&&state.facingInitialized?state.targetAngle:turn_art::heading(view);
+ std::optional<basalt_walk::Step> step;
+ int azimuth=0;
+ float skillWeight=0;
+ if(anchoredBoss){
+  heading=state.facingInitialized?state.facingAngle:direction*AnimationPi*.25f;
+  if(varkhorMelee&&state.facingInitialized){
+   const float aim=enemy_death::window(action,.04f,.42f)*(1-enemy_death::window(action,.58f,1.f));
+   heading+=std::remainder(state.targetAngle-heading,2*AnimationPi)*aim;
+  }
+  const float clock=special>=0?special:action;
+  if(clock>=0)skillWeight=enemy_death::window(clock,0,.2f)*(1-enemy_death::window(clock,.77f,1.f));
+  step.emplace(actorFacing(heading),state);
+  azimuth=basalt_walk::frame(step->d);
+  direction=2; // The keyed limbs, shadow and hit mask share one registration.
+ }
  const float heightScale=directionalDrake?turn_art::drakeHeightScale(view):1.f;
  const auto& fall=falls[id];
  const auto& rest=restingPoses[id];
@@ -581,25 +609,45 @@ inline bool draw(int type,float x,float y,float size,const AnimationState& state
  const bool warrior=type==ObsidianSentinelType;
  const auto sentinelPose=warrior?sentinel_art::sample(state,action,special,view.base):sentinel_art::Motion{};
  const auto nextSentinel=warrior&&view.t>0?sentinel_art::sample(state,action,special,view.nextBase()):sentinel_art::Motion{};
- const bool legacyMotion=!fireImp&&!warrior&&!drake&&!directionalCrawler;
+ const bool legacyMotion=!anchoredBoss&&!fireImp&&!warrior&&!drake&&!directionalCrawler;
  const auto control=legacyMotion?volcano_motion::sample(id,state.phase):volcano_motion::Key{};
  const auto opposite=legacyMotion?volcano_motion::sample(id,halfPhase):volcano_motion::Key{};
  const auto strike=legacyMotion?volcano_motion::sample(id,std::max(0.f,action),true):volcano_motion::Key{};
  const auto impAnimation=fireImp?impSample(state,action):ImpAnimation{};
  float blend=dead?0:state.moveBlend;
  const bool fourLegs=quadruped(id);
- const bool boss=type==VolcanoBossType&&!dead&&!deathPose;
  const bool eruption=boss&&special>=0;
- const int punch=varkhorMelee?(target?target->arm:forward<-.18f?4:5):-1;
+ // The old strike stores a screen side. The rig instead keeps the same
+ // anatomical arm from front to back and presents the near hand in profile.
+ const int punchSide=varkhorMelee?(target?target->arm:forward<-.18f?4:5):-1;
+ const int punch=anchoredBoss&&punchSide>=4?9-punchSide:punchSide;
  std::optional<Vector2> contact;
- if(punch>=4&&target)contact=bossPunchEndpoint(punch,forward,side,{target->fromFeet.x/s,target->fromFeet.y/s});
- const auto bossPose=boss?(eruption?bossMotion(special,varkhor_motion::eruption):
+ if(punch>=4&&target){
+  Vector2 point{target->fromFeet.x/s,target->fromFeet.y/s};
+  contact=anchoredBoss?point:bossPunchEndpoint(punch,forward,side,point);
+ }
+ const auto bossPose=boss&&(!anchoredBoss||skillWeight>0)?(eruption?bossMotion(special,varkhor_motion::eruption):
                       action>=0?bossMotion(action,varkhor_motion::strike):
                                 bossMotion(state.phase,varkhor_motion::walk)):varkhor_motion::Key{};
+ Part chest{};
+ std::array<basalt_walk::Socket,2> joints{};
+ if(step)for(int i=0;i<2;++i)joints[i]=basalt_walk::socket(step->d,i+4);
  std::array<Part,6> parts{};
  for(int p=0;p<6;p++){
   auto& part=parts[p];part.pivot={64,90};
-  if(fireImp)part=impViewPart(p,view,blend,impAnimation);
+  if(step){
+   if(p>=4)part=step->arm(p,chest,joints[p-4],skillWeight,punch,bossPose,contact?&*contact:nullptr);
+   else{
+    part=step->plate(p,state);
+    if(skillWeight>0){
+     Part skill{};skill.pivot=part.pivot;
+     poseBossPlate(skill,p,forward,side,bossPose,1.f,punch,contact?&*contact:nullptr);
+     if(p==3&&punch>=4)skill.shift.x+=step->d.x*bossPose.handReach*8.2f;
+     part=turn_art::interpolate(part,skill,skillWeight);
+    }
+    if(p==3)chest=part;
+   }
+  }else if(fireImp)part=impViewPart(p,view,blend,impAnimation);
   else if(warrior){
    part=sentinel_art::livingPart(sentinelPose,p);
    if(view.t>0)part=turn_art::interpolate(part,sentinel_art::livingPart(nextSentinel,p),view.t);
@@ -730,9 +778,25 @@ inline bool draw(int type,float x,float y,float size,const AnimationState& state
   if(ember>0&&!shadow)caldera_attack_art::fireOrb(impHands(parts[4],parts[5],view).center,caldera_attack_art::heldOrbScale,ember,action/.45f,0);
   rlPopMatrix();return false;
  }
- auto paint=[&](int p,Texture2D texture,Color tint,float dx=0,float dy=0){auto k=parts[p];Rectangle source{float(direction*atlas.cell),float(p*atlas.cell),float(atlas.cell),float(atlas.cell)};
+ auto paint=[&](int p,Texture2D texture,Color tint,float dx=0,float dy=0,float u0=0,float u1=1){auto k=parts[p];Rectangle source{float(direction*atlas.cell),float(p*atlas.cell),float(atlas.cell),float(atlas.cell)};
   if(broken)tint.a=static_cast<unsigned char>(std::lround(tint.a*(*broken)[p].visibility));
   if(!tint.a)return;
+  if(step&&texture.id==atlas.art.id){
+   if(p==3){
+    if(u1<=u0)return;
+    const Rectangle cell{float(azimuth%16*128)+128*u0,float(azimuth/16*176),128*(u1-u0),176};
+    DrawTexturePro(varkhorTorso,cell,
+       {(k.pivot.x-64+k.shift.x)*s+dx,(k.pivot.y-115+k.shift.y)*s+dy,64*(u1-u0)*s*k.scaleX,88*s*k.scaleY},
+       {(k.pivot.x-32-64*u0)*s*k.scaleX,(k.pivot.y-16)*s*k.scaleY},k.angle,tint);
+    return;
+   }
+   if(!shadow&&p!=0){
+    const float shade=1.f-.29f*std::max(0.f,p>=4?-joints[p-4].depth:step->d.x*(p==1?-1.f:1.f));
+    tint.r=static_cast<unsigned char>(tint.r*shade);
+    tint.g=static_cast<unsigned char>(tint.g*shade);
+    tint.b=static_cast<unsigned char>(tint.b*shade);
+   }
+  }
   if(p==punch&&punchArm){
    rlPushMatrix();
    rlTranslatef((k.pivot.x-64+k.shift.x)*s+dx,(k.pivot.y-115+k.shift.y)*s+dy,0);
@@ -767,7 +831,7 @@ inline bool draw(int type,float x,float y,float size,const AnimationState& state
  const int drakeBackOrder[]={0,1,2,5,3,4};
  if(drake)order=direction>=5?drakeBackOrder:frontOrder;
  const int activeArmFront[]={0,1,2,9-punch,3,punch};
- if(punch>=4)order=side<-.37f?backOrder:activeArmFront;
+ if(punch>=4&&!anchoredBoss)order=side<-.37f?backOrder:activeArmFront;
  if(!shadow&&outline.a)for(Vector2 delta:{Vector2{-1.5f,0},Vector2{1.5f,0},Vector2{0,-1.5f},Vector2{0,1.5f}})for(int n=0;n<6;n++)paint(order[n],atlas.silhouette,outline,delta.x,delta.y);
  const bool relit=!shadow&&volcano_corpse_material::begin(atlas.relief,enemy_death::ease(collapse),atlas.authoredRest);
  for(int n=0;n<6;n++){
@@ -782,6 +846,20 @@ inline bool draw(int type,float x,float y,float size,const AnimationState& state
    // pixels supply matching UVs while the captured jaw relaxes during death.
    EndShaderMode();
    volcano_corpse_material::begin(drake_mouth::art,enemy_death::ease(collapse),false);
+  }
+  if(step&&!shadow&&n==3){
+   // Move the occlusion edge across the passing shoulder. The two
+   // disjoint ranges draw each texel once, even during a slow turn.
+   const bool right=step->d.x>=0,front=step->d.y>=0;
+   const int closer=right?4:5,farther=9-closer,passing=front?farther:closer;
+   const float cover=1-enemy_death::window(joints[passing-4].depth,-.25f,.25f);
+   const float cut=right?cover:1-cover;
+   if(!front)paint(farther,atlas.art,tint);
+   paint(3,atlas.art,tint,0,0,right?cut:0,right?1:cut);
+   paint(passing,atlas.art,tint);
+   paint(3,atlas.art,tint,0,0,right?0:cut,right?cut:1);
+   if(front)paint(closer,atlas.art,tint);
+   break;
   }
   paint(p,shadow?atlas.silhouette:atlas.art,tint);
  }

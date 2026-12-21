@@ -138,7 +138,8 @@ inline void prop(const Prop& value){
    });return;
   }
  }
- if(!tree_wind::moves(value.type)){sprite(texture,{base.x-90*size,base.y-propFootRow(value.type)*size,180*size,230*size},base);return;}
+ const float pivot=game.inDesert()?desert_support::foot(value.type).row:propFootRow(value.type);
+ if(!tree_wind::moves(value.type)){sprite(texture,{base.x-90*size,base.y-pivot*size,180*size,230*size},base);return;}
  // Use the exact same connected wind strips as the crown artwork.
  const auto& wind=tree_wind::samples(value,game.time);
  const int step=graphicsQuality.detail().plantStep;
@@ -147,7 +148,7 @@ inline void prop(const Prop& value){
   const int end=std::min(y+step,230);
   const auto band=prop_coverage::profiles[value.type].strip(y,end,texture.id);
   if(band.empty())continue;
-  float top=base.y+(y-208)*size,bottom=base.y+(end-208)*size;
+  float top=base.y+(y-pivot)*size,bottom=base.y+(end-pivot)*size;
   float left0=base.x+(-90+(tree_wind::cached?wind.bends[y/5]:treeBend(value,float(y),game.time)))*size;
   float left1=base.x+(-90+(tree_wind::cached?wind.bends[end/5]:treeBend(value,float(end),game.time)))*size;
   const float a=band.left*180*size,b=band.right*180*size;
@@ -553,7 +554,7 @@ inline void prepare(bool chamber=false){
    const auto p=screen(s->pos);
    if(near(p,200)){billboard(p.y,[&]{shrine_art::draw(k,p,1.f,true);});visibleCasters++;}
   }
-  if(game.hasFountains())for(int i=0;i<FountainCount;i++){Vector2 p=screen(game.fountains()[i]);if(near(p,200)){billboard(p.y,[&]{fountain_art::draw(i,false);});visibleCasters++;}}
+  if(game.hasFountains())for(int i=0;i<FountainCount;i++){Vector2 p=fountain_art::anchor(i);if(near(p,200)){billboard(p.y,[&]{fountain_art::draw(i,false);});visibleCasters++;}}
   for(const auto& shot:game.arrows)if(near(screen(shot.pos),70)){arrow(shot);visibleCasters++;}
   for(const auto& b:game.boulders){Vector2 p=screen(b.pos);if(near(p,200)&&guardian_art::stone.id){sprite(guardian_art::stone,{p.x-BoulderSpriteSize*.5f,p.y-b.height-BoulderSpriteSize*.5f,BoulderSpriteSize,BoulderSpriteSize},p,false);visibleCasters++;}}
   for(const auto& impact:game.boulderImpacts)if(near(screen(impact.pos),180)&&guardian_art::fragments.id)for(int piece=0;piece<guardian_break::Pieces;piece++){
