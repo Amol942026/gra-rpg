@@ -17,6 +17,12 @@ class CollisionGrid {
 public:
  explicit CollisionGrid(int reserve=0){head.fill(-1);links.reserve(reserve);}
  void clear(){head.fill(-1);links.clear();}
+ static bool sameCell(float x,float y,float nx,float ny){
+  return cell(x)==cell(nx)&&cell(y)==cell(ny);
+ }
+ static bool sameBounds(float x,float y,float nx,float ny,float reach){
+  return sameCell(x-reach,y-reach,nx-reach,ny-reach)&&sameCell(x+reach,y+reach,nx+reach,ny+reach);
+ }
  void insert(int index,float x,float y,float reach){
   const int left=cell(x-reach),right=cell(x+reach),bottom=cell(y+reach);
   for(int row=cell(y-reach);row<=bottom;row++)for(int col=left;col<=right;col++){

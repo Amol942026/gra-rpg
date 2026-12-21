@@ -63,6 +63,27 @@ void displayLayoutChecks(const fs::path& out,Check check,Start start){
         std::abs(worldCanvas.texture.height-WorldH*lastWorldScale)<1.01f,"uniform low resolution world "+tag);
   graphicsQuality.select({});
  }
+ // A real drop at the marsh bank used to fail when the centre of its
+ // screen pixel fell on blocked ground. Use the actual drag handlers.
+ start();prepareDisplay(1440,900);welcome=false;
+ game.activateField(WorldLocation::Swamp);
+ game.player={60.27464294f,26.12509537f};
+ const V bank{60.27464294f,24.89509583f};
+ mouse=screen(bank);
+ check(game.canDropAt(bank)&&!game.canDropAt(toWorld(mouse)),"marsh bank partially covers the clicked pixel");
+ game.bag[19]=item(Kind::Mana);
+ const int dropId=game.nextGround;
+ beginDrag({Place::Bag,19});finishDrag();
+ const bool dropped=game.bag[19].empty()&&!game.ground.empty()&&game.ground.back().id==dropId;
+ check(dropped,"dragging a potion onto exposed ground at the bank succeeds");
+ if(dropped){
+  const auto at=game.ground.back().pos;
+  const auto shown=screen(at);
+  check(game.canDropAt(at)&&shown.x==mouse.x&&shown.y==mouse.y&&game.transfer({Place::Ground,dropId},{Place::Bag,19}),
+        "bank drop stays under the cursor and can be retrieved");
+ }
+ mouse=screen(game.player+V{2.8f,0});beginDrag({Place::Bag,19});finishDrag();
+ check(game.bag[19].kind==Kind::Mana&&game.nextGround==dropId+1,"the corrected pointer cannot extend pickup range");
  start();prepareDisplay(1920,1080);welcome=false;
  intro.phase=IntroPhase::Dialogue;intro.revealed=true;intro.line=1;
  frame("dialogue-wide");intro={};

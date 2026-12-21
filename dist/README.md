@@ -656,7 +656,7 @@ Kliknij dwukrotnie **Uruchom.bat** w Eksploratorze Windows albo uruchom **dist/E
 | M | Wyciszenie / włączenie całego dźwięku |
 | Esc | Pauza / powrót |
 | Enter po śmierci | Nowa wyprawa |
-| F12 | Zrzut wyświetlonego obrazu do `screenshots/emberfall-v31.png` obok EXE |
+| F12 | Zapisuje bieżący obraz w tle do `screenshots/emberfall-v37.png` obok EXE. Kolejny zrzut zastępuje poprzedni. |
 
 Klikalne przyciski akcji na dole pozwalają wybierać czar, przypisywać mikstury i robić unik. Ikona miecza jest wskaźnikiem ataku pod LPM. Utrata aktywności okna pauzuje rozgrywkę.
 

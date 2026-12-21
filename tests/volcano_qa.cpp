@@ -1,8 +1,8 @@
-#define EMBERFALL_PLAYER_BUILD 1
 #define main emberfallApplicationMain
 #include "../src/main.cpp"
 #undef main
 #include <iostream>
+#include <cstring>
 int main(int argc,char** argv){
  if(argc!=4||std::string(argv[1])!="--no-audio"||std::string(argv[3])!="--background-test")return 3;
  fs::current_path(fs::absolute(argv[0]).parent_path());fs::path root=argv[2];if(fs::exists(root))return 4;fs::create_directories(root);
@@ -38,7 +38,9 @@ int main(int argc,char** argv){
   for(float y:{2.f,5.f,68.f,70.f})check(volcanoLava({lavaCenter(river,y),y}),"extended river cannot be crossed at its former exposed end");
  }
  check(volcano_art::extraScenery.id&&volcano_art::extraSceneryEdge.id&&volcano_art::extraSceneryAlpha.size()==1440*1840,"new boulders, stumps, craters and monoliths preloaded with alpha");
- check(volcano_art::portalFrame.id&&volcano_art::portalLoop.id&&volcano_art::portalOutline.id&&volcano_art::portalMask.size()==360*460,"native gateway artwork, animation and exact interaction mask preloaded");
+ check(volcano_art::portalFrame.id&&volcano_art::portalAperture.id&&volcano_art::portalOutline.id&&volcano_art::portalMask.size()==360*460,"native gateway artwork, aperture and exact interaction mask preloaded");
+ check(volcano_art::portalClock>=0&&volcano_art::portalOpening>=0&&volcano_art::portalEye>=0&&volcano_art::portalLight>=0&&
+       IsShaderValid(volcano_art::portalClip)&&volcano_art::portalClip.id!=rlGetShaderIdDefault(),"animated gateway uses the live depth shader");
  reset();game.activateField(WorldLocation::Volcano);game.player=VolcanoArrival;game.time=1;
  auto gate=std::find_if(game.props.begin(),game.props.end(),[](const Prop& p){return p.type==13;});check(gate!=game.props.end(),"actual arrival gateway exists");
  if(gate!=game.props.end()){
@@ -46,16 +48,37 @@ int main(int argc,char** argv){
   check(propContains(portal,{at.x,at.y-105})&&!propContains(portal,{at.x-85,at.y-190}),"magical aperture is clickable while empty corner is rejected");
   check(!game.walkable(portal.pos),"carved gateway retains its existing collision");
   fs::create_directories(root/"portal-frames");RenderTexture2D sample=render_targets::colorOnly(320,280);std::vector<Color> first,previous;int changing=0;
-  for(int f=0;f<=120;f++){
+  auto renderGate=[&](int f){
    game.time=f/60.f;BeginTextureMode(sample);ClearBackground(rgb(38,40,50));rlPushMatrix();rlTranslatef(160-at.x,255-at.y,0);volcano_art::drawPortal(portal,false,WHITE);rlPopMatrix();EndTextureMode();
-   Image im=LoadImageFromTexture(sample.texture);auto* pixels=LoadImageColors(im);int changed=0;
+   return LoadImageFromTexture(sample.texture);
+  };
+  for(int f=0;f<=120;f++){
+   Image im=renderGate(f);auto* pixels=LoadImageColors(im);int changed=0;
    if(f==0)first.assign(pixels,pixels+320*280);else for(int i=0;i<320*280;i++)changed+=pixels[i].r!=previous[i].r||pixels[i].g!=previous[i].g||pixels[i].b!=previous[i].b;
-   if(f>0&&f<120)changing+=changed>40;
-   if(f==120){int seam=0;for(int i=0;i<320*280;i++)seam+=pixels[i].r!=first[i].r||pixels[i].g!=first[i].g||pixels[i].b!=first[i].b;check(seam==0,"native portal loop returns to exactly the same rendered frame");}
+   if(f>0)changing+=changed>40;
    previous.assign(pixels,pixels+320*280);UnloadImageColors(pixels);ImageFlipVertical(&im);
    if(f%2==0&&f<120){char file[32];std::snprintf(file,sizeof(file),"frame-%03d.png",f);check(ExportImage(im,(root/"portal-frames"/file).string().c_str()),"actual gateway animation preview");}UnloadImage(im);
   }
-  check(changing==119,"portal visibly changes at every authored 60 Hz sample");UnloadRenderTexture(sample);
+  check(changing==120,"shader keeps animating across the two-second mark");
+  Image repeated=renderGate(0);
+  check(repeated.data&&repeated.format==PIXELFORMAT_UNCOMPRESSED_R8G8B8A8&&std::memcmp(repeated.data,first.data(),first.size()*sizeof(Color))==0,
+        "identical camera and shader time reproduce the same portal");
+  UnloadImage(repeated);
+  // Only the fallback atlas loops every two seconds. Its floor light
+  // runs on an independent clock, so compare the aperture in isolation.
+  const auto savedLoop=volcano_art::portalLoop,savedGlow=volcano_art::thresholdGlow;
+  const int savedClock=volcano_art::portalClock;
+  volcano_art::portalClock=-1;volcano_art::thresholdGlow={};
+  if(!savedLoop.id)volcano_art::portalLoop=LoadTexture("assets/volcano/portal-loop.png");
+  check(volcano_art::portalLoop.id!=0,"fallback gateway atlas loads");
+  Image start=renderGate(0),middle=renderGate(60),end=renderGate(120);
+  const auto bytes=320*280*sizeof(Color);
+  check(start.data&&middle.data&&end.data&&std::memcmp(start.data,middle.data,bytes)!=0&&std::memcmp(start.data,end.data,bytes)==0,
+        "fallback portal changes, then returns to exactly the first frame after two seconds");
+  UnloadImage(start);UnloadImage(middle);UnloadImage(end);
+  if(!savedLoop.id&&volcano_art::portalLoop.id)UnloadTexture(volcano_art::portalLoop);
+  volcano_art::portalLoop=savedLoop;volcano_art::thresholdGlow=savedGlow;volcano_art::portalClock=savedClock;
+  UnloadRenderTexture(sample);
   game.player=VolcanoArrival;game.time=1;nativeWorldRendering=false;renderScene();Image normal=LoadImageFromTexture(canvas.texture);nativeWorldRendering=true;renderScene();Image native=LoadImageFromTexture(canvas.texture);
   auto* a=LoadImageColors(normal);auto* b=LoadImageColors(native);int difference=0;for(int i=0;i<normal.width*normal.height;i++)difference+=a[i].r!=b[i].r||a[i].g!=b[i].g||a[i].b!=b[i].b;
   check(difference==0,"default Caldera renders at the same native resolution as explicit native-world");UnloadImageColors(a);UnloadImageColors(b);UnloadImage(normal);UnloadImage(native);nativeWorldRendering=false;capture("gateway-native");
@@ -147,7 +170,8 @@ int main(int argc,char** argv){
   if(dpi==1)check(ExportImage(actual,(root/"opengl-presentation.png").string().c_str()),"actual fallback framebuffer snapshot");
   UnloadImageColors(a);UnloadImageColors(b);UnloadImage(actual);EndDrawing();finishFramePacing();check(IsWindowHidden(),"presentation diagnostic remains hidden");
  }UnloadImage(expected);
- check(IsWindowHidden()&&!audioSystem.available&&audioSystem.playedEffects==0,"entire integration run remains hidden and silent");check(PlayerBuild&&!developerActive,"actual player renderer without developer mode");
+ check(IsWindowHidden()&&!audioSystem.available&&audioSystem.playedEffects==0,"entire integration run remains hidden and silent");
+ check(!PlayerBuild&&!developerActive&&!game.developerSession,"unified build uses the regular campaign in the caldera");
  std::sort(timings.begin(),timings.end());double mean=std::accumulate(timings.begin(),timings.end(),0.)/timings.size(),p95=timings[(timings.size()-1)*95/100];
  std::ofstream report(root/"summary.json");report<<"{\"status\":\""<<(failures?"FAIL":"PASS")<<"\",\"checks\":"<<checks<<",\"failures\":"<<failures<<",\"species\":7,\"directions\":8,\"pose_views\":224,\"hidden\":true,\"audio_opened\":false,\"presentation_measured\":false,\"completed_render_mean_ms\":"<<mean<<",\"completed_render_p95_ms\":"<<p95<<"}";
  std::cout<<"Volcano integration: "<<checks<<" checks, "<<failures<<" failures; hidden render "<<mean<<" ms\n";audioSystem.shutdown();CloseWindow();return failures?2:0;

@@ -6,7 +6,7 @@ bool stairPresent(int direction)const{return direction==1?towerFloor<TowerFloorC
 bool stairReachable(int direction)const{return towerUseAllowed()&&stairPresent(direction)&&distance(player,direction==1?TowerStairUp:TowerStairDown)<=TowerUseRange;}
 bool climbTower(int direction){
  if(!stairReachable(direction))return false;
- towerFloor+=direction;player=towerStairApproach(-direction);
+ towerFloor+=direction;player=towerStairApproach(-direction);travelRemainder={};
  cancelBow();closeCorpse();swing=rollRemaining=stepDistance=0;animation={};effects.clear();combatImpacts.clear();arrows.clear();fireballs.clear();explosions.clear();pierceFlashes.clear();
  facing=direction==1?V{-1,0}:V{1,0};animation.face(facing.x,facing.y);
  sound(direction>0?Cue::StairsUp:Cue::StairsDown,player);
@@ -15,6 +15,7 @@ bool climbTower(int direction){
 void ensureTowerPosition(){
  if(!inTower()||walkable(player))return;
  // Old saves may place the hero where an inward-shifted flight now stands.
+ travelRemainder={};
  V before=player;
  for(int ring=1;ring<=50;ring++)for(int angle=0;angle<64;angle++){
   float a=angle*6.28318530718f/64;V point=before+V{std::cos(a),std::sin(a)}*(ring*.05f);

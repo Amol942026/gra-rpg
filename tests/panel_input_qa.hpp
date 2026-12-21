@@ -23,18 +23,89 @@ template<class Check>void checkGameplayPanels(GLFWwindow* window,MenuKeyCallback
  for(auto [code,name]:{std::pair{KEY_Q,"weapon wheel"},{KEY_K,"book"},{KEY_U,"skills"},{KEY_P,"stats"},{KEY_F2,"audio"}}){
   reset();press(code);
   check(!gameplayInputAllowed()&&!paused,std::string("open ")+name);
+  check(inventoryInputAllowed()==(code==KEY_Q),std::string("inventory hover follows ")+name);
   const float before=game.time;press(KEY_ESCAPE);
   check(!paused&&gameplayInputAllowed()&&game.time==before,std::string("Escape dismisses only ")+name);
   press(KEY_ESCAPE);check(paused&&game.time==before,std::string("next Escape pauses after ")+name);
  }
  reset();press(KEY_P);press(KEY_F2);press(KEY_ESCAPE);
  check(!audioOpen&&statsOpen&&!paused,"closing audio returns to the previous panel");
+ check(!inventoryInputAllowed(),"the backpack stays inactive until the last panel closes");
+ press(KEY_ESCAPE);check(inventoryInputAllowed(),"closing the last panel restores inventory hover");
  reset();game.enterMageTower();game.dawnQuest=DawnQuest::AtTower;
  game.towerFloor=MerchantFloor;game.player=MerchantPosition;
- press(KEY_E);check(towerPanelOpen,"merchant opens with E");press(KEY_ESCAPE);
+ press(KEY_E);check(towerPanelOpen,"merchant opens with E");
+ check(!inventoryInputAllowed(),"the shop has its own tooltips without hints from the backpack behind it");
+ const auto offer=merchantOfferRect(0);
+ const Vector2 shopPoint{offer.x+40,offer.y+20};
+ for(int interruption:{0,1,2}){
+  mouse=shopPoint;press(0,0,MOUSE_BUTTON_LEFT);
+  check(merchantClicks.time>=0,"one shop click starts a pending selection");
+  if(interruption==0){mouse.x+=40;press(0);}
+  if(interruption==1)press(0,0,MOUSE_BUTTON_RIGHT);
+  if(interruption==2){press(KEY_F2);press(KEY_ESCAPE);}
+  check(merchantClicks.time<0&&towerPanelOpen,"an interrupted shop click cannot buy or sell on return");
+ }
+#ifndef EMBERFALL_PLAYER_BUILD
+ for(int close:{KEY_ESCAPE,KEY_F3}){
+  mouse=shopPoint;press(0,0,MOUSE_BUTTON_LEFT);
+  check(merchantClicks.time>=0,"an offer is pending before F3");
+  press(KEY_F3);press(close);
+  check(!developerMenuOpen&&towerPanelOpen&&merchantClicks.time<0,"the developer menu interrupts a shop double-click");
+ }
+#endif
+ game.bag.assign(BagSize,item(Kind::Sword));game.gold=0;
+ game.bag[0]=item(Kind::Gold,0,2*itemBuyPrice(merchantOfferItem(0)));
+ executeMerchantTrade(1);
+ check(!merchantNotice.empty()&&selectedMerchantStatus()==TradeResult::NoSpace,"one potion cannot fit yet");
+ const auto more=merchantPlusRect();mouse={more.x+5,more.y+5};press(0,0,MOUSE_BUTTON_LEFT);
+ check(merchantNotice.empty()&&selectedMerchantStatus()==TradeResult::Success,
+       "a changed quantity clears a stale error when paying frees the slot");
+ press(KEY_ESCAPE);
  check(!towerPanelOpen&&!paused&&gameplayInputAllowed(),"merchant closes without a second menu");
- reset();game.allocationRequired=true;game.attributePoints=5;syncAdvancement();press(KEY_ESCAPE);
+ reset();game.allocationRequired=true;game.attributePoints=5;game.skillPoints=1;syncAdvancement();
+ adjustStat(1,true,2);press(KEY_ESCAPE);
  check(game.allocationRequired&&paused,"required point assignment cannot be bypassed with Escape");
+ press(KEY_ESCAPE);
+ check(!paused&&statsOpen&&statDraft[1]==2&&game.attributePoints==5,"resume keeps proposed stats without spending points");
+#ifndef EMBERFALL_PLAYER_BUILD
+ const auto row=statRow(0);mouse={row.x+20,row.y+20};press(KEY_F3);
+ check(developerMenuOpen&&hoveredAttribute()<0,"developer locations cover the underlying attribute tooltip");
+ press(KEY_ESCAPE);
+ check(!developerMenuOpen&&hoveredAttribute()==0&&statDraft[1]==2,"closing F3 restores attribute hover and the unspent draft");
+#endif
+ adjustStat(0,true,3);press(KEY_ENTER);
+ auto pickSkill=[&](int row,bool plus){
+  const auto box=skillAdjust(row,plus);
+  mouse={box.x+box.width*.5f,box.y+box.height*.5f};
+  press(0,0,MOUSE_BUTTON_LEFT);
+ };
+ pickSkill(1,false);
+ check(skillDraft[1]==1,"hidden refund control is part of the unselected card");
+ pickSkill(0,true);
+ check(skillDraft[0]==1&&skillDraft[1]==0,"hidden add control does not prevent switching a single point");
+ press(KEY_F5);press(KEY_ESCAPE);press(KEY_ESCAPE);
+ check(!paused&&skillsOpen&&skillDraft[0]==1&&game.skillPoints==1,"save menu preserves the pending skill");
+ focus(window,0);input(.016f);press(KEY_ESCAPE);
+ check(!paused&&skillsOpen&&skillDraft[0]==1,"losing focus preserves the pending skill");
+ press(KEY_ENTER);
+ check(!game.allocationRequired&&game.attributes[1]==2&&game.attributes[0]==3&&game.skillRanks[0]==1,
+       "resume commits both selections exactly once");
+ reset();game.hp=1;press(KEY_F5);
+ check(paused&&menuPage==MenuPage::Save,"saving with one HP is allowed");
+ press(KEY_ESCAPE);press(KEY_ESCAPE);
+ game.takeMonsterDamage(1000,game.player,.2f,{1.f,0});
+ press(KEY_F5);
+ check(game.dead()&&paused&&menuPage==MenuPage::Home&&menuSelection==1&&!menuNotice.empty(),
+       "F5 after defeat offers the load row and preserves the save slots");
+ press(KEY_UP);check(menuSelection==4,"up skips the unavailable save action");
+ press(KEY_DOWN);check(menuSelection==1,"down skips the unavailable save action");
+ const auto saveButton=menuHomeButton(0);
+ mouse={saveButton.x+10,saveButton.y+10};press(0,0,MOUSE_BUTTON_LEFT);
+ check(menuPage==MenuPage::Home&&menuSelection==1,"clicking the disabled save row cannot replace progress");
+ press(KEY_ENTER);check(menuPage==MenuPage::Load,"the last expedition is accessible after defeat");
+ press(KEY_ESCAPE);press(KEY_ESCAPE);
+ check(!paused&&game.dead(),"returning from load preserves the defeat screen");
  reset();game.activateField(WorldLocation::Ridge);game.enemies.clear();
  const V mirror=ridge::Mirrors[1];game.player=mirror+V{1.4f,0};game.messageTime=0;
  mouse=screen(mirror);
@@ -46,6 +117,22 @@ template<class Check>void checkGameplayPanels(GLFWwindow* window,MenuKeyCallback
  }
  game.ridgeLight={};press(0,0,MOUSE_BUTTON_RIGHT);
  check(game.ridgeLight.fork==2,"RMB sends the beam to the vault");
+ game.ridgeLight={};
+ focus(window,1);button(window,0,1,0);button(window,1,1,0);input(.016f);
+ check(game.ridgeLight.vault&&!game.ridgeLight.gate,"simultaneous mouse clicks cannot open both mirror paths");
+ button(window,0,0,0);button(window,1,0,0);PollInputEvents();
+ reset();game.enterMageTower();game.dawnQuest=DawnQuest::AtTower;game.towerFloor=3;
+ const V rune=towerFurnishings(3)[0].pos;game.player=rune+V{1.3f,0};
+ const auto base=screen(rune);bool found=false;
+ for(int y=4;y<110&&!found;y+=3){
+  mouse={base.x,base.y-y};const auto target=pickWorld(mouse);
+  found=target.kind==HoverKind::TowerObject&&target.index==0;
+ }
+ check(found&&game.towerObjectReachable(0),"visible reachable rune on the seals floor");
+ press(KEY_E,0,MOUSE_BUTTON_LEFT);
+ check(game.towerRuneMask==1,"keyboard and click activate the rune only once");
+ press(KEY_E,0,MOUSE_BUTTON_RIGHT);
+ check(game.towerRuneMask==0,"a later input can switch the rune off");
  reset();press(KEY_Q);mouse={wheelCenter().x+110,wheelCenter().y-110};
  focus(window,1);button(window,0,1,0);button(window,1,1,0);input(.016f);
  check(!weaponWheelOpen&&game.equipment[0].kind==Kind::Bow&&game.weaponWheel[1].kind==Kind::Bow,

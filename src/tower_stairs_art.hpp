@@ -130,7 +130,20 @@ void make(){
   groundShadows[i]=shadow_geometry::bake(shadowMeshes[i]);shadowMeshes[i].clear();
   SetTextureFilter(art[i].texture,TEXTURE_FILTER_BILINEAR);
   Image source=LoadImageFromTexture(art[i].texture);ImageFlipVertical(&source);
-  tower_paint::apply(art[i].texture,source,tower_paint::FirstStair+i);
+  if(tower_paint::apply(art[i].texture,source,tower_paint::FirstStair+i)){
+   // Relight the original stone and pick out the warm coping and nosings.
+   // Keep the authored stair coordinates and every alpha sample unchanged.
+   auto* surface=static_cast<Color*>(source.data);
+   for(int n=0;n<ArtWidth*ArtHeight;n++){
+    auto& p=surface[n];if(!p.a)continue;
+    const float brass=std::clamp((int(p.r)-p.b-5.f)/14.f,0.f,1.f);
+    const float l=p.r*.27f+p.g*.61f+p.b*.12f;
+    p.r=static_cast<unsigned char>(std::min(255.f,6+l*(.69f+.31f*brass)));
+    p.g=static_cast<unsigned char>(12+l*(.65f+.10f*brass));
+    p.b=static_cast<unsigned char>(18+l*(.67f-.27f*brass));
+   }
+   ImageFlipVertical(&source);UpdateTexture(art[i].texture,source.data);ImageFlipVertical(&source);
+  }
   Color* pixels=LoadImageColors(source);
   masks[i].resize(ArtWidth*ArtHeight);for(int n=0;n<ArtWidth*ArtHeight;n++)masks[i][n]=pixels[n].a>=210?255:0;UnloadImageColors(pixels);UnloadImage(source);
   Image border=GenImageColor(ArtWidth,ArtHeight,BLANK);auto* out=static_cast<Color*>(border.data);

@@ -117,10 +117,11 @@ inline void prop(const Prop& value){
   marshSprite(marsh_footprints::Portal,volcano_art::gateFrame(),{0,0,360,460},{0,0,180,230},base,value.size);return;
  }
  if(value.type==13&&volcano_art::gateFrame().id){sprite(volcano_art::gateFrame(),{base.x-90*value.size,base.y-208*value.size,180*value.size,230*value.size},base,false);return;}
- if(volcanoSceneryProp(value.type)){Rectangle s=volcano_art::source(value);auto t=volcano_art::propTexture(value);float x=base.x-90*value.size,y=base.y-208*value.size,w=180*value.size,h=230*value.size;
-  quad(t,{{projected({x,y},base.y),projected({x,y+h},base.y),projected({x+w,y+h},base.y),projected({x+w,y},base.y)}},{{{s.x/t.width,s.y/t.height},{s.x/t.width,(s.y+s.height)/t.height},{(s.x+s.width)/t.width,(s.y+s.height)/t.height},{(s.x+s.width)/t.width,s.y/t.height}}});return;}
- if(value.type==caldera_tree_fit::Type){
-  caldera_tree_fit::strips(caldera_tree_fit::mount(value,base),false,true,[&](const auto& p,const auto& uv){quad(texture,p,uv);});
+ if(caldera_tree_fit::supports(value.type)){
+  const bool atlas=volcanoSceneryProp(value.type);
+  if(atlas)texture=volcano_art::propTexture(value);
+  caldera_tree_fit::strips(caldera_tree_fit::mount(value,base),atlas,true,
+   [&](const auto& p,const auto& uv){quad(texture,p,uv);},atlas?volcano_art::propUV(value):Rectangle{0,0,1,1});
   return;
  }
  const float size=propArtSize(value);
@@ -186,10 +187,7 @@ inline void furniture(int type,Vector2 base,float time,int floor){
   Vector2 at{base.x+part.shift.x,base.y+part.shift.y};
   const auto& ground=tower_furniture::groundShadows[part.id];
   if(ground.art.id)shadow_geometry::draw(ground,at);
-  else{
-   const auto& s=tower_furniture::sprites[part.id];
-   sprite(s.art.texture,{at.x-s.ox*part.scale,at.y-s.oy*part.scale,s.w*.5f*part.scale,s.h*.5f*part.scale},base);
-  }
+  else billboard(base.y,[&]{tower_furniture::drawPart(part,base,time);});
  }visibleCasters++;
 }
 inline void arrow(const Arrow& shot){
@@ -426,7 +424,12 @@ inline void prepare(bool chamber=false){
  const bool raised=!chamber&&!game.inTower()&&!game.inMarsh()&&!game.inRidge();
  if(raised){maskOffset.y+=terrain_height::MaxPixels;height+=int(std::ceil(terrain_height::MaxPixels*maskScale*2));}
  if(!mask.id||mask.texture.width!=width||mask.texture.height!=height){
-  if(mask.id)UnloadRenderTexture(mask);mask=render_targets::colorOnly(width,height);SetTextureFilter(mask.texture,TEXTURE_FILTER_BILINEAR);
+  if(mask.id)UnloadRenderTexture(mask);
+  mask=render_targets::colorOnly(width,height);
+  SetTextureFilter(mask.texture,TEXTURE_FILTER_BILINEAR);
+  // The blur footprint crosses the texture edge. Never borrow a caster
+  // from the opposite side of the screen.
+  SetTextureWrap(mask.texture,TEXTURE_WRAP_CLAMP);
  }
  if(!mask.id||!IsShaderValid(maskShader)||!IsShaderValid(softShader))return;
  struct FlatScope{bool previous;FlatScope(bool active):previous(flatGroundProjection){flatGroundProjection=active;}~FlatScope(){flatGroundProjection=previous;}} flatScope(raised);
@@ -574,7 +577,10 @@ inline void prepare(bool chamber=false){
 inline void soften(){
  if(!ready)return;
  if(!softMask.id||softMask.texture.width!=mask.texture.width||softMask.texture.height!=mask.texture.height){
-  if(softMask.id)UnloadRenderTexture(softMask);softMask=render_targets::colorOnly(mask.texture.width,mask.texture.height);SetTextureFilter(softMask.texture,TEXTURE_FILTER_BILINEAR);
+  if(softMask.id)UnloadRenderTexture(softMask);
+  softMask=render_targets::colorOnly(mask.texture.width,mask.texture.height);
+  SetTextureFilter(softMask.texture,TEXTURE_FILTER_BILINEAR);
+  SetTextureWrap(softMask.texture,TEXTURE_WRAP_CLAMP);
  }
  BeginTextureMode(softMask);
  // Preserve the previous physical penumbra width at every display scale.

@@ -53,6 +53,32 @@ void bowTests(){
  const float wall=g.arrowObstruction(g.player,{10,0})*10;
  check(wall>0&&wall<2&&g.arrowObstruction(g.player,{-10,0})>1,"guide stops on the near side of a tree and clears open terrain");
  check(std::abs(g.arrowObstruction({2,15},{-10,0})-.1f)<.0001f,"guide ends at the near map boundary");
+ // Partial draw past a tree, the upper bridge post and the stair post.
+ // The guide and the actual arrow must take the same side of each edge.
+ auto guidedShot=[](unsigned seed,int type,V feet,V aim,bool clear){
+  Game field(seed);
+  if(type==ShardHedgehog){
+   check(field.activateField(WorldLocation::Ridge),"set up a ridge shot");
+   field.ridgeLight={true,true,true};
+  }
+  field.player=feet;field.equipment[0]=item(Kind::Bow);
+  field.bag[0]=item(Kind::Arrow,0,9);
+  auto target=field.makeEnemy(1220,type,feet+aim*7.84f);target.patrolWait=3;
+  field.enemies={target};
+  for(int hz:{20,24,30,59,60,144,240,480})for(bool heavy:{false,true}){
+   auto shot=field;
+   check(shot.beginBow(aim),"draw past cover");
+   shot.bowDrawTime=BowDrawDuration*(heavy?1.f:.65f);
+   const bool shown=shot.bowGuideLength(shot.bowShot(heavy))>7.84f;
+   check(shot.releaseBow(heavy),"fire along the guide");
+   for(int f=0;f<hz&&!shot.arrows.empty();++f)shot.update(1.f/hz,{},false);
+   check((heavy||shown==clear)&&shot.arrows.empty()&&(shot.enemies[0].hp<target.hp)==shown,
+         "the actual path matches the guide at the cover edge");
+  }
+ };
+ guidedShot(452003,1,{43.02363205f,5.018737316f},{.985391736f,.1703031957f},true);
+ guidedShot(36532,ShardHedgehog,{59.2598877f,80.01446533f},{-.7005943656f,-.7135598063f},false);
+ guidedShot(147931,ShardHedgehog,{52.50968933f,84.10384369f},{-.700594306f,.7135598063f},false);
  g=arena();int swordDamage=Game{}.damage();
  check(g.arrowDamage(0)>swordDamage&&g.arrowDamage(1)>g.arrowDamage(0),"even shortest arrow shot is stronger than initial sword and full draw increases damage");
  check(!g.attack()&&g.swing==0,"equipped bow never performs sword melee attack");

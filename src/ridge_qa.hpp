@@ -187,6 +187,7 @@ template<class Check>inline void checkRidgeOwlHunt(const Game& baseline,Check ch
   trial.enemies={owl};auto& bird=trial.enemies.front();bird.owlCooldown=0;
   trial.player={98,40};const float initial=distance(bird.pos,trial.player),hp=trial.hp;
   V start{},commit{};float closing=0,lead=0;bool impact=false,landed=false;
+  V marked{};bool locked=false;float drift=0;
   for(int n=0;n<235;n++){
    const auto previous=bird.owlFlight;trial.update(1.f/60,n>=70?V{.707107f,-.707107f}:V{},false);
    if(review&&!replica&&n>=60&&n<220&&n%2==0){
@@ -205,11 +206,14 @@ template<class Check>inline void checkRidgeOwlHunt(const Game& baseline,Check ch
    }
    if(n==60)closing=initial-distance(bird.pos,trial.player);
    if(previous==ridge::Flight::Watch&&bird.owlFlight==ridge::Flight::Rise)start=trial.player;
+   if(!landed&&bird.owlWhistled&&bird.owlFlight==ridge::Flight::Above&&!locked){locked=true;marked=bird.owlTarget;}
+   if(locked&&!landed)drift=std::max(drift,distance(marked,bird.owlTarget));
    if(previous==ridge::Flight::Above&&bird.owlFlight==ridge::Flight::Dive){commit=bird.owlTarget;lead=distance(commit,trial.player);}
    if(!landed&&previous==ridge::Flight::Dive&&bird.owlFlight==ridge::Flight::Watch){
     impact=trial.heroHitReactionRemaining>0&&distance(bird.pos,trial.player)<.7f;landed=true;
    }
   }
+  check(locked&&drift<.001f&&ridge::Dive<.4f,"the whistle locks the talon strike until impact during a fast dive");
   log<<"OwlHunt "<<(replica?"replica":"guardian")<<" Closed "<<closing<<" Retargeted "<<distance(commit,start)<<" Lead "<<lead<<'\n';
   check(closing>4&&lead>1&&distance(commit,start)>4&&impact&&(replica||trial.hp<hp),
         replica?"a summoned owl pursues and strikes a moving hero":"the campaign owl closes from beyond its old range and strikes a moving hero");

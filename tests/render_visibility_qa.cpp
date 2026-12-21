@@ -113,6 +113,34 @@ static bool checkBellAtlas(){
  return mismatched==0;
 }
 
+// An isolated caster touching one side of the shadow target must never
+// darken pixels along the opposite side during the blur.
+static bool checkShadowEdges(){
+ using namespace world_shadows;
+ if(!ready||!mask.id||!softMask.id)return false;
+ const int w=mask.texture.width,h=mask.texture.height;
+ int leaked=0,visible=0;
+ for(int side=0;side<4;++side){
+  BeginTextureMode(mask);ClearBackground(BLANK);
+  if(side<2)DrawRectangle(side?0:w-6,h/4,6,h/2,WHITE);
+  else DrawRectangle(w/4,side==2?0:h-6,w/2,6,WHITE);
+  EndTextureMode();soften();
+  auto img=LoadImageFromTexture(softMask.texture);
+  if(!img.data)return false;
+  ImageFlipVertical(&img);ImageFormat(&img,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  int onEdge=0;
+  for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+   if(!static_cast<Color*>(img.data)[y*w+x].a)continue;
+   const bool sameEdge=side==0?x>w/2:side==1?x<w/2:side==2?y<h/2:y>h/2;
+   if(sameEdge)++onEdge;else ++leaked;
+  }
+  visible+=onEdge>20;
+  UnloadImage(img);
+ }
+ std::cout<<"Shadow edges: visible="<<visible<<" leaked="<<leaked<<"\n";
+ return visible==4&&!leaked;
+}
+
 int main(int argc,char** argv){
  if((argc!=4&&argc!=5)||(argc==5&&std::string(argv[4])!="--timings")||std::string(argv[1])!="--no-audio"||std::string(argv[2])!="--background-test")return 3;
  const auto output=fs::absolute(argv[3]);
@@ -244,7 +272,7 @@ int main(int argc,char** argv){
     desert_art::mountainBackdrop.texture.width!=WorldW)return 14;
  std::cout<<"Stationary and resized desert backdrops OK. Pairs="<<pairs<<" differences="<<failures<<'\n'<<std::flush;
  if(!IsWindowHidden()||audioSystem.available||audioSystem.playedEffects)return 8;
- if(pairs!=527||failures||!outlinesOK||!bellOK||!checks)return 2;
+ if(pairs!=527||failures||!outlinesOK||!bellOK||!checks||!checkShadowEdges())return 2;
  if(argc==4)return 0;
  std::ofstream costs(output/"costs.tsv");
  costs<<"scene\twidth\theight\tpass\topt\tframe\tcpu_ms\tcomplete_ms\n";

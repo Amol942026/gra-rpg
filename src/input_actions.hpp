@@ -13,7 +13,10 @@ struct WaypointClicks {
 } waypointClicks;
 
 // The sword tile indicates the world-click attack; UI clicks never swing it.
-bool gameplayInputAllowed(){return !developerMenuOpen&&!towerPanelOpen&&!intro.active()&&!towerStory.active()&&!game.storyBlocked()&&!weaponWheelOpen&&!welcome&&!help&&!paused&&!audioOpen&&!statsOpen&&!skillsOpen&&!spellBookOpen&&quickPickerSlot<0&&!game.allocationRequired&&!game.dead();}
+// Q keeps backpack and gear available for assigning weapons. Blocking
+// panels own the pointer even where the HUD remains visible behind them.
+bool inventoryInputAllowed(){return !centeredPanelOpen()&&!game.storyBlocked()&&quickPickerSlot<0;}
+bool gameplayInputAllowed(){return inventoryInputAllowed()&&!weaponWheelOpen;}
 bool helpAction(bool toggle,bool dismiss){
     if(game.dead())return false;
     if(toggle){game.cancelBow();help=!help;dragging={};return true;}
@@ -25,14 +28,16 @@ void activateMouseAction(int index,V movement) {
     if(index==1)openSpellBook();
     if(index==4)game.startRoll(movement);
 }
-V combatAimFromPointer(){
- WorldHover hit=pickWorld(mouse);if(hit.kind==HoverKind::Enemy)if(Enemy* enemy=game.findEnemy(hit.index))return enemy->pos-game.player;
- return toWorld({mouse.x,mouse.y+35})-game.player;
+const Enemy* combatTarget(WorldHover hit){
+ return hit.kind==HoverKind::Enemy?game.findEnemy(hit.index):nullptr;
 }
+V combatAim(const Enemy* target){
+ return target?target->pos-game.player:toWorld({mouse.x,mouse.y+35})-game.player;
+}
+V combatAimFromPointer(){return combatAim(combatTarget(pickWorld(mouse)));}
 void aimWorldBow(){
- const WorldHover hit=pickWorld(mouse);
- const Enemy* target=hit.kind==HoverKind::Enemy?game.findEnemy(hit.index):nullptr;
- game.aimBow(target?target->pos-game.player:toWorld({mouse.x,mouse.y+35})-game.player,target);
+ const Enemy* target=combatTarget(pickWorld(mouse));
+ game.aimBow(combatAim(target),target);
 }
 bool releaseWorldBow(){
  if(!game.bowDrawing||game.bowReleaseQueued)return false;
@@ -51,13 +56,24 @@ bool openNearbyTarget(WorldHover hit){
  return false;
 }
 bool gameplayShiftDown(){return IsKeyDown(KEY_LEFT_SHIFT)||IsKeyDown(KEY_RIGHT_SHIFT);}
+// E has priority over new clicks, but the live world and any pending
+// button releases still need their normal update. A dry fountain or a
+// spent shrine consumes E without cancelling a strike already in progress.
+bool interactInReach(bool alternate){
+ if(game.openNearestChest())return true;
+ if(const int k=game.nearbyShrine();k>=0){game.useShrine(k);return true;}
+ if(game.useNearestFountain())return true;
+ return game.inRidge()&&game.useRidgeMirror(game.reachableRidgeMirror(),alternate);
+}
 bool clickWorldOrInventory(double now=GetTime()) {
     if(!gameplayInputAllowed()||dragging.place!=Place::None){inventoryClicks.clear();return false;}
     if(!worldPointerAllowed(mouse)){
         const auto target=nearbyUnderPointer().target;
         if(target.kind!=HoverKind::None){inventoryClicks.clear();return openNearbyTarget(target);}
     }
-    Slot slot=hoverSlot();Item* value=game.get(slot);
+    // Use the same visible silhouette for a ground item, interaction and aim.
+    WorldHover hit;
+    Slot slot=hoverSlot(&hit);Item* value=game.get(slot);
     if(slot.place!=Place::None){
         if(value&&!value->empty()){
             bool quick=slot.place==Place::Corpse||slot.place==Place::Chest||(slot.place==Place::Bag&&(gearSlot(value->kind)>=0||isAmmo(value->kind)));
@@ -69,15 +85,16 @@ bool clickWorldOrInventory(double now=GetTime()) {
     }
     inventoryClicks.clear();
     if(!worldPointerAllowed(mouse))return false;
-    WorldHover hit=pickWorld(mouse);if(hit.kind==HoverKind::Mage)return talkToMage();
+    if(hit.kind==HoverKind::Mage)return talkToMage();
     if(hit.kind==HoverKind::Shrine)return game.useShrine(hit.index);
     if(hit.kind==HoverKind::Fountain)return game.useFountain(hit.index);
     if(hit.kind==HoverKind::Chest)return game.openChest(hit.index);
     if(hit.kind==HoverKind::TowerObject||hit.kind==HoverKind::TowerStair)return useTowerTarget(hit);
     if(hit.kind==HoverKind::Prop&&game.props[hit.index].type==RidgeMirror)return game.useRidgeMirror(game.ridgeMirrorAt(game.props[hit.index].pos,.01f),gameplayShiftDown());
         if(hit.kind==HoverKind::Prop&&game.props[hit.index].type==13){bool ok=game.inRidge()?game.useRidgePortal():game.inMarsh()?game.useMarshPortal():game.inVolcano()?game.useVolcanoPortal():game.useDesertPortal();if(ok){dragging={};nearbyPage=0;hovered={};}return ok;}
-    V aim=combatAimFromPointer();
-    return archetype(game.equipment[0].kind)==Kind::Bow?game.beginBow(aim):game.beginMeleeHold(aim);
+    const Enemy* target=combatTarget(hit);
+    const V aim=combatAim(target);
+    return archetype(game.equipment[0].kind)==Kind::Bow?game.beginBow(aim,target):game.beginMeleeHold(aim);
 }
 bool rightClickWorldOrInventory(){
     waypointClicks.site=nullptr;
@@ -96,7 +113,7 @@ bool rightClickWorldOrInventory(){
         if(hit.kind==HoverKind::Corpse)return game.openCorpse(hit.index);
         if(hit.kind==HoverKind::Forage)return game.use({Place::Forage,hit.index});
         if(hit.kind==HoverKind::Ground)return game.use({Place::Ground,hit.index});
-        return game.holdShield(combatAimFromPointer());
+        return game.holdShield(combatAim(combatTarget(hit)));
     }
     const auto target=nearbyUnderPointer().target;
     return target.kind==HoverKind::None?game.use(hoverSlot()):openNearbyTarget(target);
@@ -166,6 +183,6 @@ void leftClickGameplay(V movement,double now=GetTime()){
         inventoryClicks.clear();game.cancelBow();game.takeAllLoot();syncCorpsePage();return;
     }
     for(int i=0;i<5;i++)if(inside(actionRect(i))){activateMouseAction(i,movement);return;}
-    if(mouse.y>=668&&mouse.y<696&&mouse.x>=extraWidth()+1286&&mouse.x<extraWidth()+1404){if(game.findCorpse(game.openedCorpse)){syncCorpsePage();corpsePage=std::clamp(corpsePage+(mouse.x<extraWidth()+1344?-1:1),0,corpsePages()-1);}else nearbyPage+=mouse.x<extraWidth()+1344?-1:1;return;}
+    if(inside(lootPageRect())){changeLootPage(mouse.x<extraWidth()+1344?-1:1);return;}
     clickWorldOrInventory(now);
 }

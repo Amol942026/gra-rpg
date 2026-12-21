@@ -24,9 +24,8 @@ inline void unload(){
 }
 
 inline Rectangle flameBounds(Vector2 base){
- // The mask is traced over source rect (154,300)-(314,562) of the
- // 2x fireplace painting. The whole furniture sprite is anchored at (128,270).
- return {base.x-51.f,base.y-120.f,ApertureSlot.width*.5f,ApertureSlot.height*.5f};
+ // Align the centre of the glowing logs with the new pointed arch.
+ return {base.x-44.f,base.y-120.f,ApertureSlot.width*.5f,ApertureSlot.height*.5f};
 }
 
 inline void draw(Vector2 base,float time){

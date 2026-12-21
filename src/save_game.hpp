@@ -25,7 +25,7 @@
 namespace ember::saves {
 namespace fs=std::filesystem;
 constexpr size_t MaxBytes=4*1024*1024,MaxEntries=8192;
-constexpr int CurrentVersion=59;
+constexpr int CurrentVersion=66;
 struct Error:std::runtime_error {using std::runtime_error::runtime_error;};
 inline void require(bool ok){if(!ok)throw Error("Nieprawidłowy lub niezgodny zapis gry.");}
 struct Snapshot {Game game{};IntroSequence intro{};TowerSequence tower{};std::string date{};};
@@ -74,13 +74,22 @@ inline void visit(Archive& a,TreasureChest& v){
  const int slots=a.version>=52?ChestLootSize:a.version>=49?AmmoChestSlot:LegacyChestSlots;
  for(int i=0;i<slots;++i)a(v.loot[i]);
 }
+inline void enemyCooldown(Archive& a,double& seconds){
+ if(a.version>=65)a(seconds);
+ else{
+  float prior=float(seconds);a(prior);
+  if(a.reading)seconds=prior;
+ }
+}
 inline void visit(Archive& a,Enemy& v){
- a(v.id,v.type,v.pos,v.home,v.hp,v.maxHp,v.attack,v.flash,v.windup,v.alive,v.animation,v.strike,v.recoil,v.loot,v.behavior,v.patrolGoal,v.patrolWait,v.patrolBlocked,v.patrolSequence,v.patrolGoalActive,v.sandPrisonCd,v.sandCastPulse,v.sandPrisonCasts);
- if(a.version>=2)a(v.boulderCd,v.boulderWindup,v.boulderRecovery,v.boulderTarget,v.boulderThrows);
- if(a.version>=9)a(v.eruptionCd,v.eruptionWindup,v.eruptions);
- if(a.version>=8)a(v.boarChargeCd,v.boarWindup,v.boarRush,v.boarRecovery,v.boarAim,v.boarDirection,v.boarHit,v.boarCharges);
+ a(v.id,v.type,v.pos,v.home,v.hp,v.maxHp);
+ enemyCooldown(a,v.attack);
+ a(v.flash,v.windup,v.alive,v.animation,v.strike,v.recoil,v.loot,v.behavior,v.patrolGoal,v.patrolWait,v.patrolBlocked,v.patrolSequence,v.patrolGoalActive,v.sandPrisonCd,v.sandCastPulse,v.sandPrisonCasts);
+ if(a.version>=2){enemyCooldown(a,v.boulderCd);a(v.boulderWindup,v.boulderRecovery,v.boulderTarget,v.boulderThrows);}
+ if(a.version>=9){enemyCooldown(a,v.eruptionCd);a(v.eruptionWindup,v.eruptions);}
+ if(a.version>=8){enemyCooldown(a,v.boarChargeCd);a(v.boarWindup,v.boarRush,v.boarRecovery,v.boarAim,v.boarDirection,v.boarHit,v.boarCharges);}
  else if(a.reading){v.boarChargeCd=BoarChargeFirstDelay;v.boarWindup=v.boarRush=v.boarRecovery=0;v.boarAim=v.boarDirection={};v.boarHit=false;v.boarCharges=0;}
- if(a.version>=11)a(v.abilityCd,v.abilityAge,v.abilityDirection,v.abilityMask,v.abilityCasts);
+ if(a.version>=11){enemyCooldown(a,v.abilityCd);a(v.abilityAge,v.abilityDirection,v.abilityMask,v.abilityCasts);}
  else if(a.reading){v.abilityCd=3;v.abilityAge=-1;v.abilityDirection={};v.abilityMask=v.abilityCasts=0;}
  if(a.version>=28)a(v.deathDirection);
  else if(a.reading)v.deathDirection={};
@@ -88,8 +97,10 @@ inline void visit(Archive& a,Enemy& v){
  else if(a.reading)v.varkhorPunch={};
  if(a.version>=47&&v.type==FrostLynx)a(v.lynxLandingFrom);
  if(a.version>=46&&v.type==CopperOwl){
-  a(v.owlFlight,v.owlClock,v.owlCooldown,v.owlFrom,v.owlTarget,v.owlWhistled);
-  if(a.version>=50)a(v.owlStormCd,v.owlStormHit,v.owlStormVelocity);
+  a(v.owlFlight,v.owlClock);enemyCooldown(a,v.owlCooldown);a(v.owlFrom,v.owlTarget,v.owlWhistled);
+  // Older saves stored elapsed seconds on the original, slower dive.
+  if(a.reading&&a.version<62&&v.owlFlight==ridge::Flight::Dive)v.owlClock*=ridge::Dive/.54f;
+  if(a.version>=50){enemyCooldown(a,v.owlStormCd);a(v.owlStormHit,v.owlStormVelocity);}
   else require(int(v.owlFlight)<=int(ridge::Flight::Exposed));
  }
  if(a.version>=39&&v.type==BellKeeper)a(v.keeperPunchSide,v.keeperPunchArc,v.keeperPunchAim);
@@ -101,7 +112,7 @@ inline void visit(Archive& a,Enemy& v){
    if(a.version==39&&v.windup>0.f&&length(v.keeperPunchAim)>.001f)
     v.keeperPunchArc=keeperTargetLiftArc(v.keeperPunchAim,v.keeperPunchSide);
   }
-  if(a.version>=41)a(v.keeperRootsCd,v.keeperRootsCasting,v.keeperRootsTarget);
+  if(a.version>=41){enemyCooldown(a,v.keeperRootsCd);a(v.keeperRootsCasting,v.keeperRootsTarget);}
   else if(a.reading){v.keeperRootsCd=MarshRootsFirstDelay;v.keeperRootsCasting=false;v.keeperRootsTarget={};}
  }
  if(a.version>=58){
@@ -122,11 +133,29 @@ inline void visit(Archive& a,Enemy& v){
   motion.turnLean=motion.pivotPhase=0;motion.travelAxis={};motion.celFacing=-1;
   v.hitDirection={};v.crawlGrip={};v.owlClockCarry=0;
  }
+ if(a.version>=63){
+  a(v.strideRemainder);
+  require(std::abs(v.strideRemainder.x)<=.00002f&&std::abs(v.strideRemainder.y)<=.00002f);
+ }else if(a.reading)v.strideRemainder={};
+ if(a.version>=64&&v.abilityAge>=0){
+  a(v.abilityAgeCarry);
+  require(std::abs(v.abilityAgeCarry)<=.00000012f);
+ }else if(a.reading)v.abilityAgeCarry=0;
  if(a.reading&&a.version>=2&&a.version<6){v.boulderCd*=BoulderCooldown/4.5f;v.boulderWindup*=BoulderWindup/2.2f;v.boulderRecovery*=BoulderRecovery/.6f;}
 }
 EF_SAVE(FieldState,v.enemies,v.props,v.forage)
 EF_SAVE(Effect,v.pos,v.text,v.life,v.color,v.damageNumber,v.critical,v.height)
-inline void visit(Archive& a,Fireball& v){a(v.pos,v.velocity,v.remaining,v.damage,v.critical);if(a.version>=15)a(v.spell,v.age);}
+inline void flightRemainder(Archive& a,FlightRemainder& v){
+ if(a.version>=60){
+  a(v.offset,v.range);
+  require(std::abs(v.offset.x)<=.00002f&&std::abs(v.offset.y)<=.00002f&&std::abs(v.range)<=.000002f);
+ }else if(a.reading)v={};
+}
+inline void visit(Archive& a,Fireball& v){
+ a(v.pos,v.velocity,v.remaining,v.damage,v.critical);if(a.version>=15)a(v.spell,v.age);
+ flightRemainder(a,v.flight);
+ if(a.version>=66)a(v.clearing);else if(a.reading)v.clearing.clear();
+}
 EF_SAVE(WeaponBinding,v.kind,v.tier)
 inline void visit(Archive& a,Arrow& v){
  a(v.pos,v.velocity,v.remaining,v.damage,v.piercing,v.maxTargets,v.hitIds,v.critical);if(a.version>=19)a(v.power);
@@ -136,13 +165,21 @@ inline void visit(Archive& a,Arrow& v){
  if(a.version>=48)a(v.risePerTile,v.travelled);
  if(a.version>=52)a(v.ammunition);
  else if(a.reading)v.ammunition=Kind::Arrow;
+ flightRemainder(a,v.flight);
+ if(a.version>=66)a(v.clearing);else if(a.reading)v.clearing.clear();
 }
 EF_SAVE(PierceFlash,v.pos,v.life)
 inline void visit(Archive& a,Explosion& v){a(v.pos,v.life);if(a.version>=15)a(v.spell);if(a.version>=31)a(v.cinderHandWeight,v.cinderFacing);}
 EF_SAVE(Boulder,v.origin,v.target,v.pos,v.age,v.duration,v.height,v.startHeight,v.damage,v.owner)
 EF_SAVE(BoulderImpact,v.pos,v.life)
-inline void visit(Archive& a,CinderBolt& v){a(v.pos,v.velocity,v.remaining,v.damage,v.owner);if(a.version>=31)a(v.aimRange,v.castFacing);}
-EF_SAVE(VenomGlob,v.pos,v.velocity,v.remaining,v.damage,v.owner)
+inline void visit(Archive& a,CinderBolt& v){
+ a(v.pos,v.velocity,v.remaining,v.damage,v.owner);if(a.version>=31)a(v.aimRange,v.castFacing);
+ flightRemainder(a,v.flight);
+}
+inline void visit(Archive& a,VenomGlob& v){
+ a(v.pos,v.velocity,v.remaining,v.damage,v.owner);
+ flightRemainder(a,v.flight);
+}
 EF_SAVE(LavaFissure,v.pos,v.age,v.delay,v.damage,v.owner,v.struck)
 EF_SAVE(SoundEvent,v.cue,v.x,v.y)
 EF_SAVE(IntroSequence,v.phase,v.line,v.age,v.time,v.revealed,v.arrivalPending)
@@ -167,9 +204,15 @@ inline void visit(Archive& a,Game& v){
  if(a.version>=48)a(v.bowRisePerTile);
  for(int i=0;i<SkillSlotCount;i++)a(v.skillRanks[i]);
  // Preserve the original four-byte field while accumulating time in double precision.
- float regenSeconds=float(v.manaRegenTime);
- a(v.skillPoints,v.healingCd,v.healingPulse,v.strongCutCd,v.piercingArrowCd,v.meleeDuration,v.swingStrong,v.piercingArrowArmed,v.lastBowPiercing,v.pierceFlashes,v.selectedSpell,regenSeconds,v.sounds,v.stepDistance,v.hp,v.mana,v.attackCd,v.spellCd,v.potionCd,v.swing,v.hurt,v.time,v.rollRemaining,v.rollCd,v.rollDirection,v.sandPrisonRemaining,v.level,v.xp,v.kills,v.nextGround,v.bossDead,v.location,v.dawnQuest,v.towerFloor,v.towerRuneMask,v.gold,v.towerReturnPending,v.desertBossDead,v.desertCreated,v.collectedFragments,v.fieldLocation,v.forestState,v.desertState,v.openedCorpse,v.message,v.messageTime);
- if(a.reading)v.manaRegenTime=regenSeconds;
+ a(v.skillPoints,v.healingCd,v.healingPulse,v.strongCutCd,v.piercingArrowCd,v.meleeDuration,v.swingStrong,v.piercingArrowArmed,v.lastBowPiercing,v.pierceFlashes,v.selectedSpell);
+ // The simulation accumulates fractional seconds in double precision. A
+ // reload must not change which frame grants the point needed for a cast.
+ if(a.version>=61)a(v.manaRegenTime);
+ else{
+  float seconds=float(v.manaRegenTime);a(seconds);
+  if(a.reading)v.manaRegenTime=seconds;
+ }
+ a(v.sounds,v.stepDistance,v.hp,v.mana,v.attackCd,v.spellCd,v.potionCd,v.swing,v.hurt,v.time,v.rollRemaining,v.rollCd,v.rollDirection,v.sandPrisonRemaining,v.level,v.xp,v.kills,v.nextGround,v.bossDead,v.location,v.dawnQuest,v.towerFloor,v.towerRuneMask,v.gold,v.towerReturnPending,v.desertBossDead,v.desertCreated,v.collectedFragments,v.fieldLocation,v.forestState,v.desertState,v.openedCorpse,v.message,v.messageTime);
  if(a.version>=2)a(v.boulders,v.boulderImpacts);
  if(a.version>=3)a(v.heroKnockback,v.heroKnockbackRemaining);
  if(a.version>=4)a(v.heroKnockdownRemaining,v.heroKnockdownFacing);
@@ -234,6 +277,13 @@ inline void visit(Archive& a,Game& v){
   require((v.learnedSpells&~7u)==0&&int(v.selectedSpell)<int(Spell::FireRain));
   v.advancedCooldowns={};v.rain={};
  }
+ if(a.version>=60){
+  // The same two values used by rolls since version 60 now also
+  // preserve a walking stride. The binary layout has not changed.
+  a(v.travelRemainder);
+  require(std::abs(v.travelRemainder.x)<=.00002f&&std::abs(v.travelRemainder.y)<=.00002f);
+  if(a.reading&&a.version<63&&!v.rolling())v.travelRemainder={};
+ }else if(a.reading)v.travelRemainder={};
  if(a.reading&&a.version<7){
   require(v.level>=1&&v.level<=100000&&v.xp>=0&&v.xp<std::int64_t(v.level)*80);
   v.xp=v.xp*experienceForLevel(v.level)/(std::int64_t(v.level)*80); // Keep legacy level and fractional progress.
@@ -363,6 +413,7 @@ inline void validate(const Snapshot& s){
  for(int n:g.attributes)require(n>=0&&n<=1000000);for(int n:g.skillRanks)require(n>=0&&n<=1000000);
  for(float cd:g.weaponSkillCds)require(cd>=0&&cd<=2.f);
  require(g.attributePoints>=0&&g.attributePoints<=1000000&&g.skillPoints>=0&&g.skillPoints<=1000000&&g.hp>=0&&g.hp<=g.maxHp()&&g.mana>=0&&g.mana<=g.maxMana());
+ require(g.manaRegenTime>=0&&g.manaRegenTime<=ManaRegenInterval);
  require(g.bag.size()==BagSize||(g.developerSession&&g.bag.size()>BagSize&&g.bag.size()<=MaxEntries&&g.bag.size()%BagSize==0));
  validatePos(g.player);validateAnimation(g.animation);for(auto& i:g.bag)validateItem(i);
  for(int n=0;n<EquipSize;n++){validateItem(g.equipment[n]);require(g.equipment[n].empty()||gearSlot(g.equipment[n].kind)==n);}
@@ -486,13 +537,15 @@ inline Snapshot decode(const std::string& bytes){
   // Only the campaign owl has this fixed landing point.
   for(auto& e:residents)if(!e.alive&&e.type==CopperOwl&&!summonedEnemyId(e.id)&&
       e.owlTarget.x==ridge::Roost.x&&e.owlTarget.y==ridge::Roost.y)e.pos=ridge::Roost;
+  // The moving-body solver adds clearance after a collision. Loading
+  // a legal pose in that clearance must preserve the exact position.
+  auto repair=[](V& p,float radius){
+   if(ridge::refugeFoundation(p,radius))ridge::separateRefuge(p,radius);
+   if(ridge::bridgePostBlocked(p,radius))ridge::separateBridgePosts(p,radius);
+  };
   for(auto& e:residents)if(e.alive){
-   ridge::separateRefuge(e.home,e.radius());
-   ridge::separateBridgePosts(e.home,e.radius());
-   if(!e.owlOverhead()){
-    ridge::separateRefuge(e.pos,e.radius());
-    ridge::separateBridgePosts(e.pos,e.radius());
-   }
+   repair(e.home,e.radius());
+   if(!e.owlOverhead())repair(e.pos,e.radius());
   }
   Game::clearRidgeCrossings(props,residents);
  }
@@ -506,8 +559,8 @@ inline Snapshot decode(const std::string& bytes){
  if(version<26)result.game.refreshForestScenery();
  if(version<27)result.game.refreshDesertGroves();
  if(version<33)result.game.restoreDesertReinforcements();
- result.game.restoreDesertPassages();
- if(version<45&&result.game.marshCreated){
+ result.game.restoreFieldPassages(WorldLocation::Desert);
+ if(result.game.marshCreated){
   auto& g=result.game;
   const bool current=g.fieldLocation==WorldLocation::Swamp;
   auto& scenery=current?g.props:g.marshState.props;
@@ -518,9 +571,11 @@ inline Snapshot decode(const std::string& bytes){
    if(version<35)g.addMarshWorksites(scenery,occupants,visitor);
   }
   if(version<42)g.addMarshLandmarks(scenery,occupants,visitor);
-  scenery.erase(std::remove_if(scenery.begin(),scenery.end(),[](const Prop& p){return p.type==MarshFerryBoat;}),scenery.end());
-  g.addMarshLakeBoats(scenery,occupants,visitor);
+  if(version<45)
+   scenery.erase(std::remove_if(scenery.begin(),scenery.end(),[](const Prop& p){return p.type==MarshFerryBoat;}),scenery.end());
+  g.addMarshLakeBoats(scenery,occupants,visitor,version>=45);
  }
+ result.game.restoreFieldPassages(WorldLocation::Swamp);
  const auto keepHeroClear=[&](V center,float radius){
   if(distance(result.game.player,center)>=radius)return;
   for(V offset:{V{1.5f,0},V{0,1.5f},V{-1.5f,0},V{0,-1.5f}}){
@@ -539,6 +594,10 @@ inline Snapshot decode(const std::string& bytes){
  auto& game=result.game;
  if(version<56)game.placeShrines(true);
  if(!game.inTower())repairFooting(game.player,[&](V p){return game.walkable(p);});
+ // Stairs and Miron moved between versions. The tower geometry
+ // is available for every floor, even when this save starts in the wilds.
+ for(auto& drop:game.ground)if(drop.location==WorldLocation::MageTower&&!drop.value.empty())
+  repairFooting(drop.pos,[&](V at){return towerWalkable(at,drop.floor);});
  validate(result);
  // Older saves can contain one empty record per previously picked-up item.
  game.discardEmptyGround();
@@ -586,17 +645,50 @@ struct Store {
   require(slot>=0&&slot<=LegacySaveSlot);
   return slot==LegacySaveSlot?root/"checkpoint.efs":root/("slot-"+std::to_string(slot+1)+".efs");
  }
+ // Older releases could record the defeat screen. Keep the raw snapshot
+ // readable, but don't offer it as a continuation or rotate it into .bak.
+ struct Defeat:Error {Defeat():Error("Bohater poległ. Wybierz inny zapis."){}};
  Snapshot readSlot(const fs::path& file)const{
-  auto result=read(file);require(result.game.developerSession==developer);return result;
+  auto result=read(file);
+  require(result.game.developerSession==developer);
+  if(result.game.dead())throw Defeat();
+  return result;
  }
  Snapshot load(int slot,bool* backup=nullptr)const{
-  if(backup)*backup=false;try{return readSlot(path(slot));}catch(...){fs::path b=path(slot);b+=L".bak";if(!fs::exists(b))throw;if(backup)*backup=true;return readSlot(b);}
+  if(backup)*backup=false;
+  auto file=path(slot);
+  try{return readSlot(file);}
+  catch(...){
+   file+=L".bak";
+   if(!fs::exists(file))throw;
+   try{
+    auto recovered=readSlot(file);
+    if(backup)*backup=true;
+    return recovered;
+   }catch(const Defeat&){throw;}
+   catch(const Error&){} // Retain the primary file's diagnosis if the backup is damaged.
+   throw;
+  }
  }
  Entry inspect(int slot)const{
-  Entry entry;try{entry.exists=fs::exists(path(slot))||fs::exists(fs::path(path(slot).wstring()+L".bak"));if(!entry.exists)return entry;auto s=load(slot,&entry.backup);entry.valid=true;entry.date=s.date;entry.level=s.game.level;entry.difficulty=s.game.difficulty;entry.location=s.intro.active()?"Prolog":s.game.inTower()?"Wieża Eldrina · piętro "+std::to_string(s.game.towerFloor+1):s.game.currentRegion();}catch(...){entry.exists=true;entry.error="Nie można odczytać zapisu";}return entry;
+  Entry entry;
+  try{
+   const auto file=path(slot);auto backup=file;backup+=L".bak";
+   entry.exists=fs::exists(file)||fs::exists(backup);
+   if(!entry.exists)return entry;
+   auto s=load(slot,&entry.backup);
+   entry.valid=true;entry.date=s.date;entry.level=s.game.level;entry.difficulty=s.game.difficulty;
+   entry.location=s.intro.active()?"Prolog":s.game.inTower()?"Wieża Eldrina · piętro "+std::to_string(s.game.towerFloor+1):s.game.currentRegion();
+  }catch(const Defeat& e){
+   entry.exists=true;entry.location="Wyprawa zakończona";entry.error=e.what();
+  }catch(...){
+   entry.exists=true;entry.location="Zapis niedostępny";entry.error="Zapis jest uszkodzony lub pochodzi z niezgodnej wersji gry.";
+  }
+  return entry;
  }
  void save(int slot,Snapshot snapshot)const{
   require(slot>=0&&slot<ManualSlots&&snapshot.game.developerSession==developer);
+  if(snapshot.game.dead())throw Defeat();
   snapshot.date=now();std::string bytes=encode(std::move(snapshot));fs::create_directories(root);auto target=path(slot);
   // Only a validated previous save may replace the recovery copy.
   bool oldValid=false;if(fs::exists(target)){try{readSlot(target);oldValid=true;}catch(const Error&){}}

@@ -240,7 +240,112 @@ void verifyMarshFalls(Check check,std::ostream& report){
 }
 
 template<class Check>
+void verifyKeeperFringe(Check check,std::ostream& report){
+ using namespace marsh_art;
+ const auto& paint=paintings[BellKeeper-PeatToad];
+ int tested=0,least=turn::CellH[3],leaks=0;
+ for(int i=0;i<int(paint.pages.size());++i){
+  char path[96];
+  std::snprintf(path,sizeof(path),"assets/media/mokradla-obrot/views-3-%d.png",i);
+  Image before=LoadImage(path),after=LoadImageFromTexture(paint.pages[i].texture);
+  if(before.data&&after.data&&before.width==after.width&&before.height==after.height){
+   for(const auto& r:paint.views)if(r.page==i){
+    int rows=0;
+    for(int y=0;y<r.h;++y){
+     // Count separate lit strands with a darker gap, not just colour changes.
+     int strands=0;
+     bool gap=true;
+     for(int x=0;x<r.w;++x){
+      const auto a=GetImageColor(before,r.x+x,r.y+y),b=GetImageColor(after,r.x+x,r.y+y);
+      const int row=r.top+y;
+      if(a.a!=b.a||((row<FringeTop||row>=FringeTop+FringeRows+5)&&(a.r!=b.r||a.g!=b.g||a.b!=b.b)))++leaks;
+      if(row<36||row>58||b.a<245)continue;
+      if(b.g<65)gap=true;
+      if(gap&&b.g>95&&b.g>a.g+12&&b.g>b.b+28){++strands;gap=false;}
+     }
+     if(strands>=4)++rows;
+    }
+    least=std::min(least,rows);++tested;
+   }
+  }
+  if(before.data)UnloadImage(before);
+  if(after.data)UnloadImage(after);
+ }
+ report<<"Keeper fringe views / minimum rows with distinct strands / silhouette or outside changes: "
+       <<tested<<" / "<<least<<" / "<<leaks<<'\n';
+ check(tested==ViewCount&&least>=5,"individual hanging moss fibres remain distinct throughout the keeper turn");
+ check(tested==ViewCount&&leaks==0,"shoulder moss preserves every alpha edge and the rest of the keeper painting");
+}
+
+template<class Check>
 void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPlates={}){
+ verifyKeeperFringe(check,report);
+ {
+  using namespace marsh_art;
+  const auto& paint=paintings[BellKeeper-PeatToad];
+  bool grain=barkStrip.id&&barkStrip.width==ViewCount&&barkStrip.height==turn::CellH[3]&&inkBark>=0&&inkBarkFrame>=0;
+  bool attached=false;
+  if(grain){
+   auto strip=LoadImageFromTexture(barkStrip);
+   grain=strip.data;
+   if(grain){
+    // Compare the uploaded material, not just the presence of the source file.
+    // Every quarter-turn must retain both exposed bark and separate hanging tufts.
+    Image moss=LoadImage(MossPath);
+    if(moss.data&&moss.width==ViewCount&&moss.height==MossRows){
+     attached=true;
+     for(int q=0;q<4;++q){
+      int tips=0,wood=0;
+      for(int y=15;y<MossRows-11;++y)for(int x=q*ViewCount/4;x<(q+1)*ViewCount/4;++x){
+       const Color leaf=GetImageColor(moss,x,y),actual=GetImageColor(strip,x,y+MossTop);
+       if(leaf.a==255){
+        ++tips;
+        attached&=std::abs(leaf.r-actual.r)<=1&&std::abs(leaf.g-actual.g)<=1&&std::abs(leaf.b-actual.b)<=1;
+       }
+       if(!leaf.a&&actual.a>245)++wood;
+      }
+      report<<"Keeper moss and exposed trunk, quadrant "<<q<<": "<<tips<<" / "<<wood<<'\n';
+      attached&=tips>100&&wood>100;
+     }
+    }
+    if(moss.data)UnloadImage(moss);
+    for(int x=0;x<ViewCount;++x){
+     int light=0,dark=765;
+     for(int y=39;y<124;++y){
+      const auto c=GetImageColor(strip,x,y);
+      const int value=int(c.r)+c.g+c.b;
+      light=std::max(light,value);dark=std::min(dark,value);
+      grain&=c.a>245;
+     }
+     grain&=light-dark>40;
+    }
+    UnloadImage(strip);
+   }
+  }
+  check(grain,"keeper has a continuous, fully painted strip of bark across all headings");
+  check(attached,"separate moss clumps keep their pigments and leave visible bark on every side of the keeper");
+  float low=100,high=0,skew=0;
+  for(int n=0;n<ViewCount&&n<int(paint.views.size());++n){
+   const auto& view=paint.views[n];const auto& page=paint.pages[view.page];
+   double ink=0,total=0,total2=0;
+   for(int y=0;y<view.h;y++)for(int x=0;x<view.w;x++)
+    if(page.alpha[(view.y+y)*page.texture.width+view.x+x]>=128){ink++;total+=x;total2+=x*x;}
+   ActorFrame pose{};pose.species=BellKeeper-PeatToad;pose.clip=clips::Walk;
+   const float heading=float(n)*Facings/ViewCount;
+   pose.bearing=int(std::round(heading))%Facings;pose.residual=heading-std::round(heading);
+   pose.gaitPhase=std::fmod(heading*.03125f,1.f);pose.gaitWeight=1;
+   const auto mesh=buildSurface(pose);
+   const auto a=mesh.vertex[0],b=mesh.vertex[Divisions],c=mesh.vertex[Side*Divisions];
+   const float sx=std::hypot(b.x-a.x,b.y-a.y)/turn::CellW[pose.species];
+   const float sy=std::hypot(c.x-a.x,c.y-a.y)/turn::CellH[pose.species];
+   const float width=ink?float(std::sqrt(total2/ink-total*total/(ink*ink)))*sx*mesh.paintWidth:0;
+   low=std::min(low,width);high=std::max(high,width);
+   skew=std::max(skew,std::abs(sy-1));
+  }
+  report<<"Keeper projected spread "<<low<<" to "<<high<<" px, vertical stretch "<<skew<<'\n';
+  check(int(paint.views.size())==ViewCount&&low>15&&high/low<1.02f&&skew<.0001f,
+        "keeper preserves painted trunk width and height throughout a full walking turn");
+ }
  bool walk=true,attack=true,hurt=true,death=true,turn=true,still=true;
  for(int type=PeatToad;type<=BellKeeper;type++){
   const auto species=type-PeatToad;
@@ -2877,7 +2982,7 @@ inline bool captureMarshKeeperReview(const fs::path& output){
  const auto folder=output/"dzwonnik";
  fs::create_directories(folder);
  const auto& toll=enemyAbilityProfile(BellKeeper);
- constexpr int Fps=24,Orbit=102,Strides=3;
+ constexpr int Fps=30,Orbit=128,Strides=3;
  const int castFrames=int(std::ceil(toll.duration()*Fps));
  const Vector2 center{737,610};
  const float radius=Strides*BellKeeperWalkCycle/(2.f*PI);
@@ -4318,8 +4423,13 @@ bool runGraphicsQA(const char* marshReview=nullptr){
   BeginTextureMode(sample);ClearBackground(BLANK);
   actor_art::draw(species,120,215,1,pose,attack,species==0,species==0,Kind::Sword,false,BLANK,nullptr,roll,strike);EndTextureMode();
   Image im=LoadImageFromTexture(sample.texture);ImageFlipVertical(&im);Color* pixels=LoadImageColors(im);
-  int opaque=0,clipped=0,interior=0,mismatch=0;
-  for(int y=0;y<260;y++)for(int x=0;x<240;x++)if(pixels[y*240+x].a>230){opaque++;clipped+=x<2||y<2||x>=238||y>=258;}
+  int opaque=0,clipped=0,interior=0,mismatch=0,outside=0;
+  const auto visible=species?liveEnemyBounds(game.makeEnemy(1,species-1,{}),{120,215}):Rectangle{};
+  for(int y=0;y<260;y++)for(int x=0;x<240;x++)if(pixels[y*240+x].a>230){
+   opaque++;clipped+=x<2||y<2||x>=238||y>=258;
+   if(species&&!CheckCollisionPointRec({x+.5f,y+.5f},visible))++outside;
+  }
+  if(species)check(!outside,"camera and cursor bounds include every opaque pixel of the moving enemy");
   for(int y=6;y<254;y+=7)for(int x=6;x<234;x+=7){
    bool solid=true,empty=true;for(int dy:{-3,0,3})for(int dx:{-3,0,3}){int alpha=pixels[(y+dy)*240+x+dx].a;solid&=alpha>230;empty&=alpha<8;}
    if(!solid&&!empty)continue;Vector2 point{float(x)+.5f,float(y)+.5f};
@@ -4451,6 +4561,33 @@ bool runGraphicsQA(const char* marshReview=nullptr){
   UnloadImage(bank);
  }
  {
+  check(forest_tree_art::litter.id&&forest_tree_art::litter.width==512&&forest_tree_art::litter.height==384,
+        "three ground cover strips for the spruce, birch and oak are resident");
+  for(int type:{0,4,5}){
+   Image source=LoadImage(forest_tree_art::files[forest_tree_art::slot(type)]);
+   Image baked=LoadImageFromTexture(propArt[type].texture);
+   bool same=baked.data&&source.data&&source.width==baked.width&&source.height==baked.height;
+   long long moss=0,wood=0;int roots=0;
+   if(same){
+    ImageFlipVertical(&baked);
+    Color* a=LoadImageColors(source);Color* b=LoadImageColors(baked);
+    for(int i=0;i<source.width*source.height;++i){
+     same&=a[i].a==b[i].a;
+     if(i/source.width>=600&&a[i].a>=240){
+      wood+=int(a[i].r)-a[i].g;
+      moss+=int(b[i].r)-b[i].g;
+      ++roots;
+     }
+    }
+    UnloadImageColors(a);UnloadImageColors(b);
+   }
+   report<<"Tree "<<type<<" root samples and red minus green before/after: "<<roots<<", "
+         <<wood/float(std::max(roots,1))<<", "<<moss/float(std::max(roots,1))<<'\n';
+   check(same&&roots>1000&&moss<wood&&moss<0,
+         "green ground cover softens the roots without changing any leaf or bark alpha sample");
+   if(source.data)UnloadImage(source);
+   if(baked.data)UnloadImage(baked);
+  }
   Image source=LoadImage(forest_tree_art::files[2]);
   Image baked=LoadImageFromTexture(propArt[5].texture);ImageFlipVertical(&baked);
   Color* original=LoadImageColors(source);Color* shaded=LoadImageColors(baked);

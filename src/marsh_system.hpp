@@ -103,19 +103,34 @@ void addMarshLandmarks(std::vector<Prop>& scenery,const std::vector<Enemy>& resi
   }
  }
 }
-void addMarshLakeBoats(std::vector<Prop>& scenery,const std::vector<Enemy>& residents,V visitor)const{
+void addMarshLakeBoats(std::vector<Prop>& scenery,const std::vector<Enemy>& residents,V visitor,bool repairOnly=false)const{
  const float hullRadius=propRadius(MarshFerryBoat);
+ // Saves migrated from before v45 may already have the new hull over
+ // a body or a dropped stack. Use the actual footprint, including the bow.
+ const auto coversLoot=[&](const Prop& boat){
+  for(const auto& item:ground)if(item.location==WorldLocation::Swamp&&!item.value.empty()&&
+     propBlocks(boat,item.pos,HeroBodyRadius))return true;
+  for(const auto& e:residents)if(!e.alive&&propBlocks(boat,e.pos,e.radius()))return true;
+  return false;
+ };
  for(const auto& landing:marsh::BoatLandings){
-  if(std::any_of(scenery.begin(),scenery.end(),[&](const Prop& p){
+  auto it=std::find_if(scenery.begin(),scenery.end(),[&](const Prop& p){
    return p.type==MarshFerryBoat&&marsh::belongsToLanding(p.pos,p.size,landing);
-  }))continue;
+  });
+  Prop* boat=it==scenery.end()?nullptr:&*it;
+  if((!boat&&repairOnly)||(boat&&!coversLoot(*boat)))continue;
   const auto fits=[&](V at){
    const V bow=at+marsh::BoatBow*landing.size,stern=at+marsh::BoatStern*landing.size;
    if(marsh::road(at)<3.2f||nearFieldSite(WorldLocation::Swamp,at,2.6f)||
       nearTreasure(at,WorldLocation::Swamp,2.4f)||marsh::nearFountain(at,2.4f))return false;
    const auto hullDistance=[&](V pos){return std::min(distance(pos,at),desertSegmentDistance(pos,stern,bow));};
-   if(hullDistance(visitor)<hullRadius+.65f)return false;
+   if(hullDistance(visitor)<hullRadius+.65f||coversLoot({at,MarshFerryBoat,landing.size}))return false;
+   for(const auto& kind:shrines){
+    const auto& shrine=kind[regionIndex(WorldLocation::Swamp)];
+    if(shrine.placed()&&hullDistance(shrine.pos)<hullRadius+ShrineRange)return false;
+   }
    for(const auto& prop:scenery){
+    if(&prop==boat)continue;
     if(hullDistance(prop.pos)<propRadius(prop.type)+hullRadius+.42f)return false;
     if(prop.type!=MarshFishingHut&&prop.type!=MarshPropStart)continue;
     // A roof or a willow on the near bank can mask a hull several tiles away.
@@ -133,7 +148,9 @@ void addMarshLakeBoats(std::vector<Prop>& scenery,const std::vector<Enemy>& resi
    const float along=((i+1)/2)*.5f*(i%2?1.f:-1.f);
    V at;
    if(marsh::mooringAt(landing,along,at)&&fits(at)){
-    scenery.push_back({at,MarshFerryBoat,landing.size});break;
+    if(boat)boat->pos=at;
+    else scenery.push_back({at,MarshFerryBoat,landing.size});
+    break;
    }
   }
  }
@@ -198,6 +215,7 @@ void buildMarsh(){
  addMarshLandmarks(props,enemies,marsh::Arrival);
  addMarshLakeBoats(props,enemies,marsh::Arrival);
  marshCreated=true;
+ restoreFieldPassages(WorldLocation::Swamp);
 }
 bool canTravelMarsh()const{return mageReachable()&&recoveredDawnPart(2);}
 bool travelToMarsh(){
@@ -206,6 +224,6 @@ bool travelToMarsh(){
  say("Mokradła Cichych Dzwonów. Grobla prowadzi przez zatopioną osadę do dzwonnicy.");return true;
 }
 bool useMarshPortal(){
- if(!inMarsh()||!canUseFieldObject()||distance(player,marsh::Portal)>2.8f)return false;
+ if(!inMarsh()||!portalReachable(marsh::Portal))return false;
  enterMageTower();sound(Cue::TeleportArrival,player);dawnQuest=DawnQuest::AtTower;return true;
 }

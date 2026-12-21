@@ -24,6 +24,43 @@ bool drawTowerWall(Vector2 center,bool balcony){
  }
  return true;
 }
+// Both runners use the eight-point rose from the stained glass.
+// All inlays are generated once on the same plane as the flagstones.
+void towerRug(Vector2 c,int floor,Color silk){
+ const auto cloth=floor==0?rgb(95,44,41):rgb(43,54,78);
+ diamond(c.x,c.y+2,180,90,Fade(rgb(27,22,32),.58f));
+ diamond(c.x,c.y,178,89,cloth);
+ const auto point=[&](float a,float r){
+  return Vector2{c.x+std::cos(a)*r,c.y+std::sin(a)*r*.5f};
+ };
+ for(float r:{173.f,167.f,149.f,145.f}){
+  for(int i=0;i<4;i++)DrawLineEx(point(i*PI/2,r),point((i+1)*PI/2,r),1,Fade(silk,r==167.f?.69f:.35f));
+ }
+ for(int i=0;i<4;i++){
+  const auto a=point(i*PI/2,158),b=point((i+1)*PI/2,158);
+  for(int j=0;j<12;j++){
+   const float f=j/12.f;
+   diamond(a.x+(b.x-a.x)*f,a.y+(b.y-a.y)*f,4.2f,2.1f,Fade(silk,j%3?.38f:.7f));
+  }
+  const auto pin=point(i*PI/2,111);
+  diamond(pin.x,pin.y,12,6,Fade(silk,.34f));
+  diamond(pin.x,pin.y,8,4,cloth);
+  diamond(pin.x,pin.y,4,2,Fade(silk,.71f));
+ }
+ for(int i=0;i<8;i++){
+  const float a=i*PI/4;
+  const auto tip=point(a,i%2?66.f:94.f);
+  const auto flank=point(a+PI/8,31);
+  DrawTriangle(c,flank,tip,Fade(silk,.29f));
+  DrawTriangle(c,tip,point(a-PI/8,31),Fade(silk,.13f));
+  DrawLineEx(tip,flank,1,Fade(silk,.52f));
+  DrawLineEx(tip,point(a-PI/8,31),1,Fade(silk,.52f));
+ }
+ for(float r:{25.f,39.f,54.f,58.f})ellipseOutline(c.x,c.y,r,r*.5f,Fade(silk,.36f));
+ diamond(c.x,c.y,17,8.5f,Fade(silk,.67f));
+ diamond(c.x,c.y,12,6,cloth);
+ diamond(c.x,c.y,7,3.5f,Fade(silk,.78f));
+}
 void drawTowerGround(Vector2 c,int floor){
  float rx=TowerRadius*56.5685f,ry=TowerRadius*28.2843f;Color accent=towerAccent(floor);
  ellipse(c.x,c.y+24,rx+17,ry+15,rgb(12,12,25));ellipse(c.x,c.y+13,rx+10,ry+8,rgb(55,45,72));
@@ -36,10 +73,7 @@ void drawTowerGround(Vector2 c,int floor){
  }
  for(int ring=0;ring<3;ring++)ellipseOutline(c.x,c.y,rx-12-ring*6,ry-6-ring*3,Fade(accent,.35f-ring*.07f));
  if(floor==0||floor==1){
-  diamond(c.x,c.y,178,88,floor==0?rgb(104,51,43):rgb(45,60,87));
-  Vector2 v[]={{c.x,c.y-80},{c.x+162,c.y},{c.x,c.y+80},{c.x-162,c.y}};
-  for(int i=0;i<4;i++)DrawLineEx(v[i],v[(i+1)%4],2,Fade(accent,.7f));
-  for(int i=-3;i<=3;i++)diamond(c.x+i*27,c.y,6,9,Fade(accent,.45f));
+  towerRug(c,floor,accent);
  }else if(floor==2){
   ellipseOutline(c.x,c.y,90,45,Fade(accent,.4f));for(int i=0;i<6;i++){float a=i*PI/3;diamond(c.x+std::cos(a)*79,c.y+std::sin(a)*40,7,10,Fade(accent,.5f));}
  }else{

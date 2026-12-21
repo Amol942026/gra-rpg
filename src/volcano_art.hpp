@@ -129,31 +129,109 @@ inline void canyonFace(const CanyonFace& face){std::array<Vector2,4> p;for(int i
 inline int variant(const Prop& p){return Game::hash(int(std::round(p.pos.x*4))+p.type*131,int(std::round(p.pos.y*4))+53)%8;}
 inline Rectangle source(const Prop& p){return {float((p.type-14)*360),float(variant(p)%4*460),360,460};}
 inline Texture2D propTexture(const Prop& p,bool outline=false){return variant(p)>=4?(outline?extraSceneryEdge:extraScenery):(outline?sceneryEdge:scenery);}
-inline void drawProp(const Prop& p,bool outline,Color tint){
- Vector2 at=screen(p.pos);DrawTexturePro(propTexture(p,outline),source(p),{at.x-90*p.size,at.y-208*p.size,180*p.size,230*p.size},{0,0},0,tint);
- if(!outline&&p.type==16&&steam.id){int frame=(int(game.time*24)+variant(p)*9)%36;DrawTexturePro(steam,{float(frame%6*128),float(frame/6*128),128,128},{at.x-49*p.size,at.y-147*p.size,98*p.size,154*p.size},{0,0},0,Fade(WHITE,tint.a/255.f*.65f));}
+inline Rectangle propUV(const Prop& p){
+ const Rectangle s=source(p);
+ const auto t=propTexture(p);
+ return {s.x/t.width,s.y/t.height,s.width/t.width,s.height/t.height};
 }
-inline bool propContains(const Prop& p,Vector2 point){Vector2 at=screen(p.pos);int x=int(std::floor(((point.x-at.x)/p.size+90)*2)),y=int(std::floor(((point.y-at.y)/p.size+208)*2));if(x<0||x>=360||y<0||y>=460)return false;Rectangle s=source(p);const auto& alpha=variant(p)>=4?extraSceneryAlpha:sceneryAlpha;return alpha[(int(s.y)+y)*scenery.width+int(s.x)+x]>=160;}
-inline void drawPropContact(const Prop& prop){
- if(!volcanoSceneryProp(prop.type)&&prop.type<VolcanoDecorationStart)return;
- const Vector2 base=screen(prop.pos);
- const float radius=(9+propRadius(prop.type)*39)*prop.size;
- if(base.x+radius<0||base.x-radius>WorldW||base.y+radius<0||base.y-radius>WorldH)return;
- if(prop.type==caldera_tree_fit::Type){
-  caldera_tree_fit::contact(caldera_tree_fit::mount(prop,base));
-  return;
+inline void drawProp(const Prop& p,bool outline,Color tint){
+ const auto fit=caldera_tree_fit::mount(p,screen(p.pos));
+ caldera_tree_fit::draw(fit,propTexture(p,outline),true,tint,propUV(p));
+ if(!outline&&p.type==16&&steam.id){
+  const int frame=(int(game.time*24)+variant(p)*9)%36;
+  const auto at=fit.vertex(90,61);
+  DrawTexturePro(steam,{float(frame%6*128),float(frame/6*128),128,128},{at.x-49*p.size,at.y,98*p.size,154*p.size},{0,0},0,Fade(WHITE,tint.a/255.f*.65f));
  }
- // Keep the near-black contact under the foot even when the sun casts a long
- // shadow or the rock sits on a slope.
- const V slope=terrain_height::gradient(WorldLocation::Volcano,prop.pos);
- const float shear=(slope.y-slope.x)*terrain_height::PixelsPerUnit/80;
- const float surface[]={1,shear,0,0,0,.27f,0,0,0,0,1,0,base.x,base.y+2*prop.size,0,1};
- rlPushMatrix();rlMultMatrixf(surface);
- DrawCircleGradient(0,0,radius,{17,14,19,164},{17,14,19,0});
- DrawCircleGradient(0,0,radius*.68f,{17,14,19,148},{17,14,19,0});
- rlPopMatrix();
+}
+inline bool propMask(const Prop& p,Vector2 cell){
+ const int x=int(std::floor(cell.x*2)),y=int(std::floor(cell.y*2));
+ if(x<0||x>=360||y<0||y>=460)return false;
+ const Rectangle s=source(p);
+ const auto& alpha=variant(p)>=4?extraSceneryAlpha:sceneryAlpha;
+ return alpha[(int(s.y)+y)*scenery.width+int(s.x)+x]>=160;
+}
+inline bool propContains(const Prop& p,Vector2 point){
+ return propMask(p,caldera_tree_fit::mount(p,screen(p.pos)).local(point));
+}
+inline void drawPropContact(const Prop& prop){
+ if(!caldera_tree_fit::supports(prop.type))return;
+ const Vector2 base=screen(prop.pos);
+ const float radius=95*prop.size;
+ if(base.x+radius<0||base.x-radius>WorldW||base.y+radius<0||base.y-radius>WorldH)return;
+ caldera_tree_fit::contact(caldera_tree_fit::mount(prop,base));
 }
 inline constexpr float BoundaryLow=MapWalkMin-.25f,BoundaryHigh=MapWalkMax+.25f;
+struct Fault {V center;float length,width;int pattern;};
+inline std::vector<Fault> faults;
+inline Texture2D cracks{},chasms{};
+struct RockPatch {
+ static constexpr int cols=10,rows=7;
+ struct Vertex {Vector2 offset,uv;};
+ V center;
+ float extent;
+ std::array<Vertex,(cols+1)*(rows+1)> vertices;
+};
+inline std::vector<RockPatch> smallPatches,widePatches;
+inline RockPatch makePatch(V center,float width,float height,float angle,int cell,bool wide,bool flip=false){
+ // The painting is already isometric. Project only the elevation difference
+ // onto its native aspect ratio, once, instead of stretching it on a tile.
+ RockPatch patch{center,.5f*std::hypot(width,height)+48,{}};
+ const float c=std::cos(angle),s=std::sin(angle);
+ const float base=terrain_height::pixels(WorldLocation::Volcano,center);
+ const int across=wide?2:3;
+ int i=0;
+ for(int y=0;y<=RockPatch::rows;++y)for(int x=0;x<=RockPatch::cols;++x){
+  const float u=float(x)/RockPatch::cols,v=float(y)/RockPatch::rows;
+  const float a=(u-.5f)*width,b=(v-.5f)*height,dx=a*c-b*s,dy=a*s+b*c;
+  const V at=center+caldera_rifts::unproject(dx,dy);
+  const float lift=terrain_height::pixels(WorldLocation::Volcano,at)-base;
+  patch.vertices[i++]={{dx,dy-lift},{(cell%across+(flip?1-u:u))/across,(cell/across+v)*.5f}};
+ }
+ return patch;
+}
+inline void drawFaults(){
+ auto draw=[](const std::vector<RockPatch>& patches,Texture2D atlas){
+  if(!atlas.id)return;
+  for(const auto& p:patches){
+   const auto at=screen(p.center);const float radius=p.extent;
+   if(at.x<-radius||at.x>WorldW+radius||at.y<-radius||at.y>WorldH+radius)continue;
+   constexpr int stride=RockPatch::cols+1;
+   rlSetTexture(atlas.id);rlBegin(RL_QUADS);rlColor4ub(255,255,255,255);
+   for(int y=0;y<RockPatch::rows;++y)for(int x=0;x<RockPatch::cols;++x){
+    for(int k:{0,stride,stride+1,1}){
+     const auto& v=p.vertices[y*stride+x+k];
+     rlTexCoord2f(v.uv.x,v.uv.y);rlVertex2f(at.x+v.offset.x,at.y+v.offset.y);
+    }
+   }
+   rlEnd();rlSetTexture(0);
+  }
+ };
+ draw(smallPatches,cracks);draw(widePatches,chasms);
+}
+inline void prepareFaults(){
+ faults.clear();smallPatches.clear();widePatches.clear();
+ cracks=LoadTexture("assets/media/kaldera-pekniecia/faults.png");
+ chasms=LoadTexture("assets/media/kaldera-rozpadliny/rifts.png");
+ for(auto tex:{cracks,chasms})if(tex.id)SetTextureFilter(tex,TEXTURE_FILTER_BILINEAR);
+ for(auto site:caldera_rifts::sites)
+  widePatches.push_back(makePatch(site.center,384*site.scale,256*site.scale,0,site.shape,true,site.mirror));
+ if(!cracks.id)return;
+ for(int i=6;i<MapSize-4;i+=11)for(int j=6;j<MapSize-4;j+=11){
+  const auto noise=[&](int k){return (Game::hash(i+k*247,j+k*113)%1000)*.001f;};
+  const V p{i+noise(1)*6-3,j+noise(2)*6-3};
+  const float a=1.1f+noise(3)*2.1f,b=a*(.46f+.52f*noise(4)),r=std::hypot(a,b);
+  if(p.x-r<=BoundaryLow||p.y-r<=BoundaryLow||p.x+r>=BoundaryHigh||p.y+r>=BoundaryHigh||
+     length(p-VolcanoBossHome)<5+r||volcano_roads::distanceTo(p)<1.6f+.74f*r)continue;
+  bool clear=true;
+  for(int river=0;river<2;river++)for(float t:{-r,-r*.5f,0.f,r*.5f,r})
+   if(std::abs(p.x-lavaCenter(river,p.y+t))<3.6f+std::sqrt(std::max(0.f,r*r-t*t)))clear=false;
+  if(!clear||caldera_rifts::blocked(p,r+.7f))continue;
+  const float side=92*a;
+  const int k=Game::hash(i+997,j+67)%6;
+  smallPatches.push_back(makePatch(p,side,side,noise(5)*PI*2,k,false));
+  faults.push_back({p,2*a,2*a,k});
+ }
+}
 inline bool solidBasalt=false;
 inline std::array<int,4> boundarySides{};
 inline std::vector<CanyonFace> abyssFaces,abyssFalls;
@@ -249,6 +327,7 @@ inline void make(){
  initBridgeBlend();
  Image mask=LoadImage("assets/volcano/scenery.png");Color* pixels=LoadImageColors(mask);sceneryAlpha.resize(mask.width*mask.height);for(size_t i=0;i<sceneryAlpha.size();i++)sceneryAlpha[i]=pixels[i].a;UnloadImageColors(pixels);UnloadImage(mask);
  mask=LoadImage("assets/volcano/scenery-extra.png");pixels=LoadImageColors(mask);extraSceneryAlpha.resize(mask.width*mask.height);for(size_t i=0;i<extraSceneryAlpha.size();i++)extraSceneryAlpha[i]=pixels[i].a;UnloadImageColors(pixels);UnloadImage(mask);
+ prepareFaults();
  terrain=render_targets::colorOnly(TerrainCacheWidth,TerrainCacheHeight);BeginTextureMode(terrain);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,TerrainBakeScale});
  // Feathered road/dust layers must preserve opaque basalt underneath. The
  // default alpha blend squares coverage and punches translucent holes in the
@@ -278,7 +357,7 @@ inline void make(){
  EndBlendMode();EndMode2D();EndTextureMode();SetTextureFilter(terrain.texture,TEXTURE_FILTER_BILINEAR);
  terrain_surface::prepare(WorldLocation::Volcano,terrain.texture);
  Image mini=GenImageColor(180,112,BLANK);float mx=78.f/(MapSize-2),my=48.f/(MapSize-2);
- for(int x=1;x<MapSize-1;x++)for(int y=1;y<MapSize-1;y++){V p{float(x),float(y)};ImageDrawPixel(&mini,int(90+(x-y)*mx),int(6+(x+y-2)*my),volcanoLava(p)?rgb(218,96,46):volcano_roads::distanceTo(p)<1.4f?rgb(158,134,126):rgb(75,65,79));}
+ for(int x=1;x<MapSize-1;x++)for(int y=1;y<MapSize-1;y++){V p{float(x),float(y)};ImageDrawPixel(&mini,int(90+(x-y)*mx),int(6+(x+y-2)*my),caldera_rifts::blocked(p)?rgb(28,21,24):volcanoLava(p)?rgb(218,96,46):volcano_roads::distanceTo(p)<1.4f?rgb(158,134,126):rgb(75,65,79));}
  for(int edge=0;edge<4;edge++){
   const V corners[]={{BoundaryLow,BoundaryLow},{BoundaryLow,BoundaryHigh},{BoundaryHigh,BoundaryHigh},{BoundaryHigh,BoundaryLow},{BoundaryLow,BoundaryLow}};
   V a=corners[edge],b=corners[edge+1];ImageDrawLine(&mini,int(90+(a.x-a.y)*mx),int(6+(a.x+a.y-2)*my),int(90+(b.x-b.y)*mx),int(6+(b.x+b.y-2)*my),rgb(157,131,108));
@@ -480,5 +559,8 @@ inline void bolt(const CinderBolt& b){
  if(caldera_attack_art::draw(caldera_attack_art::Clip::Cinder,p,{80,48},std::atan2(v.y,v.x)*RAD2DEG,phase,1,{.64f,.5f}))return;
  for(int i=4;i>=0;i--)ellipse(p.x-v.x*i*5,p.y-v.y*i*5,6-i*.7f,5-i*.6f,Fade(rgb(255,110+i*15,48),1-i*.16f));ellipse(p.x,p.y,2.3f,2.3f,rgb(255,239,183));
 }
-inline void unload(){for(auto t:{ridgeGateFrame,ridgeGateOutline,ridgeAperture,thresholdGlow})if(t.id)UnloadTexture(t);ridgeGateFrame=ridgeGateOutline=ridgeAperture=thresholdGlow={};ridgePortalMask.clear();for(auto t:{tiles,scenery,sceneryEdge,extraScenery,extraSceneryEdge,sky,lava,minimap,macro,road,bank,bridge,steam,channelWall,portalFrame,portalLoop,portalOutline,desertPortalFrame,desertPortalOutline,portalAperture,desertPortalAperture,abyssCliff,abyssDistance})if(t.id)UnloadTexture(t);if(terrain.id)UnloadRenderTexture(terrain);if(IsShaderValid(bridgeBlend))UnloadShader(bridgeBlend);bridgeBlend={};if(lavaClock>=0)UnloadShader(lavaMaterial);lavaMaterial={};lavaClock=-1;if(IsShaderValid(portalClip))UnloadShader(portalClip);portalClip={};tiles=scenery=sceneryEdge=extraScenery=extraSceneryEdge=sky=lava=minimap=macro=road=bank=bridge=steam=channelWall=portalFrame=portalLoop=portalOutline=desertPortalFrame=desertPortalOutline=portalAperture=desertPortalAperture=abyssCliff=abyssDistance={};terrain={};lavaStrips.clear();canyonFronts.clear();abyssFaces.clear();abyssFalls.clear();abyssLips.clear();sceneryAlpha.clear();extraSceneryAlpha.clear();portalMask.clear();desertPortalMask.clear();}
+inline void unload(){
+ for(auto t:{cracks,chasms})if(t.id)UnloadTexture(t);
+ cracks=chasms={};smallPatches.clear();widePatches.clear();faults.clear();
+ for(auto t:{ridgeGateFrame,ridgeGateOutline,ridgeAperture,thresholdGlow})if(t.id)UnloadTexture(t);ridgeGateFrame=ridgeGateOutline=ridgeAperture=thresholdGlow={};ridgePortalMask.clear();for(auto t:{tiles,scenery,sceneryEdge,extraScenery,extraSceneryEdge,sky,lava,minimap,macro,road,bank,bridge,steam,channelWall,portalFrame,portalLoop,portalOutline,desertPortalFrame,desertPortalOutline,portalAperture,desertPortalAperture,abyssCliff,abyssDistance})if(t.id)UnloadTexture(t);if(terrain.id)UnloadRenderTexture(terrain);if(IsShaderValid(bridgeBlend))UnloadShader(bridgeBlend);bridgeBlend={};if(lavaClock>=0)UnloadShader(lavaMaterial);lavaMaterial={};lavaClock=-1;if(IsShaderValid(portalClip))UnloadShader(portalClip);portalClip={};tiles=scenery=sceneryEdge=extraScenery=extraSceneryEdge=sky=lava=minimap=macro=road=bank=bridge=steam=channelWall=portalFrame=portalLoop=portalOutline=desertPortalFrame=desertPortalOutline=portalAperture=desertPortalAperture=abyssCliff=abyssDistance={};terrain={};lavaStrips.clear();canyonFronts.clear();abyssFaces.clear();abyssFalls.clear();abyssLips.clear();sceneryAlpha.clear();extraSceneryAlpha.clear();portalMask.clear();desertPortalMask.clear();}
 }

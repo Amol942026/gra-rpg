@@ -122,8 +122,15 @@ inline void treant(Rig& r,const AnimationState& s,float walk,float phase,bool fl
             rootTip=-2.52f*flex*enemy_death::window(fall->tip,.23f,1);
             trunk.posedHip=trunk.posedHip+P3{0,hip.f,hip.z}*.5f;
         }
-        creatureJoint(r,hip,knee,13,bark,.86f,material);
-        creatureJoint(r,knee,foot,12,bark,.80f,material);
+        // One uninterrupted strip of grain flows out of a wide buttress
+        // inside the trunk. Shared rings round the joint at the moving knee.
+        const float flex=fall?(side==fall->flank?fall->nearKnee:fall->farKnee):0.f;
+        const P3 buttress=hip+P3{-side*3.4f,0,10-8*flex};
+        const P3 thigh=hip+(knee-hip)*.42f,shin=knee+(foot-knee)*.35f;
+        r.tube({buttress,hip+(buttress-hip)*.37f,hip,thigh,
+                knee+(thigh-knee)*.34f,knee*.78f+(thigh+shin)*.11f,shin,
+                foot+(shin-foot)*.33f,foot,foot+(foot-shin)*.17f},
+               13,12.5f,bark,material,true,{1.44f,1.34f,1.22f,1.02f,.95f,.93f,.86f,.78f,.87f,.04f});
         for(int root=0;root<3;root++){
             const float length=10+root*2.f;
             P3 tip=foot+P3{side*(root-1)*7,length*std::cos(rootTip),-3-length*std::sin(rootTip)};
@@ -149,14 +156,21 @@ inline void treant(Rig& r,const AnimationState& s,float walk,float phase,bool fl
              shoulder.z+key.up+brace*15},21,20);
         P3 elbow{arm.elbow.side,arm.elbow.forward,arm.elbow.up};
         P3 hand{arm.hand.side,arm.hand.forward,arm.hand.up};
-        creatureJoint(r,shoulder,elbow,10,bark,.72f,material);
-        creatureJoint(r,elbow,hand,8,bark,.72f,material);
+        const P3 socket{side*5,lean*.41f,64+z};
+        const P3 upper=shoulder+(elbow-shoulder)*.38f,lower=elbow+(hand-elbow)*.35f;
+        const P3 crook=shoulder*.70f+(socket+upper)*.15f;
+        r.tube({socket,socket+(shoulder-socket)*.54f,crook,upper,
+                elbow+(upper-elbow)*.34f,elbow*.78f+(upper+lower)*.11f,lower,
+                hand+(lower-hand)*.4f,hand,hand+(hand-lower)*.18f},
+               11,11,bark,material,true,{1.62f,1.45f,1.26f,.96f,.83f,.81f,.72f,.60f,.62f,.04f});
         const P3 axis=(hand-elbow)*(1.f/20);
         for(int n=0;n<3;n++){
             P3 root=hand+P3{side*(n-1)*2.8f,0,0};
             r.tapered(root,root+axis*(9.f+n)+P3{side*(n-1)*3,2,0},2.7f,2.8f,bark,.26f,material);
         }
-        surface(r,shoulder+P3{side*4.1f,-2.5f,4},{23,21,16},shade(leaf,.84f),16,flash);
+        // Moss follows the junction of trunk and bough.
+        surface(r,crook+P3{side*1.1f,-1.7f,4.7f},{20,18,12},shade(leaf,.84f),16,flash);
+        surface(r,crook*.58f+upper*.42f+P3{side*3,-1,3},{12,14,9},shade(leaf,.75f),16,flash);
         P3 bough{side*9,lean-3,95+z};
         P3 fork=bough+P3{side*8+m.gait.drift*.55f,-3,18};
         r.tapered(bough,fork,7,6,bark,.35f);

@@ -17,7 +17,7 @@ void addRegionalEnemies(WorldLocation realm,std::vector<Enemy>& inhabitants,
   if(p.x<3||p.y<3||p.x>MapWalkMax-1||p.y>MapWalkMax-1||distance(p,arrival)<10||
      (location==realm&&distance(p,player)<EnemySightRange+2)||nearTreasure(p,realm,3))return false;
   if(realm==WorldLocation::Desert&&(desertWater(p,pad)||nearDesertFountain(p,pad)))return false;
-  if(realm==WorldLocation::Volcano&&(volcanoLava(p,pad)||nearVolcanoFountain(p,pad)))return false;
+  if(realm==WorldLocation::Volcano&&(caldera_rifts::blocked(p,pad)||volcanoLava(p,pad)||nearVolcanoFountain(p,pad)))return false;
   for(const auto& prop:scenery)if(distance(p,prop.pos)<pad+propRadius(prop.type))return false;
   for(const auto& e:inhabitants)if(e.id!=ownId&&(distance(p,e.home)<spacing||distance(p,e.pos)<pad+e.radius()+.7f))return false;
   for(const auto& plant:plants)if(distance(p,plant.pos)<pad+.45f)return false;

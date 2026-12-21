@@ -2,6 +2,39 @@
 #include "../src/tower_story.hpp"
 
 void towerTests(){
+    {
+        Game walk(12593);walk.enterMageTower();walk.finishTowerReturn();
+        auto skirt=[&](int floor,V centre,float radius){
+            walk.towerFloor=floor;
+            const V start=centre+V{-.6f*radius-.081f,-.8f*radius};
+            const V end=walk.travelEnd(start,{.45f,0});
+            check(walk.walkable(end)&&end.x>start.x+.25f&&end.y<start.y-.06f,
+                  "oblique movement follows the tower object's edge instead of catching on it");
+            for(int count:{3,17,60}){
+                V split=start;
+                for(int i=0;i<count;i++)split=walk.travelEnd(split,{.45f/count,0});
+                check(walk.walkable(split)&&distance(end,split)<.001f,"tower contact is independent of step length");
+            }
+            const V grazing=walk.travelEnd(centre+V{-.04f,radius-.0002f},{.08f,0});
+            check(grazing.y>=centre.y+radius&&grazing.x>centre.x+.039f,
+                  "a short step with two safe endpoints cannot clip a tower footprint");
+            const V front=walk.travelEnd(centre-V{radius+.09f,0},{.4f,0});
+            check(walk.walkable(front)&&distance(front,centre-V{radius,0})<.001f,
+                  "a direct approach stops at the original clearance");
+        };
+        skirt(0,MagePosition,.7f);
+        skirt(MerchantFloor,MerchantPosition,.9f);
+        skirt(1,towerFurnishings(1).front().pos,towerFurnishings(1).front().radius);
+        walk.towerFloor=TowerBalconyFloor;
+        const V step{0,-.0625f},start{17.825f,9.225f};
+        check(walk.walkable(start)&&walk.walkable(start+step)&&!walk.walkable(start+step*.5f),
+              "the corner at the balcony interrupts a short step");
+        const V full=walk.travelEnd(start,step);
+        V split=start;
+        for(int i=0;i<8;i++)split=walk.travelEnd(split,step*.125f);
+        check(walk.walkable(full)&&distance(full,split)<.001f&&full.y>9.197f,
+              "long and short steps both stop at the edge of the balcony");
+    }
     for(unsigned seed=1;seed<=40;seed++){
         Game g(seed);Enemy& boss=g.enemies.back();g.hit(boss,1000);
         int fragments=0;for(const auto& value:boss.loot)if(value.kind==Kind::DawnShard)fragments+=value.count;

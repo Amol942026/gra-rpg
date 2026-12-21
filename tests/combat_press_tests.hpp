@@ -1,6 +1,95 @@
 #pragma once
 
+// Crossing an enemy's centre does not immediately clear its collision
+// circle. Test the actual hit, including piercing attacks and a fast pursuer.
+void closeWeaponTests(){
+    auto base=emptyArena();base.shrines={};base.player={44,45};base.level=15;
+    base.learnedSpells=AllSpells;base.skillRanks.fill(1);
+    base.bag[10]=item(Kind::Arrow,0,20);
+    const V axis{1,0};
+    for(float dt:{.05f,1.f/60,1.f/240}){
+        for(bool close:{false,true})for(Kind kind:{Kind::Dagger,Kind::Spear,Kind::Bow,Kind::None})for(int mode=0;mode<3;mode++){
+            auto g=base;
+            const bool magic=kind==Kind::None;
+            g.equipment[0]=item(magic?Kind::Sword:kind);
+            auto add=[&](int id,float x){
+                auto e=g.makeEnemy(id,2,g.player+axis*x);
+                e.hp=e.maxHp=500;e.windup=2;e.attack=3;g.enemies.push_back(e);
+            };
+            // At point blank, a target ahead must still take the hit.
+            if(!close)add(501,-.24f);
+            add(502,close?.12f:magic?4.1f:kind==Kind::Bow?2.45f:1.55f);
+            if(magic){
+                check(g.chooseSpell(Spell(mode+1))&&g.spell(axis),"launch an aimed spell past a rear target");
+            }else if(kind==Kind::Bow){
+                if(mode==2)check(g.preparePiercingArrow(),"arm a piercing shot in close combat");
+                check(g.beginBow(axis),"draw the bow in close combat");
+                g.bowDrawTime=mode==1?BowDrawDuration:BowMinDrawTime;
+                check(g.releaseBow(true),"release a forward shot in close combat");
+            }else if(mode==2)check(g.useMeleeSkill(g.skillForSlot(0),axis),"launch a close-range weapon skill");
+            else{
+                check(g.beginMeleeHold(axis),"begin a close-range thrust");
+                if(mode==1)g.heldAttackTime=PowerHoldTime;
+                check(g.releaseMeleeHold(axis),"release a close-range thrust");
+            }
+            for(float t=0;t<.85f;t+=dt)g.update(dt,{},false);
+            check(g.enemies.back().hp<500&&(close||g.enemies.front().hp==500),
+                  "a body behind the hero cannot steal a strike or stop a forward missile");
+        }
+        auto g=base;
+        auto& boar=g.enemies.emplace_back(g.makeEnemy(503,BoarType,g.player-axis*.55f));
+        boar.boarRush=.09f;boar.boarHit=true;boar.boarDirection=axis;
+        const float initial=boar.hp;
+        check(g.spell(axis),"cast during an ongoing boar charge");
+        for(float t=0;t<.3f;t+=dt)g.update(dt,{},false);
+        check(boar.pos.x>g.player.x&&boar.hp==initial&&g.fireballs.size()==1,
+              "a boar following just behind a projectile cannot detonate it from the rear");
+    }
+}
+
+// Rounding an inclusive contact at large coordinates must not turn it
+// into a miss. Check the end of the swing and both sides of its arc.
+void bladeEdgeTests(){
+    auto base=emptyArena();base.shrines={};base.player={131.81f,130.727f};
+    base.level=15;base.skillRanks.fill(1);
+    const V axis=normalized(V{3,2}),side{-axis.y,axis.x};
+    for(Kind kind:{Kind::Sword,Kind::Axe,Kind::Dagger})for(int mode=0;mode<3;mode++){
+        const bool dagger=kind==Kind::Dagger,axe=kind==Kind::Axe;
+        auto target=base.makeEnemy(803,2,base.player);
+        target.windup=2;target.attack=3;target.hp=target.maxHp=500;
+        const float radius=target.radius();
+        float reach=MeleeRange,arc=0;
+        if(mode==1){
+            if(axe)reach=1.42f+1.18f+.35f*radius;
+            else if(dagger)reach=powerAttack(PowerStyle::Dagger).reach;
+            else{reach=powerAttack(PowerStyle::Sword).reach+radius*.25f;arc=.26f;}
+        }else if(mode==2){
+            if(axe){reach=SkillAxeReach;arc=.32f;}
+            if(dagger)reach=SkillDaggerReach;
+        }
+        for(int sign:{-1,0,1})for(float gap:{-.00012f,0.f,.00012f}){
+            auto g=base;g.equipment[0]=item(kind);
+            const float tip=dagger?radius+SpearTipRadius:0;
+            if(!sign)target.pos=g.player+axis*(reach+tip+gap);
+            else if(dagger)target.pos=g.player+axis*(reach*.81f)+side*((tip+gap)*sign);
+            else if(axe&&mode==1)target.pos=g.player+axis*1.42f+side*((reach-1.42f+gap)*sign);
+            else target.pos=g.player+axis*(1.77f*arc-gap)+side*(1.77f*std::sqrt(1-arc*arc)*sign);
+            g.enemies={target};
+            if(mode==2)check(g.useMeleeSkill(g.skillForSlot(0),axis),"edge of a weapon skill");
+            else{
+                check(g.beginMeleeHold(axis),"begin a swing at the edge");
+                if(mode==1)g.heldAttackTime=PowerHoldTime;
+                check(g.releaseMeleeHold(axis),"release a swing at the edge");
+            }
+            for(int i=0;i<30;i++)g.update(1.f/60,{},false);
+            check((g.enemies[0].hp<target.hp)==(gap<=0),"blade reaches the edge but not beyond it");
+        }
+    }
+}
+
 void combatPressTests() {
+    closeWeaponTests();
+    bladeEdgeTests();
     // The target crosses the reach boundary after contact, within a single
     // 50 ms update. Stepping forward must not extend an earlier strike.
     for(Kind weapon:{Kind::Sword,Kind::Axe,Kind::Dagger,Kind::Spear})for(float sign:{-1.f,1.f}){
@@ -60,6 +149,20 @@ void combatPressTests() {
         check(reach.beginMeleeHold(direction*-1)&&reach.releaseMeleeHold(direction)&&reach.enemies[0].hp<100,
               "a sword tap reaches 2.06 map units forward in each direction, using the release aim");
         check(reach.enemies[1].hp==100&&reach.combatImpacts.size()==1,"a sword tap leaves the nearer rear enemy unharmed");
+        for(Kind weapon:{Kind::None,Kind::Axe,Kind::CopperHatchet,Kind::BasaltCleaver}){
+            Game group=emptyArena();
+            group.equipment[0]=weapon==Kind::None?Item{}:item(weapon);
+            const V forward=normalized(direction),side{-forward.y,forward.x};
+            for(V offset:{forward*1.55f+side*.68f,forward*1.55f-side*.68f,forward*-1.45f}){
+                const V at=group.player+offset;
+                group.enemies.push_back({100+int(group.enemies.size()),2,at,at,200,200});
+                group.enemies.back().windup=.8f;
+            }
+            check(group.beginMeleeHold(direction*-1)&&group.releaseMeleeHold(direction),"aim a short chop or unarmed swing on release");
+            if(weapon!=Kind::None)for(int i=0;i<AxeImpactFrame;i++)group.update(1.f/60,{},false);
+            check(group.enemies[0].hp<200&&group.enemies[1].hp<200&&group.enemies[2].hp==200,
+                  "both enemies in front take damage without striking a closer enemy behind the hero");
+        }
         Game far=emptyArena();position=far.player+normalized(direction)*2.2f;
         far.enemies.push_back({0,1,position,position,100,100});
         far.attack(direction);check(far.enemies[0].hp==100,"extended sword cannot hit beyond its 2.1 unit reach");

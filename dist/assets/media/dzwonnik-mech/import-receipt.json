@@ -1,0 +1,33 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\dzwonnik-kepy-20261220-0335\\pakiet.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\dzwonnik-mech",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\dzwonnik-mech\\keeper-moss.png",
+      "sha256": "292289f54cbdac49c4e8049401d2906f47496934a08c003039851e550405315d",
+      "bytes": 82818,
+      "role": "Oddzielne kępy torfowca z cieniem na korze Dzwonnika"
+    }
+  ],
+  "provenance": {
+    "art": "Oryginalna grafika GPT Image, lokalna obróbka RealESRGAN x2plus w ComfyUI i warstwy w Kricie 5.3",
+    "license": "Grafika własna Emberfall. Model RealESRGAN x2plus na licencji BSD-3-Clause.",
+    "comfy": {
+      "model": "RealESRGAN_x2plus.pth",
+      "sha256": "49fafd45f8fd7aa8d31ab2a22d14d91b536c34494a5cfe31eb5d89c2fa266abb",
+      "device": "cuda:0",
+      "renderer": "ComfyUI native ImageUpscaleWithModel",
+      "source": "81933d2373a2a0291549cf023613cdb62aec29d2e1bb6b39cb86add6f0c6abb5",
+      "result": "1be4c390cfe7adfe2957ab92751f5ab5f721ae835b14d4e22c5819e0ce62b322",
+      "seconds": 4.751826800056733
+    },
+    "krita": "C:\\AI2D\\sprites\\dzwonnik-kepy-20261220-0335\\Mech.kra",
+    "sha": "452ef8ac459aea5aafd2a339b33fd27b13139d450b6eceb6921174229b3df2ff",
+    "atlas": "3bcf45703d022cb166e90718c622f168405ad1bc6cc5e0f19aff4602a9b46f0b",
+    "layout": "2964fd55d0eb871dadbde6ab9edc2d71b00eb3eea83dfcad9eb94456cc833ed0",
+    "pack": "5a42a0ce35a575bcfe9b406951fd9638850b8d40ddd6c7c3e12b3a8f9d97f4d1"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

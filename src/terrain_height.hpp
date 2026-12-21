@@ -105,4 +105,49 @@ inline float pixels(WorldLocation realm,V p){return height(realm,p)*PixelsPerUni
 inline V gradient(WorldLocation realm,V p){constexpr float e=.025f;return {(height(realm,p+V{e,0})-height(realm,p-V{e,0}))/(2*e),(height(realm,p+V{0,e})-height(realm,p-V{0,e}))/(2*e)};}
 inline float surfaceDistance(WorldLocation realm,V a,V b){float d=height(realm,b)-height(realm,a);V v=b-a;return std::sqrt(v.x*v.x+v.y*v.y+d*d);}
 inline V step(WorldLocation realm,V from,V delta){float flat=length(delta);if(flat<.000001f)return delta;float rise=height(realm,from+delta)-height(realm,from);return delta*(flat/std::sqrt(flat*flat+rise*rise));}
+// Measure the slope over the actual XY samples of a player stride.
+// At the far map edge a short step can round to a different distance.
+// On a steep grade remeasure at the shortened end of the stride.
+inline V gradeStep(WorldLocation realm,V from,V delta){
+ if(realm==WorldLocation::Swamp||realm==WorldLocation::MageTower)return delta;
+ // Halfway between the two lava channels, the nearer bank changes.
+ // A stride crossing that crest climbs and descends within one step.
+ constexpr float middle=(LavaChannels[0].center+LavaChannels[1].center)*.5f;
+ constexpr float extent=(LavaChannels[0].sway+LavaChannels[1].sway)*.5f;
+ if(realm==WorldLocation::Volcano&&std::abs(from.x-middle)<=extent+std::abs(delta.x)){
+  const auto side=[](V p){return p.x-.5f*(lavaCenter(0,p.y)+lavaCenter(1,p.y));};
+  const float a=side(from),b=side(from+delta);
+  if(a*b<0){
+   const float span=length(delta);
+   const V front=delta*(a/(a-b)),crest=from+front;
+   const float used=surfaceDistance(realm,from,crest);
+   if(used>=span&&used>0)return front*(span/used);
+   const V rest=delta*(1-used/span);
+   return front+step(realm,crest,rest);
+  }
+ }
+ const float h=height(realm,from);
+ const auto scale=[&](V to){
+  const float rise=height(realm,to)-h;
+  if(rise==0)return 1.f;
+  const float flat=distance(from,to);
+  return flat/std::sqrt(flat*flat+rise*rise);
+ };
+ const float first=scale(from+delta);
+ if(first==1)return delta;
+ return delta*(first<.999f?scale(from+delta*first):first);
+}
+inline V playerStep(WorldLocation realm,V from,V delta){
+ // On the steep banks of the caldera a long chord cuts across the curved
+ // surface. Measure shorter slopes without subdividing collision sweeps.
+ if(realm==WorldLocation::Volcano&&length(delta)>.028f&&
+    (height(realm,from)>0||height(realm,from+delta)>0)){
+  const int count=std::min(6,int(std::ceil(length(delta)/.028f)));
+  const V part=delta*(1.f/count);
+  V offset{};
+  for(int i=0;i<count;i++)offset=offset+gradeStep(realm,from+offset,part);
+  return offset;
+ }
+ return gradeStep(realm,from,delta);
+}
 }

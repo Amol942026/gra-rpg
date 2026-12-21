@@ -41,17 +41,30 @@ ember::saves::Store menuStore(){
  return ember::saves::Store{menuSaveRoot.empty()?ember::saves::defaultRoot():menuSaveRoot,game.developerSession};
 }
 bool gameMenuActive(){return welcome||paused;}
-void menuPageTo(MenuPage page){menuPage=page;menuHoverTarget=-1;menuSelection=page==MenuPage::Difficulty?int(Difficulty::Normal):page==MenuPage::Exit&&paused?2:0;menuNotice.clear();}
+bool menuRowEnabled(int row){return menuPage!=MenuPage::Home||welcome||row!=0||!game.dead();}
+void menuPageTo(MenuPage page){
+ menuPage=page;menuHoverTarget=-1;menuNotice.clear();
+ menuSelection=page==MenuPage::Difficulty?int(Difficulty::Normal):page==MenuPage::Exit&&paused?2:0;
+ if(!menuRowEnabled(menuSelection)){
+  menuSelection=1;
+  menuNotice="Wyprawa zakończona. Możesz wczytać wcześniejszy zapis.";
+ }
+}
 void refreshMenuSaves(){
  try{auto store=menuStore();for(int i=0;i<=LegacySaveSlot;i++)menuSaves[i]=store.inspect(i);}catch(...){menuSaves={};menuNotice="Katalog zapisów jest niedostępny.";}
 }
-void clearTransientUi(){
- quickPickerSlot=-1;dragging={};inventoryClicks.clear();audioOpen=statsOpen=skillsOpen=spellBookOpen=weaponWheelOpen=help=false;
+void clearTransientUi(bool keepAdvancement=false){
+ quickPickerSlot=-1;dragging={};inventoryClicks.clear();audioOpen=spellBookOpen=weaponWheelOpen=help=false;
  audioDragging=-1;towerPanelOpen=false;towerPanelObject=-1;towerPage=nearbyPage=corpsePage=0;corpsePageOwner=-1;hovered={};
- statDraft={};skillDraft={};draftForLevel=skillDraftLevel=-1;
+ // A pause suspends a mandatory allocation. Only the current session owns its uncommitted choices.
+ if(!keepAdvancement){statsOpen=skillsOpen=false;statDraft={};skillDraft={};draftForLevel=skillDraftLevel=-1;}
 }
-void openPauseMenu(){game.cancelBow();clearTransientUi();paused=true;menuPageTo(MenuPage::Home);}
-void openSaveMenu(){openPauseMenu();menuPageTo(MenuPage::Save);refreshMenuSaves();}
+void openPauseMenu(){game.cancelBow();clearTransientUi(game.allocationRequired);paused=true;menuPageTo(MenuPage::Home);}
+void openSaveMenu(){
+ openPauseMenu();
+ if(game.dead())return;
+ menuPageTo(MenuPage::Save);refreshMenuSaves();
+}
 void resumeFromMenu(){paused=false;menuPageTo(MenuPage::Home);}
 void menuReturnToTitle(){
  clearTransientUi();invalidatePausedWorld();
@@ -61,6 +74,9 @@ void menuReturnToTitle(){
 }
 void menuNewGame(Difficulty choice=Difficulty::Normal){game=Game(std::random_device{}(),choice);bagPage=0;clearTransientUi();menuPageTo(MenuPage::Home);startIntro();}
 void menuSave(){
+ // A defeat has no playable continuation. Protect the file even if an old
+ // confirmation is dispatched after the game has already ended.
+ if(game.dead()){openPauseMenu();return;}
  try{menuStore().save(menuSlot,{game,intro,towerStory,{}});menuPageTo(MenuPage::Save);refreshMenuSaves();menuNotice="Zapisano wyprawę w slocie "+std::to_string(menuSlot+1)+".";}
  catch(const std::exception&){menuNotice="Nie udało się zapisać. Sprawdź miejsce na dysku i dostęp do folderu zapisów.";}
 }
@@ -111,7 +127,7 @@ void activateMenuRow(int row){
  if(menuPage==MenuPage::Load||menuPage==MenuPage::Save){
   if(row==menuSaveSlotCount()){menuBack();return;}menuSlot=row;
   if(menuPage==MenuPage::Save){if(menuSaves[row].exists)menuPageTo(MenuPage::Overwrite);else menuSave();}
-  else if(!menuSaves[row].valid)menuNotice=menuSaves[row].exists?"Zapis jest uszkodzony lub pochodzi z niezgodnej wersji gry.":"Ten slot jest pusty. Najpierw rozpocznij nową grę.";
+  else if(!menuSaves[row].valid)menuNotice=menuSaves[row].exists?menuSaves[row].error:"Ten slot jest pusty. Najpierw rozpocznij nową grę.";
   else if(welcome)menuLoad();else menuPageTo(MenuPage::ReplaceSession);
   return;
  }
@@ -160,10 +176,16 @@ Rectangle menuRowRect(int i){
 bool gameMenuEvent(bool escape,int vertical,bool accept,bool click,int horizontal=0){
  if(!gameMenuActive()){if(escape){openPauseMenu();return true;}return false;}
  if(escape){menuBack();return true;}
- int count=menuRowCount();if(vertical)menuSelection=(menuSelection+vertical+count)%count;
+ int count=menuRowCount();
+ if(vertical){
+  menuSelection=(menuSelection+vertical+count)%count;
+  if(!menuRowEnabled(menuSelection))menuSelection=vertical>0?1:count-1;
+ }
  if(menuPage==MenuPage::Options&&horizontal&&menuSelection<2){float& value=menuSelection==0?audioSystem.musicVolume:audioSystem.effectsVolume;value=std::clamp(value+horizontal*.05f,0.f,1.f);}
  if(menuPage==MenuPage::Options&&horizontal&&menuSelection==2)setFullScreen(horizontal>0);
- if(click){for(int i=0;i<count;i++)if(inside(menuRowRect(i))){menuSelection=i;
+ if(click){for(int i=0;i<count;i++)if(inside(menuRowRect(i))){
+   if(!menuRowEnabled(i))return true;
+   menuSelection=i;
    if(menuPage==MenuPage::Options&&i==2){
     if(inside(menuScreenChoice(false)))setFullScreen(false);
     if(inside(menuScreenChoice(true)))setFullScreen(true);
@@ -179,7 +201,7 @@ bool gameMenuEvent(bool escape,int vertical,bool accept,bool click,int horizonta
 // actually enters a button, even when that row already has keyboard focus.
 bool moveMenuPointer(){
  int target=-1;
- for(int i=0;i<menuRowCount();i++)if(inside(menuRowRect(i))){
+ for(int i=0;i<menuRowCount();i++)if(menuRowEnabled(i)&&inside(menuRowRect(i))){
   menuSelection=target=i;
   if(menuPage==MenuPage::Options&&i==2)
    target=inside(menuScreenChoice(false))?menuRowCount():inside(menuScreenChoice(true))?menuRowCount()+1:-1;
@@ -195,7 +217,7 @@ bool menuInput(float dt){
  // Escape belongs to the topmost dismissible panel. Required level-up
  // choices, the prologue and conversations can still be paused.
  if(!gameMenuActive()&&IsKeyPressed(KEY_ESCAPE)&&
-    (audioOpen||towerPanelOpen||spellBookOpen||weaponWheelOpen||
+    (help||audioOpen||towerPanelOpen||spellBookOpen||weaponWheelOpen||
      (!game.allocationRequired&&(statsOpen||skillsOpen))))return false;
  const auto delta=GetMouseDelta();
  if(gameMenuActive()&&(delta.x!=0||delta.y!=0)&&moveMenuPointer())
@@ -292,7 +314,7 @@ void drawGameMenu(){
   if(welcome)center("Twoja opowieść zaczyna się tutaj",cx,frame.y+100,16,Muted);
   const char* mainLabels[]={"Nowa gra","Wczytaj grę","Opcje","Twórcy","Wyjdź z gry"};
   const char* pauseLabels[]={"Zapisz grę","Wczytaj grę","Opcje","Wyjdź z gry"};
-  for(int i=0;i<(welcome?5:4);i++)menuButton(menuHomeButton(i),welcome?mainLabels[i]:pauseLabels[i],i);
+  for(int i=0;i<(welcome?5:4);i++)menuButton(menuHomeButton(i),welcome?mainLabels[i]:pauseLabels[i],i,menuRowEnabled(i));
 #ifndef EMBERFALL_PLAYER_BUILD
   if(welcome)menuButton(menuHomeButton(5),"Tryb deweloperski",5);
 #endif
@@ -310,7 +332,7 @@ void drawGameMenu(){
    panel(r,active?rgb(40,50,47):Card);DrawRectangleLinesEx(r,1,active?Gold:Line);
    if(i==LegacySaveSlot)diamond(r.x+37,r.y+40,10,14,Gold);
    else txt("0"+std::to_string(i+1),r.x+20,r.y+22,30,Gold,true);
-   txt(s.valid?s.location:s.exists?"Zapis niedostępny":"Pusty slot",r.x+87,r.y+15,22,s.valid||save?Text:Muted);
+   txt(s.exists?s.location:"Pusty slot",r.x+87,r.y+15,22,s.valid||save?Text:Muted);
    if(s.valid){
     const char* mode=difficultyRules(s.difficulty).name;
     txt(mode,r.x+r.width-22-textWidth(mode,17),r.y+19,17,Gold);

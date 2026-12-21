@@ -10,7 +10,7 @@ struct InventoryClicks {
  void moved(float px,float py){if(time>=0&&std::hypot(px-x,py-y)>Slop)clear();}
  bool press(Slot next,Item item,double now,float px,float py){
   bool same=slot.place==next.place&&slot.index==next.index&&slot.owner==next.owner&&
-   value.kind==item.kind&&value.tier==item.tier&&value.count==item.count;
+   value.kind==item.kind&&value.tier==item.tier&&value.count==item.count&&value.shieldWear==item.shieldWear;
   if(time>=0&&same&&now>=time&&now-time<=Interval&&std::hypot(px-x,py-y)<=Slop){clear();return true;}
   slot=next;value=item;time=now;x=px;y=py;return false;
  }

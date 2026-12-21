@@ -7,7 +7,8 @@ inline constexpr std::array<V,FountainCount> DesertFountains={{{25,22},{50,37}}}
 inline constexpr float FountainRadius=.9f,FountainUseRange=2.5f,FountainDrainDuration=1.f;
 inline bool nearDesertFountain(V p,float padding=0){for(V f:DesertFountains)if(distance(p,f)<FountainRadius+padding)return true;return false;}
 inline const char* fountainName(int id){return id==0?"Źródło Błękitnej Pieczęci":"Źródło Szkarłatnego Świtu";}
-inline bool desertWater(V p,float padding=0){return distance(p,DesertOasis)<2.45f+padding;}
+inline constexpr float OasisRadius=2.45f;
+inline bool desertWater(V p,float padding=0){return distance(p,DesertOasis)<OasisRadius+padding;}
 inline float desertSegmentDistance(V p,V a,V b){V d=b-a;float n=d.x*d.x+d.y*d.y;float t=n>0?std::clamp(((p.x-a.x)*d.x+(p.y-a.y)*d.y)/n,0.f,1.f):0;return distance(p,a+d*t);}
 inline constexpr float SandPrisonInterval=10.f,SandPrisonDuration=3.f,SandCastDuration=.7f;
 struct DesertRoad {std::vector<V> points;float width;V low,high;};

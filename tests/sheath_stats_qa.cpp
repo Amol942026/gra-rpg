@@ -1,4 +1,3 @@
-#define EMBERFALL_PLAYER_BUILD 1
 #define main emberfallApplicationMain
 #include "../src/main.cpp"
 #undef main
@@ -14,7 +13,8 @@ int main(int argc,char** argv){
  auto point=[](Rectangle r){mouse={r.x+r.width/2,r.y+r.height/2};};
  auto allocation=[&](int points=5){reset();game.level=2;game.attributePoints=points;game.skillPoints=1;game.allocationRequired=true;openStats();};
  auto shot=[&](const std::string& name){size_t atlases=typography.atlasCount();renderScene();check(typography.atlasCount()==atlases,"UI uses preloaded fonts: "+name);saveTexture(canvas,(root/(name+".png")).string());};
- check(PlayerBuild&&!audioSystem.available,"real player renderer keeps audio closed");
+ check(!PlayerBuild&&!developerActive&&!game.developerSession,"unified build starts a regular expedition");
+ check(IsWindowHidden()&&!audioSystem.available&&!IsAudioDeviceReady(),"hidden equipment renderer keeps audio closed");
  for(int i=0;i<AttributeCount;i++){
   allocation();Attributes before=game.attributes;int base=attributePreviewValue(i);point(statAddFive(i));clickProgression();
   check(statDraft[i]==5&&draftRemaining()==0&&game.attributes==before&&game.attributePoints==5,"DODAJ 5 previews exactly five points without committing: "+std::to_string(i));

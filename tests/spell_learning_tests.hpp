@@ -1,6 +1,25 @@
 #pragma once
 Game lessonTower(){Game g;g.bossDead=true;g.enterMageTower();g.dawnQuest=DawnQuest::AtTower;g.player=MagePosition;g.gold=10000;return g;}
+void sharedSpellClockTests(){
+ // A scarab rounding a palm splits the frame into several movement slices.
+ // The player can recast as soon as the displayed 3.5 seconds have elapsed.
+ Game field(12593);field.activateField(WorldLocation::Desert);
+ const V from{98.32342529f,129.9754333f};
+ field.player={95.35569763f,135.3197174f};
+ field.enemies={field.makeEnemy(8035,CopperScarabType,from)};
+ field.learnedSpells=AllSpells;field.selectedSpell=Spell::LightningOrb;
+ check(field.crossingFireLane(field.enemies.front(),{})&&field.spell(field.player-from),"lightning orb cast during pursuit around cover");
+ for(int hz:{20,60,148,196,236,288,360}){
+  Game g=field;
+  for(int n=1;n<7*hz/2;++n)g.update(1.f/hz,{},false);
+  g.chooseSpell(Spell::Fireball);
+  check(!g.spell({1,0})&&g.mana==65,"switching projectiles one frame early still respects the shared cooldown");
+  g.update(1.f/hz,{},false);
+  check(g.spell({1,0})&&g.mana==55,"first press at the shared cooldown boundary succeeds independently of combat substeps");
+ }
+}
 void spellLearningTests(){
+ sharedSpellClockTests();
  Game fresh;check(fresh.selectedSpell==Spell::None&&fresh.learnedSpells==0,"fresh expedition starts without purchased magic");
  for(auto spell:{Spell::Fireball,Spell::IceShard,Spell::LightningOrb}){
   check(!fresh.knowsSpell(spell)&&!fresh.chooseSpell(spell),"every spell requires a lesson, including the old fireball");

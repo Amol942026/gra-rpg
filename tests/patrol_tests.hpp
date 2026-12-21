@@ -29,6 +29,78 @@ void patrolTests(){
         g.props.clear();g.update(.05f,{},false);
         check(g.enemies[0].behavior==EnemyBehavior::Chase&&g.enemies[0].animation.moving,"clearing the view interrupts patrol and immediately starts pursuit");
     }
+    // The last few metres can need more precision than the long-range
+    // search. On the desert approach only a sliver of the strike circle fits.
+    for(int hz:{20,30,60,144})for(bool desert:{false,true}){
+        Game g(415302);
+        g.activateField(desert?WorldLocation::Desert:WorldLocation::Forest);
+        g.player=desert?V{30.8738556f,104.844826f}:V{80.3738556f,135.04483f};
+        const V at=desert?V{28.6819649f,95.4994583f}:V{77.5284271f,125.717422f};
+        g.enemies={g.makeEnemy(desert?1051:168,desert?8:7,at)};
+        auto& e=g.enemies.front();
+        check(g.walkable(g.player)&&g.enemyPositionClear(at,e.radius())&&g.clearEnemySegment(at,g.player,0),
+              "a distant shooter stands in an open gap on the field");
+        g.hit(e,1,DamageType::Physical,false,at-g.player,HitSource::BowArrow);
+        const float hp=g.hp;
+        bool clear=true;
+        for(int tick=0;tick<15*hz&&g.hp==hp;++tick){
+            g.update(1.f/hz,{},false);
+            clear&=e.behavior==EnemyBehavior::Chase&&g.enemyPositionClear(e.pos,e.radius(),0);
+        }
+        check(clear&&g.hp<hp,"the wounded creature finds a legal attack position in the narrow opening");
+    }
+    // At the south edge stone and the map limit leave no room for a
+    // drake's melee stance. A clear path to breath range still exists.
+    for(int hz:{20,60,144}){
+        Game g(37375);g.activateField(WorldLocation::Volcano);
+        g.player={86.9239044f,141.376099f};
+        const V at{92.25634f,134.021301f};
+        g.enemies={g.makeEnemy(2120,EmberDrakeType,at)};
+        auto& e=g.enemies.front();
+        e.abilityCd=enemyAbilityProfile(e.type).cooldown;
+        check(g.walkable(g.player)&&g.clearEnemySegment(at,g.player,0)&&
+              !g.clearEnemySegment(at,g.player,e.radius()),"the corner blocks the body but not the attack");
+        g.hit(e,1,DamageType::Physical,false,at-g.player,HitSource::BowArrow);
+        const float hp=g.hp;
+        bool legal=true;
+        for(int tick=0;tick<14*hz&&g.hp==hp;++tick){
+            g.update(1.f/hz,{},false);
+            legal&=g.enemyPositionClear(e.pos,e.radius(),0)&&
+                   (!e.abilityCasts||(distance(e.pos,g.player)<=EmberBreathReach&&g.canSeePlayer(e)));
+        }
+        check(legal&&e.abilityCasts==1&&g.hp<hp,"the drake waits in range and uses breath without entering the rock");
+    }
+    // A long shot reveals one open firing position, not every distant hero.
+    for(int hz:{20,60,144})for(int kind=0;kind<4;kind++){
+        Game g=emptyArena();const V from=g.player;
+        const bool rain=kind>=2,hidden=kind==3,miss=kind==1;
+        V offset{rain?9.f:12.5f,0};
+        g.enemies={g.makeEnemy(56,1,from+offset)};
+        auto& e=g.enemies.front();e.hp=e.maxHp=1000;e.patrolWait=6;
+        if(hidden)g.props={{{from.x+4,from.y},1,1}};
+        check(!g.canSeePlayer(e),"passive sight stays short at bow range");
+        if(rain){
+            g.learnedSpells=AllSpells;g.chooseSpell(Spell::FireRain);
+            check(g.spell(offset),"rain reaches a distant patch of ground");
+        }else{
+            g.equipment[0]=item(Kind::Bow);
+            check(g.beginBow(miss?V{0,1}:offset),"prepare shot beyond sight");
+            g.bowDrawTime=BowDrawDuration;check(g.releaseBow(true),"fire at distant patrol");
+        }
+        bool chased=false,early=false;
+        for(int i=0;i<2*hz;++i){
+            g.update(1.f/hz,{},false);
+            if(e.behavior==EnemyBehavior::Chase){chased=true;early|=e.hp==e.maxHp;break;}
+        }
+        check(!early&&chased==(!hidden&&!miss)&&(e.hp<e.maxHp)==!miss,
+              "only actual damage from a visible shooter interrupts distant patrol");
+        if(!chased)continue;
+        check(distance(e.patrolGoal,from)<.001f&&e.windup==0&&g.hp==100,
+              "the alert is an investigation, not an attack through the gap");
+        const float gap=distance(e.pos,from);
+        for(int i=0;i<hz;++i)g.update(1.f/hz,{},false);
+        check(distance(e.pos,from)<gap-.5f,"a wounded patrol closes on the firing position");
+    }
     Game range=emptyArena();range.player={22,15};range.enemies.push_back({3,0,{15,15},{15,15},100,100});
     check(!range.canSeePlayer(range.enemies[0]),"hero outside the 6.5 field sight radius is not detected");
     Game hiddenStrike=emptyArena();hiddenStrike.player={16.1f,15};

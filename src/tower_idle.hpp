@@ -11,8 +11,7 @@ struct Pose {
 };
 
 inline const Pose& pose(const Rig& rig,float time){
- static Pose mage,trader;
- Pose& result=(&rig==&tower_idle_data::Eldrin)?mage:trader;
+ static Pose result;
  if(result.time==time)return result;
  float clock=std::fmod(time,rig.period);
  if(clock<0)clock+=rig.period;

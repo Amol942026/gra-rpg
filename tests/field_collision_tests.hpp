@@ -63,9 +63,25 @@ void combatObstacleTests(){
   check(swamp.canSeePlayer(light)&&swamp.attack(start-swamp.player)&&light.hp==before,
         "root leaves the hero visible but stops the sword");
   const float hp=swamp.hp;
-  swamp.update(1.f/hz,{},false);
-  check(swamp.hp==hp&&light.windup<=0,"root blocks a new attack and an incoming blow");
-  for(int i=1;i<3*hz&&swamp.hp==hp;i++)swamp.update(1.f/hz,{},false);
+  // A full 20 Hz frame includes enough time to walk clear of the root.
+  // Check the blocked instant and the actual origin of the next swing.
+  auto blocked=swamp;
+  blocked.update(.005f,{},false);
+  check(blocked.hp==hp&&blocked.enemies.front().windup<=0&&
+        !blocked.clearStrikeLane(blocked.enemies.front(),blocked.enemies.front().pos,blocked.player),
+        "root blocks a new attack and an incoming blow");
+  float windupAt=-1;
+  for(int i=0;i<3*hz&&swamp.hp==hp;i++){
+   swamp.update(1.f/hz,{},false);
+   if(i==0)check(swamp.hp==hp,"no damage through the willow on the first frame");
+   if(light.windup>0&&windupAt<0){
+    windupAt=(i+1.f)/hz-(meleeWindup(light.type)-light.windup);
+    check(swamp.clearStrikeLane(light,light.pos,swamp.player)&&distance(light.pos,start)>.01f&&
+          windupAt+.00005f>=distance(light.pos,start)/enemySpeed(light.type),
+          "the first new swing begins after the sidestep clears the root");
+   }
+  }
+  check(std::abs(windupAt-(winding?.2375f:.0125f))<.004f,"the sidestep does not cost a full frame");
   check(swamp.hp<hp&&distance(light.pos,start)>.01f&&swamp.weaponContactBlock(light.pos-swamp.player,MeleeCoverPadding)>1,
         "enemy steps around the root and strikes from a clear position");
  }
@@ -115,7 +131,306 @@ void venomRangeTests(){
  }
 }
 
+void leechApproachTests(){
+ Game map(12593);map.activateField(WorldLocation::Swamp);
+ // Two lines at the same obstacle. One permits a shorter bite, the other
+ // needs a sidestep even though the target can be seen clearly.
+ for(int hz:{20,30,60,144})for(bool detour:{false,true}){
+  auto g=map;
+  g.player=detour?V{55.2754326f,93.8060913f}:V{54.5046692f,94.5046692f};
+  const V start=detour?V{56.0255508f,94.6574707f}:V{55.3238182f,95.2614746f};
+  g.enemies={g.makeEnemy(4040,MarshLeech,start)};
+  auto& leech=g.enemies.front();leech.abilityCd=30;
+  check(g.walkable(g.player)&&g.canSeePlayer(leech)&&g.enemyPositionClear(start,leech.radius(),0),
+        "the leech sees the hero beside the obstacle");
+  const float hp=g.hp;
+  int bites=0;bool valid=true;
+  for(int n=0;n<4*hz&&g.hp==hp;++n){
+   const auto before=leech.windup;
+   g.update(1.f/hz,{},false);
+   if(before<=0&&leech.windup>0)++bites;
+   valid&=g.enemyPositionClear(leech.pos,leech.radius()-.0002f,0);
+  }
+  check(valid&&g.hp<hp&&bites==1&&distance(leech.pos,g.player)<marsh_leech::BiteContact,
+        "the leech finds a legal bite on its first attempt without crossing the obstacle");
+ }
+ // A thin wet wedge fits between regularly spaced route samples and
+ // even the first nominal 120 Hz step. At 25 Hz it stopped a real chase.
+ const V corner{86.6214294f,22.7037563f},across=corner-V{0,.5f};
+ for(int hz:{20,25,30,60,144}){
+  auto g=map;g.player={98.1798706f,19.7f};
+  g.enemies={g.makeEnemy(4011,MarshLeech,corner)};
+  auto& e=g.enemies.front();
+  check(g.enemyPositionClear(corner,e.radius(),0)&&g.enemyPositionClear(across,e.radius(),0)&&
+        !g.clearEnemySegment(corner,across,e.radius())&&!g.clearEnemySegment(across,corner,e.radius()),
+        "both approaches to the narrow strip of water are blocked");
+  g.rememberPursuitTarget(e,g.player);e.patrolWait=12;
+  const float hp=g.hp;
+  bool grounded=true;
+  for(int n=0;n<15*hz&&g.hp==hp;++n){
+   const V before=e.pos;
+   g.update(1.f/hz,{},false);
+   grounded&=g.enemyPositionClear(e.pos,e.radius(),0)&&!marsh::crossesWater(before,e.pos,e.radius());
+  }
+  check(grounded&&g.hp<hp,"the pursuer rounds the wet tip instead of repeatedly selecting a blocked leg");
+ }
+}
+
+void heroGlancingContactTests(){
+ Game base;base.enemies.clear();base.props.clear();base.shrines={};
+ base.location=base.fieldLocation=WorldLocation::Desert;
+ base.player={30,30};
+ for(V dir:{V{1,0},normalized(V{1,1}),normalized(V{-1,-1})})for(float side:{-1.f,1.f}){
+  const V normal=rotateAbilityDirection(dir,side*1.14f);
+  auto& chest=base.chests[0];
+  chest.location=base.location;
+  chest.pos=base.player+dir*.068f+normal*(ChestRadius+HeroBodyRadius);
+  for(bool roll:{false,true}){
+   auto go=[&](int parts){
+    auto game=base;
+    if(roll)check(game.startRoll(dir),"begin a glancing dodge");
+    for(int i=0;i<parts;++i)game.update(.05f/parts,dir,false);
+    check(game.walkable(game.player)&&distance(game.player,base.player)>.16f,
+          "a glancing approach follows the chest and stays outside its footprint");
+    return game.player;
+   };
+   const auto reference=go(10);
+   for(int n:{1,2,4})
+    check(distance(go(n),reference)<.001f,"a nearby obstacle deflects a walk or roll equally across frame splits");
+  }
+ }
+}
+
+// Start on the actual terrain and follow the same input through a
+// contact. A legal end position alone does not detect catching a post,
+// losing part of a roll, or stopping at a joint between support circles.
+void bankMovementTests(){
+ // A final fraction of a roll is shorter than one display pixel. Its
+ // stored endpoint must satisfy the same check as the next saved pose.
+ for(bool ridge:{false,true}){
+  Game g(29311);
+  g.activateField(ridge?WorldLocation::Ridge:WorldLocation::Volcano);
+  g.ridgeLight={true,true,true};
+  const V start=ridge?V{56.02848816f,75.08153534f}:V{2.483089924f,13.17638302f};
+  const V dir=ridge?V{-.6316471696f,.7752559781f}:V{.1784730703f,.9839448333f};
+  V tail{};
+  const auto end=g.travelEnd(start,dir*(ridge?.00031f:.000011f),terrain_height::Travel::Surface,&tail);
+  check(g.walkable(start)&&g.walkable(end)&&distance(end,start)<.00034f,
+        "rounding a tangent step cannot put the hero inside a rock or the back post");
+ }
+ struct Route{WorldLocation field;int seed;V from,heading;double duration;bool roll;V end;bool sprint=true,boost=false;};
+ constexpr auto ridgeMap=WorldLocation::Ridge,bog=WorldLocation::Swamp;
+ const Route routes[]={
+  // Run along the long diagonal side of a front timber in both directions.
+  // A rounded contact must not discard one component of an entire step.
+  {ridgeMap,12593,{55.3137474f,76.1261444f},{1,1},.66,false,{57.856f,78.872f}},
+  {ridgeMap,12593,{59.5875969f,80.4000015f},{-1,-1},.78,false,{56.294f,77.310f}},
+  {ridgeMap,147931,{55.5497208f,75.5931854f},{1,1},.69,true,{56.999f,78.016f}},
+  {ridgeMap,147931,{55.8550797f,76.475769f},{1,1},.78,false,{58.757f,79.773f}},
+  {ridgeMap,147931,{56.2992554f,77.5761795f},{1,-1},.72,true,{56.55f,76.25f}},
+  {ridgeMap,147931,{67.238007f,62.914002f},{1,1},.913,false,{69.85f,66.525f}},
+  {ridgeMap,147931,{66.925003f,63.967003f},{1,-1},.855,false,{69.143f,61.601f}},
+  {ridgeMap,147931,{58.297001f,74.598f},{-1,-1},.672,true,{56.67f,73.402f}},
+  {bog,31193,{36.273003f,115.634003f},{1,1},.395,false,{37.783f,116.556f}},
+  {bog,31193,{16.987f,89.190002f},{1,1},.745,false,{18.302f,92.384f}},
+  {bog,31193,{65.621002f,37.583f},{1,1},.867,false,{65.775f,38.307f}},
+  {bog,58982,{62.544003f,65.466003f},{-1,1},.917,true,{62.591f,66.076f}},
+  // A roll can finish in a gap narrower than the last rounded step.
+  {bog,29311,{19.1760807f,112.5325241f},{-1,-1},1.346,true,{18.743f,111.783f}},
+  {bog,29311,{17.31725311f,110.9806595f},{1,1},.622,true,{18.262f,111.812f}},
+  // Carry the rest of the stride over the join, or up to the next
+  // support when the outer map edge has stopped one axis of motion.
+  {bog,75231,{31.98814392f,22.53123665f},{1,-1},.609,false,{35.158f,20.479f},true,true},
+  {bog,147931,{22.55361938f,141.1833344f},{1,1},.855,false,{24.351f,141.322f},false},
+  {bog,147931,{126.884552f,34.22462845f},{-1,-1},.823,false,{126.375f,33.715f}},
+  // A direct approach must stop. A nearby off-centre approach can
+  // still brush past the tree, even when each slide is sub-pixel.
+  {WorldLocation::Forest,39177,{43.66285706f,90.11652374f},{1,-1},1.193,true,{43.9718f,89.8075f}},
+  {WorldLocation::Forest,39177,{122.4465866f,5.557787895f},{1,-1},.94,false,{122.3626f,4.9131f}}
+ };
+ for(const auto& route:routes){
+  Game start(route.seed);
+  if(route.field!=start.location)start.activateField(route.field);
+  start.enemies.clear();start.ridgeLight={true,true,true};
+  start.player=route.from;
+  if(route.boost)start.speedSeconds=33;
+  check(start.walkable(start.player)&&(!route.sprint||start.quickTransfer({Place::Bag,3})),"begin the route on dry ground with the intended equipment");
+  V reference{};
+  for(int hz:{360,20,24,30,45,59,72,144,165,0}){
+   auto game=start;
+   if(route.roll)check(game.startRoll(route.heading),"roll toward a post or bank");
+   bool clear=true;
+   int n=0;
+   for(double left=route.duration;left>1e-7;){
+    constexpr int mixed[]={20,132,27,51,60,78,33};
+    const double dt=std::min(left,1./(hz?hz:mixed[n++%7]));
+    game.update(float(dt),route.heading,false,route.sprint);left-=dt;
+    clear=clear&&game.walkable(game.player);
+   }
+   if(hz==360)reference=game.player;
+   check(clear&&distance(game.player,route.end)<.04f&&distance(game.player,reference)<.025f,
+         "keep legal footing and consistent travel at a post, curve or meeting of two supports");
+  }
+ }
+}
+
+void terrainStrideTests(){
+ bankMovementTests();
+ // Sample the continuous hill surface between frames. The last route
+ // crosses the watershed between the two volcanic rivers.
+ auto route=[](WorldLocation realm,V start,V input,float span,bool boots,bool run){
+  Game state(12593);state.activateField(realm);state.enemies.clear();state.props.clear();state.shrines={};
+  state.player=start;state.equipment[4]=boots?item(Kind::Boots):Item{};
+  state.animation.runBlend=run?1.f:0.f;
+  const float expected=span*(boots?BootsSpeed:WalkSpeed)*(run?RunMultiplier:1.f);
+  V reference{};
+  for(int hz:{240,20,30,59,144,360}){
+   auto g=state;double distanceWalked=0;
+   for(double left=span;left>1e-8;){
+    const double dt=std::min(left,1./hz);
+    const V from=g.player;
+    g.update(float(dt),input,false,run);left-=dt;
+    const int steps=std::max(1,int(std::ceil(distance(from,g.player)/.012f)));
+    V prev=from;
+    for(int i=1;i<=steps;i++){
+     V next=i==steps?g.player:from+(g.player-from)*(float(i)/steps);
+     distanceWalked+=g.surfaceDistance(prev,next);prev=next;
+    }
+   }
+   if(hz==240)reference=g.player;
+   check(g.walkable(g.player)&&distance(g.player,reference)<.0006f&&std::abs(distanceWalked-expected)<.001,
+         "uphill, downhill and across the ridge a stride spends its distance on the surface");
+  }
+ };
+ route(WorldLocation::Forest,{65.54f,82.67f},{0,-1},2.85f,true,false);
+ route(WorldLocation::Volcano,{27.46f,115.92f},{1,0},1.87f,true,true);
+ // Sprint obliquely into the curved edge north of the owl's perch.
+ // The hero should keep sliding around it even on a long frame.
+ V edge{};
+ for(int hz:{360,20,24,30,72,144}){
+  Game g(32572);g.activateField(WorldLocation::Ridge);g.ridgeLight={true,true,true};g.enemies.clear();
+  g.player={111.578453f,21.796522f};g.equipment[4]=item(Kind::Boots);
+  for(double left=.598;left>1e-8;){
+   const double dt=std::min(left,1./hz);
+   g.update(float(dt),{-1,-1},false,true);left-=dt;
+  }
+  if(hz==360)edge=g.player;
+  check(g.walkable(g.player)&&g.player.y<19.56f&&distance(g.player,edge)<.009f,
+        "an oblique sprint follows the same bend beside the roost at every update rate");
+ }
+ Game game(12593);
+ auto inlet=[&](WorldLocation location,V p,V dir,float span,V witness){
+  game.activateField(location);
+  const V delta=normalized(dir)*span;
+  const V wanted=p+terrain_height::step(location,p,delta);
+  check(game.walkable(p)&&game.walkable(wanted)&&!game.heroTerrainClear(witness),
+        "a shallow inlet separates two legal positions");
+  const V at=game.travelEnd(p,delta);
+  check(game.walkable(at)&&distance(at,wanted)>.00005f,
+        "an axis slide cannot skip over an inlet between two dry tips");
+  for(int n=1;n<24;n++)
+   check(game.heroTerrainClear(p+(at-p)*(n/24.f)),"a redirected step stays on solid terrain");
+ };
+ inlet(WorldLocation::Volcano,{27.498158f,19.498161f},{-1,-1},.107f,{27.458752f,19.458756f});
+ inlet(WorldLocation::Swamp,{72.345627f,39.208458f},{1,1},.076f,{72.366898f,39.229729f});
+ inlet(WorldLocation::Ridge,{69.878319f,58.656765f},{1,-1},.076f,{69.892868f,58.64222f});
+ game.ridgeLight={true,true,true};
+ game.props.clear();
+ auto skirt=[&](V at,float radius,float side){
+  const V start=at+V{side*radius,-.081f-radius*std::sqrt(1-side*side)};
+  auto go=[&](int hz){
+   V p=start;
+   const float stride=3.8f/hz;
+   for(float left=.45f;left>.0000001f;left-=stride)
+    p=game.travelEnd(p,{0,std::min(stride,left)});
+   check(game.walkable(p)&&distance(p,at)>=radius&&distance(p,start)>.18f,
+         "a round shoreline or stair post redirects oblique travel");
+   return p;
+  };
+  const V end=go(20);
+  for(int hz:{30,60,144,240})check(distance(go(hz),end)<.005f,"walking along a round edge is stable across frame rates");
+ };
+ for(int i=0;i<4;i++)skirt(ridge::stairPost(i),ridge::StairPostRadius+HeroBodyRadius,.35f);
+ game.activateField(WorldLocation::Desert);
+ game.props.clear();
+ skirt(DesertOasis,OasisRadius+HeroBodyRadius,.8f);
+ auto bank=[&](WorldLocation realm,int type,V from,V delta,V witness){
+  game.activateField(realm);game.ridgeLight={true,true,true};
+  game.enemies.clear();game.enemies.push_back(game.makeEnemy(300,type,from));
+  auto& e=game.enemies.front();const V to=from+delta;
+  check(game.enemyPositionClear(from,e.radius(),0)&&game.enemyPositionClear(to,e.radius(),0)&&
+        game.blockedGround(witness,e.radius()),"a narrow blocked wedge separates two valid monster positions");
+  check(!game.clearEnemySegment(from,to,e.radius())&&!game.clearEnemySegment(to,from,e.radius()),
+        "the pathfinder rejects a bank crossing in either direction");
+  check(game.chargeObstacleTime(e,delta)<=1,"a rushing monster stops before a narrow bank");
+  if(length(delta)<.05f){
+   const V expected=from+terrain_height::step(realm,from,delta);
+   game.moveEnemies(.008f,{delta*125.f});
+   check(game.enemyPositionClear(e.pos,e.radius(),0)&&distance(e.pos,expected)>.0005f,
+         "a physical substep cannot cross a blocked bank");
+  }
+ };
+ bank(WorldLocation::Volcano,FireImpType,{22.63344f,45.653446f},normalized(V{1,1})*.012f,{22.637f,45.657f});
+ bank(WorldLocation::Volcano,CinderhornType,{26.538872f,19.62484f},normalized(V{1,1})*.54f,{26.849115f,19.935083f});
+ bank(WorldLocation::Ridge,SlateIbex,{100.848305f,40.82058f},{.041f,0},{100.86624f,40.82058f});
+}
+
+void ridgeCoverTests(){
+ Game g(12593);g.activateField(WorldLocation::Ridge);g.enemies.clear();
+ const V approach{46.070614f,92.28577f},escape{45.567886f,96.90751f};
+ check(!g.owlFlightLane(approach,escape)&&!g.owlFlightLane(escape,approach),
+       "an owl cannot cut the corner of closed solar ice");
+ g.ridgeLight={true,true,true};
+ check(g.owlFlightLane(approach,escape),"the same flight lane opens after melting the ice");
+ check(!g.clearEnemySegment({37.93496f,94.785835f},{37.820038f,98.88722f},0),
+       "sight cannot slip through the curved edge of a stair post");
+ const V bank{55.545746f,72.96229f},deck{56.556725f,77.20757f};
+ const float first=g.solidContact(bank,deck-bank,0);
+ check(first>.32f&&first<.36f,"a ray grazing two bridge supports stops at the first one");
+ // Both archer and target stand on legal tiles. Move the entire shot
+ // a little sideways for the unprotected control.
+ for(float shift:{0.f,.1f}){
+  const V start{38.14275f+shift,94.7071f},target{37.636528f+shift,99.078896f};
+  const V line=target-start;
+  check(g.walkable(start)&&g.enemyPositionClear(target,enemyInfo(SlateIbex).radius,0),
+        "both ends of a shot past the stairs are playable");
+  check((g.arrowObstruction(start,line)<=1)==(shift==0),"a grazing arrow tests the exact post radius");
+  for(int hz:{20,31,60,90,144,240}){
+   g.player=start;
+   g.enemies={g.makeEnemy(4102,SlateIbex,target)};
+   const float hp=g.enemies.front().hp;
+   g.arrows={Arrow{start,normalized(line)*20.f,length(line)+.4f,23}};
+   for(int frame=0;frame<hz&&!g.arrows.empty();frame++)g.updateArrows(1.f/hz);
+   check(g.arrows.empty()&&(g.enemies.front().hp<hp)==(shift!=0),
+         "the same grazing shot is blocked or clear at every frame rate");
+  }
+ }
+}
+
+void enemyEdgeContactTests(){
+ // A support close to the cliff can push an enemy out of the playable
+ // rectangle by less than the contact solver's stopping tolerance.
+ Game g(13894);g.activateField(WorldLocation::Volcano);
+ g.enemies.clear();g.props={{{3.5652323f,12.97898f},14,1}};
+ g.player={2.1733351f,13.271003f};
+ const float edge=MapWalkMin+enemyInfo(LavaSalamanderType).radius;
+ g.enemies.push_back(g.makeEnemy(817,LavaSalamanderType,{edge,13.9f}));
+ for(int frame=0;frame<32;++frame){
+  g.moveEnemies(.05f,{{-.75f,-2.5f}});
+  const auto& enemy=g.enemies.front();
+  check(g.enemyPositionClear(enemy.pos,enemy.radius(),0),"salamander keeps both clearances when pressing between the field edge and a rock");
+ }
+ const V saved=g.enemies.front().pos;
+ g.ensureEnemyFooting();
+ check(distance(saved,g.enemies.front().pos)==0&&saved.x==edge&&saved.y<13.8f,
+       "load preserves a saved pose at the contact between the cliff and the rock");
+}
 void fieldCollisionTests(){
+ enemyEdgeContactTests();
+ ridgeCoverTests();
+ terrainStrideTests();
+ heroGlancingContactTests();
+ leechApproachTests();
  combatObstacleTests();
  spellCoverTests();
  venomRangeTests();
@@ -131,6 +446,16 @@ void fieldCollisionTests(){
     const V c=chest.pos;
     check(!field.enemyPositionClear(c,.4f)&&!field.clearEnemySegment(c-V{1.5f,0},c+V{1.5f,0},.4f),
           "closed and open chests block both AI placement and paths");
+    for(V dir:{V{1,0},normalized(V{1,1}),normalized(V{-1,1})}){
+     const V contact=c+dir*(ChestRadius+HeroBodyRadius),start=contact+dir*.088f;
+     if(!field.walkable(start)||!field.walkable(contact+dir*.0001f))continue;
+     for(int hz:{20,60,144}){
+      V p=start;
+      for(int tick=0;tick<6;++tick)p=field.travelEnd(p,dir*(-WalkSpeed/hz));
+      check(field.walkable(p)&&distance(p,contact)<.001f,
+            "a head-on approach takes the last clear part of the stride without sliding sideways");
+     }
+    }
     int approaches=0;
     for(V dir:{V{1,0},V{-1,0},V{0,1},V{0,-1}}){
      Enemy e=field.makeEnemy(300,0,c+dir*1.6f);

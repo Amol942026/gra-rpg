@@ -11,7 +11,7 @@ void startIntro(){
 }
 void applyIntroArrival(){
     if(!intro.takeArrival())return;
-    game.player=ForestArrival;game.animation=AnimationState{};game.cancelBow();dragging={};mouse={0,0};
+    game.player=ForestArrival;game.travelRemainder={};game.animation=AnimationState{};game.cancelBow();dragging={};mouse={0,0};
     game.sound(Cue::TeleportArrival,game.player);
     game.message.clear();game.messageTime=0;
     startupLog.write("Prologue complete: hero teleported to the forest");

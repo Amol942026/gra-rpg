@@ -41,7 +41,7 @@ void appendVolcanoScenery(std::vector<Prop>& result,const std::vector<Enemy>& in
    else if(p.x>51)type=roll<53?17:roll<83?14:16;
    else type=roll<38?14:roll<70?16:17;
    const float radius=propRadius(type);
-   if(volcanoLava(p,radius+.8f)||nearVolcanoFountain(p,3)||nearTreasure(p,WorldLocation::Volcano)||distance(p,VolcanoArrival)<6||distance(p,VolcanoPortal)<4||distance(p,VolcanoBossHome)<8||nearFieldSite(WorldLocation::Volcano,p,2.4f))continue;
+   if(caldera_rifts::blocked(p,radius+.32f)||volcanoLava(p,radius+.8f)||nearVolcanoFountain(p,3)||nearTreasure(p,WorldLocation::Volcano)||distance(p,VolcanoArrival)<6||distance(p,VolcanoPortal)<4||distance(p,VolcanoBossHome)<8||nearFieldSite(WorldLocation::Volcano,p,2.4f))continue;
    const Prop prop{p,type,.74f+float(hash(n,519)%25)*.01f};
    if(extension&&volcanoPropCoversBridge(prop))continue;
    bool clear=true;
@@ -92,7 +92,7 @@ void addVolcanoLandmarks(std::vector<Prop>& scenery,const std::vector<Enemy>& in
   if(p.x<4||p.y<4||p.x>MapWalkMax-3||p.y>MapWalkMax-3||
      distance(p,VolcanoArrival)<4||distance(p,VolcanoPortal)<3.4f||distance(p,VolcanoBossHome)<9||
      nearFieldSite(WorldLocation::Volcano,p,2.75f)||nearTreasure(p,WorldLocation::Volcano,3.6f)||
-     volcanoLava(p,radius+1.4f)||nearVolcanoFountain(p,3.4f)||volcano_roads::distanceTo(p)<2.55f+radius||
+     caldera_rifts::blocked(p,radius+.6f)||volcanoLava(p,radius+1.4f)||nearVolcanoFountain(p,3.4f)||volcano_roads::distanceTo(p)<2.55f+radius||
      (protectPlayer&&distance(p,player)<radius+1.4f))return false;
   for(size_t i=0;i<VolcanoBridges.size();i++){
    const float y=VolcanoBridges[i].y;
@@ -151,7 +151,7 @@ bool canTravelVolcano()const{return mageReachable()&&desertBossDead;}
 void resetFieldArrival(V arrival){
  // A pursuer can still occupy the arrival point when the field resumes.
  // Leave the encounter intact and land on the same side of walls and banks.
- player=arrival;
+ player=arrival;travelRemainder={};
  const bool open=walkable(arrival);
  repairFooting(player,[&](V at){
   for(const auto& e:enemies)if(e.alive&&!e.owlOverhead()&&
@@ -168,7 +168,7 @@ bool travelToVolcano(){
 }
 bool useVolcanoPortal(){
  if(!inVolcano()||!canUseFieldObject())return false;
- if(distance(player,VolcanoPortal)>2.8f){say("Podejdź do Bramy Eldrina (E / PPM).");return false;}
+ if(!portalReachable(VolcanoPortal)){say("Podejdź do Bramy Eldrina (E / PPM).");return false;}
  enterMageTower();sound(Cue::TeleportArrival,player);dawnQuest=DawnQuest::AtTower;say("Eldrin może ponownie otworzyć drogę do Kaldery Popiołu.");return true;
 }
 static bool volcanoRanged(int type){return type==14||type==15;}
@@ -189,13 +189,20 @@ static void advanceVolcanoAnimation(Enemy& e,V movement,float dt,bool faceMoveme
  e.animation.phase=std::fmod(phase+std::hypot(screenX,strideY)/VolcanoStrides[e.type-VolcanoFirstType],1.f);
 }
 void cancelVolcanoAttacks(){
- cinders.clear();fissures.clear();for(auto& e:enemies){if(e.eruptionWindup>0)e.eruptionCd=std::max(e.eruptionCd,2.8f);e.eruptionWindup=0;}
+ cinders.clear();fissures.clear();for(auto& e:enemies){if(e.eruptionWindup>0)e.eruptionCd=std::max(e.eruptionCd,VarkhorFirstDelay);e.eruptionWindup=0;}
 }
-bool prepareEruption(Enemy& e,float dt,bool visible){
+bool prepareEruption(Enemy& e,float dt,bool visible,bool* queued=nullptr){
  if(e.type!=VolcanoBossType||(!inVolcano()&&!testSummon(e.id)))return false;
- if(visible||e.eruptionWindup>0)e.eruptionCd=std::max(0.f,e.eruptionCd-dt);
+ if(visible||e.eruptionWindup>0)tickActionTimer(e.eruptionCd,dt);
  if(e.eruptionWindup>0){e.animation.face(player.x-e.pos.x,player.y-e.pos.y);e.eruptionWindup=std::max(0.f,e.eruptionWindup-dt);return true;}
  if(dt>0&&visible&&e.eruptionCd<=.00001f&&e.windup<=0&&e.attack<=0&&fissures.size()<=9){
+  if(queued)*queued=true;
+  else startEruption(e);
+  return true;
+ }
+ return false;
+}
+void startEruption(Enemy& e){
   e.eruptionCd=6.f;e.eruptionWindup=VarkhorFirstFissure;e.attack=1.5f;e.eruptions++;sound(Cue::VarkhorEruption,e.pos);
   V side=normalized(V{player.y-e.pos.y,e.pos.x-player.x});
   if(length(side)<.5f)side={1,0};
@@ -220,8 +227,6 @@ bool prepareEruption(Enemy& e,float dt,bool visible){
    }
    fissures.push_back({target,0,VarkhorFirstFissure+std::abs(n)*.23f,e.damage()*1.15f,e.id,false});
   }
-  return true;
- }return false;
 }
 void setCinderLaunch(CinderBolt& b,const Enemy& owner,V aim){
  if(owner.type!=FireImpType&&owner.type!=AshWraithType)return;
@@ -240,7 +245,7 @@ void launchCinder(const Enemy& e){
   const auto forward=actorFacing(e.animation.facingInitialized?e.animation.facingAngle:int(e.animation.direction)*AnimationPi/4);
   aim=normalized(V{forward.x+forward.y,forward.y-forward.x});
  }
- CinderBolt bolt{e.pos,aim*7.5f,7,float(e.damage()),e.id};
+ CinderBolt bolt{e.pos,aim*CinderSpeed,7,float(e.damage()),e.id};
  setCinderLaunch(bolt,e,player);
  cinders.push_back(bolt);sound(enemyAttackCue(e.type),e.pos);
 }
@@ -248,16 +253,10 @@ void updateVolcanoAttacks(float dt,V heroBefore,bool wasRolling,float rollAge,Co
  if((cinders.empty()&&fissures.empty())||dt<=0)return;
  for(size_t i=0;i<cinders.size();){
   auto& b=cinders[i];
-  // Use the same time interval for the missile and the moving hero. A long
-  // simulation step must stop at the spell's range, even if the hero moved.
-  const float speed=length(b.velocity);
-  const float step=speed>0?std::min(dt,b.remaining/speed):0;
-  const V delta=b.velocity*step,heroTravel=(player-heroBefore)*(step/dt);
-  const float obstacle=solidContact(b.pos,delta,CinderRadius);
-  const float contact=dead()?2:segmentCircle(b.pos-heroBefore,delta-heroTravel,{},.42f);
+  const auto [step,speed,obstacle,contact,heroTravel]=incomingFlight(b,heroBefore,dt,CinderRadius,combat);
   const bool hit=contact<=1&&contact<=obstacle;
   const float fraction=std::min({1.f,contact,obstacle});
-  b.pos=b.pos+delta*fraction;b.remaining-=speed*step*fraction;
+  b.flight.advanceTime(b.pos,b.remaining,b.velocity,speed,step*fraction);
   const bool dodged=hit&&wasRolling&&rollProtects(rollAge+step*contact);
   if(hit){
    const V at=heroBefore+heroTravel*contact;
@@ -278,9 +277,12 @@ void updateVolcanoAttacks(float dt,V heroBefore,bool wasRolling,float rollAge,Co
  }
  for(auto& f:fissures){
   float before=f.age;f.age+=dt;
-  if(!f.struck&&f.age>=f.delay){
+  if(!f.struck&&f.age+ContactEpsilon>=f.delay){
+   // A contact within rounding tolerance is already visible and spent.
+   // Keep its saved clock on the same side of the impact as its flag.
+   f.age=std::max(f.age,f.delay);
    f.struck=true;float t=std::clamp((f.delay-before)/dt,0.f,1.f);V at=heroBefore+(player-heroBefore)*t;
-   if(distance(at,f.pos)<VarkhorFissureReach&&clearEnemySegment(f.pos,at,0)&&!dead()){
+   if(distance(at,f.pos)<=VarkhorFissureReach+ImpactEdge&&clearEnemySegment(f.pos,at,0)&&!dead()){
     if(wasRolling&&rollProtects(rollAge+dt*t)){sound(Cue::Dodge,at);effects.push_back({at,"UNIK",.65f,3});}
     else{
      const V away=at-f.pos;

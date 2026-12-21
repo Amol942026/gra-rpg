@@ -1,6 +1,8 @@
 #pragma once
 #include <cstdint>
 #include <cstring>
+#include "raymath.h"
+#include "generated/field_motion.hpp"
 #include "generated/marsh_keeper_bell_fit_data.hpp"
 #include "generated/marsh_keeper_shoulder_data.hpp"
 #include "generated/marsh_turn_frames.hpp"
@@ -44,6 +46,8 @@ inline std::array<Painting,4> walkingPaintings{};
 inline std::array<std::vector<Marks>,4> walkingMarks{};
 inline std::array<MotionAtlas,4> rigs{};
 inline Shader bodyInk{};
+inline Texture2D barkStrip{};
+inline int inkBark=-1,inkBarkFrame=-1;
 inline int inkLimits=-1,inkMode=-1,inkLimbReveal=-1,inkLimbPlane=-1;
 inline int inkMantleSockets=-1,inkMantlePass=-1,inkClothMotion=-1,inkFoliage=-1;
 inline int inkFoliageRoots=-1,inkFoliageView=-1;
@@ -52,7 +56,7 @@ inline int inkGripBlend=-1;
 inline int inkSkinSocket=-1,inkCastSeat=-1,inkBarkDivision=-1,inkBarkWrap=-1,inkMossStencil=-1,inkMossFacing=-1;
 inline int inkLeafTips=-1,inkLeafAxis=-1,inkArmLeaves=-1;
 inline int inkGrassSide=-1,inkGrassCovers=-1,inkGrassPaint=-1,inkGrassSource=-1;
-inline int inkGrassContact=-1,inkGrassHem=-1,inkGrassRidgeLift=-1;
+inline int inkGrassToPaint=-1,inkGrassContact=-1,inkGrassHem=-1,inkGrassRidgeLift=-1;
 inline PaintPage bellPaint{};
 constexpr int BellTileW=72,BellTileH=84;
 constexpr float BellSightMin=-.82f,BellSightMax=.70f;
@@ -341,6 +345,8 @@ inline bool ready(){
  return true;
 }
 inline void unloadActors(){
+ if(barkStrip.id)UnloadTexture(barkStrip);
+ barkStrip={};
  if(bodyInk.id)UnloadShader(bodyInk);
  if(bellPaint.texture.id)UnloadTexture(bellPaint.texture);
  if(keeper::ink.id)UnloadTexture(keeper::ink);
@@ -414,6 +420,126 @@ inline Painting::Occupancy paintedCells(const PaintPage& page,const ViewRect& re
  }
  return rows;
 }
+// Every source frame projects the same strip of bark onto a different
+// silhouette. Read just its central meridian before releasing the CPU pixels.
+// Its subpixel centre is the midpoint between the two alpha coverage edges.
+inline void readBarkMeridians(const Painting& painting,int page,const Image& image,std::vector<Color>& strip){
+ const auto* rgba=static_cast<const Color*>(image.data);
+ for(int i=0;i<ViewCount;++i){
+  auto r=painting.views[i];
+  if(r.page!=page||r.x+r.w>image.width||r.y+r.h>image.height||r.top+r.h>turn::CellH[3])continue;
+  for(int y=0;y<r.h;++y){
+   auto row=rgba+(r.y+y)*image.width+r.x;
+   int left=0,right=r.w-1;
+   while(left<right&&!row[left].a)++left;
+   while(right>left&&!row[right].a)--right;
+   if(right-left<2)continue;
+   float x=(left+right+(int(row[right].a)-int(row[left].a))/255.f)*.5f;
+   strip[(r.top+y)*ViewCount+i]=ColorLerp(row[int(x)],row[int(x)+1],x-int(x));
+  }
+ }
+}
+// One continuous turn of the trunk, from the collar to the ragged hem.
+// The individual moss tufts and their contact shadows share the bark's
+// coordinates. Only change pigment, keeping the original coverage for
+// the bell, articulated sleeves, shadow and pointer tests.
+inline constexpr int MossTop=54,MossRows=84;
+inline constexpr char MossPath[]="assets/media/dzwonnik-mech/keeper-moss.png";
+inline void paintTrunkMoss(std::vector<Color>& strip){
+ static_assert(MossTop+MossRows<=turn::CellH[3]);
+ if(!FileExists(MossPath))return;
+ Image moss=LoadImage(MossPath);
+ if(!moss.data)return;
+ if(moss.width==ViewCount&&moss.height==MossRows){
+  ImageFormat(&moss,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  const auto* src=static_cast<const Color*>(moss.data);
+  for(int i=0;i<ViewCount*MossRows;++i){
+   auto& wood=strip[MossTop*ViewCount+i];
+   const auto tuft=src[i];
+   if(!tuft.a)continue;
+   const auto alpha=wood.a;
+   wood=ColorLerp(wood,tuft,tuft.a/255.f);
+   wood.a=alpha;
+  }
+ }
+ UnloadImage(moss);
+}
+// The top of the mantle is cut into moving sprigs by the sleeve renderer.
+// Tint the source views once, so a strand goes with its sprig as the arm
+// lifts it. The wood revealed underneath must not carry a second copy.
+inline constexpr int FringeTop=18,FringeRows=72;
+inline constexpr char FringePath[]="assets/media/dzwonnik-wlokna/keeper-fringe.png";
+inline std::vector<Vector4> loadMantleFringe(){
+ std::vector<Vector4> fringe;
+ if(!FileExists(FringePath))return fringe;
+ Image atlas=LoadImage(FringePath);
+ if(!atlas.data)return fringe;
+ if(atlas.width==ViewCount&&atlas.height==FringeRows){
+  ImageFormat(&atlas,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  const auto* src=static_cast<const Color*>(atlas.data);
+  fringe.resize(ViewCount*FringeRows);
+  // Filter premultiplied colours. Transparent gaps must not tint fine tips.
+  std::transform(src,src+fringe.size(),fringe.begin(),[](Color c){
+   const float a=c.a/255.f;
+   return Vector4{c.r*a,c.g*a,c.b*a,a};
+  });
+ }
+ UnloadImage(atlas);
+ return fringe;
+}
+inline void paintMantleFringe(const Painting& painting,int page,Image& image,const std::vector<Vector4>& fringe){
+ if(fringe.empty())return;
+ auto* rgba=static_cast<Color*>(image.data);
+ for(int i=0;i<ViewCount;++i){
+  const auto& r=painting.views[i];
+  if(r.page!=page||r.x+r.w>image.width||r.y+r.h>image.height)continue;
+  const float width=field_motion::sample(field_motion::keeperWidth,float(i)/ViewCount);
+  for(int x=0;x<r.w;++x){
+   // Follow coatGrain's angular scale, with a shallow drop across each shoulder.
+   const float offset=(r.left+x+.5f-turn::AnchorX[3])*width/36.f;
+   const float u=std::clamp(offset,-.83f,.83f);
+   const float column=i+(std::asin(u)+(offset-u)*1.793f)*(ViewCount/(2.f*PI));
+   const int whole=int(std::floor(column)),a=(whole%ViewCount+ViewCount)%ViewCount,b=(a+1)%ViewCount;
+   const float tx=column-whole,top=FringeTop+4.5f*std::max(0.f,1.f-offset*offset);
+   const int start=int(std::ceil(top));
+   const float ty=start-top;
+   const int end=std::min(int(r.h),start-r.top+FringeRows-1);
+   for(int y=std::max(0,start-r.top);y<end;++y){
+    auto& c=rgba[(r.y+y)*image.width+r.x+x];
+    if(!c.a)continue;
+    const auto* row=fringe.data()+(r.top+y-start)*ViewCount;
+    const auto above=Vector4Lerp(row[a],row[b],tx);
+    const auto below=Vector4Lerp(row[a+ViewCount],row[b+ViewCount],tx);
+    const auto fibre=Vector4Lerp(above,below,ty);
+    if(fibre.w<=0.f)continue;
+    const auto over=[&](unsigned char value,float pigment){
+     return static_cast<unsigned char>(std::min(255.f,value*(1-fibre.w)+pigment+.5f));
+    };
+    c={over(c.r,fibre.x),over(c.g,fibre.y),over(c.b,fibre.z),c.a};
+   }
+  }
+ }
+}
+inline void uploadBark(std::vector<Color>& strip){
+ // A central sample and linear texture filtering each integrate a fraction
+ // of a texel. Restore small luminance details on the cyclic strip only.
+ const auto samples=strip;
+ auto luminance=[&](int i){auto c=samples[i];return .27f*c.r+.64f*c.g+.09f*c.b;};
+ for(int y=1;y<turn::CellH[3]-1;++y)for(int x=0;x<ViewCount;++x){
+  const int row=y*ViewCount,i=row+x;
+  const float sides=luminance(row+(x+ViewCount-2)%ViewCount)+luminance(row+(x+2)%ViewCount);
+  const float topBottom=luminance(i-ViewCount)+luminance(i+ViewCount);
+  const float delta=std::clamp(.65f*(luminance(i)-.25f*(sides+topBottom)),-21.f,21.f);
+  auto sharpen=[&](unsigned char v){return static_cast<unsigned char>(std::clamp(v+delta+.5f,0.f,255.f));};
+  Color c=samples[i];strip[i]={sharpen(c.r),sharpen(c.g),sharpen(c.b),c.a};
+ }
+ // The angular image has no seam. A fixed coordinate scale preserves the
+ // pitch of the grain even when the artwork narrows to let a sleeve pass.
+ paintTrunkMoss(strip);
+ Image image{strip.data(),ViewCount,turn::CellH[3],1,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
+ barkStrip=LoadTextureFromImage(image);
+ if(barkStrip.id){SetTextureWrap(barkStrip,TEXTURE_WRAP_REPEAT);SetTextureFilter(barkStrip,TEXTURE_FILTER_BILINEAR);}
+}
 inline bool loadPaintings(int s,Painting& painting,bool walk,const char* alternate=nullptr){
  char path[96];
  const char* prefix=alternate?alternate:walk?"walk":"views";
@@ -431,6 +557,9 @@ inline bool loadPaintings(int s,Painting& painting,bool walk,const char* alterna
    painting.views.push_back({std::uint16_t(b/PageCells),std::uint16_t(b%8*w),
       std::uint16_t(b%PageCells/8*h),std::uint16_t(w),std::uint16_t(h),0,0});
  }
+ std::vector<Color> strip;
+ if(s==3&&!walk&&int(painting.views.size())==ViewCount)strip.resize(ViewCount*turn::CellH[3]);
+ const auto fringe=strip.empty()?std::vector<Vector4>{}:loadMantleFringe();
  for(int i=0;i<int(painting.pages.size());i++){
   std::snprintf(path,sizeof(path),"assets/media/mokradla-obrot/%s-%d-%d.png",cropped?prefix:"neutral",s,i);
   Image image=LoadImage(path);
@@ -438,6 +567,10 @@ inline bool loadPaintings(int s,Painting& painting,bool walk,const char* alterna
   if(image.width<=0||image.height<=0||image.width>2048||image.height>2048||
      (!cropped&&(image.width!=w*8||image.height!=h*8))){UnloadImage(image);return false;}
   ImageFormat(&image,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  if(!strip.empty()){
+   readBarkMeridians(painting,i,image,strip);
+   paintMantleFringe(painting,i,image,fringe);
+  }
   auto& page=painting.pages[i];
   page.texture=LoadTextureFromImage(image);
   if(!page.texture.id){UnloadImage(image);return false;}
@@ -454,6 +587,7 @@ inline bool loadPaintings(int s,Painting& painting,bool walk,const char* alterna
   if(rect.x+rect.w>texture.width||rect.y+rect.h>texture.height)return false;
   painting.occupancy.push_back(paintedCells(painting.pages[rect.page],rect,w,h));
  }
+ if(!strip.empty())uploadBark(strip);
  return true;
 }
 inline void loadToadPaint(const char* path,Texture2D& texture,std::vector<unsigned char>& alpha){
@@ -620,6 +754,8 @@ inline void loadActors(){
  uniform sampler2D texture0, bellTexture;
  uniform ivec4 bellFrames;
  uniform vec4 viewLimits;
+ uniform sampler2D barkStrip;
+ uniform vec4 barkFrame;
  uniform vec4 bellPose;
  uniform vec3 bellView;
  uniform vec4 bellCloak;
@@ -650,6 +786,7 @@ inline void loadActors(){
  uniform vec2 grassCovers;
  uniform sampler2D grassPaint;
  uniform vec4 grassSource;
+ uniform float grassToPaint;
  uniform vec4 grassContact;
  uniform float grassRidgeLift[17];
  uniform sampler2D grassHem;
@@ -706,6 +843,21 @@ inline void loadActors(){
   float split=smoothstep(-.7,.7,local.x);
   return vec2(leafCut(local,side)*(twig<0.?1.-split:split),1.);
  }
+ vec3 coatGrain(vec2 pixel,vec3 base){
+  if(barkFrame.w<=0.)return base;
+  // No lateral deformation of the painted rows. At the sides continue
+  // with the tangent instead of stretching the last column to the outline.
+  vec2 local=pixel-barkFrame.xy;
+  float x=local.x*barkFrame.w/36.;
+  float u=clamp(x,-.83,.83);
+  float longitude=(asin(u)+(x-u)*1.793)*.15915494309;
+  vec2 scale=vec2(textureSize(barkStrip,0));
+  vec3 bark=texture(barkStrip,vec2(barkFrame.z+longitude+.5/scale.x,local.y/scale.y)).rgb;
+  // The head and the pinned ridge are part of the collar. Keep them
+  // on the same source as the separate leaves that hinge off its edge.
+  float coverage=smoothstep(54.,69.,local.y)*(1.-smoothstep(127.,138.,local.y));
+  return mix(base,bark,coverage);
+ }
  vec4 leafSprig(vec2 socket,vec2 at,float pressure,float outward,float twig,float sleeveSide,vec2 size){
   vec2 local=leafLocal(at,pressure,outward,twig);
   float cut=bladeCut(local,sleeveSide,twig).x;
@@ -750,6 +902,7 @@ inline void loadActors(){
   // Grip poses reuse rows inside other atlas cells. Clamp to the last texel
   // centre before applying their offset so filtering cannot borrow the next row.
   if(skinSocket.z>0.)pixel=clamp(pixel,viewLimits.xy*size,viewLimits.zw*size);
+  if(barkFrame.w>0.)color.rgb=coatGrain(pixel,color.rgb);
   if(grassSource.z>0.){
    // Read the pigment from the very torso painting that the frond peeled off.
    vec2 rest=mod(pixel,64.);
@@ -776,7 +929,7 @@ inline void loadActors(){
     float lift=.90*mix(grassRidgeLift[lo],grassRidgeLift[lo+1],ridgeColumn-float(lo));
     float aboveRidge=crown-at.y-lift;
     float ridge=smoothstep(-.65,.65,aboveRidge);
-    vec2 uv=(grassSource.xy+local)*grassSource.zw;
+    vec2 uv=(grassSource.xy+local*vec2(grassToPaint,1.))*grassSource.zw;
     float cloth=texture(grassPaint,clamp(uv,viewLimits.xy,viewLimits.zw)).a;
     float ridgeDepth=max(aboveRidge,medial*smoothstep(.06,.48,abs(side)));
     if(ridgeDepth>1.){
@@ -793,7 +946,7 @@ inline void loadActors(){
     float moved=smoothstep(.005,.045,length(local-(rest-vec2(32.,24.))));
     // Inside the hem the stationary chest is always in front. Keep the
     // pigment-based feather at its edge, where the leaf can meet the sleeve.
-    float innerCoat=smoothstep(1.25,2.60,medial)*smoothstep(.40,.54,abs(side))*
+    float innerCoat=smoothstep(1.25,2.60,max(aboveRidge,medial*smoothstep(.04,.36,abs(side))))*
                     smoothstep(-1.,.5,at.y)*(1.-smoothstep(63.5,65.,at.y));
     color.a*=1.-moved*max(innerCoat,max(chest,ridge)*smoothstep(.26,.85,cloth));
    }
@@ -883,7 +1036,7 @@ inline void loadActors(){
    const vec2 cellSize=vec2(36.,42.);
    if(all(greaterThanEqual(p,vec2(0.)))&&all(lessThan(p,cellSize))){
     // The leading mantle follows the painted collar in torso texture space.
-    vec2 coat=bellPose.w<0.?bellCellOrigin.xy+onCoat(delta):pixel-bellCellOrigin.xy;
+    vec2 coat=bellPose.w<0.?bellCellOrigin.xy+onCoat(delta)*vec2(grassToPaint,1.):pixel-bellCellOrigin.xy;
     vec2 t=clamp((coat.y-bellCoverRows.xy)/(bellCoverRows.yz-bellCoverRows.xy),0.,1.);
     float barkEdge=mix(bellCloak.x,bellCloak.y,t.x)+(bellCloak.z-bellCloak.y)*t.y;
     metalFront=smoothstep(-.5,.5,coat.x*bellCloak.w-barkEdge);
@@ -891,7 +1044,7 @@ inline void loadActors(){
     // The shoulder blades lie against the coat, behind the hanging bronze.
     // Mask only their pigment. A foreground arm can still pass over the bell.
     if(bellPose.w<0.){
-     vec2 torsoUV=(bellCellOrigin.zw+onCoat(delta))*grassSource.zw;
+     vec2 torsoUV=(bellCellOrigin.zw+onCoat(delta)*vec2(grassToPaint,1.))*grassSource.zw;
      float cloth=texture(grassPaint,clamp(torsoUV,viewLimits.xy,viewLimits.zw)).a;
      color.a*=1.-metal.a*(1.-cloth*(1.-metalFront));
      metal=vec4(0.);
@@ -934,7 +1087,7 @@ inline void loadActors(){
      if(open>0.){
       vec2 barkAt=(pixel+vec2(0.,14.))/size;
       vec4 bark=texture(texture0,clamp(barkAt,viewLimits.xy,viewLimits.zw));
-      color.rgb=mix(color.rgb,bark.rgb,open*smoothstep(.82,.98,bark.a));
+      color.rgb=mix(color.rgb,coatGrain(barkAt*size,bark.rgb),open*smoothstep(.82,.98,bark.a));
      }
     }
    }
@@ -983,6 +1136,7 @@ inline void loadActors(){
  bodyInk=LoadShaderFromMemory(paintedSurface,pigment);
  if(!bodyInk.id||bodyInk.id==rlGetShaderIdDefault()){bodyInk={};unloadActors();return;}
  inkLimits=GetShaderLocation(bodyInk,"viewLimits");
+ inkBark=GetShaderLocation(bodyInk,"barkStrip");inkBarkFrame=GetShaderLocation(bodyInk,"barkFrame");
  inkMode=GetShaderLocation(bodyInk,"mode");
  inkBell=GetShaderLocation(bodyInk,"bellTexture");
  inkBellLayout=GetShaderLocation(bodyInk,"bellFrames");
@@ -1001,6 +1155,7 @@ inline void loadActors(){
  inkGrassCovers=GetShaderLocation(bodyInk,"grassCovers");
  inkGrassPaint=GetShaderLocation(bodyInk,"grassPaint");
  inkGrassSource=GetShaderLocation(bodyInk,"grassSource");
+ inkGrassToPaint=GetShaderLocation(bodyInk,"grassToPaint");
  inkGrassContact=GetShaderLocation(bodyInk,"grassContact");
  inkGrassRidgeLift=GetShaderLocation(bodyInk,"grassRidgeLift[0]");
  inkGrassHem=GetShaderLocation(bodyInk,"grassHem");

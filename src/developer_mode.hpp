@@ -132,10 +132,10 @@ inline bool developerSpawnSafe(const Game& g,V pos){
  if(!g.inTower())for(const auto& enemy:g.enemies)if(enemy.alive&&distance(enemy.pos,pos)<enemy.radius()+.75f)return false;
  return true;
 }
-inline bool findDeveloperLanding(const Game& g,V target,const FieldSite* site,V& landing,int rings=16){
+inline bool findDeveloperLanding(const Game& g,V target,const FieldSite* site,V& landing,int rings=16,float spacing=.25f){
  for(int ring=0;ring<=rings;ring++)for(int angle=0;angle<(ring?24:1);angle++){
   const float a=angle*2.f*AnimationPi/24;
-  const V p=target+V{std::cos(a),std::sin(a)}*(ring*.25f);
+  const V p=target+V{std::cos(a),std::sin(a)}*(ring*spacing);
   if(developerSpawnSafe(g,p)&&(!site||&fieldRegion(g.location,p)==site)){landing=p;return true;}
  }
  return false;
@@ -148,19 +148,27 @@ inline bool jumpToDeveloperSite(Game& g,const FieldSite& site){
  for(int k=0;k<Game::ShrineCount;k++)if(std::string(site.id)==Game::ShrineTypes[k].id)gift=k;
  if(gift>=0){
   const auto* s=g.shrine(gift);
-  if(!s||s->spent||distance(site.position,s->pos)>.01f||
-     !findDeveloperLanding(g,s->pos+V{1.25f,1.25f},nullptr,landing,2))return false;
+  if(!s||s->spent||distance(site.position,s->pos)>.01f)return false;
+  // A pursuer can still occupy the arrival spot after the player leaves.
+  // Try the far side before searching the whole interaction area, so
+  // that a pursuer at the usual landing cannot immediately close the gap.
+  // Leave a margin for float rounding at the interaction radius.
+  constexpr int rings=10;
+  constexpr V offset{1.25f,1.25f};
+  if(!findDeveloperLanding(g,s->pos+offset,nullptr,landing,2)&&
+     !findDeveloperLanding(g,s->pos-offset,nullptr,landing,2)&&
+     !findDeveloperLanding(g,s->pos,nullptr,landing,rings,(Game::ShrineRange-.001f)/rings))return false;
  }else if(destination<0||!findDeveloperLanding(g,DeveloperDestinations[destination].spawn,&site,landing,32))return false;
  // A lifted boulder follows the player until release. A map jump must
  // not steer it across the whole realm. Leave airborne rocks on course.
  for(auto& e:g.enemies)if(e.boulderWindup>0&&distance(e.pos,landing)>BoulderMaxRange){
   e.boulderWindup=0;
-  e.boulderCd=std::max(e.boulderCd,BoulderFirstDelay);
+  e.boulderCd=std::max(e.boulderCd,double(BoulderFirstDelay));
  }
  g.resetShieldGuard();g.cancelBow();g.cancelMeleeHold();g.clearHeroKnockback();g.clearHeroHitReaction();g.clearSandPrison();g.clearMarshRoots();
  g.closeCorpse();g.rollRemaining=g.swing=g.stepDistance=0;
  g.animation.stopSprint();g.animation.moving=false;g.animation.moveBlend=0;
- g.player=landing;
+ g.player=landing;g.travelRemainder={};
  return true;
 }
 inline bool summonDeveloperEnemy(Game& game,int type){
@@ -172,24 +180,69 @@ inline bool summonDeveloperEnemy(Game& game,int type){
   id=std::max(id,enemy.id+1);
  }
  const V forward=normalized(length(game.facing)>.001f?game.facing:V{1,1});
- // Leave enough room for a charge or a melee approach after the menu closes.
- for(float range=std::max(3.f,info.radius+HeroBodyRadius+.5f);range<=6.f;range+=.5f)
-  for(int step=0;step<24;step++){
-   const int direction=step%2?(step+1)/2:-step/2;
-   const V pos=game.player+rotateAbilityDirection(forward,direction*AnimationPi/12)*range;
-   if(!game.enemyPositionClear(pos,info.radius)||!game.clearEnemySegment(game.player,pos,0))continue;
-   if(std::any_of(game.enemies.begin(),game.enemies.end(),[&](const Enemy& enemy){
-     return distance(enemy.pos,pos)<enemy.radius()+info.radius+.2f;
-    }))continue;
-   Enemy enemy=game.makeEnemy(id,type,pos);
-   const V toward=game.player-pos;
-   if(smoothEnemyTurn(type))enemy.animation.faceAim(toward.x,toward.y,true);
-   else enemy.animation.face(toward.x,toward.y);
-   enemy.behavior=EnemyBehavior::Chase;
-   game.enemies.push_back(enemy);
-   return true;
+ // A large body can see through a gap without being able to leave it.
+ // Prefer an open approach, keeping the first legal detour as a fallback.
+ const bool wide=Game::largeMeleeBoss(type);
+ const bool heavy=wide||type==BellKeeper;
+ const float reach=wide?Game::LargeBossWindupRange:info.attackReach;
+ std::vector<V> detours;
+ const bool deck=game.inRidge()&&ridge::bridgeDeck(game.player);
+ const V span=ridge::BridgeB-ridge::BridgeA;
+ const V center=ridge::BridgeA+span*ridge::along(game.player,ridge::BridgeA,ridge::BridgeB);
+ const float offset=distance(center,game.player);
+ V chosen{};
+ bool found=false;
+ auto consider=[&](V pos){
+  if(!game.enemyPositionClear(pos,info.radius)||!game.clearEnemySegment(game.player,pos,0))return false;
+  for(const auto& e:game.enemies)if(distance(e.pos,pos)<e.radius()+info.radius+.2f)return false;
+  if(!found){chosen=pos;found=true;}
+  if(heavy||deck){
+   const V end=game.player+normalized(pos-game.player)*(reach-.01f);
+   if(!game.clearEnemySegment(pos,end,info.radius)){
+    if(heavy)detours.push_back(pos);
+    if(!deck||offset>=reach-.01f)return false;
+    const V axis=normalized(span)*(ridge::dot(pos-center,span)<0?-1.f:1.f);
+    const V stop=center+axis*std::sqrt((reach-.01f)*(reach-.01f)-offset*offset);
+    if(!game.clearEnemySegment(pos,stop,info.radius)||!game.clearEnemySegment(stop,game.player,0))return false;
+   }
   }
- return false;
+  chosen=pos;
+  return true;
+ };
+ const float first=std::max(3.f,info.radius+HeroBodyRadius+.5f);
+ bool ready=false;
+ for(float range=first;range<=6.f&&!ready;range+=.5f){
+  for(int step=0;step<24&&!ready;step++){
+   const int direction=step%2?(step+1)/2:-step/2;
+   ready=consider(game.player+rotateAbilityDirection(forward,direction*AnimationPi/12)*range);
+  }
+  if(!ready&&deck){
+   // A dune has only 0.01 tile of lateral slack. The two exact deck
+   // positions between the regular directions still obey all collisions.
+   const V along=normalized(span)*std::sqrt(range*range-offset*offset)*(ridge::dot(forward,span)<0?-1.f:1.f);
+   ready=consider(center+along)||consider(center-along);
+  }
+ }
+ if(!found)return false;
+ // The ring of columns in the heart of the forest leaves no straight
+ // approach. A wide boss still needs a way round even when its spells
+ // are cooling down. Prefer the first reachable spot to a trapped one.
+ if(!ready)for(V pos:detours){
+  std::vector<V> turns;
+  const Enemy test=game.makeEnemy(id,type,pos);
+  if(game.planLocalRoute(test,game.player,reach-.001f,turns,{},true)&&!turns.empty()&&
+     distance(turns.front(),game.player)<reach&&game.clearStrikeLane(test,turns.front(),game.player)){
+   chosen=pos;
+   break;
+  }
+ }
+ Enemy enemy=game.makeEnemy(id,type,chosen);
+ const V toward=game.player-chosen;
+ if(smoothEnemyTurn(type))enemy.animation.faceAim(toward.x,toward.y,true);
+ else enemy.animation.face(toward.x,toward.y);
+ enemy.behavior=EnemyBehavior::Chase;
+ game.enemies.push_back(enemy);
+ return true;
 }
 inline bool developerStart(Game& current,int destination,bool reset,unsigned seed=12593){
  if(destination<0||destination>=DeveloperDestinationCount)return false;
@@ -201,7 +254,7 @@ inline bool developerStart(Game& current,int destination,bool reset,unsigned see
  const FieldSite* site=target.location==WorldLocation::MageTower?nullptr:&fieldRegion(target.location,target.spawn);
  if(!findDeveloperLanding(candidate,target.spawn,site,spawn))return false;
  candidate.cancelEnemyAttacks();candidate.clearSandPrison();
- candidate.player=spawn;candidate.facing={0,-1};candidate.animation={};candidate.animation.face(0,-1);
+ candidate.player=spawn;candidate.travelRemainder={};candidate.facing={0,-1};candidate.animation={};candidate.animation.face(0,-1);
  candidate.resetShieldGuard();candidate.cancelBow();candidate.closeCorpse();candidate.openedChest=-1;candidate.towerReturnPending=false;
  candidate.rollRemaining=candidate.rollCd=candidate.swing=candidate.attackCd=candidate.spellCd=candidate.potionCd=candidate.strongCutCd=candidate.piercingArrowCd=candidate.healingCd=candidate.healingPulse=candidate.hurt=candidate.stepDistance=0;
  candidate.meleeDuration=SwingDuration;candidate.swingStrong=candidate.lastBowPiercing=false;candidate.manaRegenTime=0;

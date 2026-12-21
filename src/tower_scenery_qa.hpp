@@ -91,7 +91,7 @@ inline bool runTowerSceneryQA(const char* review){
  const auto aperture=tower_hearth::ApertureSlot;
  const auto fireRect=tower_hearth::flameBounds(testHearth);
  Image fuelMask=LoadImageFromTexture(tower_hearth::fuel);
- int spill=0,inner=0;bool maskTest=fuelMask.data;
+ int spill=0,inner=0,stone=0;bool maskTest=fuelMask.data;
  for(float time:{.19f,1.02f,2.1f,3.54f}){
   Image frame=isolated([&]{tower_hearth::draw(testHearth,time);});
   maskTest&=frame.data!=nullptr;
@@ -104,6 +104,9 @@ inline bool runTowerSceneryQA(const char* review){
     const int coverage=pixel(fuelMask,col,row).a+pixel(fuelMask,col+1,row).a+
                        pixel(fuelMask,col,row+1).a+pixel(fuelMask,col+1,row+1).a;
     if(!coverage)++spill;else ++inner;
+    const float dx=x+.5f-testHearth.x+5;
+    const float edge=-86+std::max(-.26f*dx,.72f*dx)+.015f*dx*dx;
+    if(y+.5f-testHearth.y<edge||std::abs(dx)>33)++stone;
    }
   }
   if(frame.data)UnloadImage(frame);
@@ -111,6 +114,7 @@ inline bool runTowerSceneryQA(const char* review){
  if(fuelMask.data)UnloadImage(fuelMask);
  log<<"Fire coverage inside and outside the opening: "<<inner<<", "<<spill<<'\n';
  check(maskTest&&inner>1300&&spill==0,"all flames, logs, wall reflections and sparks stay within the traced stone opening");
+ check(stone==0,"the flame tips and sparks clear the lower pointed stone arch");
  const auto hearth=screen(towerFurnishings(0)[6].pos);
  prepareLiveWorld();Image flameA=marshReviewImage(target);
  game.time=1.07f;prepareLiveWorld();Image flameB=marshReviewImage(target);
@@ -148,11 +152,50 @@ inline bool runTowerSceneryQA(const char* review){
   return changed;
  };
  for(bool trader:{false,true}){
-  const auto& rig=trader?tower_idle_data::Miron:tower_idle_data::Eldrin;
-  const float beat=rig.period/(trader?13.2f:15.f);
+  const auto& rig=tower_idle_data::Eldrin;
+  const float period=trader?miron_idle::Period:rig.period;
+  const int samples=trader?miron_idle::Samples:rig.count;
+  if(trader){
+   float error=0;
+   for(int f=0;f<samples;++f){
+    const auto joints=miron_idle::pose(f/36.f);
+    auto compare=[&](Vector2 a,Vector2 b){error=std::max(error,std::hypot(a.x-b.x,a.y-b.y));};
+    for(const auto& j:joints){
+     const Vector2 test{j.pivot.x+27,j.pivot.y-36};
+     const auto end=j.forward(test);
+     compare(j.inverse(end),test);
+     error=std::max(error,std::abs(std::hypot(end.x-j.position.x,end.y-j.position.y)-45.f));
+    }
+    compare(joints[miron_idle::Coin].position,joints[miron_idle::Upper].forward(joints[miron_idle::Coin].pivot));
+    compare(joints[miron_idle::Upper].position,joints[miron_idle::Coat].forward(joints[miron_idle::Upper].pivot));
+    compare(joints[miron_idle::Head].position,joints[miron_idle::Coat].forward(joints[miron_idle::Head].pivot));
+    compare(joints[miron_idle::BookSleeve].position,joints[miron_idle::BookSleeve].pivot);
+   }
+   check(miron_idle::sheet.id&&error<.001f,"Miron's cutouts retain their lengths, neck, shoulder, elbow and ledger contacts over the entire loop");
+  }
+  const float beat=period/(trader?13.2f:15.f);
   Image neutral=idleFrame(trader,0),inhale=idleFrame(trader,1.55f*beat);
   Image turn=idleFrame(trader,7.2f*beat),gesture=idleFrame(trader,(trader?7.4f:3.95f)*beat);
-  Image loop=idleFrame(trader,rig.period);
+  Image loop=idleFrame(trader,period);
+  if(trader){
+   int probes=0,misses=0;
+   const auto probe=[&](Image frame,float t){
+    if(!frame.data)return;
+    for(int y=265;y<571;y+=2)for(int x=160;x<347;x+=2){
+     bool solid=true,empty=true;
+     for(int dy=-1;dy<=1;++dy)for(int dx=-1;dx<=1;++dx){
+      const int a=pixel(frame,320+x+dx,180+y+dy).a;
+      solid&=a>=248;empty&=a<5;
+     }
+     if(!solid&&!empty)continue;
+     const bool hit=miron_idle::contains({x+.5f,y+.5f},t);
+     ++probes;misses+=solid!=hit;
+    }
+   };
+   probe(neutral,0);probe(turn,7.2f*beat);probe(gesture,7.4f*beat);
+   log<<"Trader silhouette mismatches / probes: "<<misses<<" / "<<probes<<'\n';
+   check(probes>20000&&misses==0,"picking follows the actual painted trader through the raised-hand gesture");
+  }
   const int chest=trader?changedRegion(neutral,inhale,210,337,295,382):changedRegion(neutral,inhale,115,147,189,194);
   const int face=trader?changedRegion(neutral,turn,230,282,281,331):changedRegion(neutral,turn,101,68,161,134);
   const int handOrBoot=trader?changedRegion(neutral,gesture,225,391,274,420):changedRegion(neutral,gesture,72,379,102,404);
@@ -166,14 +209,16 @@ inline bool runTowerSceneryQA(const char* review){
         "Eldrin breathes, glances and lifts the toe of one boot in the runtime painting");
   check(fixed==0&&seam==0,trader?"the counter remains planted and Miron's loop closes exactly":
                                   "the staff and supporting boot stay planted and Eldrin's loop closes exactly");
-  check(std::abs((rig.count-1)/rig.period-36.f)<.001f,"both painted idle cycles play back at the authored 36 samples per second");
+  check(std::abs((samples-1)/period-36.f)<.001f,"both painted idle cycles play back at the authored 36 samples per second");
   const auto span=[&](int x,int y,bool horizontal){
    const auto col=std::find(rig.x,rig.x+rig.cols,x),row=std::find(rig.y,rig.y+rig.rows,y);
-   if(col==rig.x+rig.cols||row==rig.y+rig.rows)return 0.f;
+   if(!trader&&(col==rig.x+rig.cols||row==rig.y+rig.rows))return 0.f;
    const int i=int(row-rig.y)*rig.cols+int(col-rig.x);
    float low=10000,high=-10000;
-   for(int f=0;f<rig.count-1;++f){
-    const auto p=tower_idle::pose(rig,rig.period*f/(rig.count-1)).points[i];
+   for(int f=0;f<samples-1;++f){
+    const float clock=period*f/(samples-1);
+    const auto part=y==301?miron_idle::Head:y==354?miron_idle::Coat:miron_idle::Coin;
+    const auto p=trader?miron_idle::pose(clock)[part].forward({float(x),float(y)}):tower_idle::pose(rig,clock).points[i];
     const float v=horizontal?p.x:p.y;low=std::min(low,v);high=std::max(high,v);
    }
    return (high-low)*(trader?.5f:eldrin_art::Scale);
@@ -228,7 +273,7 @@ inline bool runTowerSceneryQA(const char* review){
   prepareLiveWorld();const auto stall=screen(MerchantPosition);
   check(save(marshReviewImage(target),{stall.x-87,stall.y-173,184,215},out/"Miron-w-pracowni.png"),
         "export the painted trader, his ledger and grounded stall from the alchemy floor");
-  check(film("Miron-klatki",{stall.x-58,stall.y-145,118,169},0,int(std::lround(20*tower_idle_data::Miron.period)),20),
+  check(film("Miron-klatki",{stall.x-58,stall.y-145,118,169},0,int(std::lround(20*miron_idle::Period)),20),
         "capture the entire Miron idle at his trading counter");
   game.player=MerchantPosition+V{-3,3};prepareLiveWorld();renderScene();
   Image labeled=LoadImageFromTexture(canvas.texture);if(labeled.data)ImageFlipVertical(&labeled);

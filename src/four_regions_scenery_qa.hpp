@@ -73,6 +73,80 @@ inline bool runFourRegionsSceneryQA(const char* review){
  if(detail.id)UnloadRenderTexture(detail);
  if(review&&*review)check(photo("Trawa-w-Wielkiej-Kniei.png",screen(game.player),738,442),"export the forest floor in the real gameplay renderer");
 
+ if(review&&*review){
+  const Game forest=game;
+  fs::create_directories(out/"drzewiec");
+  const auto tree=std::find_if(game.enemies.begin(),game.enemies.end(),[](const auto& e){return e.type==7;});
+  bool ok=tree!=game.enemies.end();
+  if(ok){
+   const auto actor=*tree;
+   game.enemies.assign(1,actor);auto& e=game.enemies.front();
+   game.player=actor.pos+V{-3,3};
+   for(int n=0;n<108&&ok;n++){
+    const bool walk=n<72;const float angle=.80f*PI+2*PI*std::min(n,72)/72;
+    const auto at=screen(actor.pos);
+    e.pos=toWorld({at.x+47*std::sin(angle),at.y-23.5f*std::cos(angle)});
+    auto& a=e.animation;
+    a.facingInitialized=a.motionInitialized=true;a.facingAngle=std::atan2(std::sin(angle)*ActorGroundSquash,std::cos(angle));
+    a.moveBlend=walk?1.f:0.f;a.moving=walk;a.phase=(n%24)/24.f;
+    if(!walk){
+     const float t=(n-72)/30.f;
+     e.windup=std::max(0.f,TreantSwingWindup-t);
+     e.strike=t<TreantSwingWindup?0.f:std::max(0.f,TreantSwingWindup+TreantSwingRecovery-t);
+    }
+    game.time+=1.f/30;
+    auto mid=screen(e.pos);mid.y-=68;
+    ok=photo(TextFormat("drzewiec/%03d.png",n),mid,224,208);
+   }
+  }
+  game=forest;
+  check(ok,"capture a full walking turn and a treant strike in the forest");
+ }
+ // Compare the same live scene after the pedestal pulse has ended.
+ {
+  const Game forest=game;
+  auto grab=[&](){prepareLiveWorld();return marshReviewImage(target);};
+  auto changed=[](const Image& a,const Image& b,Vector2 p){
+   if(!a.data||!b.data)return 0;
+   int count=0;
+   for(int y=int(p.y)-88;y<int(p.y)+15;++y)for(int x=int(p.x)-55;x<int(p.x)+55;++x){
+    auto l=GetImageColor(a,x,y),r=GetImageColor(b,x,y);
+    count+=std::abs(l.r-r.r)+std::abs(l.g-r.g)+std::abs(l.b-r.b)>46;
+   }
+   return count;
+  };
+  auto center=screen(game.player);
+  Image off=grab();
+  for(int k=0;k<Game::ShrineCount;++k){
+   game=forest;
+   if(auto* s=game.shrine(k))game.player=s->pos+V{1.7f,0};
+   check(game.useShrine(k),"activate the corresponding blessing in gameplay");
+   game.player=forest.player;game.messageTime=0;
+   auto& timer=game.*Game::ShrineTypes[k].timer;
+   timer=34;
+   auto on=grab();int pixels=changed(on,off,center);
+   log<<"Visible blessing "<<k<<" pixels "<<pixels<<'\n';
+   if(on.data)UnloadImage(on);
+   check(pixels>180,"the long blessing is visible at the hero away from its shrine");
+   if(review&&*review){
+    std::string dir="dar"+std::to_string(k);
+    fs::create_directories(out/dir);
+    bool ok=true;
+    for(int i=0;i<128&&ok;++i){
+     timer=34-i/30.;game.time=forest.time+i/30.f;
+     game.animation.idleTime=forest.animation.idleTime+i/30.f;
+     ok=photo(TextFormat("%s/%03d.png",dir.c_str(),i),{center.x,center.y-41},132,144);
+    }
+    check(ok,"record the blessing in the live player scene");
+   }
+   timer=0;game.time=forest.time;game.animation=forest.animation;
+   auto expired=grab();
+   check(expired.data&&changed(expired,off,center)==0,"a spent blessing leaves no marks on the player");
+   if(expired.data)UnloadImage(expired);
+  }
+  if(off.data)UnloadImage(off);
+  game=forest;
+ }
  game.activateField(WorldLocation::Volcano);
  game.messageTime=0;
  int trees=0,anchored=0;
@@ -95,6 +169,72 @@ inline bool runFourRegionsSceneryQA(const char* review){
   check(photo("Korzenie-w-Kalderze.png",screen(display.pos),364,299),"export a Caldera tree standing on a sloped gameplay surface");
  }
 
+ std::array<int,MarshPropStart> seen{};
+ int samples=0;float worst=0,baseError=0,strongest=-1;
+ for(const auto& prop:game.props)if(caldera_tree_fit::supports(prop.type)){
+  const auto base=screen(prop.pos);
+  const auto fit=caldera_tree_fit::mount(prop,base);
+  seen[prop.type]++;
+  if(prop.type!=caldera_tree_fit::Type&&length(fit.slope)>strongest){
+   strongest=length(fit.slope);display=prop;
+  }
+  for(float x:{30.f,60.f,fit.foot.x,120.f,150.f}){
+   const float dx=(x-fit.foot.x)*fit.size;
+   const float dy=prop.type==VolcanoDecorationStart+4?-.28f*dx:0.f;
+   const V probe=prop.pos+V{dx/80+dy/40,dy/40-dx/80};
+   // Compare height differences before the camera rounds each separate
+   // world anchor to the nearest pixel. The object itself is snapped once.
+   const float delta=fractionalActorAnchor(probe,screen(probe)).y-fractionalActorAnchor(prop.pos,base).y;
+   baseError=std::max(baseError,std::abs(base.y+delta-dy-fit.vertex(x,fit.foot.y).y));
+  }
+  for(float x:{37.f,78.f,103.f,142.f})for(float y:{41.f,136.f,184.f,197.f,220.f}){
+   const auto pixel=fit.local(fit.vertex(x,y));
+   worst=std::max(worst,std::hypot(pixel.x-x,pixel.y-y));samples++;
+  }
+ }
+ const int types=int(std::count_if(seen.begin(),seen.end(),[](int count){return count>0;}));
+ log<<"Caldera supports "<<types<<" types, "<<samples<<" mask samples, max deviation "<<worst<<" px, foot error "<<baseError<<" px\n";
+ check(types==13&&worst<.01f&&baseError<.01f,"all Caldera supports and pointer masks follow the raised terrain");
+ std::array<int,6> styles{};float lo=100,hi=0;
+ bool dry=true;V detailPoint{};
+ for(const auto& fault:volcano_art::faults){
+  ++styles[fault.pattern];lo=std::min(lo,fault.length);
+  if(fault.length>hi){hi=fault.length;detailPoint=fault.center;}
+  dry&=!volcanoLava(fault.center)&&volcano_roads::distanceTo(fault.center)>2.f;
+ }
+ log<<"Caldera faults "<<volcano_art::faults.size()<<" sizes "<<lo<<" to "<<hi<<"\n";
+ check(dry&&hi-lo>2&&*std::min_element(styles.begin(),styles.end())>0,"six patterns of basalt faults in varied sizes avoid lava and crossings");
+ if(review&&*review){
+  game.player=display.pos+V{2.1f,2.1f};
+  check(photo("Podparcie.png",screen(display.pos),486,326),"show the steepest non-tree support");
+  game.player=detailPoint+V{3,3};
+  check(photo("Bazalt.png",screen(detailPoint),624,360),"show cracked basalt in gameplay");
+ }
+
+ check(volcano_art::chasms.id&&volcano_art::widePatches.size()==caldera_rifts::sites.size(),"the terrain uses one full-resolution patch per chasm");
+ int pinned=0,dryRims=0,clearSites=0;
+ for(size_t i=0;i<caldera_rifts::sites.size();++i){
+  auto& shape=caldera_rifts::outlines[i];
+  const auto& site=caldera_rifts::sites[i];
+  const V edge=shape.points[shape.points.size()/2];
+  bool dry=true,clear=true;
+  for(V p:shape.points)dry&=!volcanoLava(p,.75f)&&volcano_roads::distanceTo(p)>1.45f;
+  for(auto& actor:game.enemies)clear&=!shape.blocks(actor.pos,actor.radius());
+  for(auto& prop:game.props)clear&=!shape.blocks(prop.pos,propRadius(prop.type));
+  for(int k=0;k<Game::ShrineCount;++k)if(auto s=game.shrine(k))clear&=!shape.blocks(s->pos,Game::ShrineRadius);
+  V a{shape.lo.x-1,edge.y},b{shape.hi.x+1,edge.y};
+  bool stops=!game.heroTerrainClear(edge)&&game.heroGroundContact(a,b-a)<=1&&game.groundStepBlocked(a,b,.42f);
+  if(!dry||!clear||!stops)log<<"Rift "<<i<<" clear "<<clear<<" dry "<<dry<<" stops "<<stops<<'\n';
+  pinned+=stops;dryRims+=dry;clearSites+=clear;
+  if(review&&*review){
+   game.player=site.center+V{1.5f,-1.5f};
+   repairFooting(game.player,[&](V at){return game.walkable(at);});
+   check(photo(TextFormat("Rozpadlina-%02d.png",int(i)),screen(site.center),454,300),"record the walkable rim and chasm");
+  }
+ }
+ const int nRifts=int(caldera_rifts::sites.size());
+ check(nRifts&&pinned==nRifts,"no walking, running, rolling or enemy step can cross the opening");
+ check(dryRims==nRifts&&clearSites==nRifts,"the lips avoid lava channels, roads, scenery, shrines and spawn points");
  game.activateField(WorldLocation::Swamp);
  game.messageTime=0;
  using namespace marsh_pond_life;

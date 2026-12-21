@@ -5,6 +5,24 @@ Game emptyArena() {
     return g;
 }
 void rollTests() {
+    // At the far map edge the hero can almost match the speed of a
+    // missile. Carry rounding between steps but never a blocked stride.
+    for(int hz:{20,36,60,144,165,240,360})for(bool fire:{false,true})for(float offset:{-.00015f,.00016f}){
+        auto g=emptyArena();g.shrines={};
+        g.location=g.fieldLocation=fire?WorldLocation::Volcano:WorldLocation::Desert;
+        g.player=fire?V{136.646988f,80.6759949f}:V{135.716995f,81.9219971f};
+        const V start=g.player;
+        const float at=RollProtection+offset;
+        const V launch=start+V{fire?-.42f-.5f*at:.42f+at,0};
+        if(fire)g.cinders.push_back({launch,{7.5f,0},7,23,10});
+        else g.venomGlobs.push_back({launch,{6,0},7,23,10});
+        check(g.startRoll({1,0}),"roll alongside an incoming shot");
+        for(int frame=0;frame<hz&&g.rolling();++frame)g.update(1.f/hz,{},false);
+        check((g.hp<100)==(offset>0)&&g.venomGlobs.empty()&&g.cinders.empty(),
+              "a slow relative pass meets the correct side of the dodge window");
+        check(std::abs(g.player.x-start.x-RollSpeed*RollDuration)<.00004f,
+              "an uninterrupted roll on level ground preserves the nominal travel distance");
+    }
     // Sample both sides of the action boundary independently of the visual
     // end of the roots or the end of the guardian's knockback impulse.
     for(int hz:{30,60,90,120,144,165,240,360})for(int kind=0;kind<3;kind++){

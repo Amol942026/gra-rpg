@@ -43,8 +43,9 @@ inline void ground(){
      DrawLineEx(screen(e.pos+dir*ShardOrigin),end,1.1f,Fade(tint,.21f+.36f*progress));
     }else if(active){
      const float t=(e.abilityAge-spec.windup)/spec.active;
-     const V atWorld=e.pos+dir*(ShardOrigin+(ShardReach-ShardOrigin)*t);
-     if(!game.clearEnemySegment(e.pos,atWorld,.05f))continue;
+     const float reach=ShardOrigin+(ShardReach-ShardOrigin)*t;
+     if(!game.clearShardRay(e.pos,dir,reach))continue;
+     const V atWorld=e.pos+dir*reach;
      auto tip=screen(atWorld+dir*.16f),back=screen(atWorld-dir*.23f);
      tip.y-=12+5*std::sin(t*PI);back.y-=12+5*std::sin(t*PI);
      const Vector2 mid{(tip.x+back.x)*.5f,(tip.y+back.y)*.5f};

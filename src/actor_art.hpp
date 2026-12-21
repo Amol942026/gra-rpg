@@ -663,7 +663,7 @@ public:
               const std::vector<float>& ringScale={}){
         if(path.size()<2)return;constexpr int sides=12;
         const bool tapered=ringScale.size()==path.size();
-        const bool solid=material==creature_paint::CobraCell&&(creature_paint::cobraSkin.id||creature_paint::solidCobraSkin);
+        const bool solid=creature_paint::forestCell(material)||(material==creature_paint::CobraCell&&(creature_paint::cobraSkin.id||creature_paint::solidCobraSkin));
         bool savedClosed=closedShadow;
         // At a tight bend the ring frames can twist a quad across the light.
         closedShadow=softBeams&&!twoSidedShadow;
@@ -1025,7 +1025,9 @@ public:
         if(coverage&&filterEdges){
             // A two-pixel dilation replaces four line quads per face, most
             // of which would be hidden inside this opaque, depth-tested rig.
-            const bool contour=outline.a&&opacity==255&&softBeams&&gpuCreatureDraw&&actorRim.id&&rimSampleBounds>=0;
+            // The contour belongs to the resolved silhouette. Packing faces
+            // on the CPU must not switch it back to individual wire edges.
+            const bool contour=outline.a&&opacity==255&&softBeams&&actorRim.id&&rimSampleBounds>=0;
             if(drawWithEdgeCoverage(outline,depthMin,depthMax,[&]{draw(contour?BLANK:outline,false);},contour?2.f:0.f))return;
         }
         // In transparent targets material decals must not erase the solid

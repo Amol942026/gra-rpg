@@ -74,6 +74,7 @@ void graphicsQualityChecks(const fs::path& output,Check check,Click click,Key ke
  auto finish=reinterpret_cast<void(*)()>(glfwGetProcAddress("glFinish"));
  std::ofstream timing(output/"render-ms.tsv");
  timing<<"realm\tpreset\tworld_width\tHUD_width\tvisible_props\tall_props\tcompleted_ms\n";
+ std::vector<Color> previousWorld;
  for(auto scene:scenes){
   game.activateField(scene.realm);game.player=scene.at;game.time=2.3f;game.messageTime=0;
   check(game.location==scene.realm&&game.props.size()>10,std::string(scene.name)+" loaded");
@@ -100,12 +101,25 @@ void graphicsQualityChecks(const fs::path& output,Check check,Click click,Key ke
     check(renderScale==1.2f&&canvas.texture.width==1728&&canvas.texture.height==1080&&!native_world::drawingWorld,"full-size UI and render state restored");
     check(world_shadows::ready&&world_shadows::visibleCasters>0,"visible shadow pass");
     Image pixels=LoadImageFromTexture(canvas.texture);Color* colors=LoadImageColors(pixels);
-    std::vector<Color> now;int visible=0;
+    std::vector<Color> now,world;int visible=0;
     for(int y=0;y<pixels.height;y++){
      auto row=colors+y*pixels.width;now.insert(now.end(),row+1260,row+pixels.width);
      for(int x=0;x<1260;x+=16)if(row[x].r>35||row[x].g>48||row[x].b>52)++visible;
+     if(y>=160&&y<900&&y%16==0)for(int x=80;x<1180;x+=16)world.push_back(row[x]);
     }
     check(visible>1200,"world is present in the composite");
+    // A lost context can return the last valid texture on every read.
+    // Adjacent captures always switch between native and 75% resolution.
+    if(!previousWorld.empty()){
+     size_t changed=0;
+     for(size_t k=0;k<std::min(world.size(),previousWorld.size());++k){
+      Color a=world[k],b=previousWorld[k];
+      changed+=a.r!=b.r||a.g!=b.g||a.b!=b.b;
+     }
+     check(world.size()==previousWorld.size()&&changed>world.size()/100,
+           std::string(scene.name)+" world refreshed after changing the render scale, preset "+std::to_string(i));
+    }
+    previousWorld=std::move(world);
     if(!stepIndex)hud=std::move(now);
     else check(hud.size()==now.size()&&!std::memcmp(hud.data(),now.data(),hud.size()*sizeof(Color)),std::string(scene.name)+" identical native HUD at 75% world scale, preset "+std::to_string(i));
     if((i==1&&stepIndex)||(i==4&&!stepIndex)){

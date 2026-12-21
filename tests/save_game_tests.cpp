@@ -7,6 +7,13 @@ int checks=0;
 void check(bool ok,const char* label){checks++;if(!ok)throw std::runtime_error(label);}
 template<class F>void rejects(F fn,const char* label){bool rejected=false;try{fn();}catch(...){rejected=true;}check(rejected,label);}
 void roundtrip(const saves::Snapshot& snapshot){auto bytes=saves::encode(snapshot);auto restored=saves::decode(bytes);check(saves::encode(restored)==bytes,"all serialized fields roundtrip exactly");auto a=snapshot.game.rng,b=restored.game.rng,c=snapshot.game.combatRng,d=restored.game.combatRng;for(int i=0;i<40;i++)check(a()==b()&&c()==d(),"both random streams continue exactly");}
+std::string envelope(saves::Snapshot snapshot,int version){
+ saves::Archive payload(false,{},std::min(version,saves::CurrentVersion)),file(false);
+ payload(snapshot);
+ std::string magic="EMBERFALL-SAVE";size_t size=payload.bytes.size();
+ uint64_t hash=saves::checksum(payload.bytes);file(magic,version,size,hash);
+ return file.bytes+payload.bytes;
+}
 #include "boar_save_tests.hpp"
 #include "world_expansion_save_tests.hpp"
 #include "audio_save_tests.hpp"
@@ -16,6 +23,34 @@ void roundtrip(const saves::Snapshot& snapshot){auto bytes=saves::encode(snapsho
 #include "marsh_campaign_tests.hpp"
 #include "field_return_save_tests.hpp"
 
+void launchOverlapSaveTests(){
+ for(bool bow:{false,true}){
+  saves::Snapshot s;
+  auto& g=s.game;
+  g.player={44,45};g.enemies.clear();g.props.clear();g.shrines={};
+  g.learnedSpells=spellBit(Spell::Fireball);g.chooseSpell(Spell::Fireball);
+  g.equipment[0]=item(Kind::Bow);g.bag[10]=item(Kind::Arrow,0,9);
+  for(int id:{650,651}){
+   auto e=g.makeEnemy(id,2,g.player+V{id==650?-.21f:2.55f,0});
+   e.attack=2;e.windup=1.5f;g.enemies.push_back(e);
+  }
+  const auto original=g.enemies;
+  if(bow){
+   check(g.beginBow({1,0}),"draw the bow after passing an enemy");
+   g.bowDrawTime=BowMinDrawTime;
+   check(g.releaseBow(),"release while overlapping a rear enemy");
+  }else check(g.spell({1,0}),"launch a spell while overlapping a rear enemy");
+  auto legacy=saves::decode(envelope(s,65)).game;
+  g.update(.005f,{},false);
+  check(bow?g.arrows.size()==1:g.fireballs.size()==1,"a short first step leaves the projectile in flight");
+  auto resumed=saves::decode(saves::encode(s)).game;
+  for(Game* copy:{&g,&legacy,&resumed}){
+   for(int f=0;f<45;++f)copy->update(1.f/60,{},false);
+   check(copy->enemies[0].hp==original[0].hp&&copy->enemies[1].hp<original[1].hp,
+         "a reload during launch neither spends a hit nor detonates a spell on a rear enemy");
+  }
+ }
+}
 void combatInterruptionSaveTests(){
  // Circle the target several times in either direction before a knockdown.
  for(int sign:{-1,1}){
@@ -42,6 +77,12 @@ void combatInterruptionSaveTests(){
         "a save at the start of the fall preserves the knockdown");
   for(int frame=0;frame<120;frame++)loaded.update(1.f/60,{},false);
   check(!loaded.knockedBack()&&!loaded.dead(),"the hero can get up after loading");
+ }
+ for(const auto& shape:caldera_rifts::outlines){
+  Game old;old.activateField(WorldLocation::Volcano);
+  old.player=shape.points.front();
+  auto restored=saves::decode(saves::encode({old,{},{},{}})).game;
+  check(restored.walkable(restored.player)&&distance(old.player,restored.player)<=5.01f,"a save on a new chasm loads on the closest dry bank");
  }
  for(int type:{FireImpType,AshWraithType})for(float gap:{0.f,.00072f})for(bool roll:{false,true}){
   Game g;
@@ -122,6 +163,69 @@ void groundLifetimeTests(){
  roundtrip(loaded);
 }
 
+void changedLootFootprints(){
+ struct Site {int version;V point;};
+ for(Site site:std::array<Site,5>{{{24,ForestRitualCircle},{36,TreasureLayout[MarshFerryChestId].pos},
+                                  {36,TreasureLayout[MarshMillChestId].pos},{37,marsh::Fountains[0]},{37,marsh::Fountains[1]}}}){
+  const auto realm=site.version==24?WorldLocation::Forest:WorldLocation::Swamp;
+  for(bool stored:{false,true})for(bool alreadyMigrated:{false,true}){
+   saves::Snapshot prior;
+   auto& g=prior.game;
+   if(realm==WorldLocation::Swamp)g.activateField(realm);
+   else if(!alreadyMigrated)g.chests[ForestCircleChestId].pos={57,57};
+   g.player=site.point+V{2,0};
+   g.addGround(item(Kind::Mana,0,9),g.player);
+   g.addGround(item(Kind::Shield),site.point);
+   // The old layouts predate shield wear. Also cover a current save in
+   // which a previous migration has already left the shield under a prop.
+   const int wear=alreadyMigrated?6:0;
+   g.ground.back().value.shieldWear=wear;
+   const int stack=g.ground.back().id;
+   auto foe=std::find_if(g.enemies.begin(),g.enemies.end(),[&](const Enemy& e){return e.type==(g.inMarsh()?MarshLeech:0);});
+   check(foe!=g.enemies.end(),"an original inhabitant is present at the old site");
+   foe->pos=site.point;g.level=10;g.hit(*foe,100000);g.settleEnemyDeaths();
+   const int id=foe->id;
+   if(stored)g.enterMageTower();
+   auto loaded=saves::decode(alreadyMigrated?saves::encode(prior):envelope(prior,site.version));
+   auto& field=loaded.game;
+   if(stored)field.activateField(realm);
+   else field.ensureEnemyFooting();
+   const auto* body=field.findCorpse(id);
+   check(body&&field.enemyPositionClear(body->pos,body->radius(),0)&&distance(body->pos,site.point)<2,
+         "a body covered by a new chest or spring returns to the nearest clearing");
+   check(field.ground.size()==2&&distance(field.ground.front().pos,site.point+V{2,0})==0&&
+         field.walkable(field.ground.back().pos)&&distance(field.ground.back().pos,site.point)<2,
+         "only the obstructed item moves, on both active and stored maps");
+   field.player=field.ground.back().pos;
+   auto again=saves::decode(saves::encode(loaded)).game;
+   again.ensureEnemyFooting();
+   const auto* next=again.findCorpse(id);
+   check(next&&distance(body->pos,next->pos)==0&&distance(again.ground.back().pos,field.player)==0&&
+         again.transfer({Place::Ground,stack},{Place::Bag,8})&&again.bag[8].kind==Kind::Shield&&
+         again.bag[8].shieldWear==wear&&!again.get({Place::Ground,stack}),
+         "a salvaged item keeps its wear and ID and can be collected once");
+   again.player=next->pos;
+   check(again.openCorpse(id),"the rescued body still opens after saving again");
+  }
+ }
+ for(bool away:{false,true}){
+  saves::Snapshot prior;auto& g=prior.game;
+  g.enterMageTower();g.towerFloor=MerchantFloor;g.player=TowerArrival;
+  g.addGround(item(Kind::Mana,0,7),MerchantPosition);
+  const int id=g.ground.back().id;
+  g.towerFloor=1;g.addGround(item(Kind::Health),MerchantPosition);
+  if(away){g.activateField(WorldLocation::Forest);g.player=ForestArrival;}
+  auto loaded=saves::decode(envelope(prior,17));
+  auto& ready=loaded.game;
+  check(ready.ground.size()==2&&distance(ready.ground.back().pos,MerchantPosition)==0&&
+        ready.ground.front().floor==MerchantFloor&&towerWalkable(ready.ground.front().pos,MerchantFloor)&&
+        distance(ready.ground.front().pos,MerchantPosition)<1.1f,"only Miron's floor needs a new position for old loot");
+  if(away)ready.enterMageTower();
+  ready.towerFloor=MerchantFloor;ready.player=ready.ground.front().pos;
+  check(ready.transfer({Place::Ground,id},{Place::Bag,8})&&ready.bag[8].count==7,"recover the old stack by Miron");
+ }
+}
+
 void fieldInteractionSaveTests(){
  saves::Snapshot saved;
  auto& g=saved.game;
@@ -158,9 +262,11 @@ int main(int argc,char** argv){
  if(argc<2||std::string(argv[1])!="--no-audio")return 3;
  try{
   groundLifetimeTests();
+  changedLootFootprints();
   dialogueSaveTests();
   fieldReturnSaveTests();
   fieldInteractionSaveTests();
+  launchOverlapSaveTests();
   combatInterruptionSaveTests();
   for(int hz:{72,125,240}){
    saves::Snapshot run;
@@ -561,7 +667,102 @@ int main(int argc,char** argv){
    check(std::abs(restored.swing-(attack.duration-.06f-.03f*powerAttackRate(style)))<.001f,
          "a restored charged melee swing advances at the new release speed");
   }
-  auto envelope=[](saves::Snapshot snapshot,int version){saves::Archive payload(false,{},std::min(version,saves::CurrentVersion));payload(snapshot);saves::Archive file(false);std::string magic="EMBERFALL-SAVE";size_t size=payload.bytes.size();uint64_t hash=saves::checksum(payload.bytes);file(magic,version,size,hash);return file.bytes+payload.bytes;};
+  {
+   saves::Snapshot clock;auto& hero=clock.game;hero.enemies.clear();
+   hero.mana=FireballCost-1;hero.learnedSpells=spellBit(Spell::Fireball);hero.selectedSpell=Spell::Fireball;
+   for(int n=0;n<99;n++)hero.update(.05f,{},false);
+   hero.update(.0228f,{},false);
+   auto before=saves::decode(envelope(clock,60)),after=saves::decode(saves::encode(clock));
+   check(before.game.manaRegenTime==float(hero.manaRegenTime),"version 60 restores the earlier precision of the regeneration clock");
+   check(after.game.manaRegenTime==hero.manaRegenTime,"preserve the exact time until the next point of mana");
+   for(double gap:{-0.1e-6,0.1e-6}){
+    auto live=hero,saved=after.game;
+    const float tail=float(ManaRegenInterval-hero.manaRegenTime-.000001+gap);
+    live.update(tail,{},false);saved.update(tail,{},false);
+    const bool expect=gap>0;
+    check(live.spell({1,0})==expect&&saved.spell({1,0})==expect,
+          "loading a save cannot grant or deny a spell on the regeneration boundary");
+   }
+   for(double bad:{-.001,double(ManaRegenInterval)+.001}){
+    hero.manaRegenTime=bad;
+    rejects([&]{saves::decode(envelope(clock,saves::CurrentVersion));},"reject impossible mana timers");
+   }
+  }
+  {
+   saves::Snapshot evasion;auto& live=evasion.game;
+   live=enemyAbilityArena(10);live.shrines={};
+   live.player={135.716995f,81.9219971f};auto& snake=live.enemies.front();
+   snake.pos=snake.home=live.player+V{.7f,0};snake.attack=snake.strike=1;
+   live.venomGlobs.push_back({snake.pos,{6,0},7,23,snake.id});
+   check(live.startRoll({1,0}),"start a roll before an in-flight save");
+   for(int i=0;i<37;++i)live.update(1.f/240,{},false);
+   auto resumed=saves::decode(saves::encode(evasion));
+   auto older=saves::decode(envelope(evasion,59));
+   check(length(live.travelRemainder)>0&&length(older.game.travelRemainder)==0,
+         "an older save starts its roll at the stored position");
+   for(int i=0;i<65;++i){live.update(1.f/240,{},false);resumed.game.update(1.f/240,{},false);}
+   check(saves::encode(evasion)==saves::encode(resumed),"the last part of the roll and incoming hit resume exactly");
+  }
+  {
+   saves::Snapshot walk;auto& live=walk.game;
+   live.enemies.clear();live.props.clear();live.shrines={};live.player={120,99};
+   for(int i=0;i<37;++i)live.update(1.f/144,{1,-1},false,true);
+   const auto before=live.travelRemainder;
+   auto resumed=saves::decode(saves::encode(walk));
+   const auto old=saves::decode(envelope(walk,62));
+   check(length(before)>0&&distance(before,resumed.game.travelRemainder)==0&&length(old.game.travelRemainder)==0,
+         "a walking save keeps rounding while an older non-rolling save starts from its stored coordinates");
+   for(int i=0;i<98;++i){live.update(1.f/144,{1,-1},false,true);resumed.game.update(1.f/144,{1,-1},false,true);}
+   check(saves::encode(walk)==saves::encode(resumed),"a restored sprint keeps the same stride and foot position");
+   live.enterMageTower();
+   check(length(live.travelRemainder)==0,"a portal does not transfer a fractional stride to the destination");
+  }
+  for(bool fire:{false,true}){
+   saves::Snapshot volley;auto& live=volley.game;
+   live=enemyAbilityArena(fire?FireImpType:10,4.f);
+   auto& source=live.enemies.front();source.attack=1;source.abilityCd=2;
+   live.shrines={};
+   if(fire)live.cinders.push_back({source.pos,{7.5f,0},7,23,source.id});
+   else live.venomGlobs.push_back({source.pos,{6,0},7,23,source.id});
+   live.arrows.push_back({live.player,{0,20},9,10});
+   live.fireballs.push_back({live.player,{0,-8},8,10});
+   live.update(.03333f,{},false);
+   check(live.arrows.size()==1&&live.fireballs.size()==1&&live.cinders.size()+live.venomGlobs.size()==1,
+         "save a volley with player and enemy shots in flight");
+   if(live.arrows.empty()||live.fireballs.empty())continue;
+   auto resumed=saves::decode(saves::encode(volley));
+   auto older=saves::decode(envelope(volley,59));
+   check(length(older.game.arrows.front().flight.offset)==0&&length(older.game.fireballs.front().flight.offset)==0&&
+         older.game.cinders.size()+older.game.venomGlobs.size()==1,"version 59 uses its stored shot positions directly");
+   auto corrupt=volley;corrupt.game.arrows.front().flight.offset.x=.1f;
+   rejects([&]{saves::encode(corrupt);},"a rounding carry cannot teleport a shot");
+   for(int frame=0;frame<85;++frame){
+    live.update(1.f/144,{},false);resumed.game.update(1.f/144,{},false);older.game.update(1.f/144,{},false);
+   }
+   check(saves::encode(volley)==saves::encode(resumed)&&older.game.hp==live.hp&&live.hp<live.maxHp(),
+         "a resumed volley preserves sub-tile flight and legacy projectiles still hit");
+  }
+  {
+   saves::Snapshot chase;auto& live=chase.game;live=enemyAbilityArena(BellKeeper,6.45f);
+   auto& keeper=live.enemies.front();
+   keeper.abilityCd=keeper.abilityProfile().cooldown;
+   keeper.pos=keeper.home={129,12};live.player=keeper.pos+V{6.45f,0};
+   live.shrines={};
+   check(live.walkable(live.player)&&live.clearEnemySegment(keeper.pos,live.player,keeper.radius()),
+         "save a chase on an open path away from the pool");
+   for(int i=0;i<37;++i)live.update(1.f/360,{},false);
+   auto resumed=saves::decode(saves::encode(chase));
+   auto older=saves::decode(envelope(chase,62));
+   check(length(keeper.strideRemainder)>0&&length(older.game.enemies.front().strideRemainder)==0&&
+         distance(older.game.enemies.front().pos,keeper.pos)==0,"version 62 resumes at the stored enemy position");
+   auto invalid=chase;invalid.game.enemies.front().strideRemainder.y=.01f;
+   rejects([&]{saves::encode(invalid);},"a stride remainder cannot carry a blocked move into a save");
+   for(int i=0;i<500;++i){
+    live.update(1.f/100,{},false);resumed.game.update(1.f/100,{},false);older.game.update(1.f/100,{},false);
+   }
+   check(saves::encode(chase)==saves::encode(resumed)&&older.game.hp==live.hp&&live.hp<live.maxHp(),
+         "a chase resumes at the same precision and the old save still resolves the first blow");
+  }
   {
    saves::Snapshot turning;auto& live=turning.game;live=enemyAbilityArena(CopperOwl,1.1f);
    auto& bird=live.enemies.front();
@@ -1086,6 +1287,31 @@ int main(int argc,char** argv){
   store.save(0,s);check(saves::readBytes(fs::path(store.path(0).wstring()+L".bak"))==previous,"corrupted primary cannot replace good backup");
   invalid=s;invalid.game.gold=-1;auto before=saves::readBytes(store.path(0));rejects([&]{store.save(0,invalid);},"invalid replacement refused");check(saves::readBytes(store.path(0))==before,"failed save preserves target");
   rejects([&]{store.path(-1);},"negative slot refused");rejects([&]{store.path(saves::Store::LegacySaveSlot+1);},"extra slot refused");
+  {
+   saves::Store recovery(root/"ended-run");
+   auto alive=s;alive.game.hp=1;alive.game.gold=235;
+   auto ended=alive;ended.game.hp=0;
+   const auto file=recovery.path(1);auto bak=file;bak+=L".bak";
+   recovery.save(1,alive);const auto playing=saves::readBytes(file);
+   const auto defeated=saves::encode(ended);
+   rejects([&]{recovery.save(1,ended);},"defeat cannot replace a playable one-HP slot");
+   check(saves::readBytes(file)==playing&&!fs::exists(bak),"rejected writes leave the slot and backup intact");
+   saves::atomicWrite(file,defeated);
+   auto row=recovery.inspect(1);
+   check(row.exists&&!row.valid&&row.location=="Wyprawa zakończona"&&!row.error.empty()&&saves::read(file).game.dead(),
+         "an ended legacy expedition stays readable but is not a continuation");
+   saves::atomicWrite(bak,"invalid");
+   check(recovery.inspect(1).location==row.location,"a damaged backup preserves the reason for the defeat");
+   saves::atomicWrite(bak,playing);
+   bool fallback=false;
+   auto rescued=recovery.load(1,&fallback);row=recovery.inspect(1);
+   check(fallback&&row.valid&&row.backup&&rescued.game.hp==1&&rescued.game.gold==235,
+         "an older defeat slot falls back to the last playable state");
+   check(saves::readBytes(file)==defeated&&saves::readBytes(bak)==playing,"reading a defeat and its backup changes neither file");
+   rescued.game.gold++;recovery.save(1,rescued);
+   check(saves::readBytes(bak)==playing&&recovery.load(1,&fallback).game.gold==236&&!fallback,
+         "a defeat screen never replaces the recovery copy");
+  }
   const auto manualBefore=saves::readBytes(store.path(0));
   const int legacySlot=saves::Store::LegacySaveSlot;
   saves::atomicWrite(store.path(legacySlot),envelope(s,23));

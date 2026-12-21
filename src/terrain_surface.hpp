@@ -19,7 +19,7 @@ struct GroundBatch {
  Mesh mesh{};
  Material material{};
  Shader projection{};
- int originLoc=-1,samplingLoc=-1,sizesLoc=-1;
+ int originLoc=-1,samplingLoc=-1;
  const Surface* cached=nullptr;
  Vector2 anchor{};
  int width=0,height=0;
@@ -42,25 +42,22 @@ in vec2 vertexTexCoord;
 in vec4 vertexColor;
 uniform mat4 mvp;
 uniform vec2 origin;
-uniform vec3 sampling;
-uniform vec2 dimensions;
+uniform vec4 sampling;
 out vec2 fragTexCoord;
 out vec4 fragColor;
 void main(){
- vec2 p=vertexTexCoord;
+ fragTexCoord=vertexTexCoord;
  fragColor=vertexColor;
  if(sampling.z>0.){
-  p=(p+origin+sampling.xy)*sampling.z;
+  fragTexCoord=(vec2(vertexPosition.x,-vertexPosition.z)+sampling.xy)*sampling.zw;
   fragColor=vec4(1.);
  }
- vec2 uv=p/dimensions;
- fragTexCoord=vec2(uv.x,1.-uv.y);
  gl_Position=mvp*vec4(vertexPosition.xy+origin,0.,1.);
 }
 )GLSL",R"GLSL(#version 330
 in vec2 fragTexCoord;
 in vec4 fragColor;
-uniform vec3 sampling;
+uniform vec4 sampling;
 uniform sampler2D texture0;
 out vec4 finalColor;
 void main(){
@@ -70,9 +67,8 @@ void main(){
 )GLSL");
   originLoc=GetShaderLocation(projection,"origin");
   samplingLoc=GetShaderLocation(projection,"sampling");
-  sizesLoc=GetShaderLocation(projection,"dimensions");
   active=mesh.vaoId&&mesh.vboId&&mesh.vboId[0]&&mesh.vboId[1]&&mesh.vboId[3]&&mesh.vboId[6]&&material.maps&&
-         projection.id&&originLoc>=0&&samplingLoc>=0&&sizesLoc>=0;
+         projection.id&&originLoc>=0&&samplingLoc>=0;
  }
  void unload(){
   if(projection.id&&projection.id!=rlGetShaderIdDefault())UnloadShader(projection);
@@ -92,33 +88,28 @@ void main(){
   const int i=points++;
   slot=static_cast<unsigned short>(i+1);
   mesh.vertices[3*i]=v.raised.x;mesh.vertices[3*i+1]=v.raised.y;
-  mesh.texcoords[2*i]=v.flat.x;mesh.texcoords[2*i+1]=v.flat.y;
+  // Both renderers must sample the same precomputed ground UV. Keep the
+  // unraised Y in the spare component for the projected shadow mask.
+  mesh.vertices[3*i+2]=v.flat.y;
+  mesh.texcoords[2*i]=v.uv.x;mesh.texcoords[2*i+1]=v.uv.y;
   const Color c=v.light;
   mesh.colors[4*i]=c.r;mesh.colors[4*i+1]=c.g;mesh.colors[4*i+2]=c.b;mesh.colors[4*i+3]=c.a;
   return static_cast<unsigned short>(i);
  }
  void refresh(){
-  // Orphan the old buffers on a camera jump instead of waiting for them.
-  static const auto stream=reinterpret_cast<void(*)(unsigned,std::ptrdiff_t,const void*,unsigned)>(glfwGetProcAddress("glBufferData"));
-  auto upload=[&](int buffer,void* data,int bytes){
-   if(stream){rlEnableVertexBuffer(mesh.vboId[buffer]);stream(0x8892,bytes,data,0x88E0);}
-   else UpdateMeshBuffer(mesh,buffer,data,bytes,0);
-  };
-  upload(0,mesh.vertices,points*3*sizeof(float));
-  upload(1,mesh.texcoords,points*2*sizeof(float));
-  upload(3,mesh.colors,points*4);
-  upload(6,mesh.indices,indices*sizeof(unsigned short));
-  rlDisableVertexBuffer();
+  // A wide viewport can submit several patches in one frame. Keep the
+  // original buffer capacities while earlier draws still reference them.
+  UpdateMeshBuffer(mesh,0,mesh.vertices,points*3*sizeof(float),0);
+  UpdateMeshBuffer(mesh,1,mesh.texcoords,points*2*sizeof(float),0);
+  UpdateMeshBuffer(mesh,3,mesh.colors,points*4,0);
+  UpdateMeshBuffer(mesh,6,mesh.indices,indices*sizeof(unsigned short),0);
  }
- void draw(Texture2D texture,bool shadow,Vector2 offset,float scale,Vector2 shift){
+ void draw(Texture2D texture,Vector2 offset,Vector4 sampling){
   if(!indices)return;
   rlDrawRenderBatchActive();
   if(!cached)refresh();
-  const Vector3 sampling{shift.x,shift.y,shadow?scale:0};
-  const Vector2 sizes=shadow?Vector2{float(texture.width),float(texture.height)}:Vector2{float(TerrainWidth),float(TerrainHeight)};
   SetShaderValue(projection,originLoc,&offset,SHADER_UNIFORM_VEC2);
-  SetShaderValue(projection,samplingLoc,&sampling,SHADER_UNIFORM_VEC3);
-  SetShaderValue(projection,sizesLoc,&sizes,SHADER_UNIFORM_VEC2);
+  SetShaderValue(projection,samplingLoc,&sampling,SHADER_UNIFORM_VEC4);
   Mesh part=mesh;part.vertexCount=points;part.triangleCount=indices/3;
   Material paint=material;paint.maps[MATERIAL_MAP_DIFFUSE].texture=texture;
   paint.shader=projection;
@@ -166,10 +157,14 @@ inline void prepare(WorldLocation realm,Texture2D texture){
 inline void draw(Texture2D texture,bool shadow=false,float maskScale=1,Vector2 maskOffset={}){
  const auto& surface=surfaces[int(game.location)];if(surface.vertices.empty())return;
  Vector2 o=screenFlat({0,0}),offset{o.x-TerrainOriginX,o.y-90};
+ // Precompute the same projection for both paths. Invert Y before
+ // multiplying so the shader and the fallback round at the same step.
+ const Vector4 sampling=shadow?Vector4{offset.x+maskOffset.x,texture.height/maskScale-(offset.y+maskOffset.y),
+                                      maskScale/texture.width,maskScale/texture.height}:Vector4{};
  const float padding=batch.active?GroundBatch::Border:0;
  bool split=false;
  if(batch.active){
-  if(batch.covers(surface,offset)){batch.draw(texture,shadow,offset,maskScale,maskOffset);return;}
+  if(batch.covers(surface,offset)){batch.draw(texture,offset,sampling);return;}
   batch.cached=nullptr;batch.reset();
  }
  else if(!shadow)BeginShaderMode(lighting);
@@ -187,7 +182,7 @@ inline void draw(Texture2D texture,bool shadow=false,float maskScale=1,Vector2 m
   if(b.x+offset.x>WorldW+padding||b.x+b.width+offset.x< -padding||b.y+offset.y>WorldH+padding||b.y+b.height+offset.y< -padding)continue;
   if(batch.active){
    if(batch.points+4>GroundBatch::Capacity||batch.indices+6>GroundBatch::Capacity*6){
-    batch.draw(texture,shadow,offset,maskScale,maskOffset);batch.reset();split=true;
+    batch.draw(texture,offset,sampling);batch.reset();split=true;
    }
    auto corner=[&](int i){return batch.add(i,surface.vertices[i]);};
    const auto a=corner(cell.index),b=corner(cell.index+Nodes),c=corner(cell.index+Nodes+1),d=corner(cell.index+1);
@@ -199,14 +194,14 @@ inline void draw(Texture2D texture,bool shadow=false,float maskScale=1,Vector2 m
   for(int index:{cell.index,cell.index+Nodes,cell.index+Nodes+1,cell.index+1}){
    const auto& v=surface.vertices[index];Color c=shadow?WHITE:v.light;rlColor4ub(c.r,c.g,c.b,c.a);
    Vector2 uv=v.uv;
-   if(shadow)uv={(v.flat.x+offset.x+maskOffset.x)*maskScale/texture.width,1-(v.flat.y+offset.y+maskOffset.y)*maskScale/texture.height};
+   if(shadow)uv={(v.flat.x+sampling.x)*sampling.z,(sampling.y-v.flat.y)*sampling.w};
    rlTexCoord2f(uv.x,uv.y);rlVertex2f(v.raised.x+offset.x,v.raised.y+offset.y);
   }
   if(--remaining==0){rlEnd();rlSetTexture(0);}
   }
  }
  if(batch.active){
-  batch.draw(texture,shadow,offset,maskScale,maskOffset);
+  batch.draw(texture,offset,sampling);
   if(!split){batch.cached=&surface;batch.anchor=offset;batch.width=WorldW;batch.height=WorldH;}
   return;
  }

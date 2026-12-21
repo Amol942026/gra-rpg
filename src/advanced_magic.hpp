@@ -23,6 +23,13 @@ double enchantmentTime(Spell spell)const{
  return effectTimeLeft(spellRemaining(spell)-(spellDefinition(spell).cooldown-EnchantmentDuration));
 }
 double rainAge()const{return spellDefinition(Spell::FireRain).cooldown-spellRemaining(Spell::FireRain);}
+double nextRainHit()const{
+ if(rain.waveDamage>0)for(int wave=0;wave<RainWaves;wave++){
+  const double due=advancedCooldowns.front()-(spellDefinition(Spell::FireRain).cooldown-rainHitTime(wave));
+  if(due>0)return due;
+ }
+ return RainEnd;
+}
 V rainTarget(V aim)const{
  const float range=spellDefinition(Spell::FireRain).range;
  return player+(length(aim)>range?normalized(aim)*range:aim);
@@ -48,7 +55,7 @@ void damageSpellArea(Spell spell,V center,float amount,bool critical,Cue contact
   if(!enemy.alive)continue;
   const V position=targetAt(enemy,when);
   const float d=distance(position,center);
-  if(d>radius+enemy.radius())continue;
+  if(d>radius+enemy.radius()+ImpactEdge)continue;
   // A burst spreads out from its impact. Rain strikes from overhead and
   // can still reach the ground on the far side of the same obstacle.
   if(projectileSpell(spell)&&solidContact(center,position-center,0.f)<=1)continue;

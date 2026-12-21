@@ -5,6 +5,10 @@ struct Inspection {
     std::string name,kind,detail,secondary;
     Color nameColor=Text;
 };
+std::string towerInteractionHint(WorldHover hit){
+    if(const auto* keys=towerActionKeys(hit))return std::string("Użyj ")+keys+".";
+    return game.towerUseAllowed()?"Podejdź bliżej.":"";
+}
 Inspection inspectWorld(WorldHover hit) {
     Inspection info;
     if(hit.kind==HoverKind::Shrine&&game.shrine(hit.index)){
@@ -21,11 +25,11 @@ Inspection inspectWorld(WorldHover hit) {
     }else if(hit.kind==HoverKind::TowerStair&&game.inTower()){
         info.source=hit.kind;info.name=hit.index==1?"Schody w górę":"Schody w dół";info.kind="Przejście między piętrami";
         info.detail=std::string("Cel: ")+TowerFloors[std::clamp(game.towerFloor+hit.index,0,TowerFloorCount-1)].name;
-        info.secondary="Podejdź i użyj E / LPM / PPM.";
+        info.secondary=towerInteractionHint(hit);
     }else if(hit.kind==HoverKind::TowerObject&&game.inTower()&&hit.index>=0&&hit.index<int(towerFurnishings(game.towerFloor).size())){
         int type=towerFurnishings(game.towerFloor)[hit.index].type;info.source=hit.kind;info.name=towerObjectName(type);info.kind=type==MerchantObjectType?"Handlarz / przyjazny NPC":TowerFloors[game.towerFloor].name;
         info.detail=type==MerchantObjectType?"Kupuje sprzęt i materiały z bestii.":type==4?"Odnawia całe HP i manę.":type==7?"Warzenie mikstur z materiałów.":type==9?"Dotknij, aby zmienić blask runy.":"Wyposażenie wieży Eldrina.";
-        info.secondary=towerInteractive(type)?"Podejdź i użyj E / LPM / PPM.":"Blokuje ruch; element wystroju.";
+        info.secondary=towerInteractive(type)?towerInteractionHint(hit):"Blokuje ruch. Element wystroju.";
     }else if(hit.kind==HoverKind::Mage&&game.inTower()&&game.towerFloor==0){
         info.source=hit.kind;info.name="Eldrin";info.kind="Mag / przyjazny NPC";
         info.detail="Strażnik Pieczęci Popiołu.";
@@ -54,8 +58,15 @@ Inspection inspectWorld(WorldHover hit) {
         info.source=hit.kind;info.name=prop.name;info.kind=prop.kind;
         info.detail=game.props[hit.index].type==13?"Powrót do wieży Eldrina.":"Przeszkoda terenowa.";if(game.props[hit.index].type==RidgeMirror){
             info.detail="Korba obraca miedziane zwierciadło.";
-            info.secondary="Podejdź i użyj E. Shift+E wybiera drugi kierunek.";
-        }else info.secondary=game.props[hit.index].type==13?"Podejdź i użyj E / LPM / PPM.":"Blokuje ruch i przeturlanie.";
+            const auto mirror=game.ridgeMirrorAt(game.props[hit.index].pos,.01f);
+            if(mirror>=0&&game.canUseFieldObject()){
+                if(game.reachableRidgeMirror()!=mirror)info.secondary="Podejdź bliżej.";
+                else info.secondary=mirror==0?"E kieruje światło na schody.":mirror==1?
+                     "E otwiera bramę, Shift+E skarbiec.":"E obraca, Shift+E obraca wstecz.";
+            }
+        }else if(game.props[hit.index].type==13){
+            if(game.canUseFieldObject())info.secondary=game.portalReachable(game.props[hit.index].pos)?"Użyj E / LPM / PPM.":"Podejdź bliżej.";
+        }else info.secondary="Blokuje ruch i przeturlanie.";
     }else if(hit.kind==HoverKind::Forage){
         const Item* value=game.get({Place::Forage,hit.index});if(!value||value->empty())return info;
         info.source=hit.kind;info.name=itemName(*value);info.nameColor=rarity(*value);info.kind="Grzyb jadalny";info.detail="Pospolity · +10 HP.";

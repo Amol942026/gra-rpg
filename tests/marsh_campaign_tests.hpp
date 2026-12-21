@@ -1,4 +1,56 @@
 #pragma once
+
+void marshBerthSaveTests(){
+ // Before the lake boats were moored here, this bank was walkable.
+ // Migrating the marsh must leave both a stack and a corpse accessible.
+ saves::Snapshot base;
+ auto& field=base.game;
+ field.activateField(WorldLocation::Swamp);
+ auto& props=field.props;
+ const auto current=props;
+ auto boat=[](const Prop& p){return p.type==MarshFerryBoat;};
+ props.erase(std::remove_if(props.begin(),props.end(),boat),props.end());
+ props.insert(props.end(),{{{43,103},MarshFerryBoat,1.10f},{{104,103},MarshFerryBoat,.95f},{{69,79},MarshFerryBoat,1.02f}});
+ for(int version:{43,44,saves::CurrentVersion})for(bool body:{false,true})for(auto realm:{WorldLocation::Swamp,WorldLocation::Forest,WorldLocation::MageTower}){
+  auto old=base;
+  auto& g=old.game;
+  if(version==44)g.props.insert(g.props.end(),{{{60.567f,56.75f},MarshFerryBoat,1.04f},{{118.75f,82.433f},MarshFerryBoat,1.10f},{{28.5f,96.5f},MarshFerryBoat,.98f}});
+  const V at=body?V{60.5f,60.5f}:V{60.25f,60.25f};
+  g.player=at;
+  int id;
+  if(body){
+   auto leech=std::find_if(g.enemies.begin(),g.enemies.end(),[](const Enemy& e){return e.type==MarshLeech;});
+   check(leech!=g.enemies.end()&&g.enemyPositionClear(at,leech->radius(),0),"the leech fits on the original bank");
+   id=leech->id;
+   g.level=10;leech->pos=at;g.hit(*leech,100000);g.settleEnemyDeaths();
+  }else{
+   check(g.drop({Place::Bag,0},at),"the original bank accepts a stack");
+   id=g.ground.front().id;
+  }
+  // The earlier migration could be saved again with a boat on top of the loot.
+  if(version==saves::CurrentVersion)g.props=current;
+  g.player=marsh::Arrival;
+  if(realm==WorldLocation::Forest){g.activateField(realm);g.player=ForestArrival;}
+  if(realm==WorldLocation::MageTower)g.enterMageTower();
+  auto migrated=version==saves::CurrentVersion?saves::decode(saves::encode(old)):saves::decode(envelope(old,version));
+  auto& m=migrated.game;
+  check(m.location==realm&&m.activateField(WorldLocation::Swamp),"active and stored wetlands resume after migration");
+  m.player=at;
+  check(m.walkable(at)&&size_t(std::count_if(m.props.begin(),m.props.end(),boat))==std::size(marsh::BoatLandings),
+        "all six boats fit without obstructing the saved loot");
+  auto restored=saves::decode(saves::encode(migrated)).game;
+  if(body){
+   const auto* found=restored.findCorpse(id);
+   check(found&&distance(found->pos,at)==0&&restored.enemyPositionClear(at,found->radius(),0)&&restored.openCorpse(id),
+         "the boat leaves the whole body clear after a second load");
+  }else{
+   check(restored.ground.size()==1&&distance(restored.ground.front().pos,at)==0&&
+         restored.transfer({Place::Ground,id},{Place::Bag,0})&&restored.bag[0].count==5,
+         "the original stack remains at its location and can be collected");
+  }
+ }
+}
+
 void marshRootsTests(){
  saves::Snapshot scene;
  auto& g=scene.game;
@@ -77,11 +129,7 @@ void marshRootsTests(){
  legacy.game.player=mark;
  check(legacy.game.prepareEnemyAbility(former,.02f,true,3.35f)&&former.activeAbility()==EnemyAbility::CopperWave,
        "the keeper uses the original bell wave while the roots are recharging");
- saves::Archive payload(false,{},40);payload(legacy);
- saves::Archive file(false);
- std::string magic="EMBERFALL-SAVE";int version=40;size_t bytes=payload.bytes.size();
- uint64_t hash=saves::checksum(payload.bytes);file(magic,version,bytes,hash);
- const auto restored=saves::decode(file.bytes+payload.bytes);
+ const auto restored=saves::decode(envelope(legacy,40));
  check(restored.game.enemies.front().activeAbility()==EnemyAbility::CopperWave&&
        restored.game.enemies.front().keeperRootsCd==MarshRootsFirstDelay&&!restored.game.rootBound(),
        "version 40 resumes an existing bell wave with safe defaults for the new ability");
@@ -134,6 +182,7 @@ void marshLakeBoatTests(const Game& g,const std::vector<char>& reachable){
 }
 
 void marshCampaignTests(){
+ marshBerthSaveTests();
  saves::Snapshot session;
  auto& g=session.game;
  g.developerSession=true;g.dawnQuest=DawnQuest::AtTower;g.collectedFragments=2;g.desertBossDead=true;

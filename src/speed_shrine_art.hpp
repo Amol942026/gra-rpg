@@ -1,4 +1,5 @@
 #pragma once
+#include "generated/field_cycles.hpp"
 namespace shrine_art {
 constexpr int DrawType=23,Cell=200,Height=320,Width=Cell*FieldRealms.size(),Rows=Game::ShrineCount;
 constexpr float Scale=.5f;
@@ -153,6 +154,81 @@ inline void activation(int kind,Vector2 p,float left,float opacity,bool front){
   if(kind==Game::DefenseGift)diamond(tip.x,tip.y,2.4f,4.2f,Fade(core,power));
   else stroke(tip,point(t-.065f),1.7f,std::sin(t*PI));
   ridge_art::radiance(tip,15,15,Fade(hue,.8f*power));
+ }
+}
+// The gift follows its own countdown (including after travel or loading a
+// save). The short activation pulse belongs only to the stone pedestal.
+inline void gifts(Vector2 feet,bool front){
+ if(game.dead())return;
+ for(int k=0;k<Rows;++k){
+  const double left=game.shrineSeconds(k);
+  if(left<=0)continue;
+  const bool wind=k==Game::SpeedGift,attack=k==Game::AttackGift;
+  const float time=float(Game::ShrineDuration-left);
+  const float cycle=wind?1.14f:attack?1.82f:2.7f;
+  const float phase=time/cycle;
+  const float strength=std::min(1.f,float(left)*3.f);
+  const Color hue=wind?rgb(255,185,40):attack?rgb(255,69,21):rgb(53,171,255);
+  const Color core=ColorLerp(hue,WHITE,.72f);
+  const int count=wind?2:3;
+  const float radius=wind?32.f:attack?36.f:42.f;
+  const float level=wind?12.f:attack?52.f:30.f;
+  const float drift=wind?1.f:attack?-1.f:1.f;
+  if(!front)ridge_art::radiance({feet.x,feet.y-level},radius*2.7f,wind?45.f:75.f,Fade(hue,.34f*strength));
+  for(int m=0;m<count;m++){
+   const float f=phase+float(m)/count;
+   const float step=(f-std::floor(f))*field_cycles::loop.size();
+   const int i=int(step)%int(field_cycles::loop.size());
+   const auto a=field_cycles::loop[i],b=field_cycles::loop[(i+1)%field_cycles::loop.size()];
+   const float lift=a.lift+(b.lift-a.lift)*(step-i);
+   const float glow=strength*(a.light+(b.light-a.light)*(step-i));
+   const float angle=drift*(2*PI*f)+k*1.72f;
+   const float trail=wind?2.36f:attack?1.38f:1.72f;
+   const auto point=[&](float t){
+    float theta=angle-drift*t*trail;
+    return Vector2{feet.x+radius*std::cos(theta),feet.y-level+10*std::sin(theta)-lift+
+            (wind?10*t:attack?20*t-6*std::sin(PI*t):2*t)};
+   };
+   const auto stroke=[&](Vector2 u,Vector2 v,float width,float power){
+    line(u.x,u.y,v.x,v.y,Fade(hue,.24f*power),width*2.7f);
+    line(u.x,u.y,v.x,v.y,Fade(hue,power),width);
+    line(u.x,u.y,v.x,v.y,Fade(core,power),width*.43f);
+   };
+   for(int j=0;j<16;++j){
+    const float t=j/16.f;
+    if((std::sin(angle-drift*trail*(t+.03125f))>=0)!=front)continue;
+    const float w=wind?2.5f:attack?3.7f:1.6f;
+    stroke(point(t),point(t+.0625f),w*(1-.74f*t),glow*(1-t*t));
+    if(wind&&j<13){
+     Vector2 u=point(t),v=point(t+.0625f);u.y+=5;v.y+=5;
+     line(u.x,u.y,v.x,v.y,Fade(core,.78f*glow*(1-t)),1.2f);
+    }
+   }
+   if((std::sin(angle)>=0)!=front)continue;
+   const Vector2 p=point(0);
+   ridge_art::radiance(p,28,30,Fade(hue,glow));
+   if(wind){
+    const float dir=-std::sin(angle);
+    for(float dx:{0.f,6.f}){
+     Vector2 tip{p.x+dx*dir,p.y};
+     for(float side:{-1.f,1.f})stroke({tip.x-dir*6,tip.y+side*4},tip,2.4f,glow);
+    }
+   }else if(attack){
+    // Three bright, tangentially moving sword points above the belt.
+    const float dx=std::sin(angle)*.58f;
+    stroke({p.x-8*dx,p.y+8},{p.x+10*dx,p.y-10},3.6f,glow);
+    stroke({p.x-5*dx-5,p.y+5-5*dx},{p.x-5*dx+5,p.y+5+5*dx},2.4f,glow);
+    diamond(p.x-9*dx,p.y+10,1.9f,2.4f,Fade(core,glow));
+    diamond(p.x+8*dx-4,p.y-16-lift,1.2f,2.2f,Fade(hue,glow));
+   }else{
+    const Vector2 shield[]={{-7,-7},{0,-9},{7,-7},{6,2},{0,9},{-6,2}};
+    for(int j=0;j<6;++j){
+     auto u=shield[j],v=shield[(j+1)%6];u.x+=p.x;u.y+=p.y;v.x+=p.x;v.y+=p.y;
+     DrawTriangle(p,v,u,Fade(hue,.61f*glow));stroke(u,v,1.9f,glow);
+    }
+    stroke({p.x,p.y-7},{p.x,p.y+6},1.6f,glow);
+   }
+  }
  }
 }
 inline void chevrons(Vector2 center,float size){

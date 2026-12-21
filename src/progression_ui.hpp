@@ -16,7 +16,7 @@ void openStats(){
     game.cancelBow();weaponWheelOpen=false;skillsOpen=false;statsOpen=true;spellBookOpen=false;statDraft={};draftForLevel=game.level;dragging={};
 }
 void syncAdvancement(){
- if(!game.allocationRequired)return;
+ if(!game.allocationRequired||game.dead())return;
  if(game.attributePoints>0){if(!statsOpen||draftForLevel!=game.level)openStats();}
  else if(game.skillAllocationPending()){if(!skillsOpen||skillDraftLevel!=game.level)openSkills();}
 }
@@ -121,10 +121,10 @@ bool progressionInput(){
 }
 struct AttributeHelp {const char* name;const char* effect;const char* detail;const char* five;};
 constexpr AttributeHelp AttributeHints[]={
- {"Siła","+2 obrażenia fizyczne za punkt.","Wzmacnia miecze, topory, sztylety i łuki. Zwiększa też obrażenia Mocnego cięcia i Przeszywającej strzały. Nie wpływa na obrażenia magii.","5 punktów: +10 do ataku fizycznego."},
+ {"Siła","+2 obrażenia fizyczne za punkt.","Wzmacnia miecze, topory, sztylety, włócznie i łuki oraz związane z nimi umiejętności. Nie wpływa na obrażenia magiczne.","5 punktów daje +10 do ataku fizycznego."},
  {"Moc magiczna","+3 bazowe obrażenia magiczne za punkt.","Wzmacnia czary ofensywne, w tym każdą falę Ognistego deszczu. Nie zmienia kosztów many ani Leczenia, które odnawia 30 HP.","5 punktów: +15 bazowych obrażeń magii."},
- {"Obrona","+1 obrony fizycznej za punkt.","Chroni przed trafieniami fizycznymi. Każdy punkt obrony zmniejsza takie obrażenia o 0,45 HP. Trafienie zadaje co najmniej 2 HP. Nie chroni przed magią.","5 punktów: +5 obrony, do 2,25 HP mniej na cios."},
- {"Obrona magiczna","+1 obrony magicznej za punkt.","Chroni przed atakami magicznymi. Każdy punkt zmniejsza ich obrażenia o 0,45 HP. Trafienie zadaje co najmniej 2 HP. Nie zmniejsza obrażeń fizycznych.","5 punktów: +5 obrony, do 2,25 HP mniej na czar."},
+ {"Obrona","+1 obrony fizycznej za punkt.","Każdy punkt obrony zmniejsza obrażenia fizyczne o 0,45 HP, do minimum 2 HP. Dopiero potem gra uwzględnia poziom trudności.","5 punktów daje +5 do obrony fizycznej."},
+ {"Obrona magiczna","+1 obrony magicznej za punkt.","Każdy punkt obrony magicznej zmniejsza obrażenia od magii o 0,45 HP, do minimum 2 HP. Dopiero potem gra uwzględnia poziom trudności.","5 punktów daje +5 do obrony magicznej."},
  {"Wytrzymałość","+10 maksymalnego HP za punkt.","Zwiększa maksymalne zdrowie. Po zatwierdzeniu każdy punkt dodaje także 10 do obecnego HP, zachowując wcześniejszy ubytek zdrowia.","5 punktów: +50 maksymalnego i obecnego HP."},
  {"Mana","+5 maksymalnej many za punkt.","Zwiększa zasób many i po zatwierdzeniu dodaje tyle samo do obecnej many. Nie zmienia kosztów zdolności ani regeneracji: 1 punkt many co 5 sekund.","5 punktów: +25 maksymalnej i obecnej many."}
 };
@@ -134,7 +134,11 @@ std::vector<std::string> attributeRows(const std::string& text,float width){
  while(words>>word){std::string next=row.empty()?word:row+" "+word;if(!row.empty()&&textWidth(next,16)>width){rows.push_back(row);row=word;}else row=next;}
  if(!row.empty())rows.push_back(row);return rows;
 }
-int hoveredAttribute(){for(int i=0;i<AttributeCount;i++)if(inside(statRow(i)))return i;return -1;}
+int hoveredAttribute(){
+ if(!statsOpen||welcome||paused||help||audioOpen||developerMenuOpen)return -1;
+ for(int i=0;i<AttributeCount;i++)if(inside(statRow(i)))return i;
+ return -1;
+}
 const std::vector<std::string>& attributeDetailRows(int i){
  static std::array<std::vector<std::string>,AttributeCount> rows;static float cachedScale=-1;
  if(cachedScale!=renderScale){for(int index=0;index<AttributeCount;index++)rows[index]=attributeRows(AttributeHints[index].detail,418);cachedScale=renderScale;}
@@ -158,7 +162,7 @@ Rectangle attributeTooltipBounds(int i){
  return {std::clamp(x,8.f,W-width-12),std::clamp(y,8.f,H-height-12),width,height};
 }
 void drawAttributeTooltip(){
- if(!statsOpen||welcome||paused||help||audioOpen)return;int i=hoveredAttribute();if(i<0)return;
+ int i=hoveredAttribute();if(i<0)return;
  const auto& info=AttributeHints[i];Rectangle box=attributeTooltipBounds(i);panel(box,rgb(12,22,25,253));rect(box.x,box.y,3,box.height,Gold);
  txt(info.name,box.x+16,box.y+12,20,Text);txt(info.effect,box.x+16,box.y+42,15,Gold);
  const auto base=statValueText(attributeValue(i,0)),preview=statValueText(attributePreviewValue(i));
@@ -234,4 +238,7 @@ void drawSpellBook(){
     center(spellBookNotice.empty()?tip:spellBookNotice.c_str(),720,721,15,Gold);
     Rectangle close=spellBookClose();panel(close,inside(close)?Card:Ink);center("WRÓĆ · ESC / K",720,close.y+12,15,Muted);
 }
-void drawProgression(){syncAdvancement();if(statsOpen)drawStatsMenu();else if(skillsOpen)drawSkillsMenu();else if(spellBookOpen)drawSpellBook();}
+void drawProgression(){
+ if(paused)return;
+ syncAdvancement();if(statsOpen)drawStatsMenu();else if(skillsOpen)drawSkillsMenu();else if(spellBookOpen)drawSpellBook();
+}

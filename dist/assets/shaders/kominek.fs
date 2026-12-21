@@ -78,6 +78,11 @@ void main(){
  pixelStep=fwidth(p);
  // Clip every ember, spark, and patch of light to the painted chamber.
  float aperture=texture(texture0,(vec2(584.,8.)+p*vec2(160.,262.))/atlas).a;
+ // The painted stone arch is lower on the right in isometric projection.
+ // Fade the last tongues inside the recess, before they reach the voussoirs.
+ float dx=p.x*80.-39.;
+ float arch=35.+max(-.26*dx,.72*dx)+.015*dx*dx;
+ aperture*=smoothstep(arch,arch+7.,p.y*131.)*smoothstep(1.,4.,34.-abs(dx));
  if(aperture<.004)discard;
 
  float phase=flowTime*tau/48.;

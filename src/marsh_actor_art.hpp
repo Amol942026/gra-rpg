@@ -177,6 +177,23 @@ inline void bindBell(Vector4 bell,Vector3 view,Vector4 cloak,Vector4 cellOrigin)
  SetShaderValue(bodyInk,inkBellLayout,frames,SHADER_UNIFORM_IVEC4);
  SetShaderValueTexture(bodyInk,inkBell,bellPaint.texture);
 }
+inline float mantleWidth(const ActorFrame& pose){
+ const float turn=(pose.bearing+pose.residual)/Facings;
+ return field_motion::sample(field_motion::keeperWidth,turn-std::floor(turn));
+}
+// A coat drawn in one piece and the two depth passes of a split coat
+// must read precisely the same pigment at each stitch.
+inline void bindBark(const ActorFrame& pose,int mode){
+ Vector4 frame{};
+ if(mode==0&&pose.species==BellKeeper-PeatToad&&barkStrip.id){
+  const auto& rect=viewRect(pose);
+  const float rigid=pose.clip==clips::Death?1-marsh_leech::ease(pose.phase/.48f):1.f;
+  frame={float(rect.x)-rect.left+turn::AnchorX[3],float(rect.y)-rect.top,
+         (pose.bearing+pose.residual)/Facings,1+rigid*(mantleWidth(pose)-1)};
+  SetShaderValueTexture(bodyInk,inkBark,barkStrip);
+ }
+ SetShaderValue(bodyInk,inkBarkFrame,&frame,SHADER_UNIFORM_VEC4);
+}
 inline void beginInk(const ActorFrame& pose,int mode,Vector4 bell,Vector3 bellView,Vector4 cloak,
                      int mantlePass=0,Vector4 mantleSockets={},FoliagePose foliage={}){
  const auto& rect=viewRect(pose);
@@ -187,6 +204,7 @@ inline void beginInk(const ActorFrame& pose,int mode,Vector4 bell,Vector3 bellVi
  SetShaderValue(bodyInk,inkLimits,&limits,SHADER_UNIFORM_VEC4);
  SetShaderValue(bodyInk,inkMode,&mode,SHADER_UNIFORM_INT);
  SetShaderValue(bodyInk,inkMantlePass,&mantlePass,SHADER_UNIFORM_INT);
+ bindBark(pose,mode);
  const float noSleeve=0.f;
  const Vector4 noGrassSource{};
  SetShaderValue(bodyInk,inkGrassSource,&noGrassSource,SHADER_UNIFORM_VEC4);
@@ -232,6 +250,7 @@ inline void beginPartInk(int mode,Vector4 reveal={},Vector4 plane={},float sleev
  SetShaderValue(bodyInk,inkMode,&mode,SHADER_UNIFORM_INT);
  const int noMantle=0;
  SetShaderValue(bodyInk,inkMantlePass,&noMantle,SHADER_UNIFORM_INT);
+ const Vector4 noBark{};SetShaderValue(bodyInk,inkBarkFrame,&noBark,SHADER_UNIFORM_VEC4);
  SetShaderValue(bodyInk,inkClothMotion,&sleeveAbove,SHADER_UNIFORM_FLOAT);
  const Vector4 noBell{};
  SetShaderValue(bodyInk,inkGrassSource,&noBell,SHADER_UNIFORM_VEC4);
@@ -263,6 +282,14 @@ struct Surface {
  std::array<keeper::LegJoints,2> planted;
  Vector2 toadBelly;
  float toadPlanted;
+ // Registration of the painted cell is separate from movement of the rig.
+ float paintWidth=1;
+ float toPaint(float x)const{
+  return paintWidth==1?x:turn::AnchorX[3]+(x-turn::AnchorX[3])/paintWidth;
+ }
+ float fromPaint(float x)const{
+  return paintWidth==1?x:turn::AnchorX[3]+(x-turn::AnchorX[3])*paintWidth;
+ }
 };
 namespace keeper {
 inline Vector2 pointOnBody(const Surface& mesh,Vector2 cell,int species);
@@ -378,6 +405,25 @@ inline Surface buildSurface(const ActorFrame& p){
   v.x+=float(col*w)/Divisions-turn::AnchorX[s];
   v.y+=float(row*h)/Divisions-turn::AnchorY[s];
  }
+ if(s==BellKeeper-PeatToad){
+  // The painted mantle changes breadth with the source viewing angle.
+  // Normalise its measured silhouette, then carry the whole trunk by one
+  // translation and rotation. The bell, sleeves and legs use this same surface.
+  const float width=mantleWidth(p);
+  constexpr int mid=Divisions/2;
+  const auto pivot=mesh.vertex[mid*Side+mid];
+  const auto top=mesh.vertex[(mid-3)*Side+mid],bottom=mesh.vertex[(mid+3)*Side+mid];
+  const float roll=std::atan2(top.x-bottom.x,bottom.y-top.y);
+  const float c=std::cos(roll),sn=std::sin(roll);
+  const float rigid=keeperFall?1-marsh_leech::ease(p.phase/.48f):1.f;
+  mesh.paintWidth=1.f+rigid*(width-1.f);
+  for(int row=0;row<Side;++row)for(int col=0;col<Side;++col){
+   auto& v=mesh.vertex[row*Side+col];
+   const float x=(col-mid)*float(w)/Divisions,y=(row-mid)*float(h)/Divisions;
+   v.x+=rigid*(pivot.x+c*x-sn*y-v.x);
+   v.y+=rigid*(pivot.y+sn*x+c*y-v.y);
+  }
+ }
  if(punch){
   const auto& [bendSpan,depthScale,axialCrouch]=melee_data::KeeperStrikeTorsoLean;
   const auto strike=keeperStrike(p.phase);
@@ -490,7 +536,7 @@ inline Vector2 rotate(Vector2 v,float angle){
 
 // The shoulder follows the same triangles as the painted torso.
 inline Vector2 pointOnBody(const Surface& mesh,Vector2 cell,int species=3){
- const float x=cell.x*Divisions/turn::CellW[species],y=cell.y*Divisions/turn::CellH[species];
+ const float x=mesh.fromPaint(cell.x)*Divisions/turn::CellW[species],y=cell.y*Divisions/turn::CellH[species];
  const int col=int(x),row=int(y),i=row*Side+col;
  const float u=x-col,v=y-row;
  const auto a=mesh.vertex[i],c=mesh.vertex[i+Side+1];
@@ -569,7 +615,14 @@ inline BellPose bellPose(const ActorFrame& pose,const Surface& mesh){
  }
  const auto projection=projectBell(across,forward,gait.x*weight+action.x*castReach,
                                   BellRestPitch+gait.y*weight+action.y*castReach);
- const Vector4 cloak{guide.edge[0],guide.edge[1],guide.edge[2],std::copysign(1.f,across)};
+ // The metal has a fixed physical diameter. Register the three occlusion
+ // guides relative to its hanger in the same units, even in a profile view.
+ const float side=std::copysign(1.f,across),origin=side*(socket.x-turn::AnchorX[3]);
+ // As the forward folds come round the side, the inner edge of the cloak
+ // meets the rim about two pixels earlier. Taper to zero beyond profile.
+ const float overlap=2.f*marsh_leech::ease((fromFront-45.f)/23.f)*marsh_leech::ease((110.f-fromFront)/42.f);
+ const auto edge=[&](float x){return origin+(x-origin+overlap)/mesh.paintWidth;};
+ const Vector4 cloak{edge(guide.edge[0]),edge(guide.edge[1]),edge(guide.edge[2]),side};
  const float view=turnedBell()?(projection.sight-BellSightMin)/(BellSightMax-BellSightMin):
                                .53f+.12f*forward+.70f*projection.nearward;
  return {socket,anchor,cloak,bodyAngle+projection.angle,std::clamp(view,0.f,1.f),projection.heading,fromFront,projection.sight};
@@ -1012,15 +1065,22 @@ inline std::array<Sleeve,2> poseSleeves(const ActorFrame& pose,const Surface& me
    const float base=std::atan2(shoulder.x-down.x,down.y-shoulder.y);
    const auto fallen=fall::sample(fall::Keeper,pose.phase);
    const float roll=fallen[0],lag=fallen[3],flex=fallen[4];
+   // Carry momentum from the last stride into the first falling pose.
+   const float phase=pose.gaitPhase+(side>0?.5f:0.f);
+   const auto step=key(clips::Walk,phase-std::floor(phase));
+   const float sway=pose.gaitWeight*(1.f-.58f*profile);
    // Match the fall baked into this bearing, including the two axial views.
    const float swingSide=pose.bearing>Facings/4&&pose.bearing<=3*Facings/4?1.f:-1.f;
-   const float open=-side*s*(.45f+.105f*std::max(0.f,-s))+.14f*c*profile;
-   const float fold=.24f*side*s+.025f*c*profile;
+   const float open=-side*s*(.45f+.105f*std::max(0.f,-s))+.14f*c*profile+step.x*sway*(-c+.20f*side*s);
+   const float fold=.24f*side*s+.025f*c*profile+step.y*sway*(-c+.32f*side*s);
    // Let the lower arm take the weight on the impacted side. Keep the
    // shoulder joint at the original painted socket throughout the fall.
    const float brace=pose.fallSide*roll*roll;
    a=base+interpolate(open,swingSide*action.x,roll)+side*lag+.061f*brace;
    b=a+interpolate(fold,swingSide*action.y,roll)-swingSide*flex*(.82f+.18f*side*c)+.107f*brace;
+   const float outward=-side*std::copysign(1.f,s);
+   a=guideSleeveOutward(a,outward,.39f,sideClearance);
+   b=guideSleeveOutward(b,outward,.16f,sideClearance);
   }else{
    const float phase=pose.gaitPhase+(side>0?.5f:0.f);
    const auto step=key(clips::Walk,phase-std::floor(phase));
@@ -1079,7 +1139,7 @@ inline std::array<Sleeve,2> poseSleeves(const ActorFrame& pose,const Surface& me
   Vector2 upper{side*3.f*width,36.f*upperScale};
   const Vector2 lower{side*width,37.f*lowerScale};
   const float weight=coatClearance*pose.gaitWeight*(1.f-punchWeight);
-  const bool guide=pose.clip!=clips::Death&&weight>0.f&&!cloakEdges.empty();
+  const bool guide=weight>0.f&&!cloakEdges.empty();
   std::array<Vector2,CloakRows> edge{};
   const float exterior=side*std::copysign(1.f,s);
   if(guide){
@@ -1216,7 +1276,7 @@ inline std::array<Sleeve,2> poseSleeves(const ActorFrame& pose,const Surface& me
   parts[(side+1)/2]={shoulder,elbow,cuff,a,b,width,depth,side,partView(pose),
                      upperScale,lowerScale,pressure};
   auto& skinPose=parts[(side+1)/2];
-  skinPose.continuousSkin=skin.id&&pose.clip!=clips::Death;
+  skinPose.continuousSkin=skin.id!=0;
   const bool striking=punching&&hasBarkMotion;
   if(striking)skinPose.coveredTo=layers.coveredTo;
   if(striking){
@@ -1941,6 +2001,7 @@ inline float registeredAlpha(const ActorFrame& pose,float x,float y){
 inline float bodyCoverage(const ActorFrame& pose,const Surface& mesh,Vector2 point,Vector2* cell=nullptr){
  if(!CheckCollisionPointRec(point,mesh.bounds))return 0.f;
  const auto sample=[&](Vector2 xy){
+  xy.x=mesh.toPaint(xy.x);
   if(cell)*cell=xy;
   return registeredAlpha(pose,xy.x,xy.y);
  };
@@ -2036,7 +2097,7 @@ template<class Project>inline void drawSurface(const ActorFrame& p,const Surface
  std::array<Vector2,Vertices> points;
  std::array<float,Side> us,vs;
  for(int i=0;i<Side;i++){
-  us[i]=(rect.x-rect.left+w*i/Divisions)/texture.width;
+  us[i]=(rect.x-rect.left+mesh.toPaint(w*i/Divisions))/texture.width;
   vs[i]=(rect.y-rect.top+h*i/Divisions)/texture.height;
  }
  for(int i=0;i<Vertices;i++)points[i]=project(mesh.vertex[i]);
@@ -2049,10 +2110,16 @@ template<class Project>inline void drawSurface(const ActorFrame& p,const Surface
  const float reach=moving?60.f/std::max(.0001f,leaves.view.x*std::hypot(leaves.axis.x,leaves.axis.y)):0.f;
  const float bronze=bell.w>0?42.f/std::max(.0001f,bellView.y):0.f;
  for(int y=0;y<Divisions;y++)for(int x=0;x<Divisions;x++){
-  bool painted=!cells||((*cells)[y]&(1u<<x));
+  const float left=mesh.toPaint(w*x/Divisions),right=mesh.toPaint(w*(x+1)/Divisions);
+  bool painted=!cells;
+  if(cells){
+   const int first=std::clamp(int(std::floor(left*Divisions/w)),0,Divisions-1);
+   const int last=std::clamp(int(std::ceil(right*Divisions/w)),1,Divisions);
+   painted=((*cells)[y]&((1u<<last)-(1u<<first)))!=0;
+  }
   if(painted&&pass>0){
    // mantleAt is zero beyond 24.5 texels sideways or 40.7 below a socket.
-   const float left=w*x/Divisions,right=w*(x+1)/Divisions,top=h*y/Divisions;
+   const float top=h*y/Divisions;
    auto fixed=[&](float u,float v){return right>=u-26&&left<=u+26&&top<=v+42;};
    painted=fixed(sockets.x,sockets.y)||fixed(sockets.z,sockets.w);
   }
@@ -2224,6 +2291,8 @@ template<class Project>inline void drawShoulderGrass(const ActorFrame& pose,cons
                        (rect.x+rect.w-.5f)/paint.width,(rect.y+rect.h-.5f)/paint.height};
   SetShaderValue(bodyInk,inkLimits,&bounds,SHADER_UNIFORM_VEC4);
   SetShaderValue(bodyInk,inkGrassSource,&source,SHADER_UNIFORM_VEC4);
+  const float toPaint=1.f/surface(pose).paintWidth;
+  SetShaderValue(bodyInk,inkGrassToPaint,&toPaint,SHADER_UNIFORM_FLOAT);
   SetShaderValueTexture(bodyInk,inkGrassPaint,paint);
   const auto root=project(arm.shoulder),unit=project({arm.shoulder.x+1.f,arm.shoulder.y});
   const float inverseScale=1.f/std::max(.001f,std::hypot(unit.x-root.x,unit.y-root.y));

@@ -7,6 +7,22 @@ Game guardianArena(){
 }
 void guardianKnockbackTests(){
  auto landing=[](V hero){Game g=guardianArena();g.enemies.clear();g.player=hero;g.boulders.push_back({{17,20},{20,20},{19.7f,20},.45f,.5f,25,70,BoulderDamage,13});return g;};
+ for(int kind:{1,2,3})for(int hz:{20,31,60,144})for(float release:{.013f,.05f,.223f,.48f,.65f}){
+  const V origin{20,20};
+  auto g=landing(origin);g.developerSession=true;
+  if(kind&1)g.sandPrisonRemaining=release;
+  if(kind&2){g.bindMarshRoots();g.marshRootsRemaining=release+MarshRootsFade;}
+  g.updateBoulders(.05f,origin);
+  bool follows=g.knockedBack();
+  for(int n=1;n<=hz;n++){
+   g.update(1.f/hz,{1,0},false);
+   const float left=std::max(0.f,1-release/BoulderKnockbackDuration);
+   const float now=std::max(0.f,1-float(n)/hz/BoulderKnockbackDuration);
+   const float expected=BoulderKnockbackDistance*std::max(0.f,left*left-now*now);
+   follows&=distance(g.player,origin+V{expected,0})<.0005f;
+  }
+  check(follows,"a boulder only displaces a bound hero for the impulse remaining after release");
+ }
  check(std::abs(HeroKnockdownDuration-hero_motion::knockdown_synfig::Duration)<.00001f,"game clock matches the authored Synfig fall/get-up clip");
  auto base=hero_motion::evaluate(0,0,0,0);
  for(int side=0;side<8;side++){
@@ -81,6 +97,28 @@ void guardianKnockbackTests(){
 }
 void guardianBoulderTests(){
  guardianKnockbackTests();
+ auto clear=guardianArena();
+ clear.shrines={};
+ for(int hz:{20,30,60,144,240}){
+  auto g=clear;
+  auto& boss=g.enemies.front();
+  boss.boulderWindup=.013f;boss.boulderTarget=g.player;
+  auto atRelease=g;atRelease.update(boss.boulderWindup,{0,1},false);
+  for(float t=.05f;t>.000001f;t-=1.f/hz)g.update(std::min(t,1.f/hz),{0,1},false);
+  check(g.boulders.size()==1&&distance(g.boulders[0].target,atRelease.player)<.001f&&
+        std::abs(g.boulders[0].age-.037f)<.00005f,"the boulder locks at hand release and flies for the remainder of the frame");
+ }
+ for(int kind=0;kind<=int(clear.shrines.size());kind++)for(bool used:{false,true}){
+  auto g=clear;
+  const V start{16,20},cover{18,20};
+  if(kind==0){g.chests[0].pos=cover;g.chests[0].opened=used;}
+  else g.shrines[kind-1][0]={cover,used,0};
+  g.boulders.push_back({start,g.player,start,0,.4f,50,50,BoulderDamage,13});
+  const float hit=g.solidContact(start,g.player-start,BoulderRadius),hp=g.hp;
+  for(int n=0;n<10&&!g.boulders.empty();n++)g.updateBoulders(.05f,g.player);
+  check(hit<1&&g.hp==hp&&g.boulderImpacts.size()==1&&distance(g.boulderImpacts[0].pos,start+(g.player-start)*hit)<.001f,
+        "a chest or shrine blocks an airborne stone at its surface even after use");
+ }
  for(int piece=0;piece<guardian_break::Pieces;piece++){
   auto first=guardian_break::sample(piece,0),burst=guardian_break::sample(piece,.25f),last=guardian_break::sample(piece,1);auto pivot=guardian_break::pivots[piece];
   check(std::abs(first.x-pivot.x*BoulderSpriteSize/96+BoulderSpriteSize/2)<.001f&&std::abs(first.y-first.height-pivot.y*BoulderSpriteSize/96+guardian_break::RestHeight+BoulderSpriteSize/2)<.001f,"six cutouts initially assemble the same boulder at ground contact");

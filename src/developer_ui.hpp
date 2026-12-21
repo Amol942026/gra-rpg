@@ -42,7 +42,7 @@ Rectangle developerNewButton(){return {welcome?533.5f:330.f,667,373,47};}
 Rectangle developerMoveButton(){return {737,667,373,47};}
 Rectangle developerCloseButton(){return {1230,116,40,35};}
 void openDeveloperMenu(){
- quickPickerSlot=-1;game.cancelBow();dragging={};audioDragging=-1;
+ quickPickerSlot=-1;game.cancelBow();dragging={};audioDragging=-1;merchantClicks.clear();
  developerSummonMenu=false;developerSummonPage=0;developerSummonNotice.clear();
  if(developerSelection>=0&&developerSelection<DeveloperDestinationCount)
   developerTab=DeveloperDestinations[developerSelection].location;

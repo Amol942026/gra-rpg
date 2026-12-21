@@ -1,0 +1,33 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\kaldera-i-stworzenia-20261220-01\\pakiet.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\kaldera-pekniecia",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\kaldera-pekniecia\\faults.png",
+      "sha256": "d4ec0c6e96a06a994c3c77049a76f68115d7fe4b4c87cd54f457f3c2c707d5ef",
+      "bytes": 344735,
+      "role": "Sześć śladów spękanego bazaltu – Kaldera Popiołu"
+    }
+  ],
+  "provenance": {
+    "art": "Oryginalna grafika GPT Image, lokalna obróbka RealESRGAN x2plus w ComfyUI i warstwy w Kricie 5.3",
+    "license": "Grafika własna Emberfall. Model RealESRGAN x2plus na licencji BSD-3-Clause.",
+    "comfy": {
+      "model": "RealESRGAN_x2plus.pth",
+      "sha256": "49fafd45f8fd7aa8d31ab2a22d14d91b536c34494a5cfe31eb5d89c2fa266abb",
+      "device": "cuda:0",
+      "renderer": "ComfyUI native ImageUpscaleWithModel",
+      "source": "6680f2ed6f2027711163e38150426e1c6a4b09373e68d15f8c554b8469f75817",
+      "result": "2d87016c6a1496c7473d399cca5421270c914ea619a36cab2ef632cb45bc342c",
+      "seconds": 5.158581100055017
+    },
+    "sources": {
+      "C:\\AI2D\\sprites\\kaldera-i-stworzenia-20261220-01\\szczeliny.png": "6680f2ed6f2027711163e38150426e1c6a4b09373e68d15f8c554b8469f75817",
+      "C:\\AI2D\\sprites\\kaldera-i-stworzenia-20261220-01\\Pekniecia.kra": "f25aef6c6fdc81aa738ffb799d63e1a8ae8531b82f9294ea38f451645c34411f",
+      "C:\\AI2D\\pipeline\\runs\\kaldera-i-stworzenia-20261220-01\\packCr.js": "c195bbc125df3d17ef955519a3ac36317fdb9e7ddb343de8538cab96b9d9b4a1"
+    }
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

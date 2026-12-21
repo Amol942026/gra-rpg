@@ -74,38 +74,6 @@ void plantDesertGroves(std::vector<Prop>& scenery,const std::vector<Enemy>& inha
   }
  }
 }
-void restoreDesertPassages(){
- if(!desertCreated)return;
- const bool active=fieldLocation==WorldLocation::Desert;
- auto& scenery=active?props:desertState.props;
- const auto& residents=active?enemies:desertState.enemies;
- const auto& plants=active?forage:desertState.forage;
- // Only move the original objects. Saved travellers can occupy the new spots.
- auto relocate=[&](Prop& old,std::initializer_list<V> choices){
-  const float r=propRadius(old.type);
-  for(V at:choices){
-   if((inDesert()&&distance(player,at)<HeroBodyRadius+r+.1f)||desertPath(at,r)||
-      nearTreasure(at,WorldLocation::Desert,r+ChestRadius+.4f))continue;
-   bool clear=true;
-   for(const auto& p:scenery)if(&p!=&old&&propBlocks(p,at,r+.5f))clear=false;
-   for(const auto& e:residents)if(distance(at,e.pos)<r+e.radius()+.2f||distance(at,e.home)<r+e.radius()+.2f||
-      (e.patrolGoalActive&&distance(at,e.patrolGoal)<r+e.radius()+.2f))clear=false;
-   for(const auto& p:plants)if(distance(at,p.pos)<r+.5f)clear=false;
-   for(const auto& drop:ground)if(drop.location==WorldLocation::Desert&&distance(at,drop.pos)<r+.5f)clear=false;
-   for(const auto& kind:shrines){
-    const auto& s=kind[regionIndex(WorldLocation::Desert)];
-    if(s.placed()&&distance(s.pos,at)<ShrineRange+r+HeroBodyRadius)clear=false;
-   }
-   if(clear){old.pos=at;return;}
-  }
- };
- for(auto& p:scenery){
-  if(p.type==12&&p.size==1.14f&&distance(p.pos,DesertOasis+V{3.56f,-2.61f})<.001f)
-   relocate(p,{DesertOasis+OasisPalmOffset,DesertOasis+V{6.5f,-2.5f},DesertOasis+V{6.4f,3.8f},DesertOasis+V{-6.8f,2.f}});
-  if(p.type==10&&p.size==1&&distance(p.pos,{46,17})<.001f)
-   relocate(p,{SunObelisk,{48.5f,15.5f},{47.25f,14.75f},{49.5f,16.5f}});
- }
-}
 void refreshDesertGroves(){
  if(!desertCreated)return;
  const bool active=fieldLocation==WorldLocation::Desert;
@@ -143,6 +111,7 @@ void buildDesert(){
  std::rotate(enemies.begin()+guardianIndex,enemies.begin()+guardianIndex+1,enemies.end());
  desertCreated=true;
  addRealmDecorations(WorldLocation::Desert);
+ restoreFieldPassages(WorldLocation::Desert);
 }
 bool activateField(WorldLocation next){
  if(next!=WorldLocation::Forest&&next!=WorldLocation::Desert&&next!=WorldLocation::Volcano&&next!=WorldLocation::Swamp&&next!=WorldLocation::Ridge)return false;
@@ -167,6 +136,6 @@ bool travelToDesert(){
 }
 bool useDesertPortal(){
  if(!inDesert()||!canUseFieldObject())return false;
- if(distance(player,DesertPortal)>2.8f){say("Podejdź do Bramy Eldrina (E / PPM).");return false;}
+ if(!portalReachable(DesertPortal)){say("Podejdź do Bramy Eldrina (E / PPM).");return false;}
  enterMageTower();sound(Cue::TeleportArrival,player);dawnQuest=DawnQuest::AtTower;say("Powrót do wieży. Porozmawiaj z Eldrinem, aby wrócić na pustynię.");return true;
 }

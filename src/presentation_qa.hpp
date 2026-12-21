@@ -1,4 +1,6 @@
 #pragma once
+#include "screenshot_writer.hpp"
+#include <cstring>
 
 bool runPresentationQA(){
     fs::create_directories("qa-v15");std::ofstream report("qa-v15/presentation-tests.txt");int checks=0,failures=0;
@@ -61,7 +63,21 @@ bool runPresentationQA(){
         }
         check(mapped,"all backpack slots, including the far right and bottom rows, remain clickable");
         mouse={0,0};renderScene();BeginDrawing();ClearBackground(BLACK);presentCanvas();
-        Image screenshot=presentedImage();ExportImage(screenshot,TextFormat("qa-v15/presented-mode-%d.png",mode));UnloadImage(screenshot);EndDrawing();
+        Image screenshot=presentedImage();EndDrawing();
+        // Queue another frame immediately before shutdown. The most recent
+        // full-resolution frame must win, including the last row and column.
+        const std::string path=TextFormat("qa-v15/presented-mode-%d.png",mode);
+        ScreenshotWriter writer(path);
+        writer.submit(GenImageColor(32,32,BLACK));
+        if(screenshot.data)writer.submit(ImageCopy(screenshot));
+        const bool finished=writer.finish();
+        Image saved=finished?LoadImage(path.c_str()):Image{};
+        check(saved.data&&screenshot.data&&saved.width==screenshot.width&&saved.height==screenshot.height&&
+              saved.format==screenshot.format&&saved.format==PIXELFORMAT_UNCOMPRESSED_R8G8B8A8&&
+              std::memcmp(saved.data,screenshot.data,size_t(saved.width)*saved.height*4)==0,
+              "F12 saves the last submitted frame pixel for pixel before shutdown");
+        if(saved.data)UnloadImage(saved);
+        if(screenshot.data)UnloadImage(screenshot);
     }
     // Frame-to-frame coverage must vary smoothly, including subpixel movement.
     game=Game{};game.enemies.clear();game.props.clear();Prop prop{game.player,0,1};prepareCanvas(1);
@@ -69,7 +85,9 @@ bool runPresentationQA(){
     int stationaryFrames=0,maxAlphaJump=0;
     for(int frame=0;frame<45;frame++){
         game.time=.4f+frame/60.f;
-        BeginTextureMode(sample);ClearBackground(BLANK);drawPropTexture(prop,propArt[0].texture,false,WHITE);EndTextureMode();
+        BeginTextureMode(sample);ClearBackground(BLANK);native_world::beginOpaqueFrame();
+        drawPropTexture(prop,propArt[0].texture,false,WHITE);
+        native_world::finishOpaqueBackground();EndTextureMode();
         Image im=LoadImageFromTexture(sample.texture);Color* pixels=LoadImageColors(im);int changes=0;
         if(!previous.empty())for(int i=0;i<720*600;i++){
             int difference=std::abs(int(pixels[i].a)-previous[i]);changes+=difference!=0;maxAlphaJump=std::max(maxAlphaJump,difference);
@@ -83,7 +101,7 @@ bool runPresentationQA(){
     check(maxAlphaJump<70,"tree edges change gradually instead of jumping between opaque pixels");
     // Observe antialiased water at the same 60 FPS cadence.
     previous.clear();stationaryFrames=0;int maxColorJump=0;
-    game.player={3,15};
+    game.player=ForestArrival;
     for(int frame=0;frame<45;frame++){
         game.time=.4f+frame/60.f;
         BeginTextureMode(sample);ClearBackground(rgb(22,44,47));forest_water::draw();EndTextureMode();

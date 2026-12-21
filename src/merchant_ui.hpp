@@ -35,7 +35,7 @@ int merchantQuantityLimit(){
  return std::clamp(game.exchangeSpace(Kind::Gold,std::int64_t(limit)*price,value).capacity(),1,limit);
 }
 void syncMerchantSelection(){
- if(!merchantBuying){Item value=merchantSelectedItem();if(value.kind!=merchantSaleSnapshot.kind||value.tier!=merchantSaleSnapshot.tier){merchantSale={};merchantSaleSnapshot={};merchantQuantity=1;}}
+ if(!merchantBuying){Item value=merchantSelectedItem();if(value.kind!=merchantSaleSnapshot.kind||value.tier!=merchantSaleSnapshot.tier||value.shieldWear!=merchantSaleSnapshot.shieldWear){merchantSale={};merchantSaleSnapshot={};merchantQuantity=1;}}
  merchantQuantity=std::clamp(merchantQuantity,1,merchantQuantityLimit());
 }
 void openMerchantSelection(){merchantClicks.clear();merchantBuying=true;merchantOffer=merchantPage=0;merchantQuantity=1;merchantSale={};merchantSaleSnapshot={};merchantNotice.clear();merchantGreetingAge=0;}
@@ -67,21 +67,34 @@ bool clickMerchantPanel(double now){
   }
   bagPage=newPage;return true;
  }
- for(bool next:{false,true})if(inside(merchantPageRect(next))){merchantClicks.clear();merchantPage=std::clamp(merchantPage+(next?1:-1),0,int(MerchantOffers.size()-1)/MerchantRows);return true;}
+ for(bool next:{false,true})if(inside(merchantPageRect(next))){
+  merchantClicks.clear();
+  const int newPage=std::clamp(merchantPage+(next?1:-1),0,int(MerchantOffers.size()-1)/MerchantRows);
+  if(newPage!=merchantPage&&merchantBuying){
+   merchantOffer=-1;merchantQuantity=1;merchantNotice.clear();
+  }
+  merchantPage=newPage;return true;
+ }
  for(int row=0;row<MerchantRows;row++)if(inside(merchantOfferRect(row))){
   int index=merchantPage*MerchantRows+row;if(index<int(MerchantOffers.size())){
    bool quick=merchantClicks.press({Place::None,index,-2},merchantOfferItem(index),now,mouse.x,mouse.y);
-   merchantBuying=true;merchantOffer=index;merchantQuantity=1;merchantNotice.clear();if(quick)executeMerchantTrade(1);
+   merchantBuying=true;merchantOffer=index;merchantSale={};merchantSaleSnapshot={};
+   merchantQuantity=1;merchantNotice.clear();if(quick)executeMerchantTrade(1);
   }return true;
  }
  for(int i=0;i<EquipSize;i++)if(inside(merchantEquipRect(i))){clickMerchantSale({Place::Equip,i},now);return true;}
  for(int i=0;i<BagSize;i++)if(inside(merchantBagRect(i))){clickMerchantSale({Place::Bag,bagIndex(i)},now);return true;}
  merchantClicks.clear();
- if(inside(merchantMinusRect())){merchantQuantity=std::max(1,merchantQuantity-1);return true;}
- if(inside(merchantPlusRect())){merchantQuantity=std::min(merchantQuantityLimit(),merchantQuantity+1);return true;}
- if(inside(merchantMaxRect())){merchantQuantity=merchantQuantityLimit();return true;}
+ if(inside(merchantMinusRect())||inside(merchantPlusRect())||inside(merchantMaxRect())){
+  const int previous=merchantQuantity;
+  const int limit=merchantQuantityLimit();
+  const int desired=inside(merchantMaxRect())?limit:previous+(inside(merchantPlusRect())?1:-1);
+  merchantQuantity=std::clamp(desired,1,limit);
+  if(previous!=merchantQuantity)merchantNotice.clear();
+  return true;
+ }
  if(inside(merchantTradeRect())){
-  executeMerchantTrade(merchantQuantity);return true;
+  if(!merchantBuying||merchantOffer>=0)executeMerchantTrade(merchantQuantity);return true;
  }
  return true;
 }
@@ -155,7 +168,7 @@ void drawMerchantPanel(){
  DrawRectangleLinesEx(action,1,available?Gold:Line);center(merchantBuying?"KUP":"SPRZEDAJ",action.x+action.width/2,action.y+10,18,available?Text:Muted);
  std::int64_t amount=std::int64_t(merchantBuying?itemBuyPrice(selected):itemSellValue(selected))*merchantQuantity;
  center(std::to_string(amount)+" złota",action.x+action.width/2,action.y+35,16,available?Gold:Muted);
- std::string notice=!merchantNotice.empty()?merchantNotice:status!=TradeResult::Success?tradeMessage(status):"2× LPM: kup / sprzedaj jedną sztukę. Przyciski ilości pozwalają handlować całym stosem.";
+ std::string notice=merchantBuying&&merchantOffer<0?"Wybierz towar z bieżącej strony.":!merchantNotice.empty()?merchantNotice:status!=TradeResult::Success?tradeMessage(status):"2× LPM: kup / sprzedaj jedną sztukę. Przyciski ilości pozwalają handlować całym stosem.";
  merchantTextFit(notice,139,724,1170,15,status==TradeResult::Success?Green:Gold);
 
  // The same value/rarity descriptions apply to stock, backpack and worn gear.

@@ -1,0 +1,34 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\dzwonnik-wlokna-20261220-0351\\pakiet.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\dzwonnik-wlokna",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\dzwonnik-wlokna\\keeper-fringe.png",
+      "sha256": "52469e2e9a8fbde51b0c6eda22d0f726824af92555ae7e3b94dbca3d95f45cfe",
+      "bytes": 60856,
+      "role": "Oddzielne włókna zwisające z naramienników i karku Dzwonnika"
+    }
+  ],
+  "provenance": {
+    "art": "Oryginalna grafika GPT Image, lokalna obróbka RealESRGAN x2plus w ComfyUI i warstwy w Kricie 5.3",
+    "license": "Grafika własna Emberfall. Model RealESRGAN x2plus na licencji BSD-3-Clause.",
+    "comfy": {
+      "model": "RealESRGAN_x2plus.pth",
+      "sha256": "49fafd45f8fd7aa8d31ab2a22d14d91b536c34494a5cfe31eb5d89c2fa266abb",
+      "device": "cuda:0",
+      "renderer": "ComfyUI native ImageUpscaleWithModel",
+      "source": "23e17c22d27d005a4e22716e2c50506baf3aaa57ccc08c37a5fd88da0b355058",
+      "result": "69d9667b72755a036e9a4eacd6868a104946ccd84d83f154a53b7ba14c39b448",
+      "seconds": 4.912377200089395
+    },
+    "krita": "C:\\AI2D\\sprites\\dzwonnik-wlokna-20261220-0351\\Wlokna-2.kra",
+    "sha": "4833288c7dbb2405a996f944ec55736f9e30789de6b9f768514d1c1d509d8c3a",
+    "atlas": "c33c2d531850e46a2e26f212075762bacbb5e244caf2f3a52eae8ff1349b6e5d",
+    "layout": "bec201e209fbf5d83fa8da619583396233fbb94d078c366501b37c60784c07c6",
+    "pack": "c3c85593c16eb192b2e42211f9a774717d680d10d60d690aea68925bed726488",
+    "placement": "d7b679700a4dfbd1bb1e2e94a842bfe13434051aa2db39a87dc0491c5bcbb69f"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

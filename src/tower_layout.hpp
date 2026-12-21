@@ -11,7 +11,7 @@ inline constexpr int TowerBalconyFloor=TowerFloorCount-1;
 // paintings. The collision inset leaves space for the stone balustrade.
 inline V towerBalconyLocal(V p){return {(p.x-p.y)*.7071067812f,(p.x+p.y-24)*.7071067812f};}
 inline V towerBalconyPoint(float outward,float across=0){return {12+(outward+across)*.7071067812f,12+(across-outward)*.7071067812f};}
-inline bool towerBalconyDeck(V p){V q=towerBalconyLocal(p);return q.x>=6.1f&&q.x<=11.12f&&std::abs(q.y)<=2.12f&&q.x+std::abs(q.y)<=12.6f;}
+inline bool towerBalconyDeck(V p,float inset=0){V q=towerBalconyLocal(p);return q.x>=6.1f&&q.x<=11.12f-inset&&std::abs(q.y)<=2.12f-inset&&q.x+std::abs(q.y)<=12.6f-1.414214f*inset;}
 inline constexpr int TowerStairSteps=14;
 inline constexpr float TowerStairWidth=1.7f,TowerStairRun=2.6f,TowerStairRise=8.5f;
 inline V towerStairBase(int direction){return direction==1?TowerStairUp:TowerStairDown;}
@@ -23,11 +23,12 @@ inline TowerStairFootprint towerStairFootprint(int direction){
  return direction==1?TowerStairFootprint{-TowerStairRun-.3f,.18f,TowerStairWidth*.5f+.28f}:
                      TowerStairFootprint{-.18f,TowerStairRun+.18f,TowerStairWidth*.5f+.28f};
 }
-inline bool towerStairBlocked(V p,int direction){
+inline bool towerStairBlocked(V p,int direction,float inset=0){
  V q=p-towerStairBase(direction);auto bounds=towerStairFootprint(direction);
  float dx=std::max({bounds.left-q.x,0.f,q.x-bounds.right}),dy=std::max(0.f,std::abs(q.y)-bounds.halfWidth);
  // A swept player's footprint stays outside every solid face and the shaft.
- return dx*dx+dy*dy<=TowerStairPlayerRadius*TowerStairPlayerRadius;
+ const float radius=TowerStairPlayerRadius+inset;
+ return dx*dx+dy*dy<=radius*radius;
 }
 struct TowerFloorInfo {const char* name;const char* theme;};
 inline constexpr std::array<TowerFloorInfo,TowerFloorCount> TowerFloors={{{"Sala przybycia","KOMINEK / SCHRONIENIE"},{"Biblioteka","KRONIKI / WIEDZA"},{"Pracownia alchemiczna","ZIOŁA / MIKSTURY"},{"Sala pieczęci","RUNY / SERCE ŚWITU"},{"Obserwatorium","GWIAZDY / DOLINA ŚWITU"}}};
@@ -53,12 +54,21 @@ inline const char* towerObjectName(int type){
  return type>=0&&type<14?names[type]:"Wyposażenie wieży";
 }
 inline bool towerInteractive(int type){return type==MerchantObjectType||type==4||type==5||type==6||type==7||type==9||type==10||type==12;}
-inline bool towerWalkable(V p,int floor=0){
- if(floor<0||floor>=TowerFloorCount||!std::isfinite(p.x)||!std::isfinite(p.y)||(floor==0&&distance(p,MagePosition)<.7f))return false;
- bool room=distance(p,TowerCenter)<=TowerRadius;V q=towerBalconyLocal(p);
- if(floor==TowerBalconyFloor){if(q.x>6.1f&&std::abs(q.y)>2.12f)room=false;if(!room&&!towerBalconyDeck(p))return false;}
+inline bool towerGroundClear(V p,int floor,float inset=0){
+ if(floor<0||floor>=TowerFloorCount||!std::isfinite(p.x)||!std::isfinite(p.y))return false;
+ bool room=distance(p,TowerCenter)<=TowerRadius-inset;V q=towerBalconyLocal(p);
+ if(floor==TowerBalconyFloor){if(q.x>6.1f-inset&&std::abs(q.y)>2.12f-inset)room=false;if(!room&&!towerBalconyDeck(p,inset))return false;}
  else if(!room)return false;
- if((floor<TowerFloorCount-1&&towerStairBlocked(p,1))||(floor>0&&towerStairBlocked(p,-1)))return false;
- for(const auto& furniture:towerFurnishings(floor))if(distance(p,furniture.pos)<furniture.radius)return false;
+ if((floor<TowerFloorCount-1&&towerStairBlocked(p,1,inset))||(floor>0&&towerStairBlocked(p,-1,inset)))return false;
  return true;
+}
+// Tower radii already specify the minimum distance to the hero's centre.
+// The point query and a moving hero must use exactly the same footprints.
+template<class Visit> inline bool anyTowerContact(int floor,Visit visit){
+ if(floor==0&&visit(MagePosition,.7f))return true;
+ for(const auto& furniture:towerFurnishings(floor))if(visit(furniture.pos,furniture.radius))return true;
+ return false;
+}
+inline bool towerWalkable(V p,int floor=0){
+ return towerGroundClear(p,floor)&&!anyTowerContact(floor,[&](V at,float radius){return distance(p,at)<radius;});
 }

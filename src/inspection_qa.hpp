@@ -122,6 +122,29 @@ bool runInspectionQA(const fs::path& output) {
     game.closeCorpse();
     check(game.openChest(chestHit.index)&&game.message=="Skrzynia jest pusta.",
           "reopening the empty chest reports its real contents");
+    for(int i=0;i<7;++i)game.addGround(item(Kind::Sword),game.player+V{1,0});
+    mouse={extraWidth()+1390,678};
+    leftClickGameplay({});changeLootPage(1);
+    check(nearbyEntries().size()>5&&nearbyPage==0,"click and scroll in a chest cannot page the hidden nearby list");
+    game.closeCorpse();leftClickGameplay({});leftClickGameplay({});
+    check(nearbyPage==1,"the visible nearby list stops at its last page even before the next render");
+    auto& contents=game.enemies.back().loot;
+    for(int i:{4,5,14})contents[i]=item(Kind::Health);
+    check(game.openCorpse(95)&&corpsePages()==3,"scattered loot still uses its original slot numbers");
+    changeLootPage(1);
+    mouse={lootRect(0).x+20,lootRect(0).y+20};
+    check(hoverSlot().index==5&&game.quickTransfer(hoverSlot()),"the middle page can be emptied by taking one item");
+    mouse={lootRect(4).x+20,lootRect(4).y+20};
+    check(corpsePages()==2&&hoverSlot().index==14&&hoverSlot().owner==95,
+          "an emptied middle row reveals the next row without renumbering its slots");
+    inventoryClicks.press(hoverSlot(),contents[14],1,mouse.x,mouse.y);
+    changeLootPage(-1);
+    check(inventoryClicks.time<0&&hoverSlot().index==4&&game.quickTransfer(hoverSlot()),
+          "changing pages resets a pending double click and selects the correct earlier row");
+    check(corpsePages()==1&&hoverSlot().index==14&&game.quickTransfer(hoverSlot())&&game.lootCount(contents)==0,
+          "taking the last item on the first page leaves the final item immediately accessible");
+    check(nearbyPage==1,"browsing a corpse preserves the player's previous nearby page");
+    nearbyPage=0;
     game.closeCorpse();game.player=game.player+V{6,0};
     check(nearbyEntries().empty(),"out-of-reach bodies and chests leave the tray");
     {

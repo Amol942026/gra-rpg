@@ -15,6 +15,17 @@ bool runTowerFurnitureQA(){
    mismatch+=(s.mask[y*s.w+x]!=0)!=opaque;if(opaque&&x%3==0&&y%3==0)colors.push_back((unsigned(c.r)<<16)|(unsigned(c.g)<<8)|c.b);
   }
   std::sort(colors.begin(),colors.end());auto unique=std::unique(colors.begin(),colors.end())-colors.begin();
+  if(id<Flame){
+   Image master=LoadImage(TextFormat("assets/media/pracownia-eldrina/mebel-%02d.png",id));
+   bool same=master.data&&master.width==s.w&&master.height==s.h;
+   if(same){
+    const auto* gpu=reinterpret_cast<unsigned char*>(pixels);
+    ImageFormat(&master,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+    same=std::equal(gpu,gpu+s.w*s.h*4,static_cast<unsigned char*>(master.data));
+   }
+   check(same,"painted object "+std::to_string(id)+" matches the entire new RGBA source, not a fallback");
+   if(master.data)UnloadImage(master);
+  }
   check(solid>100&&clipped==0,"sprite "+std::to_string(id)+": detailed physical shape has no cut-off edges");
   check(unique>=(id==Flame?3:5),"sprite "+std::to_string(id)+": distinct material and lighting shades survive GPU rendering");
   check(mismatch==0,"sprite "+std::to_string(id)+": every physical mask pixel agrees with independent GPU readback");
@@ -22,7 +33,7 @@ bool runTowerFurnitureQA(){
  }
  // Render only physical parts, without glows and steam, at their actual animated transforms.
  // Compare solid interiors and empty margins to avoid treating bilinear edge coverage as a surface.
- auto physicalImage=[](int type,float time){RenderTexture2D rt=LoadRenderTexture(512,640);BeginTextureMode(rt);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,2});auto p=parts(type,time,0);for(int i=0;i<p.count;i++)drawSprite(p.values[i].id,{128+p.values[i].shift.x,270+p.values[i].shift.y},p.values[i].scale,p.values[i].tint);EndMode2D();EndTextureMode();Image im=LoadImageFromTexture(rt.texture);ImageFlipVertical(&im);UnloadRenderTexture(rt);return im;};
+ auto physicalImage=[](int type,float time){RenderTexture2D rt=LoadRenderTexture(512,640);BeginTextureMode(rt);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,2});auto p=parts(type,time,0);for(int i=0;i<p.count;i++)drawPart(p.values[i],{128,270},time);EndMode2D();EndTextureMode();Image im=LoadImageFromTexture(rt.texture);ImageFlipVertical(&im);UnloadRenderTexture(rt);return im;};
  for(int type=0;type<ObjectCount;type++){
   for(float time:{.4f,3.7f}){
    Image im=physicalImage(type,time);Color* pixels=LoadImageColors(im);int probes=0,mismatch=0;

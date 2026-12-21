@@ -16,6 +16,79 @@ bool runMapLabelsQA(){
   int stairs=0,merchants=0,mages=0;for(const auto& label:names){stairs+=label.name.find("SCHODY")==0;merchants+=label.name=="MIRON";mages+=label.name=="ELDRIN";}
   check(stairs==0&&merchants==(floor==MerchantFloor)&&mages==(floor==0),"only NPCs get labels on floor "+std::to_string(floor+1));
  }
+ // Check the actual key target where the cauldron and Miron are both in range.
+ auto hint=[&](const char* name){
+  for(const auto& label:labels())if(label.name==name)return label.hint;
+  return std::string{};
+ };
+ reset();
+ int shared=0,stairPairs=0,hintErrors=0;
+ for(int floor=0;floor<TowerFloorCount;floor++){
+  game.towerFloor=floor;
+  const auto& room=towerFurnishings(floor);
+  for(int x=-26;x<=26;x++)for(int y=-26;y<=26;y++){
+   game.player=TowerCenter+V{x*.25f,y*.25f};
+   if(!game.walkable(game.player))continue;
+   const auto chosen=nearestTowerTarget();
+   auto verify=[&](HoverKind kind,int index){
+    WorldHover hit;hit.kind=kind;hit.index=index;
+    const auto text=inspectWorld(hit).secondary;
+    const bool key=chosen.kind==kind&&chosen.index==index;
+    if(!key){shared++;if(kind==HoverKind::TowerStair)stairPairs++;}
+    if((text.find("E /")!=std::string::npos)!=key||text.find("PPM")==std::string::npos)hintErrors++;
+   };
+   for(int dir:{-1,1})if(game.stairReachable(dir))verify(HoverKind::TowerStair,dir);
+   for(int i=0;i<int(room.size());i++)if(game.towerObjectReachable(i))verify(HoverKind::TowerObject,i);
+  }
+ }
+ check(shared>0&&stairPairs>0&&hintErrors==0,"only the nearest reachable tower object or stair offers the E key");
+ reset();game.towerFloor=MerchantFloor;game.player={11,10.7f};
+ check(game.walkable(game.player)&&game.merchantReachable()&&hint("MIRON")=="PPM · HANDEL"&&
+       nearestTowerInteraction()&&towerPanelOpen&&towerPanelObject==0,
+       "E opens the nearer cauldron and Miron advertises only the mouse");
+ reset();game.towerFloor=MerchantFloor;game.player=MerchantPosition+V{-1,0};
+ check(hint("MIRON")=="E / PPM · HANDEL"&&nearestTowerInteraction()&&towerPanelOpen&&
+       towerPanelObject>=0&&towerFurnishings(MerchantFloor)[towerPanelObject].type==MerchantObjectType,
+       "Miron offers E again when he is the nearest target");
+ reset();game.activateField(WorldLocation::Ridge);
+ game.player=ridge::Portal+V{2.85f,0};
+ check(game.walkable(game.player)&&hint("BRAMA POWROTNA").empty()&&!game.useRidgePortal(),
+       "the return portal has no key hint just outside its reach");
+ game.player=ridge::Portal+V{2.75f,0};
+ check(game.walkable(game.player)&&!hint("BRAMA POWROTNA").empty()&&game.useRidgePortal(),
+       "the key hint inside the portal range leads to the tower");
+ reset();game.activateField(WorldLocation::Ridge);
+ game.ridgeLight.steps=game.ridgeLight.gate=true;game.level=20;game.collectedFragments=4;
+ game.player=ridge::Roost;
+ auto owl=std::find_if(game.enemies.begin(),game.enemies.end(),[](const Enemy& e){return e.type==CopperOwl;});
+ check(owl!=game.enemies.end(),"the ridge contains the guardian");
+ if(owl!=game.enemies.end()){
+  owl->owlFlight=ridge::Flight::Above;owl->owlClock=.3f;
+  game.hit(*owl,10000,DamageType::Physical,false,{0,-1},HitSource::BowArrow,Kind::Arrow);
+  game.advanceEnemyDeaths(.04f);
+  check(owl->dying()&&hint("ODŁAMEK SERCA ŚWITU").empty()&&!game.pickRidgeShard(),
+        "the shard cannot be collected while the owl is falling");
+  game.settleEnemyDeaths();
+  game.player=ridge::Roost+V{2.525f,0};
+  check(game.walkable(game.player)&&hint("ODŁAMEK SERCA ŚWITU").empty()&&!game.pickRidgeShard(),
+        "the shard has no key hint beyond corpse reach");
+  game.player=ridge::Roost+V{2.5f,0};
+  check(game.walkable(game.player)&&!hint("ODŁAMEK SERCA ŚWITU").empty()&&game.pickRidgeShard()&&
+        hint("ODŁAMEK SERCA ŚWITU").empty(),"the shard prompt works at exact reach and disappears on pickup");
+ }
+ reset();game.activateField(WorldLocation::Ridge);
+ for(int i=0;i<3;i++){
+  const auto prop=std::find_if(game.props.begin(),game.props.end(),[&](const Prop& p){return p.type==RidgeMirror&&distance(p.pos,ridge::Mirrors[i])<.01f;});
+  WorldHover hit;hit.kind=HoverKind::Prop;hit.index=int(prop-game.props.begin());
+  game.player=ridge::Mirrors[i]+V{2,0};
+  auto description=inspectWorld(hit).secondary;
+  check(!description.empty()&&(description.find("Shift+E")!=std::string::npos)==(i>0),
+        "only a mirror with two directions advertises Shift+E");
+ }
+ game.player=ridge::Mirrors[0]+V{2,0};
+ check(!hint("ZWIERCIADŁO").empty()&&game.startRoll({0,-1})&&hint("ZWIERCIADŁO").empty()&&
+       !interactInReach(false),"a roll suspends both the mirror shortcut and its hint");
+ reset();
  int motionSamples=0;
  for(float requestedScale:{.8f,1.f,1.2f,1.5f}){
   prepareCanvas(requestedScale);size_t atlases=typography.atlasCount();
@@ -65,7 +138,7 @@ bool runMapLabelsQA(){
             "the name sits immediately above its separate role or interaction prompt: "+label.name);
       int crown=overlay.texture.height;
       for(float phase:{0.f,.115f,.263f,.457f,.482f,.628f,.852f}){
-       const float t=phase*(merchant?tower_idle_data::Miron.period:tower_idle_data::Eldrin.period);
+       const float t=phase*(merchant?miron_idle::Period:tower_idle_data::Eldrin.period);
        BeginTextureMode(overlay);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,renderScale});
        if(merchant)tower_furniture::drawSprite(tower_furniture::MerchantSprite,foot,1,WHITE,false,t);
        else eldrin_art::draw(foot,1,t,0,false);

@@ -1,4 +1,5 @@
 #pragma once
+#include "generated/field_motion.hpp"
 // The same signed distances define the walk surface, the painted coast and the minimap.
 namespace ridge {
 inline constexpr V Arrival{27,112},Portal{23,114},Refuge{24,109},PineShelf{37,101};
@@ -6,6 +7,7 @@ inline constexpr V StairFoot{37,101},StairHead{48,85},Pass{54,79},BridgeA{56,76}
 inline constexpr V Fork{78,59},Gate{90,47},VaultDoor{87,72},Vault{100,83},Arena{107,31};
 inline constexpr V Dome{107,24},Roost{109,28};
 inline constexpr V StairStart{39,98};
+inline constexpr float StairPostRadius=.32f;
 inline V stairPost(int index){
  const V forward=normalized(StairHead-StairStart),side{-forward.y,forward.x};
  return StairStart+(StairHead-StairStart)*(index/2?.955f:.035f)+side*((index%2?1.f:-1.f)*2.12f);
@@ -28,17 +30,22 @@ inline bool bridgeDeck(V p){
  const float t=along(p,BridgeA,BridgeB);
  return t>.002f&&t<.998f&&bridge(p)<=1.58f;
 }
-inline float landMargin(V p){
- float edge=-1000;
+inline float landMargin(V p,float* otherEdge=nullptr){
+ float edge=-1000,other=-1000;
+ auto include=[&](float d){
+  if(otherEdge)other=std::max(other,std::min(d,edge));
+  edge=std::max(edge,d);
+ };
  for(const auto& shelf:Shelves){
   V d=p-shelf.center;
   const float u=d.x/shelf.rx,v=d.y/shelf.ry;
-  edge=std::max(edge,(1-std::sqrt(u*u+v*v))*std::min(shelf.rx,shelf.ry));
+  include((1-std::sqrt(u*u+v*v))*std::min(shelf.rx,shelf.ry));
  }
  for(const auto& span:Trail)if(span.width!=1.58f)
-  edge=std::max(edge,span.width-segment(p,span.a,span.b));
- edge+=.42f*std::sin(p.x*.62f+p.y*.27f)+.29f*std::sin(p.y*1.03f-p.x*.21f);
- return edge;
+  include(span.width-segment(p,span.a,span.b));
+ const float rim=.42f*std::sin(p.x*.62f+p.y*.27f)+.29f*std::sin(p.y*1.03f-p.x*.21f);
+ if(otherEdge)*otherEdge=other+rim;
+ return edge+rim;
 }
 inline float margin(V p){
  return std::max(landMargin(p),1.58f-bridge(p));
@@ -76,6 +83,17 @@ inline float stairRise(float u){
 }
 inline float stairBlend(float lo,float hi,float t){
  const float u=std::clamp((t-lo)/(hi-lo),0.f,1.f);return u*u*(3.f-2.f*u);
+}
+// The pitch changes abruptly between flat landings and sloping flights.
+// A deflection at a post can carry the feet to either side of the join.
+inline bool nearLanding(V p,float distance){
+ if(p.x<30-distance||p.x>65+distance||p.y<65-distance||p.y>106+distance)return false;
+ const V d=p-StairStart;
+ const float u=((9*d.x-13*d.y)/250.f+.025f)/1.05f;
+ const float reach=distance/(15.8113883f*1.05f);
+ for(const auto& f:Flights)
+  if(std::abs(u-f.first)<=reach||std::abs(u-f.last)<=reach)return true;
+ return false;
 }
 inline float stairLift(V p){
  if(p.x<30||p.x>65||p.y<65||p.y>106)return 0;
@@ -143,7 +161,7 @@ inline bool nearBridgeLanding(V p,float pad){
 }
 // Signed distance to the closest upright or strut. The same geometry
 // governs walking, rolls, enemy separation and old save recovery.
-inline float bridgePostDistance(V p,float pad,V* normal=nullptr){
+inline float bridgePostDistance(V p,float pad,V* normal=nullptr,bool frontOnly=false){
  if(!nearBridgeLanding(p,pad))return 1000;
  float nearest=1000;
  for(const auto& post:bridgePosts()){
@@ -154,7 +172,7 @@ inline float bridgePostDistance(V p,float pad,V* normal=nullptr){
    nearest=d-radius;
    if(normal)*normal=d>.0001f?delta*(1.f/d):normalized((post.x<768?BridgeA:BridgeB)-post.center);
   };
-  if(!post.front()){test(post.center,BridgePostRadius);continue;}
+  if(!post.front()){if(!frontOnly)test(post.center,BridgePostRadius);continue;}
   auto closest=[&](V end){return post.base+(end-post.base)*along(p,post.base,end);};
   test(closest(post.center),BridgePostRadius);
   test(closest(post.brace),BridgeBraceRadius);
@@ -234,6 +252,20 @@ inline bool across(V p,int index,float padding){
  const auto& span=iceSpan(index);const float cross=dot(d,{-b.forward.y,b.forward.x});
  return cross>=span.lo-padding-.25f&&cross<=span.hi+padding+.25f;
 }
+// Entry time for a segment in the local coordinates of a wall. The two
+// axes share one interval, including hits near either end of a seal.
+inline float stripContact(V start,V delta,V normal,float halfWidth,float lo,float hi){
+ float enter=0,leave=1;
+ auto clip=[&](V axis,float low,float high){
+  const float p=dot(start,axis),v=dot(delta,axis);
+  if(v==0)return p>=low&&p<=high;
+  float a=(low-p)/v,b=(high-p)/v;
+  if(a>b)std::swap(a,b);
+  enter=std::max(enter,a);leave=std::min(leave,b);
+  return enter<=leave;
+ };
+ return clip(normal,-halfWidth,halfWidth)&&clip({-normal.y,normal.x},lo,hi)?enter:2.f;
+}
 inline constexpr float RefugeScale=1.92f,RefugeFoot=186.5f;
 // Footprints traced on the 720 by 920 painting. Invert the local ground slope
 // as well as isometric projection; the porch stairs form an open indentation.
@@ -243,14 +275,18 @@ inline V refugePoint(float x,float y){
  const float dy=((y-4*RefugeFoot)*scale-19.648f*difference)/40.768f;
  return Refuge+V{difference+dy,dy};
 }
-inline float refugeDistance(V p,float pad,V* normal=nullptr){
- const V local=p-Refuge;
- if(std::abs(local.x)>8+pad||std::abs(local.y)>8+pad)return 100;
+inline const std::array<V,13>& refugeWalls(){
  static const std::array<V,13> walls={{
   refugePoint(66,737),refugePoint(80,650),refugePoint(348,567),refugePoint(612,622),
   refugePoint(681,747),refugePoint(608,769),refugePoint(559,779),refugePoint(542,737),
   refugePoint(455,757),refugePoint(453,787),refugePoint(346,816),refugePoint(256,812),refugePoint(154,784)
  }};
+ return walls;
+}
+inline float refugeDistance(V p,float pad,V* normal=nullptr){
+ const V local=p-Refuge;
+ if(std::abs(local.x)>8+pad||std::abs(local.y)>8+pad)return 100;
+ const auto& walls=refugeWalls();
  float nearest=1000;V out{};bool inside=false;
  for(size_t i=0,j=walls.size()-1;i<walls.size();j=i++){
   const V a=walls[j],b=walls[i],edge=b-a;
@@ -270,14 +306,25 @@ inline float separateRefuge(V& p,float radius){
 struct Light {
  bool steps=false,gate=false,vault=false;
  int fork=0,arena=0;
+ float sealContact(V from,V delta,float pad)const{
+  const bool open[]={steps,gate,vault};
+  float first=2;
+  for(int i=0;i<3;i++)if(!open[i]){
+   const auto& b=Barriers[i];const auto& span=iceSpan(i);
+   first=std::min(first,stripContact(from-b.center,delta,b.forward,.85f+pad,span.lo-pad-.25f,span.hi+pad+.25f));
+  }
+  return first;
+ }
  // A projectile can cross the void, but not a wall, a post or unmelted ice.
- bool structureBlocked(V p,float pad,float bodyRadius=-1)const{
-  const float radius=bodyRadius<0?pad:bodyRadius;
-  if(bridgePostBlocked(p,radius)||refugeFoundation(p,radius))return true;
-  if(p.x>35&&p.x<52&&p.y>81&&p.y<102)
-   for(int i=0;i<4;i++)if(distance(p,stairPost(i))<.32f+pad)return true;
+ bool barrierBlocked(V p,float pad,float radius,bool frontOnly=false)const{
+  if(bridgePostDistance(p,radius,nullptr,frontOnly)<radius||refugeFoundation(p,radius))return true;
   return (!steps&&across(p,0,pad))||
          (!gate&&across(p,1,pad))||(!vault&&across(p,2,pad));
+ }
+ bool structureBlocked(V p,float pad,float bodyRadius=-1)const{
+  if(p.x>35-pad&&p.x<52+pad&&p.y>81-pad&&p.y<102+pad)
+   for(int i=0;i<4;i++)if(distance(p,stairPost(i))<StairPostRadius+pad)return true;
+  return barrierBlocked(p,pad,bodyRadius<0?pad:bodyRadius);
  }
  bool blocked(V p,float pad=0,float bodyRadius=-1)const{
   return structureBlocked(p,pad,bodyRadius)||outsideLand(p,.12f+pad);
@@ -287,15 +334,14 @@ struct Light {
   return Mirrors[2]+directions[arena]*12.f;
  }
 };
-inline constexpr float Lift=.64f,High=.76f,Dive=.54f,Land=2.65f;
+inline constexpr float Lift=.64f,High=.76f,Dive=.38f,Land=2.65f;
+inline constexpr float OwlWhistlePhase=.70f,OwlWhistleTime=OwlWhistlePhase*High;
 inline constexpr float OwlRecovery=.47f,OwlCooldown=1.35f;
 inline constexpr float OwlSight=16.f,OwlLeash=20.f,OwlStrikeRange=5.8f,OwlCruiseSpeed=5.4f;
-// Horizontal velocity rises from zero and dies away over the target. During the
-// last third of the dive most of the remaining movement is straight down.
-inline float diveRemaining(float t){
- const float u=1-std::clamp(t,0.f,1.f),square=u*u;
- return square*square*u*(6-5*u);
-}
+// The forward rush finishes above the target. The last part of the motion
+// opens the talons and brakes the wings during the nearly vertical strike.
+inline float diveRemaining(float t){return 1-field_motion::sample(field_motion::owlTravel,t);}
+inline float divePose(float t){return field_motion::sample(field_motion::owlMotion,t);}
 inline float diveFraction(V p,V from,V target){
  const V path=target-from;
  if(dot(path,path)<.0001f)return 0;
@@ -309,10 +355,11 @@ inline float diveFraction(V p,V from,V target){
  }
  return (lo+hi)*.5f;
 }
-inline bool withinTalons(V player,V target,V direction){
- if(length(direction)<.001f)return distance(player,target)<=.48f;
+inline bool withinTalons(V player,V target,V direction,float tolerance=0){
+ const float reach=.48f+tolerance;
+ if(length(direction)<.001f)return distance(player,target)<=reach;
  const V forward=normalized(direction),span={-.23f*forward.y,.23f*forward.x};
- return segment(player,target-span,target+span)<=.48f;
+ return segment(player,target-span,target+span)<=reach;
 }
 // The ten seconds start at full height. Telegraph and descent are harmless.
 inline constexpr float StormDelay=7.5f,StormCooldown=18.f,StormDuration=10.f;

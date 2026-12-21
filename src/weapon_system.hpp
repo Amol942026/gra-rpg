@@ -47,6 +47,7 @@ static float bowRange(float charge,bool power=false){
  return power?range*powerAttack(PowerStyle::Bow).reach:range;
 }
 struct BowShot {float charge,range;bool power;};
+static float arrowSpeed(float charge,bool power){return power?24.f:12+8*charge;}
 BowShot bowShot(bool allowPower)const{
  // A tap queues the minimum pull. A piercing arrow never gets the power bonus.
  const float charge=std::max(bowCharge(),BowMinDrawTime/BowDrawDuration);
@@ -66,13 +67,13 @@ void aimBow(V aim,const Enemy* target=nullptr){
  if(length(aim)<.001f)return;
  bowAim=normalized(aim);facing=bowAim;animation.face(bowAim.x,bowAim.y);
 }
-bool beginBow(V aim){
+bool beginBow(V aim,const Enemy* target=nullptr){
  if(!canHoldAttack()||bowDrawing||archetype(equipment[0].kind)!=Kind::Bow)return false;
  if(piercingArrowArmed&&mana<PiercingArrowCost){say("Przeszywająca strzała wymaga 20 many.");return false;}
  if(ammoCount()<=0){say("Brak strzał w plecaku.");sound(Cue::Reject,player);return false;}
  bowDrawing=true;bowDrawTime=-BowNockDuration;bowReleaseTime=0;
  if(length(aim)<.001f)aim=facing;
- aimBow(length(aim)<.001f?V{0,-1}:aim);return true;
+ aimBow(length(aim)<.001f?V{0,-1}:aim,target);return true;
 }
 bool canReleaseBow()const{
  return canHoldAttack()&&archetype(equipment[0].kind)==Kind::Bow&&ammoCount()>0&&
@@ -93,7 +94,7 @@ bool shootBow(bool allowPower){
  for(auto& value:bag)if(value.kind==ammo.kind&&!value.empty()){if(--value.count<=0)value={};break;}
  if(ammo.count==1)selectedAmmo=Kind::Arrow;
  const auto& heavy=powerAttack(PowerStyle::Bow);
- arrows.push_back({player,direction*(power?24.f:12+8*charge),range,
+ arrows.push_back({player,direction*arrowSpeed(charge,power),range,
                    arrowDamage(charge,ammo.kind)*(power?heavy.multiplier:1.f),piercing,piercing?piercingTargets():1,{},rollCritical(),power});
  const float moving=animation.motionInitialized?animation.moveBlend:float(animation.moving);
  const float angle=animation.facingInitialized?animation.facingAngle:int(animation.direction)*AnimationPi/4;
@@ -105,9 +106,9 @@ bool shootBow(bool allowPower){
  lastBowPower=power;attackCd=power?heavy.cooldown:BowCooldown;lastBowCharge=charge;
  bowReleaseTime=power?heavy.duration:.18f;sound(power?Cue::PowerBow:Cue::BowShot,player);return true;
 }
-float arrowObstruction(V origin,V delta)const{
- float block=solidContact(origin,delta,.06f);
- const V end=origin+delta;
+float projectileObstruction(V origin,V velocity,float padding,bool last=true,V carry={},double seconds=1)const{
+ float block=shotObstruction(origin,velocity,padding,last,carry,seconds);
+ const V end=origin+(carry+velocity*float(seconds));
  for(int axis=0;axis<2;axis++){
   const float start=axis==0?origin.x:origin.y,finish=axis==0?end.x:end.y;
   if(finish<1||finish>MapSize-2){
@@ -117,45 +118,67 @@ float arrowObstruction(V origin,V delta)const{
  }
  return block;
 }
-static float arrowContact(const Arrow& shot,const ShotStep& path,const Enemy& enemy){
+float arrowObstruction(V origin,V delta,bool last=true)const{return projectileObstruction(origin,delta,.06f,last);}
+// The guide and the actual shot must round the launch velocity alike.
+float bowGuideLength(BowShot plan)const{
+ const V velocity=bowAim*arrowSpeed(plan.charge,plan.power);
+ const float speed=length(velocity);
+ if(speed<=0)return 0;
+ const float stop=projectileObstruction(player,velocity,.06f,true,{},double(plan.range)/speed);
+ return plan.range*std::min(1.f,stop);
+}
+// A rising arrow and a descending owl must overlap in height and on the
+// ground at the same instant. Clip against the flight keyframes first,
+// then sweep the part of the path inside that vertical interval.
+float owlArrowContact(const Arrow& shot,const ShotStep& path,const Enemy& owl)const{
+ const bool high=owl.highOwl();
+ if(high&&shot.risePerTile<=0)return 2;
+ const float radius=owl.radius()+.09f;
+ const V offset=shot.pos-targetStart(owl,path.targets)+shot.flight.offset;
+ const V travel=attackTravel(owl,path.span,path.targets);
+ if(length(offset)>radius+path.travel+length(travel)+ImpactEdge)return 2;
+ const float period=owl.owlFlight==ridge::Flight::Storm?copper_owl_motion::StormSeconds:ridge::duration(owl.owlFlight);
+ const float key=period/60;
+ const auto relative=[&](float t){
+  const V shift=owl.owlFlight==ridge::Flight::Dive?owl.diveAt(path.span*t)-owl.pos:travel*t;
+  return offset+path.delta*t-shift;
+ };
+ const auto height=[&](float t){return shot.heightAt(t*path.travel)-owl.owlFlightHeight(t*path.span);};
+ float a=0,b=std::min(1.f,(key-std::fmod(owl.owlClock,key))/path.span);
+ float ha=height(a);
+ for(;;){
+  const float hb=height(b);
+  float first=a,last=b;
+  auto clip=[&](float left,float right){
+   if(left<0&&right<0)return false;
+   if(left<0)first=std::max(first,a+(b-a)*left/(left-right));
+   if(right<0)last=std::min(last,a+(b-a)*left/(left-right));
+   return first<=last;
+  };
+  // combatWindow already splits at the high-flight threshold.
+  if((!high||clip(ha-16.f,hb-16.f))&&clip(108.f-ha,108.f-hb)){
+   const V start=relative(first);
+   const float hit=shotContact(start,relative(last)-start,radius,last<b||path.last);
+   if(hit<=1)return first+(last-first)*hit;
+  }
+  if(b>=1)return 2;
+  a=b;ha=hb;b=std::min(1.f,b+key/path.span);
+ }
+}
+float arrowContact(const Arrow& shot,const ShotStep& path,const Enemy& enemy)const{
  if(std::find(shot.hitIds.begin(),shot.hitIds.end(),enemy.id)!=shot.hitIds.end())return 2;
- const V relative=path.delta-rushTravel(enemy,path.rushSpan);
- float t=segmentCircle(shot.pos,relative,enemy.pos,enemy.radius()+.09f);
+ const V origin=targetStart(enemy,path.targets);
+ const float radius=enemy.radius()+.09f;
+ if(enemy.type==CopperOwl&&path.targets.duration>0&&path.span>0)return owlArrowContact(shot,path,enemy);
+ const V stride=attackTravel(enemy,path.span,path.targets);
+ float t=shotContact(shot.pos-origin,shot.velocity,radius,
+                     path.last,shot.flight.offset,path.seconds,stride);
  if(t>1||(!enemy.highOwl()&&shot.risePerTile<=0))return t;
  const float top=enemy.type==CopperOwl?65.f+enemy.owlFlightHeight()+43.f:enemyInfo(enemy.type).visualHeight;
  const float bottom=enemy.highOwl()?top-92.f:0.f;
  const float start=shot.heightAt();
  if(start>top||shot.heightAt(path.travel)<bottom)return 2;
  if(start<bottom&&path.travel>0&&shot.risePerTile>0)t=std::max(t,(bottom-start)/(path.travel*shot.risePerTile));
- if(t>1||shot.heightAt(t*path.travel)>top||distance(shot.pos+relative*t,enemy.pos)>enemy.radius()+.091f)return 2;
+ if(t>1||shot.heightAt(t*path.travel)>top||distance(shot.pos+(shot.flight.offset+(path.delta-stride)*t),origin)>enemy.radius()+.091f)return 2;
  return t;
-}
-void updateArrows(float dt,const CombatStep* combat=nullptr){
- for(size_t i=0;i<arrows.size();){
-  // Work with an owned copy while hit() may award levels or change world state.
-  Arrow shot=std::move(arrows[i]);arrows.erase(arrows.begin()+i);
-  const auto path=shotStep(shot,dt,combat!=nullptr);
-  const float travel=path.travel,span=path.span;
-  const bool expired=travel>=shot.remaining;
-  const V delta=path.delta;
-  const float block=arrowObstruction(shot.pos,delta);
-  std::vector<std::pair<float,int>> contacts;
-  if(!inTower())for(const auto& enemy:enemies)if(enemy.alive){
-   const float t=arrowContact(shot,path,enemy);
-   if(t<=1&&t<block)contacts.push_back({t,enemy.id});
-  }
-  std::sort(contacts.begin(),contacts.end());bool stopped=block<=1;float stop=stopped?block:1.f;
-  for(const auto& contact:contacts){
-   Enemy* enemy=findEnemy(contact.second);if(!enemy)continue;
-   shot.hitIds.push_back(enemy->id);V impact=shot.pos+delta*contact.first;
-   if(shot.piercing)pierceFlashes.push_back({impact});
-   const float elapsed=span*contact.first;
-   hit(*enemy,shot.damage,DamageType::Physical,shot.critical,shot.velocity,HitSource::BowArrow,shot.ammunition,{combat,elapsed});
-   if(int(shot.hitIds.size())>=shot.maxTargets){stop=contact.first;stopped=true;break;}
-   if(inTower()||storyBlocked()){stopped=true;stop=contact.first;break;}
-  }
-  shot.pos=shot.pos+delta*stop;shot.remaining-=travel*stop;shot.travelled+=travel*stop;
-  if(!stopped&&!expired&&!inTower()&&!storyBlocked()){arrows.insert(arrows.begin()+i,std::move(shot));i++;}
-  if(allocationRequired||storyBlocked()||inTower())return;
- }
 }

@@ -16,6 +16,26 @@ void performanceCollisionTests(){
   compareElevation(terrain_height::Desert,p,terrain_height::sample<terrain_height::Desert>(p));
   compareElevation(terrain_height::Volcano,p,terrain_height::sample<terrain_height::Volcano>(p));
  }
+ // Moving the same row of bodies across a grid line cannot change
+ // the outcome. The first pair can displace the query or a later body
+ // into a cell that was empty when the pass began.
+ for(bool vertical:{false,true})for(bool flip:{false,true}){
+  auto run=[&](float center){
+   auto g=emptyArena();g.chests={};g.shrines={};
+   for(float offset:{-1.6f,.01f,-1.f,1.f}){
+    const float at=center+(flip?-offset:offset);
+    g.enemies.push_back(g.makeEnemy(251+int(g.enemies.size()),0,vertical?V{40,at}:V{at,40}));
+   }
+   g.moveEnemies(0,std::vector<V>(g.enemies.size()));
+   std::array<float,4> end{};
+   for(size_t i=0;i<end.size();i++){
+    const V p=g.enemies[i].pos;
+    end[i]=(vertical?p.y:p.x)-center;
+   }
+   return end;
+  };
+  check(run(36)==run(39),"grid boundaries do not change ordered crowd separation");
+ }
  auto legacyConstrain=[](const Game& g,Enemy& e){
   float radius=e.radius();V before=e.pos;e.pos.x=std::clamp(e.pos.x,1.6f+radius,MapWalkMax-radius);e.pos.y=std::clamp(e.pos.y,1.6f+radius,MapWalkMax-radius);float correction=distance(before,e.pos);
   if(g.inDesert()&&desertWater(e.pos,radius)){V d=e.pos-DesertOasis;float n=length(d),gap=2.45f+radius+.002f;correction=std::max(correction,gap-n);e.pos=DesertOasis+normalized(n>.0001f?d:V{1,0})*gap;}
@@ -53,8 +73,13 @@ void performanceCollisionTests(){
    check(g.enemyPositionClear(p,radius)==clear,"broad phase preserves AI clearance for every enemy radius");
    a.pos=p;Enemy b=a,c=a;float before=legacyConstrain(g,a),after=g.constrainEnemy(b);
    float indexed=g.constrainEnemy(c,&grid);
-   check(a.pos.x==c.pos.x&&a.pos.y==c.pos.y&&before==indexed,"grid preserves each exact correction including contacts on cell borders");
-   check(a.pos.x==b.pos.x&&a.pos.y==b.pos.y&&before==after,"broad phase keeps enemy collision correction bit-identical");
+   // The unindexed reference predates the final map-boundary check.
+   // Preserve it exactly inside the field and project only outlying axes.
+   const float low=MapWalkMin+radius,high=MapWalkMax-radius;
+   const V expected{std::clamp(a.pos.x,low,high),std::clamp(a.pos.y,low,high)};
+   check(c.pos.x>=low&&c.pos.x<=high&&c.pos.y>=low&&c.pos.y<=high,"scenery cannot push the indexed body off the field");
+   check(expected.x==c.pos.x&&expected.y==c.pos.y&&before==indexed,"grid preserves each exact correction including contacts on cell borders");
+   check(expected.x==b.pos.x&&expected.y==b.pos.y&&before==after,"broad phase keeps enemy collision correction bit-identical");
   }
  }
 }

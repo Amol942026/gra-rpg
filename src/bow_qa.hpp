@@ -56,6 +56,30 @@ bool runBowQA(const char* review=nullptr){
        "a released world click completes one weak shot along its original aim");
  reset();game.selectWeapon(1);mouse={720,425};leftClickGameplay({});releaseWorldBow();openWeaponWheel();
  check(!game.bowDrawing&&!game.bowReleaseQueued&&game.arrows.empty()&&game.ammoCount()==20,"opening the wheel still cancels a queued shot without cost");closeWeaponWheel();
+ {
+  reset();game.activateField(WorldLocation::Ridge);game.ridgeLight={true,true,true};
+  game.props.clear();game.selectWeapon(1);game.player=ridge::Arena;
+  game.enemies={game.makeEnemy(1220,CopperOwl,game.player+V{4,0})};
+  Enemy& owl=game.enemies.front();owl.owlFlight=ridge::Flight::Storm;owl.owlClock=2;
+  owl.owlFrom=owl.owlTarget=owl.pos;owl.owlStormCd=0;
+  auto pointAtOwl=[&](){
+   const Vector2 p=livingEnemyScreen(owl);
+   for(int height=160;height<=320;height+=8){
+    mouse={p.x,p.y-height};const auto target=pickWorld(mouse);
+    if(target.kind==HoverKind::Enemy&&target.index==owl.id)return true;
+   }
+   return false;
+  };
+  check(pointAtOwl(),"the airborne owl has a selectable body");
+  leftClickGameplay({});
+  check(game.bowDrawing&&game.bowRisePerTile>0&&game.bowAim.x>.999f,"pressing on the hovering owl aims upwards immediately");
+  mouse={310,445};finishGameplayFrame(.01f,{},false,false,true);
+  check(game.bowDrawing&&game.bowRisePerTile==0&&game.bowAim.x<0,"moving away from the owl while holding resets the elevation");
+  check(pointAtOwl(),"the owl stays selectable while drawing");
+  game.bowDrawTime=.4f;finishGameplayFrame(.01f,{},false,true,false);
+  check(!game.bowDrawing&&game.arrows.size()==1&&game.arrows[0].risePerTile>0&&
+        game.arrows[0].velocity.x>0&&game.ammoCount()==19,"release uses the new target and consumes exactly one arrow");
+ }
  for(float factor:{.8f,1.f,1.2f}){reset();prepareCanvas(factor);openWeaponWheel();pointAt(bagRect(4));clickWeaponWheel();mouse=sector(3);finishDrag();check(game.weaponWheel[3].kind==Kind::Bow&&game.bag[4].kind==Kind::Bow,"weapon assignment works at every supported logical rendering scale");closeWeaponWheel();}
  RenderTexture2D sample=LoadRenderTexture(220,260);RenderTexture2D sheet=LoadRenderTexture(1300,700);
  BeginTextureMode(sheet);ClearBackground(Ink);txt("ŁUK I KOŁCZAN — OSIEM KIERUNKÓW",22,14,24,Gold);EndTextureMode();

@@ -13,12 +13,19 @@ template<class Check>void verifyFallenArt(Check check){
   Enemy e{100+type,type,{},{},0,100};e.alive=false;e.animation.direction=Direction(direction);
   BeginTextureMode(sample);ClearBackground(BLANK);corpseArt(e,pivot.x,pivot.y);EndTextureMode();
   Image im=LoadImageFromTexture(sample.texture);ImageFlipVertical(&im);Color* pixels=LoadImageColors(im);int opaque=0,clipped=0,bad=0,probes=0;
-  for(int y=0;y<im.height;y++)for(int x=0;x<im.width;x++){bool solid=pixels[y*im.width+x].a>=240;opaque+=solid;clipped+=solid&&(x<3||y<3||x>=im.width-3||y>=im.height-3);}
+  const auto area=fallenEnemyBounds(e,pivot);
+  int outside=0;
+  for(int y=0;y<im.height;y++)for(int x=0;x<im.width;x++){
+   const auto a=pixels[y*im.width+x].a;
+   opaque+=a>=240;clipped+=a>=240&&(x<3||y<3||x>=im.width-3||y>=im.height-3);
+   outside+=a>=80&&!CheckCollisionPointRec({x+.5f,y+.5f},area);
+  }
   for(int y=5;y<im.height-5;y+=5)for(int x=5;x<im.width-5;x+=5){
    bool solid=true,empty=true;for(int dy:{-2,0,2})for(int dx:{-2,0,2}){int alpha=pixels[(y+dy)*im.width+x+dx].a;solid&=alpha>=240;empty&=alpha<4;}
    if(!solid&&!empty)continue;Vector2 point{x+.5f,y+.5f};bool picked=corpseArt(e,pivot.x,pivot.y,BLANK,&point);bad+=solid?!picked:picked;probes++;
   }
   const std::string pose=" · "+std::to_string(type)+"/"+std::to_string(direction);
+  check(!outside,("camera and cursor bounds include the fallen silhouette"+pose).c_str());
   check(opaque>100&&clipped==0,("detailed fallen body stays complete and visible"+pose+" (clipped "+std::to_string(clipped)+")").c_str());
   check(probes>900&&bad==0,("actual corpse pixels agree with physical hover and looting geometry"+pose).c_str());
   UnloadImageColors(pixels);UnloadImage(im);

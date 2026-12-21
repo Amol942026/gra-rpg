@@ -1,5 +1,81 @@
 #pragma once
 void volcanoSaveTests(){
+ // Old saves straddling a fork of the rift, with one or both actors
+ // on ground that has since fallen away.
+ struct Pursuit {int type;V start,target;bool moveEnemy,moveHero;};
+ for(auto shot:{
+     Pursuit{CinderhornType,{48.95447f,101.76819f},{42.57746f,99.26331f},false,true},
+     Pursuit{FireImpType,{45.94933f,98.25569f},{43.59786f,102.10148f},true,false},
+     Pursuit{FireImpType,{45.49823f,97.03484f},{44.54425f,101.74736f},true,true}}){
+  Game old;old.activateField(WorldLocation::Volcano);old.player=shot.target;
+  old.enemies={old.makeEnemy(2111,shot.type,shot.start)};
+  old.rememberPursuitTarget(old.enemies.front(),shot.target);
+  auto g=saves::decode(saves::encode({old,{},{},{}})).game;
+  g.ensureEnemyFooting();
+  const auto& enemy=g.enemies.front();
+  check((distance(enemy.pos,shot.start)>0)==shot.moveEnemy&&(distance(g.player,shot.target)>0)==shot.moveHero,
+        "only actors whose old positions fell into the fork change banks");
+  check(enemy.patrolGoalActive&&distance(enemy.patrolGoal,g.player)<.001f&&g.walkable(g.player)&&
+        g.enemyPositionClear(enemy.pos,enemy.radius(),0),"the active chase regains its last sighting on dry land");
+  for(int step=0;step<400&&g.hp==g.maxHp();step++)g.update(.05f,{},false);
+  check(g.hp<g.maxHp(),"the interrupted pursuit still leads to a counterattack");
+ }
+ // Three nonoverlapping positions from a v62 pursuit before the first
+ // fissure opened. The drake was already clear of its rim.
+ for(bool active:{true,false}){
+  Game old(3271894);old.activateField(WorldLocation::Volcano);old.player=VolcanoArrival;
+  const V drake{4.9001379f,15.3979921f};
+  old.enemies={old.makeEnemy(2007,LavaSalamanderType,{6.40173149f,16.3336945f}),
+               old.makeEnemy(2024,FireImpType,{6.88249445f,15.157753f}),
+               old.makeEnemy(2027,EmberDrakeType,drake)};
+  if(!active){old.activateField(WorldLocation::Desert);old.player=DesertArrival;}
+  auto g=saves::decode(saves::encode({old,{},{},{}})).game;
+  if(active)g.ensureEnemyFooting();
+  else{g.activateField(WorldLocation::Volcano);g.player=VolcanoArrival;}
+  check(g.enemies.size()==3&&distance(g.enemies.back().pos,drake)==0,
+        "an undisturbed neighbour keeps its exact saved spot on the rim");
+  for(size_t i=0;i<g.enemies.size();++i){
+   const auto& a=g.enemies[i];
+   check(g.enemyPositionClear(a.pos,a.radius(),0),"a pack evacuated from a fissure lands on solid ground");
+   for(size_t j=0;j<i;++j){
+    const auto& b=g.enemies[j];
+    check(distance(a.pos,b.pos)>=a.radius()+b.radius(),"old pursuers cannot land on one another");
+   }
+  }
+  const auto once=saves::encode({g,{},{},{}});
+  auto reloaded=saves::decode(once).game;reloaded.ensureEnemyFooting();
+  check(saves::encode({reloaded,{},{},{}})==once,"a repaired pack is stable after reloading");
+ }
+ for(bool active:{true,false}){
+  Game old;
+  const V lip=caldera_rifts::outlines.front().points.front();
+  old.addGround(item(Kind::Mana),lip); // same coordinates in the forest
+  old.activateField(WorldLocation::Volcano);old.player=VolcanoArrival;
+  old.addGround(item(Kind::Health,0,2),lip);
+  const int drop=old.ground.back().id;
+  auto& fallen=old.enemies.front();
+  const int id=fallen.id;
+  fallen.pos=lip;fallen.hp=0;fallen.alive=false;fallen.loot[0]=item(Kind::Mana,0,3);
+  if(!active){old.activateField(WorldLocation::Desert);old.player=DesertArrival;}
+  auto g=saves::decode(saves::encode({old,{},{},{}})).game;
+  g.ensureEnemyFooting();
+  if(!active){g.activateField(WorldLocation::Volcano);g.player=VolcanoArrival;}
+  const auto* body=g.findCorpse(id);
+  check(body&&g.walkable(body->pos)&&distance(body->pos,lip)<2.5f&&
+        g.walkable(g.ground.back().pos)&&distance(g.ground.back().pos,lip)<2.5f,
+        "the old Caldera returns bodies and dropped supplies to a nearby dry bank");
+  const auto once=saves::encode({g,{},{},{}});
+  g.ensureEnemyFooting();
+  check(once==saves::encode({g,{},{},{}})&&distance(g.ground.front().pos,lip)==0,
+        "field repairs are stable and never move other realms' drops");
+  g.player=body->pos;
+  const int mana=g.bagCount(Kind::Mana),health=g.bagCount(Kind::Health);
+  check(g.openCorpse(id)&&g.takeAllLoot()&&g.bagCount(Kind::Mana)==mana+3,
+        "the recovered corpse can be looted once");
+  g.player=g.ground.back().pos;
+  check(g.transfer({Place::Ground,drop},{Place::Bag,0})&&g.bagCount(Kind::Health)==health+2&&
+        !g.get({Place::Ground,drop}),"the recovered ground stack can be picked up once");
+ }
  {auto bytes=saves::readBytes("art/volcano/layout/fixtures/revision-3-v10.efs");saves::Archive file(true,bytes);std::string magic;int version;size_t size;uint64_t hash;file(magic,version,size,hash);saves::Archive payload(true,bytes.substr(file.at),10);saves::Snapshot original;payload(original);auto upgraded=saves::decode(bytes);
   check(version==10&&original.game.volcanoSceneryVersion==3&&upgraded.game.volcanoSceneryVersion==VolcanoSceneryRevision,"real previous-release save receives redistributed scenery");
   verifyAndAlignWorldExpansion(original,upgraded);original.game.volcanoSceneryVersion=upgraded.game.volcanoSceneryVersion;
@@ -104,6 +180,18 @@ void volcanoSaveTests(){
  auto encounter=s;encounter.game.enemies.clear();encounter.game.props.clear();encounter.game.player={16,50};float hp=enemyInfo(VolcanoBossType).health;
  encounter.game.enemies.push_back({VolcanoBossId,VolcanoBossType,{12,50},{12,50},hp,hp});encounter.game.enemies[0].eruptionCd=0;
  encounter.game.update(.05f,{},false);check(encounter.game.fissures.size()==3,"save fixture contains actual active eruption warnings");roundtrip(encounter);
+ for(float offset:{-.000005f,0.f,.000005f}){
+  auto contact=encounter;
+  auto& g=contact.game;
+  for(auto& f:g.fissures)f.age=VarkhorFirstFissure-.05f+offset;
+  g.updateVolcanoAttacks(.05f,g.player,false,0);
+  check(g.hp<g.maxHp()&&std::count_if(g.fissures.begin(),g.fissures.end(),
+        [](const auto& f){return f.struck&&f.age>=f.delay;})==1,
+        "the spent fissure and its clock agree in the impact frame");
+  auto loaded=saves::decode(saves::encode(contact));
+  loaded.game.updateVolcanoAttacks(.05f,loaded.game.player,false,0);
+  check(loaded.game.hp==g.hp,"saving on a fissure impact cannot repeat its damage after loading");
+ }
  for(int frames:{0,20}){
   auto stacked=encounter;
   auto& g=stacked.game;

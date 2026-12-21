@@ -62,8 +62,10 @@ void updatePowerMelee(const MeleeStep& step){
   for(auto& enemy:enemies)if(enemy.alive&&!enemy.highOwl()){
    const V position=targetAt(enemy,when),offset=position-origin;
    const float along=offset.x*axis.x+offset.y*axis.y;
-   const bool area=style==PowerStyle::Sword?along>=length(offset)*.26f&&length(offset)<=attack.reach+enemy.radius()*.25f
-                     :distance(center,position)<=1.18f+enemy.radius()*.35f;
+   // A post can stop a chop next to the hero. Its impact must stay
+   // in front even when the centre moves back towards the feet.
+   const bool area=style==PowerStyle::Sword?along>=length(offset)*.26f-ImpactEdge&&length(offset)<=attack.reach+enemy.radius()*.25f+ImpactEdge
+                     :along>=-ImpactEdge&&distance(center,position)<=1.18f+enemy.radius()*.35f+ImpactEdge;
    if(area&&weaponContactBlock(origin,offset,MeleeCoverPadding)>1)hitWeapon(enemy,amount,critical,offset,when);
   }
   return;
@@ -74,7 +76,7 @@ void updatePowerMelee(const MeleeStep& step){
  const float block=weaponContactBlock(origin,ray,padding);
  Enemy* first=nullptr;Enemy* second=nullptr;float near=block,far=block;
  for(auto& enemy:enemies)if(enemy.alive&&!enemy.highOwl()){
-  const float t=segmentCircle(origin,ray,targetAt(enemy,when),enemy.radius()+padding);
+  const float t=thrustContact(origin,ray,targetAt(enemy,when),enemy.radius()+padding);
   if(t<near){far=near;second=first;near=t;first=&enemy;}
   else if(t<far){far=t;second=&enemy;}
  }

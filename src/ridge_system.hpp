@@ -89,7 +89,7 @@ bool travelToRidge(){
  say("Grań Zaćmienia. Za schroniskiem prowadzą w górę ślady dawnych astronomów.");return true;
 }
 bool useRidgePortal(){
- if(!inRidge()||!canUseFieldObject()||distance(player,ridge::Portal)>2.8f)return false;
+ if(!inRidge()||!portalReachable(ridge::Portal))return false;
  enterMageTower();dawnQuest=DawnQuest::AtTower;sound(Cue::TeleportArrival,player);return true;
 }
 int ridgeMirrorAt(V p,float range)const{
@@ -104,15 +104,19 @@ float ridgeMirrorAngle(int index)const{
  if(f>=1)return target;
  return ridgeMirrorFrom[index]+std::remainder(target-ridgeMirrorFrom[index],6.28318531f)*f*f*(3-2*f);
 }
-bool pickRidgeShard(){
- if(!inRidge()||!owlFreed||dawnFragments()>=5)return false;
- for(const auto& e:enemies)if(e.type==CopperOwl&&!testSummon(e.id)&&!e.alive&&!e.dying()&&
-   distance(player,e.pos)<=2.5f&&e.loot[QuestLootSlot].kind==Kind::DawnShard)
-  return openCorpse(e.id)&&quickTransfer({Place::Corpse,QuestLootSlot,e.id});
- return false;
+const Enemy* ridgeShardSource()const{
+ if(!inRidge()||!owlFreed||dawnFragments()>=5||!canUseFieldObject())return nullptr;
+ for(const auto& e:enemies)if(e.type==CopperOwl&&!testSummon(e.id)&&
+   e.loot[QuestLootSlot].kind==Kind::DawnShard&&corpseReachable(e.id))return &e;
+ return nullptr;
 }
+bool pickRidgeShard(){
+ const auto* body=ridgeShardSource();
+ return body&&openCorpse(body->id)&&quickTransfer({Place::Corpse,QuestLootSlot,body->id});
+}
+int reachableRidgeMirror()const{return canUseFieldObject()?ridgeMirrorAt(player,2.9f):-1;}
 bool useRidgeMirror(int index,bool alternate=false){
- if(!canUseFieldObject()||index<0||index>=3||ridgeMirrorAt(player,2.9f)!=index)return false;
+ if(index<0||index>=3||reachableRidgeMirror()!=index)return false;
  ridgeMirrorFrom[index]=ridgeMirrorAngle(index);ridgeMirrorTurnAt[index]=time;
  if(index==0){
   ridgeLight.steps=true;say("Promień roztopił lód. Kamienne schody prowadzą na przełęcz.");
@@ -127,39 +131,224 @@ bool useRidgeMirror(int index,bool alternate=false){
  sound(Cue::Ui,ridge::Mirrors[index]);return true;
 }
 // The guardian flies above scenery. A closed quest seal still separates the two sides.
+static constexpr float OwlSealMargin=.06f;
 bool owlFlightLane(V from,V to)const{
- if(!inRidge())return true;
- const bool open[]={ridgeLight.steps,ridgeLight.gate,ridgeLight.vault};
- for(int i=0;i<3;i++)if(!open[i]){
-  const auto& b=ridge::Barriers[i];const float a=ridge::dot(from-b.center,b.forward),z=ridge::dot(to-b.center,b.forward);
-  if(std::min(a,z)>.85f||std::max(a,z)<-.85f)continue;
-  const float t=std::abs(a-z)>.0001f?std::clamp(a/(a-z),0.f,1.f):.5f;
-  if(ridge::across(from+(to-from)*t,i,.06f))return false;
+ return !inRidge()||ridgeLight.sealContact(from,to-from,OwlSealMargin)>1;
+}
+// A summoned owl has no roost. Pick the landing once, while the fall can
+// still carry it to dry land. A closed seal must not take the loot away.
+V summonedOwlLanding(V at,V anchor)const{
+ if(walkable(at))return at;
+ auto dry=[&](V p){return walkable(p)&&owlFlightLane(p,anchor);};
+ if(repairFooting(at,dry))return at;
+ // A flight over a wide gap can be farther from land than the local search.
+ const V toward=anchor-at;
+ const int steps=int(std::ceil(length(toward)*8.f));
+ for(int i=1;i<steps;i++){
+  const V p=at+toward*(float(i)/steps);
+  if(dry(p))return p;
  }
- return true;
+ repairFooting(anchor,[&](V p){return walkable(p);});
+ return anchor;
+}
+// Predict the same lateral step for the flight and projectile passes.
+// The launch side is deterministic across saves.
+struct BankStep {V travel{};bool engaged=false;};
+BankStep owlBankStep(const Enemy& owl,V hero,float dt,V motion={})const{
+ const V toward=hero-owl.pos;
+ const float range=length(toward);
+ if(range>ridge::OwlLeash||!owlFlightLane(owl.pos,hero))return {};
+ const float duration=ridge::duration(owl.owlFlight);
+ const bool rising=owl.owlFlight==ridge::Flight::Rise;
+ const float side=(owl.id&1)?1.f:-1.f;
+ // Integrate in the hero's frame. A tangent evaluated only at the end of
+ // a long frame used to push the orbit outwards, changing the dive line.
+ auto velocity=[&](V offset,float elapsed){
+  const float t=(owl.owlClock+owl.owlClockCarry+elapsed)/duration;
+  const float r=length(offset);
+  const V radial=r>.03f?offset*(1.f/r):V{.707107f,.707107f*side};
+  const V tangent={-radial.y*side,radial.x*side};
+  const float bank=rising?.48f+.70f*ridge::stairBlend(0,.65f,t):
+                          1.18f-.96f*ridge::stairBlend(.32f,1.f,t);
+  const float radius=rising?4.7f:4.7f-1.6f*ridge::stairBlend(.08f,.96f,t);
+  return radial*std::clamp((radius-r)*2.8f,-5.65f,4.5f)+tangent*(3.7f*bank);
+ };
+ const int steps=std::max(1,int(std::ceil(dt*120)));
+ const float h=dt/steps;
+ // hero is the end of the stride. Bank around the hero's actual
+ // moving position rather than orbiting that endpoint for the full tick.
+ const V stride=motion*(1.f/steps);
+ V offset=owl.pos-hero+motion;
+ for(int i=0;i<steps;++i){
+  const V mid=offset+(velocity(offset,i*h)*h-stride)*.5f;
+  offset=offset+velocity(mid,(i+.5f)*h)*h-stride;
+ }
+ const V travel=offset+toward;
+ // The last banking step can round a corner after the sight test.
+ // Only commit to a dive from a position with a clear line to the hero.
+ const bool committing=!rising&&owl.owlClock+owl.owlClockCarry+dt+ContactEpsilon>=duration;
+ if(owlFlightLane(owl.pos,owl.pos+travel)&&(!committing||owlFlightLane(owl.pos+travel,hero)))return {travel,true};
+ return {normalized(toward)*std::min(3.5f*dt,std::max(0.f,range-2.65f)),true};
+}
+// The light is a strip with round ends. Test the whole dive segment so
+// even a grazing pass between two samples interrupts the attack.
+float owlBeamContact(const Enemy& owl,V travel)const{
+ if(!inRidge()||testSummon(owl.id))return 2;
+ constexpr float radius=.85f;
+ const V start=owl.pos,lamp=ridge::Mirrors[2],end=ridgeLight.beamEnd();
+ const V axis=normalized(end-lamp),normal{-axis.y,axis.x};
+ const float side=ridge::dot(start-lamp,normal),across=ridge::dot(travel,normal);
+ float first=std::min(segmentCircle(start,travel,lamp,radius),segmentCircle(start,travel,end,radius));
+ if(std::abs(side)<=radius||side*across<0){
+  const float entry=std::abs(side)<=radius?0.f:(std::copysign(radius,side)-side)/across;
+  if(entry<first&&entry<=1){
+   const float along=ridge::dot(start-lamp+travel*entry,axis);
+   if(along>=0&&along<=length(end-lamp))first=entry;
+  }
+ }
+ return first;
 }
 // The funnel follows with inertia. Fast sidesteps can dodge it, and it
 // brakes as it reaches a stationary target instead of orbiting that target.
-void steerOwlStorm(Enemy& owl,float dt,float protectedFor,CombatStep* combat=nullptr,float offset=0){
- const V from=owl.owlTarget,toHero=player-from;
- const bool clear=owlFlightLane(from,player);
- const V desired=clear?normalized(toHero)*std::min(ridge::StormSpeed,length(toHero)*5.f):V{};
- owl.owlStormVelocity=owl.owlStormVelocity+(desired-owl.owlStormVelocity)*(1-std::exp(-8.f*dt));
- const V next=from+owl.owlStormVelocity*dt;
- if(owlFlightLane(from,next))owl.owlTarget=next;
- else owl.owlStormVelocity={};
+struct StormStep {V target,velocity;float contact=-1;V center{};};
+StormStep stormStep(const Enemy& owl,V hero,V travel,float dt,float protectedFor)const{
+ const V origin=owl.owlTarget;
+ StormStep step{origin,owl.owlStormVelocity};
+ if(dt<=0)return step;
  const float readyIn=std::max(owl.owlStormHit,protectedFor);
+ const int count=std::max(1,int(std::ceil(dt*120)));
+ const float h=dt/count,blend=-std::expm1(-8.f*h);
+ const V stride=travel*(1.f/count);
+ V offset{};
+ for(int i=0;i<count;++i){
+  const V from=origin+offset,at=hero+stride*i;
+  const bool clear=owlFlightLane(from,at+stride);
+  const V aim=at-from+(stride-step.velocity*h)*.5f;
+  const V desired=clear?normalized(aim)*std::min(ridge::StormSpeed,length(aim)*5.f):V{};
+  // Integrate the same exponential acceleration used for steering. Applying
+  // the final speed to the whole frame could grant an extra tick of damage.
+  const V change=desired-step.velocity;
+  V delta=step.velocity*h+change*(h-blend*.125f);
+  step.velocity=step.velocity+change*blend;
+  if(!owlFlightLane(from,from+delta)){delta={};step.velocity={};}
+  offset=offset+delta;
+  // Start the relative sweep when the pulse and the roll both allow damage.
+  if(!clear||step.contact>=0||readyIn>(i+1)*h+.000001f)continue;
+  const float start=std::clamp((readyIn-i*h)/h,0.f,1.f);
+  const V relative=stride-delta;
+  const float t=segmentCircle(at-from+relative*start,relative*(1-start),{},ridge::StormRadius);
+  if(t<=1){
+   const float local=start+t*(1-start);
+   step.contact=std::min(dt,h*(i+local));step.center=from+delta*local;
+  }
+ }
+ step.target=origin+offset;
+ return step;
+}
+void steerOwlStorm(Enemy& owl,float dt,float protectedFor,CombatStep* combat=nullptr,float offset=0,
+                   V motion={},float frameTime=0){
+ // Only the active part of the frame counts on take-off and landing.
+ const V hero=frameTime>0?player-motion*((frameTime-offset)/frameTime):player;
+ const V travel=frameTime>0?motion*(dt/frameTime):V{};
+ const auto step=stormStep(owl,hero,travel,dt,protectedFor);
+ owl.owlTarget=step.target;owl.owlStormVelocity=step.velocity;
  owl.owlStormHit=std::max(0.f,owl.owlStormHit-dt);
- if(clear&&readyIn<=dt+.000001f&&distance(owl.owlTarget,player)<=ridge::StormRadius){
-  const V away=distance(owl.owlTarget,player)>.02f?player-owl.owlTarget:player-owl.pos;
-  enemyContact(combat,{offset+std::clamp(readyIn,0.f,dt),ridge::StormDamage,player,.2f,away,DamageType::Magic,DamageSource::Boss});
-  // Carry the fraction after a due hit. Entering a ready funnel starts a
-  // fresh interval, so missed contacts never accumulate as extra hits.
-  const float elapsed=readyIn>0?std::max(0.f,dt-readyIn):0.f;
-  owl.owlStormHit=std::max(0.f,ridge::StormHitInterval-elapsed);
+ if(step.contact>=0){
+  const float t=step.contact/dt;
+  const V at=hero+travel*t,center=step.center;
+  const V away=distance(center,at)>.02f?at-center:at-owl.pos;
+  enemyContact(combat,{offset+step.contact,ridge::StormDamage,at,.2f,away,DamageType::Magic,DamageSource::Boss});
+  // Count from contact, including a ready hit at the start of the step.
+  // Unrelated projectiles can split this frame without changing the cadence.
+  owl.owlStormHit=std::max(0.f,ridge::StormHitInterval-(dt-step.contact));
  }
 }
-bool updateRidgeOwl(Enemy& owl,float dt,bool wasRolling,float rollAge=0,V motion={},bool wasKnockedBack=false,CombatStep* combat=nullptr){
+// Fly around the ends of closed seals. The open air is continuous except
+// for up to three rectangles. Work back from the landing site using just
+// their slightly offset corners, so a loaded return needs no cached path.
+V owlReturnLeg(V from,V goal)const{
+ if(owlFlightLane(from,goal))return goal;
+ constexpr int capacity=2+4*int(std::size(ridge::Barriers));
+ std::array<V,capacity> points={from,goal};
+ const bool open[]={ridgeLight.steps,ridgeLight.gate,ridgeLight.vault};
+ int count=2;
+ for(int i=0;i<int(std::size(open));++i)if(!open[i]){
+  const auto& b=ridge::Barriers[i];const auto& span=ridge::iceSpan(i);
+  const V side{-b.forward.y,b.forward.x};
+  constexpr float pad=OwlSealMargin+.02f;
+  for(float t:{span.lo-.25f-pad,span.hi+.25f+pad})
+   for(float sign:{-1.f,1.f})points[count++]=b.center+side*t+b.forward*(sign*(.85f+pad));
+ }
+ std::array<float,capacity> cost;cost.fill(1e9f);cost[1]=0;
+ std::array<bool,capacity> done{};
+ V waypoint=from;
+ for(;;){
+  int current=0;
+  for(int j=1;j<count;j++)if(!done[j]&&cost[j]<cost[current])current=j;
+  if(current==0)return waypoint;
+  done[current]=true;
+  for(int j=0;j<count;j++)if(!done[j]){
+   const float d=cost[current]+distance(points[current],points[j]);
+   if(d<cost[j]&&owlFlightLane(points[j],points[current])){
+    cost[j]=d;
+    if(j==0)waypoint=points[current];
+   }
+  }
+ }
+}
+// Breaking off an attack above a chasm must not snap the owl onto the
+// nearest ledge. Keep the return airborne until it can resume its patrol.
+bool returnOwl(Enemy& owl,float dt){
+ auto canLand=[&](V at){
+  for(const auto& other:enemies)
+   if(other.id!=owl.id&&other.alive&&!other.owlOverhead()&&distance(other.pos,at)<owl.radius()+other.radius()+.003f)return false;
+  return enemyPositionClear(at,owl.radius(),0);
+ };
+ if(!owl.owlReturning()&&(owl.behavior!=EnemyBehavior::Chase||canLand(owl.pos)))return false;
+ owl.behavior=EnemyBehavior::Return;
+ owl.patrolGoalActive=false;owl.patrolWait=owl.patrolBlocked=0;
+ V landing=owl.home;
+ // A patroller may have walked under the bird. Approach a free spot
+ // instead of landing on that body and letting separation fling both away.
+ if(distance(owl.pos,landing)<=PatrolRadius&&!canLand(landing)){
+  if(canLand(owl.pos)&&owlFlightLane(owl.pos,landing))landing=owl.pos;
+  else repairFooting(landing,[&](V p){return owlFlightLane(p,owl.home)&&canLand(p);});
+ }
+ const V waypoint=owlReturnLeg(owl.pos,landing);
+ const V toward=waypoint-owl.pos;
+ const float step=ridge::OwlCruiseSpeed*dt;
+ if(length(toward)>step)owl.pos=owl.pos+normalized(toward)*step;
+ else{
+  owl.pos=waypoint;
+  if(distance(waypoint,landing)<.0001f&&canLand(waypoint)){
+   owl.behavior=EnemyBehavior::Idle;owl.patrolWait=patrolPause(owl);
+  }
+ }
+ return true;
+}
+static constexpr float OwlCruiseGap=1.65f;
+bool owlEngaged(const Enemy& owl,V hero)const{
+ const float limit=owl.behavior==EnemyBehavior::Chase?ridge::OwlLeash:ridge::OwlSight;
+ return distance(owl.pos,hero)<=limit&&owlFlightLane(owl.pos,hero);
+}
+// An owl ready at the start of this interval spends the interval climbing.
+// Waiting for its end would shift the whistle and the talon strike by a frame.
+bool beginOwlFlight(Enemy& owl,V hero)const{
+ using ridge::Flight;
+ if(owl.owlFlight!=Flight::Watch||owl.flash>0||
+    (owl.owlWhistled&&owl.owlCooldown>ridge::OwlCooldown-ridge::OwlRecovery+.00001f))return false;
+ const float d=distance(owl.pos,hero);
+ const bool storm=owl.owlStormCd<=ContactEpsilon&&d<=ridge::OwlSight;
+ if(!storm&&(owl.owlCooldown>0||d>ridge::OwlStrikeRange+.00001f))return false;
+ if(!owlFlightLane(owl.pos,hero))return false;
+ owl.behavior=EnemyBehavior::Chase;owl.patrolGoalActive=false;
+ faceEnemyTowards(owl,hero-owl.pos);
+ owl.owlFrom=owl.pos;owl.owlTarget=storm?owl.pos:hero;owl.owlWhistled=false;
+ owl.owlFlight=storm?Flight::StormRise:Flight::Rise;
+ owl.owlClock=owl.owlClockCarry=0;
+ return true;
+}
+bool updateRidgeOwl(Enemy& owl,float dt,bool wasRolling,float rollAge=0,V motion={},bool wasKnockedBack=false,CombatStep* combat=nullptr,V stride={},StrideStart* swept=nullptr){
  using ridge::Flight;
  if(dead()||!owl.alive)return false;
  const float protectedFor=wasRolling?std::max(0.f,RollProtection-rollAge):0.f;
@@ -170,9 +359,6 @@ bool updateRidgeOwl(Enemy& owl,float dt,bool wasRolling,float rollAge=0,V motion
   owl.owlClockCarry=float(next-owl.owlClock);
  };
  const V toward=player-owl.pos;const float range=length(toward);
- auto follow=[&](float speed,float standoff){
-  if(range>standoff)owl.pos=owl.pos+normalized(toward)*std::min(speed*dt,range-standoff);
- };
  if(ridge::stormPhase(owl.owlFlight)){
   const float frameTime=dt;
   // Carry fractional frames across both boundaries of the damaging interval.
@@ -185,7 +371,10 @@ bool updateRidgeOwl(Enemy& owl,float dt,bool wasRolling,float rollAge=0,V motion
   }
   if(owl.owlFlight==Flight::Storm){
    const float active=std::clamp(ridge::StormDuration-owl.owlClock,0.f,dt);
-   if(active>0)steerOwlStorm(owl,active,protectedFor-(frameTime-dt),combat,frameTime-dt);
+   if(active>0){
+    const float offset=frameTime-dt;
+    steerOwlStorm(owl,active,protectedFor-offset,combat,offset,motion,frameTime);
+   }
    // One overlapping gust per second. Use the existing clock so a save or a
    // change in frame rate cannot replay the initial cry or duplicate gusts.
    const int gust=int(owl.owlClock+.000001f)+1;
@@ -203,68 +392,86 @@ bool updateRidgeOwl(Enemy& owl,float dt,bool wasRolling,float rollAge=0,V motion
   }
   return true;
  }
- const bool engaged=range<=(owl.behavior==EnemyBehavior::Chase?ridge::OwlLeash:ridge::OwlSight)&&owlFlightLane(owl.pos,player);
- if(engaged)owl.owlStormCd=std::max(0.f,owl.owlStormCd-dt);
+ const bool engaged=owlEngaged(owl,player);
+ const bool tracking=owl.owlFlight==Flight::Watch?owlEngaged(owl,player-motion):engaged;
+ if(tracking)tickActionTimer(owl.owlStormCd,dt);
  if(owl.owlFlight==Flight::Watch){
-  owl.owlCooldown=std::max(0.f,owl.owlCooldown-dt);
-  if(owl.flash>0)return true;
-  if(owl.owlWhistled&&owl.owlCooldown>ridge::OwlCooldown-ridge::OwlRecovery)return true;
-  if(!engaged)return false;
+  const double cooling=owl.owlCooldown;
+  tickActionTimer(owl.owlCooldown,dt);
+  // A hit holds the owl for the entire last interval of its recoil.
+  // Expiring the timer before this check would give it a free stride.
+  if(owl.flash>0){tickActionTimer(owl.flash,dt);return true;}
+  if(owl.owlWhistled&&cooling>ridge::OwlCooldown-ridge::OwlRecovery+.00001f)return true;
+  if(!tracking||!engaged)return returnOwl(owl,dt);
   owl.behavior=EnemyBehavior::Chase;owl.patrolGoalActive=false;faceEnemyTowards(owl,toward);
-  if(owl.owlStormCd<=0&&range<=ridge::OwlSight){
-   owl.owlFrom=owl.owlTarget=owl.pos;owl.owlWhistled=false;
-   phase(Flight::StormRise);return true;
+  // Finish the pursuit that consumed the last of the cooldown. A hero
+  // first seen at this boundary cannot attract movement retroactively.
+  const float standoff=cooling>0?OwlCruiseGap:ridge::OwlStrikeRange;
+  if(dt>0&&range>standoff){
+   V step=closingStride(toward,motion,dt,dt,ridge::OwlCruiseSpeed,standoff,owl.strideRemainder);
+   if(!owlFlightLane(owl.pos,owl.pos+step))step=normalized(toward)*std::min(ridge::OwlCruiseSpeed*dt,range-standoff);
+   const V next=owl.pos+step;
+   owl.strideRemainder=step-(next-owl.pos);
+   owl.pos=next;
   }
-  if(owl.owlCooldown>0||range>ridge::OwlStrikeRange){follow(ridge::OwlCruiseSpeed,1.65f);return true;}
-  owl.owlFrom=owl.pos;owl.owlTarget=player;owl.owlWhistled=false;phase(Flight::Rise);return true;
+  // A low pass can be interrupted by a shot before the takeoff at its end.
+  if(swept)swept->takeoffPending=true;
+  else beginOwlFlight(owl,player);
+  return true;
  }
  const auto current=owl.owlFlight;
  const float remaining=ridge::duration(current)-owl.owlClock;
+ const V diveEnd=current==Flight::Dive?owl.diveAt(dt):owl.pos;
+ const bool banking=current==Flight::Rise||current==Flight::Above;
+ const BankStep bank=banking?owlBankStep(owl,player,dt,motion):BankStep{};
  advanceClock();
- const float t=remaining<=dt+.000001f?1.f:owl.owlClock/ridge::duration(current);
- if(current==Flight::Rise||current==Flight::Above){
-  if(range>ridge::OwlLeash||!owlFlightLane(owl.pos,player)){phase(Flight::Watch);owl.owlWhistled=false;return false;}
-  // Follow an arc around the live target, preserving the launch side across saves.
-  const float side=(owl.id&1)?1.f:-1.f;
-  const V radial=range>.03f?toward*(-1.f/range):V{.707107f,.707107f*side};
-  const V tangent={-radial.y*side,radial.x*side};
-  const float bank=current==Flight::Rise?.48f+.70f*ridge::stairBlend(0,.65f,t):
-                   1.18f-.96f*ridge::stairBlend(.32f,1.f,t);
-  // First swing out on the climbing wingbeat, then turn in and tuck for the strike.
-  const float radius=current==Flight::Rise?4.7f:4.7f-1.6f*ridge::stairBlend(.08f,.96f,t);
-  const float radialSpeed=std::clamp((radius-range)*2.8f,-5.65f,4.5f);
-  const V next=owl.pos+(radial*radialSpeed+tangent*(3.7f*bank))*dt;
-  if(owlFlightLane(owl.pos,next))owl.pos=next;
-  else follow(3.5f,2.65f);
-  // Lead a steady walk or run; the target stays fixed after the dive begins.
-  const V velocity=dt>0&&!wasRolling&&!wasKnockedBack?motion*(1.f/dt):V{};
-  V lead=velocity*(ridge::Dive*(current==Flight::Rise?0.f:ridge::stairBlend(0,.70f,t)));
-  if(length(lead)>3.15f)lead=normalized(lead)*3.15f;
-  owl.owlTarget=player;
-  if(length(lead)>.02f){
-   for(int k=1;k<=4;k++){
-    const V at=player+lead*(k*.25f);if(!walkable(at))break;owl.owlTarget=at;
+ // combatWindow does not split off the last ContactEpsilon of a phase.
+ // Close it here as well, or a few microseconds can cost a whole frame.
+ const float t=remaining<=dt+ContactEpsilon?1.f:owl.owlClock/ridge::duration(current);
+ if(banking){
+  if(!bank.engaged){phase(Flight::Watch);owl.owlWhistled=false;return returnOwl(owl,dt);}
+  owl.pos=owl.pos+bank.travel;
+  // Commit on the whistle. A steady runner is intercepted, but a change of
+  // direction or a roll after this cue can lead the talons into empty ground.
+  if(!owl.owlWhistled){
+    const bool locking=current==Flight::Above&&owl.owlClock+ContactEpsilon>=ridge::OwlWhistleTime&&length(stride)>0;
+    V velocity{};
+    if(dt>0&&!wasRolling&&!wasKnockedBack)velocity=(locking?stride:motion)*(1.f/dt);
+   const float leadTime=current==Flight::Rise?0.f:(ridge::Dive+ridge::High*(1-t))*ridge::stairBlend(0,ridge::OwlWhistlePhase,t);
+   V lead=velocity*leadTime;
+   if(length(lead)>3.15f)lead=normalized(lead)*3.15f;
+   owl.owlTarget=player;
+   if(locking&&length(lead)>.02f){
+    // Project the runner's actual slide along a curved rim or a support.
+    // Extrapolating one tangent could put all eight samples outside land.
+    const V at=travelEnd(player,lead);
+    if(walkable(at)&&owlFlightLane(owl.pos,at))owl.owlTarget=at;
+   }else if(length(lead)>.02f){
+    for(int k=1;k<=8;k++){
+     const V at=player+lead*(k*.125f);
+     if(!walkable(at)||!owlFlightLane(owl.pos,at))break;
+     owl.owlTarget=at;
+    }
    }
   }
  }
- if(current==Flight::Above&&t>=.70f&&!owl.owlWhistled){
+ if(current==Flight::Above&&owl.owlClock+ContactEpsilon>=ridge::OwlWhistleTime&&!owl.owlWhistled){
   sound(enemyAttackCue(owl.type),owl.owlTarget);owl.owlWhistled=true;
  }
  if(current==Flight::Dive){
-  const V previous=owl.pos;
-  // Use the actual position for the remaining approach. This also resumes an
-  // older save made on a linear dive without snapping to a different position.
-  const float prior=ridge::diveRemaining((owl.owlClock-dt)/ridge::Dive);
-  const float ratio=prior>0?ridge::diveRemaining(t)/prior:0;
-  owl.pos=owl.owlTarget+(previous-owl.owlTarget)*ratio;
-  if(inRidge()&&!testSummon(owl.id)){
-   const V lamp=ridge::Mirrors[2],end=ridgeLight.beamEnd();
-   // Sample the travelled segment as well as its endpoints on a slow frame.
-   for(int k=0;k<=4;k++)if(ridge::segment(previous+(owl.pos-previous)*(k*.25f),lamp,end)<.85f){
-    if(distance(owl.pos,lamp)<1.9f)owl.pos=lamp+normalized(end-lamp)*2.f;
-    sound(Cue::OwlStagger,owl.pos);phase(Flight::Exposed);return true;
-   }
+  // Older saves can contain a dive already aimed through a closed seal.
+  if(!owlFlightLane(owl.pos,owl.owlTarget)){
+   phase(Flight::Watch);owl.owlWhistled=false;return returnOwl(owl,dt);
   }
+  const V travel=(t>=1?owl.owlTarget:diveEnd)-owl.pos;
+  const float contact=owlBeamContact(owl,travel);
+  if(contact<=1){
+   owl.pos=owl.pos+travel*contact;
+   const V lamp=ridge::Mirrors[2];
+   if(distance(owl.pos,lamp)<1.9f)owl.pos=lamp+normalized(ridgeLight.beamEnd()-lamp)*2.f;
+   sound(Cue::OwlStagger,owl.pos);phase(Flight::Exposed);return true;
+  }
+  owl.pos=t>=1?owl.owlTarget:diveEnd;
  }
  if(t<1)return true;
  if(current==Flight::Rise){phase(Flight::Above);return true;}
@@ -275,7 +482,7 @@ bool updateRidgeOwl(Enemy& owl,float dt,bool wasRolling,float rollAge=0,V motion
   // crosses the edge of the strike during the rest of the frame.
   const float impact=std::clamp(remaining,0.f,dt);
   const V at=dt>0?player-motion*(1-impact/dt):player;
-  if(!(wasRolling&&rollProtects(rollAge+impact))&&ridge::withinTalons(at,owl.owlTarget,approach))
+  if(!(wasRolling&&rollProtects(rollAge+impact))&&ridge::withinTalons(at,owl.owlTarget,approach,ImpactEdge)&&owlFlightLane(owl.owlTarget,at))
    enemyContact(combat,{impact,float(owl.damage()),at,.25f,normalized(approach),DamageType::Physical,DamageSource::Boss});
   owl.owlCooldown=ridge::OwlCooldown;
  }else{owl.owlCooldown=.85f;owl.owlWhistled=false;}

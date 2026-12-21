@@ -23,16 +23,18 @@ struct RouteObstacles {
   return false;
  }
 };
+bool clearEnemyTerrain(V from,V to,float padding)const{
+ if(inMarsh()){
+  if(marsh::crossesWater(from,to,padding))return false;
+ }else if(blockedGround(from,padding)||groundStepBlocked(from,to,padding))return false;
+ if(inDesert()&&segmentCircle(from,to-from,DesertOasis,OasisRadius+padding)<=1)return false;
+ return true;
+}
 bool clearEnemySegment(V from,V to,float padding,const std::vector<const Prop*>* nearby=nullptr,
                        const RouteObstacles* obstacles=nullptr)const{
  V delta=to-from;
  if(shrineContact(from,delta,padding)<=1)return false;
- if(inRidge()||inMarsh()||(inVolcano()&&possibleLava(from.x,to.x,padding))){
-  const float spacing=padding>0?.09f:(inVolcano()?.35f:.45f);
-  const int steps=std::max(1,int(std::ceil(length(delta)/spacing)));
-  for(int i=0;i<=steps;i++)if(blockedGround(from+delta*(float(i)/steps),padding))return false;
- }
- if(inDesert()&&segmentCircle(from,delta,DesertOasis,2.45f+padding)<=1)return false;
+ if(!clearEnemyTerrain(from,to,padding))return false;
  if(hasFountains())for(V f:fountains())if(segmentCircle(from,delta,f,FountainRadius+padding)<=1)return false;
  for(const auto& c:chests)if(c.location==location&&segmentCircle(from,delta,c.pos,ChestRadius+padding)<=1)return false;
  const V middle=from+delta*.5f;
@@ -49,17 +51,22 @@ bool clearEnemySegment(V from,V to,float padding,const std::vector<const Prop*>*
  else for(const auto& p:props)if(blocks(p))return false;
  return true;
 }
-bool canSeePlayer(const Enemy& e)const{
- return e.alive&&!dead()&&distance(e.pos,player)<EnemySightRange&&clearEnemySegment(e.pos,player,0);
+bool canSeePlayer(const Enemy& e,V at)const{
+ return e.alive&&!dead()&&distance(e.pos,at)<EnemySightRange&&clearEnemySegment(e.pos,at,0);
 }
+bool canSeePlayer(const Enemy& e)const{return canSeePlayer(e,player);}
 bool usesCinders(const Enemy& e)const{
  return (inVolcano()||testSummon(e.id))&&volcanoRanged(e.type);
 }
 // Sight can graze an obstacle. A blow needs the same clearance as the hero's
 // strike, and a projectile needs room for its whole radius.
 bool clearStrikeLane(const Enemy& e,V from,V target)const{
- if(usesCinders(e))return solidContact(from,target-from,CinderRadius)>1;
- return solidContact(target,from-target,MeleeCoverPadding)>1;
+ if(usesCinders(e))return clearIncomingRay(from,target,CinderSpeed,CinderRadius);
+ if(solidContact(target,from-target,MeleeCoverPadding)<=1)return false;
+ // Check the approach when choosing a strike position, including the
+ // final waypoint of a detour. A clear ray can still clip a broad body.
+ return e.type!=MarshLeech||distance(from,target)<marsh_leech::BiteContact||
+        clearEnemySegment(from,from+biteApproach(from,target),e.radius());
 }
 static void faceEnemyTowards(Enemy& e,V aim){
  if(length(aim)<=.05f)return;
@@ -79,16 +86,45 @@ bool enemyPositionClear(V p,float radius,float clearance=.003f,const RouteObstac
 void ensureEnemyFooting(){
  if(inTower())return;
  ensureShrineLanes();
+ // A new chest, fountain or ravine may cover a previously legal drop.
+ // Only the active field has its full collision map, including the shrines.
+ auto clearDrop=[&](V at){return walkable(at);};
+ for(auto& drop:ground)if(groundVisible(drop)&&!drop.value.empty())
+  repairFooting(drop.pos,clearDrop);
  for(auto& e:enemies)if(e.alive){
   auto clear=[&](V at){return enemyPositionClear(at,e.radius(),0);};
   repairFooting(e.home,clear);
-  if(!e.owlOverhead()&&repairFooting(e.pos,clear))e.patrolGoalActive=false;
+  // A new ravine can displace a whole pack onto the same bank. Reserve
+  // the footprints of its neighbours, including those still to be checked.
+  // Leave legal positions bit-exact even during an existing close contact.
+  const bool moved=!e.owlOverhead()&&!clear(e.pos)&&repairFooting(e.pos,[&](V at){
+   if(!clear(at))return false;
+   for(const auto& other:enemies)
+    if(&other!=&e&&other.alive&&!other.owlOverhead()&&
+       distance(at,other.pos)<e.radius()+other.radius()+.0021f)return false;
+   return true;
+  });
+  if(e.behavior==EnemyBehavior::Chase&&e.patrolGoalActive){
+   // A saved chase remembers a sighting, not the hero's live position.
+   // Keep that memory when the ground beneath either actor has changed.
+   const bool shifted=inVolcano()&&caldera_rifts::blocked(e.patrolGoal,HeroBodyRadius)&&
+                      repairFooting(e.patrolGoal,[&](V at){return walkable(at);});
+   if(moved||shifted){e.detour={};e.patrolBlocked=0;}
+  }else if(moved)e.patrolGoalActive=false;
   // A saved patrol leg can cross a new base even if both endpoints are safe.
   if(e.patrolGoalActive&&(e.behavior==EnemyBehavior::Patrol||e.behavior==EnemyBehavior::Return)&&
      shrineContact(e.pos,e.patrolGoal-e.pos,e.radius())<=1){
    e.patrolGoalActive=false;
    e.patrolBlocked=0;
   }
+ }else if(e.type==CopperOwl&&testSummon(e.id)&&!e.dying()&&!walkable(e.pos)){
+  // Old DEV saves could leave a body in a chasm. During a field switch
+  // the player still has coordinates from the previous map.
+  e.pos=e.owlTarget=summonedOwlLanding(e.pos,e.home);
+ }else if(e.type!=CopperOwl&&!e.dying()&&!enemyPositionClear(e.pos,e.radius(),0)){
+  // Preserve legal corpses exactly, including small enemies on a narrow bank.
+  // A displaced body needs both room for its footprint and access to its loot.
+  repairFooting(e.pos,[&](V at){return enemyPositionClear(at,e.radius(),0)&&walkable(at);});
  }
 }
 // A queue needs time to drain. Only preserve the last sighting while an
@@ -96,7 +132,7 @@ void ensureEnemyFooting(){
 void waitInQueue(Enemy& e,float dt,bool visible)const{
  // At the single-file crossing a full pack can wait through several
  // volleys and charge recoveries. Leaving the last-seen area still ends it.
- const float allowance=inRidge()&&ridge::bridge(e.pos)<=EnemySightRange?20.f:4.f;
+ const float allowance=inBridgeQueue(e)?20.f:8.f;
  if(visible||e.detour.queueDelay>=allowance)return;
  e.patrolWait+=dt;
  e.detour.queueDelay+=dt;
@@ -104,12 +140,47 @@ void waitInQueue(Enemy& e,float dt,bool visible)const{
 bool onBridgeLane(const Enemy& e)const{
  if(!inRidge())return false;
  if(ridge::bridgeDeck(e.pos)||ridge::bridge(e.pos)<.58f)return true;
- return ridge::nearBridgeLanding(e.pos,2)&&ridge::bridge(e.patrolGoal)<ridge::bridge(e.pos);
+ if(!ridge::nearBridgeLanding(e.pos,2)||ridge::bridge(e.patrolGoal)>=ridge::bridge(e.pos))return false;
+ // Two pursuers beside the same landing can be heading around a
+ // boulder on that bank. Let them yield at the bend as on open land.
+ const float bank=ridge::along(e.pos,ridge::BridgeA,ridge::BridgeB);
+ return (bank>0&&bank<1)||ridge::along(e.patrolGoal,ridge::BridgeA,ridge::BridgeB)!=bank||
+        ridge::bridge(e.patrolGoal)<2.f;
+}
+// The front pursuer rounding a bend can need the very patch the follower
+// occupies. If sliding round it would barely move us or run into the bank,
+// yield on the open side for this step, keeping the normal body radius.
+V yieldAtBend(const Enemy& e,const Enemy& leader,V normal,V slide,float step)const{
+ const V lead=(leader.detour.turns.empty()?leader.patrolGoal:leader.detour.turns.back())-leader.pos;
+ if(ridge::dot(lead,normal)>=0)return slide;
+ constexpr float lookAhead=.20f;
+ auto open=[&](V dir,float span){return clearEnemySegment(e.pos,e.pos+dir*span,e.radius());};
+ if(length(slide)>=.25f*step&&open(normalized(slide),lookAhead))return slide;
+ V tangent{-normal.y,normal.x};
+ if(ridge::dot(tangent,lead)>0)tangent=tangent*-1.f;
+ for(float span:{lookAhead,step}){
+  for(V out:{normal*-1.f,tangent*2.f-normal,tangent*-2.f-normal,tangent,tangent*-1.f}){
+   const V dir=normalized(out);
+   // A tiny pocket may fit just a step. Don't step back into the
+   // leader's path when the opposite tangent runs out of space.
+   if(span<lookAhead&&ridge::dot(dir,lead)>0)continue;
+   if(open(dir,span))return dir*step;
+  }
+ }
+ return slide;
 }
 V chaseVelocity(Enemy& enemy,V aim,float speed,float dt,bool visible)const{
  const float remaining=length(aim);
  if(remaining<=.00001f)return {};
  const V forward=aim*(1.f/remaining),side{-forward.y,forward.x};
+ // Once off the deck, follow the planned leg between the posts. A second
+ // sideways avoidance steer here can turn the leader back into the queue.
+ // Body and post contacts still resolve normally in moveEnemies.
+ constexpr float railExit=1.3f;
+ if(visible&&inRidge()&&ridge::nearBridgeLanding(enemy.pos,2)&&!ridge::bridgeDeck(enemy.pos)){
+  const float edge=ridge::bridge(enemy.pos);
+  if(edge<=railExit&&ridge::bridge(enemy.patrolGoal)>edge)return forward*speed;
+ }
  float nearest=remaining,offset=0;
  const Enemy* blocker=nullptr;
  bool contact=false;
@@ -127,22 +198,47 @@ V chaseVelocity(Enemy& enemy,V aim,float speed,float dt,bool visible)const{
  const bool lane=onBridgeLane(enemy);
  if(blocker&&!lane){
   // Pass on the open side instead of pushing the first attacker into the hero.
-  const float sign=std::abs(offset)>.035f?(offset>0?-1.f:1.f):(hash(enemy.id,blocker->id)&1?1.f:-1.f);
+  float sign=std::abs(offset)>.035f?(offset>0?-1.f:1.f):(hash(enemy.id,blocker->id)&1?1.f:-1.f);
+  // Beyond the posts a blocked front rank needs to fan out. Keep
+  // its chosen side of the exit when two moving neighbours take
+  // turns being the closest blocker.
+  if(visible&&inRidge()&&ridge::nearBridgeLanding(enemy.pos,2)&&
+     ridge::bridge(enemy.pos)>railExit){
+   const V exit=distance(enemy.pos,ridge::BridgeA)<distance(enemy.pos,ridge::BridgeB)?ridge::BridgeA:ridge::BridgeB;
+   const V path=normalized(enemy.patrolGoal-exit);
+   const float lateral=ridge::dot(enemy.pos-exit,{-path.y,path.x});
+   if(std::abs(lateral)>.1f&&ridge::dot(enemy.patrolGoal-enemy.pos,path)>0&&ridge::dot(forward,path)>0)
+    sign=lateral<0?-1.f:1.f;
+  }
   for(float turn:{sign,-sign}){
    const V bypass=normalized(forward*.46f+side*turn);
    if(enemyPositionClear(enemy.pos+bypass*.20f,enemy.radius())){direction=bypass;break;}
   }
  }
- if(!contact)return direction*speed;
+ // A detour round the front rank costs time even before the two bodies
+ // touch. Count that time only once, and only for an active pursuit.
+ bool queued=!lane&&blocker&&blocker->behavior==EnemyBehavior::Chase;
+ if(!contact){
+  if(queued)waitInQueue(enemy,dt,visible);
+  return direction*speed;
+ }
  // Let the front rank spread out using normal combat separation as soon
  // as it clears the uprights. Otherwise it seals the exit behind itself.
- if(!lane&&visible&&inRidge()&&ridge::nearBridgeLanding(enemy.pos,2)&&ridge::bridge(enemy.pos)>1.3f)
+ if(!lane&&visible&&inRidge()&&ridge::nearBridgeLanding(enemy.pos,2)&&ridge::bridge(enemy.pos)>railExit)
   return direction*speed;
  // Keep the tangential step around a crowd. On the centre line of the
  // bridge brake instead, so a follower cannot slide alongside the leader.
  const bool singleFile=lane&&ridge::bridge(enemy.pos)<.58f;
+ V bridgeAxis{};
+ bool following=false;
+ if(lane){
+  bridgeAxis=normalized(ridge::BridgeB-ridge::BridgeA);
+  const float along=ridge::dot(enemy.patrolGoal-enemy.pos,bridgeAxis);
+  // Within striking distance the group needs room to turn and spread out.
+  following=std::abs(along)>2.f;
+  if(along<0)bridgeAxis=bridgeAxis*-1.f;
+ }
  V move=direction*(speed*dt);
- bool queued=false;
  for(const auto& other:enemies){
   if(!other.alive||other.id==enemy.id||other.owlOverhead()||other.behavior!=EnemyBehavior::Chase)continue;
   const V gap=other.pos-enemy.pos;
@@ -150,24 +246,143 @@ V chaseVelocity(Enemy& enemy,V aim,float speed,float dt,bool visible)const{
   if(outsideCircleBounds(gap,clearance+.25f))continue;
   const float d=length(gap);
   if(d<.0001f||d>clearance+.25f)continue;
+  // The next turn can point sideways or even back towards a follower.
+  // Order the queue by progress along the deck.
+  // moveEnemies still resolves actual contacts with the entire group.
+  const bool competing=!lane&&other.patrolGoalActive&&!other.plantedAttack()&&!other.chargeBusy();
+  if(following){
+   const float ahead=ridge::dot(gap,bridgeAxis);
+   const bool first=ahead<0||(ahead==0&&enemy.id<other.id);
+   // Shoulder to shoulder at the rails, turning both bodies inward
+   // at once can reverse both moves. Give the open lane priority at
+   // the narrowing bank, then the lead animal. The other waits.
+   if(d<clearance+.12f&&ahead*ahead<.5f*d*d){
+    // After a U-turn one pursuer may be on the wide bank just outside
+    // the rail. The one aligned with the deck can still pass it.
+    // A half-tile lookahead parallel to a rail can round a few ulps
+    // over its edge. Allow for that only when ordering the queue.
+    auto laneOpen=[&](const Enemy& e){
+     return ridge::bridgeDeck(e.pos)&&!blockedGround(e.pos+bridgeAxis*.5f,e.radius()-.0001f);
+    };
+    const bool open=laneOpen(enemy),beside=laneOpen(other);
+    if(open||beside){
+     if(!open||(beside&&!first)){waitInQueue(enemy,dt,visible);return {};}
+     const V tangent=bridgeAxis-gap*(std::max(0.f,ahead)/(d*d));
+     const V pass=normalized(tangent)*length(move);
+     if(clearEnemySegment(enemy.pos,enemy.pos+pass,enemy.radius())){
+      move=pass;
+      continue;
+     }
+    }
+   }
+   if(first)continue;
+  }else if(competing){
+   // At a bend both legs can point into the same gap. The follower
+   // must brake, but must not veto the leader's step as well. Compare
+   // the actual paths around cover, keeping body contact in moveEnemies.
+   const float us=pursuitDistance(enemy,enemy.patrolGoal);
+   const float them=pursuitDistance(other,enemy.patrolGoal);
+   if(us<them||(us==them&&enemy.id<other.id))continue;
+  }
   const V normal=gap*(1.f/d);
   if(ridge::dot(normal,forward)>.1f)queued=true;
   const float into=ridge::dot(move,normal);
   const float room=std::max(0.f,d-clearance-.015f);
-  if(into>room)move=singleFile?move*(room/into):move-normal*(into-room);
+  if(into<=room)continue;
+  move=singleFile?move*(room/into):move-normal*(into-room);
+  if(competing&&room==0)move=yieldAtBend(enemy,other,normal,move,speed*dt);
  }
  if(queued)waitInQueue(enemy,dt,visible);
  return move*(1.f/dt);
 }
 #include "pursuit.hpp"
+// A diagonal opening between two round supports can be narrower than
+// even the fine grid. Line up with the gap, then walk along its tangent.
+// Check the full body on each leg. No obstacle or actor changes size.
+bool planNarrowPass(const Enemy& e,V target,float stop,std::vector<V>& turns,bool extend=false)const{
+ const float r=e.radius();
+ struct Rim {V center;float radius;};
+ std::vector<Rim> rims;
+ // Test the corridor ahead, not just the supports already at the feet.
+ const V axis=normalized(target-e.pos);
+ const float reach=extend?0.f:std::min(LocalRouteRadius,distance(target,e.pos));
+ const V half{r+1+reach*std::abs(axis.x),r+1+reach*std::abs(axis.y)};
+ auto beside=[&](V at,float pad){
+  const float along=std::clamp(ridge::dot(at-e.pos,axis),0.f,reach);
+  return distance(at,e.pos+axis*along)<pad+1;
+ };
+ visitFootprints(e.pos,half,true,[&](V at,float radius){
+  if(beside(at,radius+r))rims.push_back({at,radius+r});
+  return false;
+ });
+ for(size_t a=0;a<rims.size();a++)for(size_t b=0;b<a;b++){
+  const auto& left=rims[a];const auto& right=rims[b];
+  const float gap=distance(left.center,right.center)-left.radius-right.radius;
+  if(gap<=0||gap>.375f)continue;
+  const V normal=normalized(right.center-left.center);
+  const V mid=left.center+normal*(left.radius+.5f*gap);
+  if(!beside(mid,0))continue;
+  const V foot=e.pos-normal*ridge::dot(e.pos-mid,normal);
+  V tangent={-normal.y,normal.x};
+  if(ridge::dot(tangent,target-mid)<0)tangent=tangent*-1;
+  if(!extend&&ridge::dot(e.pos-mid,tangent)>.1f)continue;
+  // A local crossing heads towards the goal. When escaping a pocket
+  // on a long return, either side can lead to the rest of the route.
+  const float spans[]={.75f,extend?-.75f:1.f,1.25f,.5f};
+  for(int i=0;i<(extend?2:4);++i){
+   const float span=spans[i];
+   const V exit=mid+tangent*span;
+   if(distance(exit,e.pos)<.01f||!enemyPositionClear(exit,r,0))continue;
+   V first=exit;
+   if(!clearEnemySegment(e.pos,exit,r)){
+    // A cliff can cut off the projection. Try entering closer to the centre.
+    bool aligned=false;
+    for(float t:{0.f,.5f,.75f,.875f,1.f}){
+     first=mid+(foot-mid)*t;
+     if(distance(first,e.pos)>.0001f&&clearEnemySegment(e.pos,first,r)&&clearEnemySegment(first,exit,r)){
+      aligned=true;break;
+     }
+    }
+    if(!aligned)continue;
+   }
+   if(extend){
+    Enemy beyond=e;beyond.pos=exit;
+    if(!planWideRoute(beyond,target,stop,turns,true))continue;
+   }else{
+    const float d=distance(exit,target);
+    const V end=d>stop?target+(exit-target)*(stop/d):exit;
+    if(!enemyPositionClear(end,r,0)||!clearEnemySegment(exit,end,r)||
+       !clearEnemySegment(end,target,0)||!clearStrikeLane(e,end,target))continue;
+    if(d>stop)turns.push_back(end);
+   }
+   turns.push_back(exit);
+   if(distance(first,exit)>.0001f)turns.push_back(first);
+   return true;
+  }
+ }
+ return false;
+}
 // Direct return is cheap. A blocked return uses a small map-grid search, only
 // when selecting the next waypoint, with clearance for the creature's body.
-bool homeWaypoint(const Enemy& e,V& goal)const{
+bool homeWaypoint(const Enemy& e,V& goal,std::vector<V>* pending=nullptr)const{
  const float radius=e.radius();
- if(enemyPositionClear(e.home,radius,0)&&clearEnemySegment(e.pos,e.home,radius)){goal=e.home;return true;}
+ std::vector<V> scratch;
+ auto& turns=pending?*pending:scratch;
+ if(enemyPositionClear(e.home,radius,0)&&clearEnemySegment(e.pos,e.home,radius)){
+  turns.clear();goal=e.home;return true;
+ }
+ // Recentring the grid at the first corner can send the next leg right
+ // back to the start. Keep a verified route while its next leg stays open.
+ auto takeLeg=[&]{
+  if(turns.empty())return false;
+  goal=turns.back();turns.pop_back();return true;
+ };
+ if(!turns.empty()){
+  if(distance(turns.front(),e.home)<=.26f&&clearEnemySegment(e.pos,turns.back(),radius))return takeLeg();
+  turns.clear();
+ }
  if(distance(e.pos,e.home)<=EnemySightRange){
-  std::vector<V> turns;
-  if(planLocalRoute(e,e.home,.25f,turns)&&!turns.empty()){goal=turns.back();return true;}
+  if(planLocalRoute(e,e.home,.25f,turns)&&takeLeg())return true;
   if(distance(e.pos,e.home)<=PatrolRadius)return false;
  }
  constexpr int Cells=MapSize*MapSize;
@@ -182,7 +397,14 @@ bool homeWaypoint(const Enemy& e,V& goal)const{
   int cell=y*MapSize+x;float d=distance(e.pos,position(cell));
   if(d<nearest&&clear(cell)&&clearStep(e.pos,position(cell))){nearest=d;start=cell;}
  }
- if(start<0)return false;
+ // Between close palm trunks a whole-tile grid can contain a single
+ // isolated point. Refine only when that grid offers no way out.
+ auto fineReturn=[&]{
+  if(distance(e.pos,e.home)>PursuitRouteLimit)return false;
+  if(!planWideRoute(e,e.home,.25f,turns,true)&&!planNarrowPass(e,e.home,.25f,turns,true))return false;
+  return takeLeg();
+ };
+ if(start<0)return fineReturn();
  int head=0,tail=0,best=start;float bestDistance=distance(position(start),e.home);
  queue[tail++]=start;parents[start]=-1;
  while(head<tail){
@@ -197,6 +419,7 @@ bool homeWaypoint(const Enemy& e,V& goal)const{
    parents[next]=cell;queue[tail++]=next;
   }
  }
+ if(best==start&&fineReturn())return true;
  int step=best;while(parents[step]>=0&&parents[step]!=start)step=parents[step];
  goal=distance(e.pos,position(start))>.18f?position(start):position(step);
  return distance(e.pos,goal)>.08f;
@@ -212,20 +435,31 @@ bool choosePatrolGoal(Enemy& e){
  }
  e.patrolWait=.5f;e.behavior=EnemyBehavior::Idle;return false;
 }
+static constexpr float PatrolStop=.1f;
+static V patrolCourse(const Enemy& e,float dt){
+ const V delta=e.patrolGoal-e.pos;
+ const float speed=enemySpeed(e.type)*(e.behavior==EnemyBehavior::Return?1.f:PatrolSpeedFactor);
+ return normalized(delta)*std::min(speed,length(delta)/dt);
+}
 V patrolVelocity(Enemy& e,float dt){
  if(dt<=0)return {};
  if(e.behavior==EnemyBehavior::Chase){e.behavior=EnemyBehavior::Return;e.patrolGoalActive=false;e.patrolWait=e.patrolBlocked=0;e.detour.turns.clear();}
  if(distance(e.pos,e.home)>PatrolRadius+.1f&&e.behavior!=EnemyBehavior::Return){e.behavior=EnemyBehavior::Return;e.patrolGoalActive=false;e.patrolWait=0;}
  const bool returning=e.behavior==EnemyBehavior::Return;
- if(returning&&distance(e.pos,e.home)<.3f){e.behavior=EnemyBehavior::Idle;e.patrolGoalActive=false;e.patrolWait=patrolPause(e);return {};}
- if(e.patrolGoalActive&&distance(e.pos,e.patrolGoal)<(returning?.005f:.1f)){
+ if(returning&&distance(e.pos,e.home)<.3f){e.behavior=EnemyBehavior::Idle;e.patrolGoalActive=false;e.patrolWait=patrolPause(e);e.detour.turns.clear();return {};}
+ const float frame=dt;
+ if(e.patrolGoalActive&&distance(e.pos,e.patrolGoal)<(returning?.005f:PatrolStop)){
   e.patrolGoalActive=false;
-  if(!returning){e.behavior=EnemyBehavior::Idle;e.patrolWait=patrolPause(e);return {};}
+  if(!returning){e.behavior=EnemyBehavior::Idle;e.patrolWait=patrolPause(e);}
  }
  if(!e.patrolGoalActive){
-  if(e.patrolWait>0){e.patrolWait=std::max(0.f,e.patrolWait-dt);return {};}
+  if(e.patrolWait>0){
+   const float paused=std::min(e.patrolWait,dt);
+   e.patrolWait-=paused;dt-=paused;
+   if(dt<=0)return {};
+  }
   if(returning){
-   if(!homeWaypoint(e,e.patrolGoal)){
+   if(!homeWaypoint(e,e.patrolGoal,&e.detour.turns)){
     if(distance(e.pos,e.home)<=PatrolRadius)e.behavior=EnemyBehavior::Idle;
     e.patrolWait=.5f;return {};
    }
@@ -233,7 +467,24 @@ V patrolVelocity(Enemy& e,float dt){
   }
   else if(!choosePatrolGoal(e))return {};
  }
- V delta=e.patrolGoal-e.pos;float speed=enemySpeed(e.type)*(returning?1.f:PatrolSpeedFactor);
- return normalized(delta)*std::min(speed,length(delta)/dt);
+ // Walk only for the time left after the pause. Limit the last stride
+ // to the stopping circle so a long frame cannot shorten the next leg.
+ if(!returning){
+  const V delta=e.patrolGoal-e.pos;
+  const float d=length(delta),budget=enemySpeed(e.type)*PatrolSpeedFactor*dt;
+  if(d<=PatrolStop+budget){
+   const V axis=normalized(delta);
+   const V stop=e.pos+axis*(d-PatrolStop);
+   const float walk=terrain_height::surfaceDistance(location,e.pos,stop);
+   return axis*(std::min(budget,walk)/frame);
+  }
+ }
+ return patrolCourse(e,dt)*(dt/frame);
+}
+void finishPatrolStep(Enemy& e,V from,float dt){
+ if(e.behavior!=EnemyBehavior::Patrol||distance(e.pos,e.patrolGoal)>PatrolStop+ImpactEdge)return;
+ const float elapsed=terrain_height::surfaceDistance(location,from,e.pos)/(enemySpeed(e.type)*PatrolSpeedFactor);
+ e.patrolGoalActive=false;e.behavior=EnemyBehavior::Idle;e.patrolBlocked=0;
+ e.patrolWait=patrolPause(e)-std::max(0.f,dt-elapsed);
 }
 

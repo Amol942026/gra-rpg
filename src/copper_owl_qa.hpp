@@ -147,6 +147,19 @@ inline void checkCopperOwl(const Game& baseline,const fs::path& out,bool capture
   log<<"TurnSeam "<<seam<<" Visible "<<visible<<" Silhouette "<<silhouette<<" Colour "<<changed<<'\n';
   check(continuous,"front or rear heading crosses the mirror seam without a silhouette or texture jump");
  }
+ {
+  // A full double stroke and glide, including the wrap back to a power stroke.
+  float jerk=0,lo=1000,hi=0;
+  for(int n=0;n<192;++n){
+   const auto before=owlCruise(((n+191)%192)/192.f);
+   const auto pose=owlCruise(n/192.f);
+   const auto after=owlCruise(((n+1)%192)/192.f);
+   jerk=std::max(jerk,std::abs(after.height-2*pose.height+before.height));
+   lo=std::min(lo,pose.height);hi=std::max(hi,pose.height);
+  }
+  log<<"Cruise lift "<<hi-lo<<", peak vertical second difference over 192 samples "<<jerk<<'\n';
+  check(jerk<.6f&&hi-lo>34&&hi-lo<40,"a continuous double stroke retains its lift without a jolt at the glide or loop seam");
+ }
  const auto& clip=copper_owl_motion::Beat;
  check(std::abs(clip.front().stroke-clip.back().stroke)<.001f&&clip[17].stroke>45&&clip[38].stroke<-20,
        "the articulated wingbeat loops with a delayed wrist");

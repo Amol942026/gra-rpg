@@ -1,6 +1,72 @@
 #pragma once
 #include "enemy_ability_fixture.hpp"
 void enemyAbilitySaveTests(){
+ // Check each clock on its own species. Flight fields, for example,
+ // exist only in the owl's record on disk.
+ for(int type:{BoarType,StoneGuardianType,VolcanoBossType,CopperOwl}){
+  saves::Snapshot active;auto& g=active.game;
+  g=enemyAbilityArena(type);g.shrines={};
+  if(g.inRidge()){g.ridgeLight={true,true,true};g.player={115.1f,28};}
+  const V at=g.inRidge()?V{111,28}:g.enemies.front().pos;
+  g.enemies={g.makeEnemy(1220,type,at)};
+  g.update(1.f/115,{},false);
+  auto now=saves::decode(saves::encode(active));
+  auto prior=saves::decode(envelope(active,64));
+  auto verify=[&](double Enemy::* member){
+   const auto clock=g.enemies.front().*member;
+   check(clock>0&&clock!=float(clock)&&now.game.enemies.front().*member==clock&&
+         prior.game.enemies.front().*member==float(clock),
+         "special movement and boss clocks keep their original precision in both formats");
+  };
+  if(type==BoarType)verify(&Enemy::boarChargeCd);
+  else if(type==StoneGuardianType)verify(&Enemy::boulderCd);
+  else if(type==VolcanoBossType)verify(&Enemy::eruptionCd);
+  else{verify(&Enemy::owlCooldown);verify(&Enemy::owlStormCd);}
+ }
+ // Save after a partial frame. Rounding just one recovery timer can
+ // swap a regular swing with a simultaneous special after loading.
+ {
+  saves::Snapshot active;auto& g=active.game;
+  g=enemyAbilityArena(BellKeeper,1.6f);g.shrines={};
+  g.player=marsh::Guardian+normalized(V{92,52}-marsh::Guardian)*1.6f;
+  auto& boss=g.enemies.front();boss.attack=.9;boss.abilityCd=6.;
+  g.attributes[int(Attribute::Vitality)]=40;g.hp=g.maxHp();
+  g.update(1.f/115,{},false);
+  auto now=saves::decode(saves::encode(active));
+  auto prior=saves::decode(envelope(active,64));
+  const auto& exact=now.game.enemies.front();
+  const auto& old=prior.game.enemies.front();
+  check(exact.attack==boss.attack&&exact.abilityCd==boss.abilityCd&&exact.keeperRootsCd==boss.keeperRootsCd,
+        "an active fight retains all three overlapping cooldowns exactly");
+  check(old.attack==float(boss.attack)&&old.abilityCd==float(boss.abilityCd)&&old.keeperRootsCd==float(boss.keeperRootsCd),
+        "version 64 reads the original four-byte enemy clocks");
+  for(int frame=1;frame<625;frame++){
+   g.update(1.f/115,{},false);now.game.update(1.f/115,{},false);prior.game.update(1.f/115,{},false);
+  }
+  check(boss.keeperRootsCasting&&old.keeperRootsCasting&&saves::encode(active)==saves::encode(now),
+        "the keeper binds on schedule after reloading the current or previous format");
+ }
+ {
+  saves::Snapshot breath;breath.game=enemyAbilityArena(EmberDrakeType);
+  for(int i=0;i<337;i++)breath.game.update(1.f/240,{},false);
+  auto& drake=breath.game.enemies.front();
+  check(drake.abilityMask==3&&drake.abilityAgeCarry!=0,"save between the second and third breath pulses");
+  auto previous=saves::decode(envelope(breath,63));
+  const auto& old=previous.game.enemies.front();
+  check(old.abilityMask==3&&old.abilityAge==drake.abilityAge&&old.abilityAgeCarry==0,
+        "an older save preserves pending attacks without adding clock error");
+  auto loaded=saves::decode(saves::encode(breath));
+  check(loaded.game.enemies.front().abilityAgeCarry==drake.abilityAgeCarry,"restore the cast clock down to the last fraction");
+  for(int i=0;i<70;i++){
+   breath.game.update(1.f/240,{},false);
+   loaded.game.update(1.f/240,{},false);
+   previous.game.update(1.f/240,{},false);
+  }
+  check(saves::encode(loaded)==saves::encode(breath)&&drake.abilityMask==7&&previous.game.hp==breath.game.hp,
+        "reload resolves the last pulse once, also when upgrading a save");
+  drake.abilityAgeCarry=.01f;
+  rejects([&]{saves::encode(breath);},"reject a forged fractional attack clock");
+ }
  check(saves::CurrentVersion>=11,"special-attack clocks and projectiles retain their version 11 fields with explicit legacy support");
  for(int type:{9,10,16,17}){
   const auto spec=enemyAbilityProfile(type);

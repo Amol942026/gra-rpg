@@ -9,6 +9,27 @@ void lootControlsTests(){
  };
  auto source=[](bool chest){return Slot{chest?Place::Chest:Place::Corpse,0,chest?0:77};};
  auto count=[](const Game& g){int n=total(g);for(const auto& c:g.chests)for(Item v:c.loot)if(!v.empty())n+=v.count;return n;};
+ {
+  Game g=emptyArena();Slot worn{Place::Equip,0},pack{Place::Bag,6},second{Place::Bag,7};
+  g.equipment[0]=item(Kind::Sword);g.bag[6]=item(Kind::Health,0,2);
+  check(!g.planTransfer(worn,pack).allowed()&&!g.transfer(worn,pack),"unwearing onto a potion is not a two-way swap");
+  g.bag[7]=item(Kind::Health,0,99);
+  check(!g.planTransfer(pack,second).allowed()&&!g.transfer(pack,second),"full stack rejects a merge in the preview and on release");
+  g.bag[7].count=98;
+  check(g.planTransfer(pack,second).allowed()&&g.bag[7].count==98&&g.transfer(pack,second)&&g.bag[6].count==1&&g.bag[7].count==99,
+        "partial merge preview does not move an item");
+  g.bag[6]=item(Kind::Axe);
+  check(g.planTransfer(worn,pack).allowed()&&g.equipment[0].kind==Kind::Sword&&g.transfer(worn,pack)&&g.equipment[0].kind==Kind::Axe&&g.bag[6].kind==Kind::Sword,
+        "a valid weapon swap stays available");
+  g.addGround(item(Kind::Gold),g.player);
+  Slot coins{Place::Ground,g.ground.back().id};
+  g.bag[6]=item(Kind::DawnShard,3);
+  check(!g.planTransfer(coins,pack).allowed()&&!g.transfer(coins,pack),"a ground swap cannot displace the quest item");
+  g.bag[6]={};
+  check(g.planTransfer(coins,pack).allowed(),"nearby coins can enter an empty slot");
+  g.player.x+=3;
+  check(!g.planTransfer(coins,pack).allowed()&&!g.transfer(coins,pack)&&g.get(coins)&&!g.get(coins)->empty(),"preview rechecks reach after movement");
+ }
  for(int state=0;state<4;state++){
   auto restrictHero=[&](Game& g){
    if(state==0)check(g.startRoll({1,0}),"start roll during looting");
@@ -20,6 +41,7 @@ void lootControlsTests(){
    Game g=arena(chest);const Slot from=source(chest);
    *g.get(from)=item(Kind::Helmet);
    restrictHero(g);
+   check(!g.planTransfer(from,{Place::Bag,0}).allowed()&&!g.planTransfer(from,{Place::Equip,1}).allowed(),"preview respects loss of control over looting");
    check(!g.transfer(from,{Place::Bag,0})&&!g.transfer(from,{Place::Equip,1})&&!g.quickTransfer(from)&&!g.takeAllLoot()&&
          g.get(from)->kind==Kind::Helmet,"an open container cannot bypass a roll or lost control by drag, equip, double click or take all");
    check(!(chest?g.openChest(0):g.openCorpse(77)),"cannot open a container while control is locked");

@@ -63,13 +63,14 @@ void drawBowHud(){
  const auto ammo=game.activeAmmo();
  icon(item(ammo.kind),211,127,.64f,ammo.empty()?.45f:1.f);
  txt(TextFormat("%s  %d",ammoType(ammo.kind).label,ammo.count),232,119,15,ammo.empty()?rgb(236,132,105):Gold);
- const float range=game.bowShot(true).range;
+ const auto plan=game.bowShot(true);
+ const float range=plan.range;
  if(game.bowDrawing){bar(387,124,118,8,game.bowCharge(),1,Gold);txt(TextFormat("%.0f%%  ·  ZASIĘG %.1f",game.bowCharge()*100,range),520,119,14,Gold);}
  if(!worldPointerAllowed(mouse)||dragging.place!=Place::None||game.dead())return;
  float charge=game.bowDrawing?game.bowCharge():0;
  Color color=!ammo.empty()?(game.piercingArrowArmed?rgb(126,215,232):Gold):rgb(236,132,105);clip(0,116,WorldW,WorldH-222);
  if(game.bowDrawing){
-  const float path=range*std::min(1.f,game.arrowObstruction(game.player,game.bowAim*range));
+  const float path=game.bowGuideLength(plan);
   const int dots=std::max(2,int(path*3));
   for(int i=1;i<=dots;i++)DrawCircleV(bowGuidePoint(path*i/dots),i==dots?4:1.6f,Fade(color,i==dots?.9f:.5f));
   const auto end=bowGuidePoint(path);DrawCircleLines(int(end.x),int(end.y),8,color);

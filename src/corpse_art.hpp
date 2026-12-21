@@ -200,10 +200,12 @@ inline Vector2 corpseDrawPoint(const Enemy& e,Vector2 anchor){
 }
 
 inline Rectangle cachedCorpseBounds(const Enemy& e,Vector2 anchor){
- auto bounds=fallen_art::spriteFor(e).footprint;
+ // storeSprite already crops to the painted image plus the outline.
+ // The 50% pick mask can omit entire translucent twigs on a fallen treant.
+ const auto& sprite=fallen_art::spriteFor(e);
  const auto point=corpseDrawPoint(e,anchor);
- bounds.x+=point.x;bounds.y+=point.y;
- return bounds;
+ return {point.x-sprite.origin.x,point.y-sprite.origin.y,
+         float(sprite.body.width)/fallen_art::Density,float(sprite.body.height)/fallen_art::Density};
 }
 
 inline bool regionalCorpse(const Enemy& e,float x,float y,Color outline,const Vector2* probe,bool shadow=false,float opacity=1){

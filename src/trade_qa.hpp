@@ -90,6 +90,10 @@ bool runTradeQA(){
  money=game.goldBalance();int health=game.bagCount(Kind::Health);point(merchantTradeRect());clickTowerPanel();
  check(game.goldBalance()==money-2*itemBuyPrice(item(Kind::Health))&&game.bagCount(Kind::Health)==health+2,"buy button charges the displayed cost and adds the selected quantity");
  point(merchantPageRect(true));clickTowerPanel();check(merchantPage==1,"stock page buttons reveal remaining equipment");
+ money=game.goldBalance();health=game.bagCount(Kind::Health);
+ point(merchantTradeRect());clickTowerPanel();
+ check(merchantSelectedItem().empty()&&selectedMerchantStatus()==TradeResult::InvalidItem&&game.goldBalance()==money&&game.bagCount(Kind::Health)==health,
+       "stock page change clears the hidden purchase before confirmation");
  point(merchantOfferRect(5));clickTowerPanel();check(merchantOffer==11&&merchantSelectedItem().kind==Kind::BanditBow,"second page selects its actual better bow");
  mouse={0,0};shot("merchant-equipment");
 
@@ -147,5 +151,19 @@ bool runTradeQA(){
  check(merchantQuantity==2&&selectedMerchantStatus()==TradeResult::Success,"MAX sale respects remaining gold capacity");
  point(merchantTradeRect());clickTowerPanel();
  check(game.goldBalance()==GoldLimit&&game.bag[5].count==6,"MAX sale preserves the unsold remainder");
+ reset();game.developerSession=true;game.bag.resize(BagSize*2);game.bag[6]=item(Kind::Mushroom,0,4);bagPage=0;
+ nearestTowerInteraction();
+ point(merchantBagRect(6));clickTowerPanel();point(merchantMaxRect());clickTowerPanel();
+ point(merchantPageRect(true));clickTowerPanel();
+ check(merchantQuantity==4&&!merchantBuying&&merchantSale.index==6,"stock paging preserves a visible sale");
+ point(merchantPageRect(false));clickTowerPanel();point(merchantOfferRect(1));clickTowerPanel();
+ point(merchantPlusRect());clickTowerPanel();point(merchantBagPageRect(true));clickTowerPanel();
+ check(bagPage==1&&merchantBuying&&merchantQuantity==2&&merchantSelectedItem().kind==Kind::Mana,
+       "a previous sale cannot reset a visible purchase when browsing the backpack");
+ point(merchantPageRect(false));clickTowerPanel();
+ check(merchantPage==0&&merchantOffer==1&&merchantQuantity==2,"an inactive page button keeps the current purchase");
+ money=game.goldBalance();int manaBefore=game.bagCount(Kind::Mana);point(merchantTradeRect());clickTowerPanel();
+ check(game.bagCount(Kind::Mana)==manaBefore+2&&game.goldBalance()==money-2*itemBuyPrice(item(Kind::Mana)),"confirmed purchase matches visible quantity across bag pages");
+ bagPage=0;
  reset();report<<"Checks: "<<checks<<"; failures: "<<failures<<'\n';return failures==0;
 }

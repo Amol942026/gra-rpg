@@ -1,5 +1,19 @@
 # Raport konfiguracji — 19.10.2026
 
+**Miron, wyposażenie Wieży Eldrina i leśne runo, 20.12.2026**
+
+W `assets/media/pracownia-eldrina` są 21 grafik wyposażenia, atlas Mirona
+i trzy pasy ściółki na jednej teksturze. Ilustracje przygotowano z użyciem
+GPT Image, lokalnego RealESRGAN x2plus w węźle ComfyUI i Krity. Ruch siedmiu
+warstw Mirona oraz ruch detali wyposażenia pochodzą z Blendera 5.3.
+Eksport z `Miron.blend` przez `tools/media/atelier_blender.py` odtwarza
+`src/generated/atelier_motion.hpp` z użyciem `layout.json` obok plików KRA.
+
+Wyniki i źródła wskazuje `C:\AI2D\pipeline\runs\eldrin-podszyt-20261220-01\Raport.md`.
+Ukryte testy bez dźwięku przeszły 6797 kontroli, w tym porównanie każdego
+piksela alfa trzech gatunków drzew. Renderowanie i zapis 220 klatek Mirona
+zajęły 2,93 s, a 78 klatek kominka 1,75 s. Nie mierzono FPS na pierwszym planie.
+
 **Odświeżone ikony dziewięciu starszych trofeów, 15.12.2026**
 
 [Źródła i składanie arkusza](../loot/trofea/klasyczne/README.md).

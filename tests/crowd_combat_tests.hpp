@@ -58,6 +58,28 @@ void crowdCombatTests() {
     presses.update(1.f/60,{},true);bool twice=true;for(int i=0;i<4;i++)twice&=presses.enemies[i].hp==472;
     check(twice&&presses.enemies.back().hp==500&&cueCount(presses,Cue::Swing)==2,"second press hits the front group once again");
 
+    {
+        // A leech lunges past a marsh light pinned against a prop. Rejecting
+        // the last contact (less than .0001 deep) moves the light back into
+        // the first leech unless the earlier pair is checked again.
+        auto g=emptyArena();g.shrines={};
+        g.location=g.fieldLocation=WorldLocation::Swamp;
+        g.props.push_back({{72,125},MarshPropStart+7,.96f});
+        g.player={71.1344681f,124.018311f};
+        const V at[]={{72.5003586f,123.382271f},{72.745903f,124.420486f},
+                      {73.6672287f,124.9543f},{73.5911865f,123.780815f}};
+        for(int i=0;i<4;i++){
+            auto foe=g.makeEnemy(817+i,i==1?MarshLight:MarshLeech,at[i]);
+            foe.behavior=EnemyBehavior::Chase;
+            if(foe.type==MarshLeech)foe.windup=.1f;
+            g.enemies.push_back(foe);
+        }
+        check(separatedEnemies(g,0),"marsh pack starts with four independent legal positions");
+        g.moveEnemies(1.f/48/3,{{-6.44182205f,2.98545623f},{-.299010426f,-.425401032f},{},{-7.07193804f,.63027364f}});
+        check(separatedEnemies(g,.0001f),"settling a pinned light also rechecks the first lunging leech");
+        for(const auto& e:g.enemies)check(g.enemyPositionClear(e.pos,e.radius(),0),"no rollback sends a marsh foe into scenery");
+    }
+
     for(int type=0;type<EnemyTypeCount;type++){
         Game overlap=emptyArena();overlap.player={2,2};
         overlap.enemies.push_back({20,type,{15,15},{15,15},100,100});

@@ -64,6 +64,26 @@ inline float shore(V p){
  return best;
 }
 inline bool deep(V p,float radius=0){return shore(p)<-.55f+radius;}
+// The dry causeway and the natural bank can meet at a very sharp angle.
+// Advance by a safe fraction of the clearance instead of stepping over a
+// thin tongue of water that later stops the walker's physical substep.
+inline bool crossesWater(V from,V to,float radius){
+ // Use identical samples for both directions at grazing contacts.
+ if(from.x>to.x||(from.x==to.x&&from.y>to.y))std::swap(from,to);
+ if(deep(to,radius))return true;
+ const V delta=to-from;
+ const float span=length(delta);
+ if(span==0)return false;
+ const V dir=delta*(1.f/span);
+ for(float at=0;at<span;){
+  const float clearance=shore(from+dir*at)-(-.55f+radius);
+  if(clearance<0)return true;
+  // The ellipse and the raised paths have slopes <= 1. The two shore
+  // waves add at most .66. Bound long skips outside the pool cutoffs.
+  at+=std::clamp(clearance/1.7f,.001f,2.5f);
+ }
+ return false;
+}
 inline bool mooringAt(const BoatLanding& site,float along,V& pivot){
  const V towardBank{float(site.bankSide),0};
  const V start=site.pos+V{0,along};

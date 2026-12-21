@@ -1,4 +1,3 @@
-#define EMBERFALL_PLAYER_BUILD 1
 #define main emberfallApplicationMain
 #include "../src/main.cpp"
 #undef main
@@ -44,9 +43,22 @@ int main(int argc,char** argv){
  }
  setup({1,0});game.update(.05f,{},false);renderScene();mouse=screen(game.enemies[0].pos);mouse.y-=22;hovered=pickWorld(mouse);
  check(hovered.kind==HoverKind::Enemy&&hovered.index==91,"real body picking selects the boar for inspection");
- check(inspectWorld(hovered).secondary.find("Szarża")!=std::string::npos,"boar inspection explains its special ability");capture("inspection");
+ const auto info=inspectWorld(hovered);
+ check(info.source==HoverKind::None&&info.detail.empty()&&info.secondary.empty(),"boar hover leaves the sidebar clear");
+ capture("inspection");
  check(hovered.kind==HoverKind::Enemy&&hovered.index==91,"rendering preserves the actual boar inspection target");
- check(textWidth(inspectWorld(hovered).secondary,14)<=301,"charge description fits existing HUD");
+ const Vector2 centerPoint=screen(game.enemies[0].pos);
+ const auto bar=enemyHealthBar(game.enemies[0],centerPoint);
+ const float labelWidth=textWidth(enemyInfo(BoarType).name,15);
+ Image frame=LoadImageFromTexture(canvas.texture);ImageFlipVertical(&frame);
+ int labelPixels=0,barPixels=0;
+ for(int y=-19;y<int(bar.height);++y)for(int x=0;x<int(bar.width);++x){
+  const Color c=GetImageColor(frame,int((bar.x+x+.5f)*renderScale),int((bar.y+y+.5f)*renderScale));
+  if(y<0&&std::abs(bar.x+x-centerPoint.x)<=labelWidth*.5f)labelPixels+=c.r>160&&c.g>160&&c.b>160;
+  if(y>=0)barPixels+=std::abs(int(c.r)-175)<=3&&std::abs(int(c.g)-86)<=3&&std::abs(int(c.b)-75)<=3;
+ }
+ UnloadImage(frame);
+ check(labelPixels>20&&barPixels>100,"boar hover paints the name and health bar above the charging boar");
  // Verify the authored forest layout as well as the isolated contact arena.
  game=Game{};intro={};towerStory={};clearTransientUi();welcome=help=paused=false;mouse={0,0};game.messageTime=0;
  int forestBoar=-1;
@@ -68,7 +80,7 @@ int main(int argc,char** argv){
  }
  check(actor_art::creatureCapacity==capacity,"charges reuse the preloaded creature buffer");
  check(shadow_geometry::allocations==shadowAllocations,"charge effects do not grow shadow storage");
- check(PlayerBuild&&!developerActive,"integrated QA uses player edition without developer mode");
+ check(!PlayerBuild&&!developerActive&&!game.developerSession,"unified build runs the regular boar encounter without DEV bonuses");
  check(!audioSystem.available&&audioSystem.playedEffects==0,"all game and charge tests opened no audio and played no effects");
  std::sort(frameTimes.begin(),frameTimes.end());double mean=std::accumulate(frameTimes.begin(),frameTimes.end(),0.)/frameTimes.size(),p95=frameTimes[(frameTimes.size()-1)*95/100];
  std::ofstream out(root/"summary.json");out<<"{\"status\":\""<<(failures?"FAIL":"PASS")<<"\",\"checks\":"<<checks<<",\"failures\":"<<failures<<",\"directions\":8,\"captured_frames\":35,\"original_forest_encounter\":true,\"hidden\":true,\"audio_opened\":false,\"presentation_measured\":false,\"completed_render_mean_ms\":"<<mean<<",\"completed_render_p95_ms\":"<<p95<<"}";

@@ -143,7 +143,12 @@ void renderScene() {
         if(!worldCanvas.id||worldCanvas.texture.width!=width||worldCanvas.texture.height!=height){
             if(worldCanvas.id)UnloadRenderTexture(worldCanvas);
             worldCanvas=LoadRenderTexture(width,height);
-            if(worldCanvas.id&&worldCanvas.texture.id)SetTextureFilter(worldCanvas.texture,TEXTURE_FILTER_BILINEAR);
+            if(worldCanvas.id&&worldCanvas.texture.id){
+                SetTextureFilter(worldCanvas.texture,TEXTURE_FILTER_BILINEAR);
+                // A filtered sample along the left edge must not pick up a
+                // texel from the far side of the fractional world viewport.
+                SetTextureWrap(worldCanvas.texture,TEXTURE_WRAP_CLAMP);
+            }
             else{
                 if(worldCanvas.id)UnloadRenderTexture(worldCanvas);
                 worldCanvas={};separateWorld=false;graphicsQuality.scaleStep=0;
@@ -171,7 +176,7 @@ void renderScene() {
     actor_art::pickingFromPreparedFrame=!freeze||refresh;hovered=pickWorld(mouse);actor_art::pickingFromPreparedFrame=false;
     performance.end(RenderStage::Picking);
     if(separateWorld){
-        BeginTextureMode(worldCanvas);if(!earlyBackground)ClearBackground(Ink);BeginMode2D({{0,0},{0,0},0,renderScale});
+        BeginTextureMode(worldCanvas);if(!earlyBackground)ClearBackground(worldClearColor());BeginMode2D({{0,0},{0,0},0,renderScale});
         native_world::beginOpaqueFrame();drawWorld(earlyBackground);native_world::finishOpaqueBackground();actor_art::finishShadowFrame();
         EndMode2D();EndTextureMode();renderScale=nativeScale;
     }
@@ -204,32 +209,76 @@ void renderScene() {
         PanelPointer pointer(mouse);
         if(intro.active())drawIntroArrival();
         else if(towerStory.active())drawTowerStoryOverlay();
-        else{overlay();drawProgression();drawTowerPanel();drawAudioPanel();}
+        // F2 temporarily owns input. Keep the underlying panel and its
+        // draft intact for the return, without painting both sets of controls.
+        else if(audioOpen)drawAudioPanel();
+        else{overlay();drawProgression();drawTowerPanel();}
         drawGameMenu();drawDeveloperUi();drawAttributeTooltip();
     }
     if(paused)native_world::finishOpaqueBackground();
     EndMode2D();EndTextureMode();performance.end(RenderStage::Hud,true);
 }
-void exportVisualQA() {
+// Inspect the exported PNG, including the boundary between two adjacent poses.
+// The game draws each actor directly, so a sheet can be clipped even when the
+// same pose is complete in the world.
+int checkActorSheet(const std::string& path,int width,int height,int footY,std::ostream& log) {
+    log<<path<<" cell="<<width<<'x'<<height<<" feet="<<width/2<<','<<footY<<'\n';
+    Image sheet=LoadImage(path.c_str());
+    if(!sheet.data||sheet.width!=8*width||sheet.height!=8*height||
+       sheet.format!=PIXELFORMAT_UNCOMPRESSED_R8G8B8A8){
+        log<<"FAIL: missing or invalid RGBA sheet "<<path<<'\n';
+        if(sheet.data)UnloadImage(sheet);
+        return 64;
+    }
+    const auto* pixels=static_cast<const Color*>(sheet.data);
+    int failed=0;
+    for(int dir=0;dir<8;++dir)for(int frame=0;frame<8;++frame){
+        bool visible=false,border=false;
+        for(int y=0;y<height;++y){
+            const auto* row=pixels+(dir*height+y)*sheet.width+frame*width;
+            for(int x=0;x<width;++x){
+                visible|=row[x].a>=128;
+                if(x==0||x==width-1||y==0||y==height-1)border|=row[x].a!=0;
+            }
+        }
+        if(!visible||border){
+            ++failed;
+            log<<"FAIL: "<<path<<" direction="<<dir<<" frame="<<frame
+               <<" visible="<<visible<<" edge="<<border<<'\n';
+        }
+    }
+    UnloadImage(sheet);
+    return failed;
+}
+bool exportVisualQA() {
     fs::create_directories("qa-v02");
     fs::create_directories("assets/generated/v02");
+    std::ofstream log("qa-v02/atlas-tests.txt");
+    int checks=0,failed=0;
     const char* names[]={"hero","slime","wolf","skeleton","guardian"};
     const char* states[]={"idle","walk","attack"};
     const char* compass[]={"E","SE","S","SW","W","NW","N","NE"};
     renderScale=1;typography.setScale(1);
     for(int actor=0;actor<5;actor++)for(int mode=0;mode<3;mode++){
-        int frameWidth=actor==0&&mode==2?208:128;
-        RenderTexture2D atlas=LoadRenderTexture(frameWidth*8,1152);
+        // Keep the original in-game scale. The guardian's raised knee and
+        // extended fist need a wider, deeper cell in all three clips.
+        const bool guardian=actor==4;
+        const int frameWidth=guardian?192:actor==0&&mode==2?208:128;
+        const int frameHeight=guardian?176:144,footY=guardian?136:125;
+        RenderTexture2D atlas=LoadRenderTexture(frameWidth*8,frameHeight*8);
         BeginTextureMode(atlas);ClearBackground(BLANK);
         for(int direction=0;direction<8;direction++)for(int frame=0;frame<8;frame++){
             AnimationState pose;pose.direction=static_cast<Direction>(direction);
             pose.phase=frame/8.f;pose.moving=mode==1;pose.idleTime=frame*.25f;
             float attack=mode==2?std::sin((frame/7.f)*PI):0;
-            actor_art::draw(actor,frame*float(frameWidth)+frameWidth*.5f,direction*144.f+125,1,pose,attack,true,true,Kind::Sword,false,BLANK,nullptr,-1,actor==0&&mode==2?frame/7.f:-1.f);
+            actor_art::draw(actor,frame*float(frameWidth)+frameWidth*.5f,float(direction*frameHeight+footY),1,pose,attack,true,true,Kind::Sword,false,BLANK,nullptr,-1,actor==0&&mode==2?frame/7.f:-1.f);
         }
         EndTextureMode();
-        saveTexture(atlas,std::string("assets/generated/v02/")+names[actor]+"-"+states[mode]+".png");
+        const auto path=std::string("assets/generated/v02/")+names[actor]+"-"+states[mode]+".png";
+        saveTexture(atlas,path);
         UnloadRenderTexture(atlas);
+        failed+=checkActorSheet(path,frameWidth,frameHeight,footY,log);
+        checks+=64;
     }
     for(int mode=0;mode<3;mode++){
         RenderTexture2D sheet=LoadRenderTexture(1260,870);
@@ -255,4 +304,6 @@ void exportVisualQA() {
         welcome=true;renderScene();saveTexture(canvas,"qa-v02/welcome-"+suffix);
         welcome=false;renderScene();saveTexture(canvas,"qa-v02/game-"+suffix);
     }
+    log<<"Checks: "<<checks<<"; failures: "<<failed<<std::endl;
+    return log.good()&&failed==0;
 }

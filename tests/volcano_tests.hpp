@@ -1,6 +1,73 @@
 #pragma once
 Game volcanoArena(int type=VolcanoBossType){Game g;g.activateField(WorldLocation::Volcano);g.props.clear();g.enemies.clear();g.player={16,50};float hp=enemyInfo(type).health;g.enemies.push_back({2099,type,{12,50},{12,50},hp,hp});return g;}
+void calderaChasmTests(){
+ Game field;field.activateField(WorldLocation::Volcano);
+ // On one bank a rock used to close the route for the two largest patrols.
+ // On the other the archer stands on a lip too narrow to fit the wraith.
+ struct Shot{int type;V start,archer;};
+ for(auto shot:{
+     Shot{EmberDrakeType,{48.17717f,102.17698f},{42.63965f,98.79127f}},
+     Shot{CinderhornType,{48.02335f,102.08293f},{42.63965f,98.79127f}},
+     Shot{AshWraithType,{76.02882f,86.57884f},{73.01991f,88.21658f}}}){
+  Game g=field;g.player=shot.archer;
+  auto enemy=g.makeEnemy(2111,shot.type,shot.start);enemy.patrolWait=3;
+  g.enemies={enemy};
+  check(g.walkable(g.player)&&g.enemyPositionClear(enemy.pos,enemy.radius())&&!g.canSeePlayer(enemy),
+        "the shot starts from a legal position across the chasm");
+  check(g.quickTransfer({Place::Bag,4})&&g.beginBow(enemy.pos-g.player),"draw the bow across the ravine");
+  g.bowDrawTime=BowDrawDuration;
+  check(g.releaseBow(true),"fire at the resting patrol");
+  bool seen=false;
+  for(int step=0;step<300&&g.hp==g.maxHp();step++){
+   g.update(.05f,{},false);
+   const auto& pursuer=g.enemies.front();
+   seen|=g.canSeePlayer(pursuer);
+   check(!g.blockedGround(pursuer.pos,pursuer.radius()),"the pursuer stays on its bank or walks around the opening");
+  }
+  check(g.enemies.front().hp<enemy.hp&&seen&&g.hp<g.maxHp(),"a wounded patrol walks to an attack position and retaliates");
+ }
+ for(const auto& road:VolcanoRoads)for(size_t i=1;i<road.size();++i)
+  for(int j=0;j<=32;++j)
+   check(!caldera_rifts::blocked(road[i-1]+(road[i]-road[i-1])*(j/32.f),1.25f),"chasm leaves travelling room on both sides of the route");
+ for(const auto& shape:caldera_rifts::outlines){
+  // Find the widest solid-to-solid transect through the opening, with
+  // enough room on each side for a pursuing enemy, in actual scenery.
+  V start{},goal{};float longest=0;
+  auto e=field.makeEnemy(2111,FireImpType,{});
+  for(float y=shape.lo.y;y<=shape.hi.y;y+=.2f){
+   V a{shape.lo.x-1,y},b{shape.hi.x+1,y};
+   while(a.x<b.x&&!shape.blocks(a,e.radius()))a.x+=.1f;
+   if(a.x>=b.x)continue;
+   while(b.x>a.x&&!shape.blocks(b,e.radius()))b.x-=.1f;
+   a.x-=.6f;b.x+=.6f;
+   if(b.x-a.x>longest&&field.enemyPositionClear(a,e.radius())&&field.enemyPositionClear(b,e.radius())&&
+      field.walkable(a)&&field.walkable(b)){start=a;goal=b;longest=b.x-a.x;}
+  }
+  check(longest>2&&field.heroGroundContact(start,goal-start)<=1,"a dry destination cannot tunnel across the ravine");
+  e.pos=e.home=start;
+  check(!field.clearEnemySegment(start,goal,e.radius()),"a pursuit cannot short-cut through a chasm");
+  std::vector<V> turns;
+  check(field.planLocalRoute(e,goal,.35f,turns)||field.planWideRoute(e,goal,.35f,turns),"enemy can detour around each chasm");
+  V at=start;
+  for(auto it=turns.rbegin();it!=turns.rend();++it){
+   const auto p=*it;
+   check(!field.groundStepBlocked(at,p,e.radius()),"a pursuit detour stays on basalt");
+   at=p;
+  }
+  check(distance(at,goal)<.36f,"a detour reaches the opposite bank");
+  for(int fps:{30,60,120})for(int mode=0;mode<3;++mode){
+   Game g=field;g.enemies.clear();g.player=start;
+   if(mode==2)check(g.startRoll({1,0}),"roll starts beside a chasm");
+   for(int f=0;f<fps/2;++f){
+    V old=g.player;
+    g.update(1.f/fps,{1,0},false,mode==1);
+    check(!g.groundStepBlocked(old,g.player,HeroBodyRadius),"walk, sprint and roll stay clear of chasms at 30/60/120 Hz");
+   }
+  }
+ }
+}
 void volcanoTests(){
+ calderaChasmTests();
  {
   // The rocky western approach previously stacked two warnings at the hero's feet.
   Game field;field.activateField(WorldLocation::Volcano);

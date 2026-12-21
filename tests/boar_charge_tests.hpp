@@ -8,7 +8,75 @@ void launchBoar(Game& g){
  for(int frame=0;frame<50&&g.enemies[0].boarCharges==0;frame++)g.update(.02f,{},false);
  check(g.enemies[0].boarRush>0&&g.enemies[0].boarCharges==1,"boar launches after its real AI preparation");
 }
+// Compare both sides of a grazing charge, including a shot launched after
+// the hero dodged through the attacker. Keep the end of each run inclusive.
+void rushEdgeTests(){
+ auto field=boarArena();field.shrines={};
+ field.level=15;field.learnedSpells=spellBit(Spell::Fireball);field.selectedSpell=Spell::Fireball;
+ field.player={96,57};
+ Game caldera(124561);check(caldera.activateField(WorldLocation::Volcano),"open the cinderhorn fountain lane");
+ caldera.level=15;caldera.hp=caldera.maxHp();
+ for(int hz:{20,60,144,480})for(float edge:{-.00012f,0.f,.00012f}){
+  const float dt=1.f/hz;
+  for(bool flank:{false,true}){
+   auto g=field;auto& e=g.enemies.front();
+   e.pos=e.home=g.player;e.boarDirection={1,0};e.boarRush=BoarChargeDuration;e.boarCharges=1;
+   const float reach=BoarChargeSpeed*e.boarRush,body=e.radius()+HeroBodyRadius+edge;
+   g.player=e.pos+(flank?V{reach*.643f,body}:V{reach+body,0});
+   e.boarAim=e.pos+V{reach,0};
+   for(int i=0;i<hz&&e.boarRush>0;++i)g.update(dt,{},false);
+   check(e.boarRecovery>0&&e.boarHit==(edge<=0)&&(g.hp<field.hp)==e.boarHit,
+         "a boar touches the hero only on the occupied side of the rush boundary");
+  }
+  {
+   auto g=field;auto& e=g.enemies.front();
+   e.boarDirection={-1,0};e.boarAim=g.player;e.boarRush=.175f;e.boarCharges=1;e.boarHit=true;
+   const float lead=(BoarChargeSpeed-FireballSpeed)*e.boarRush+edge;
+   e.pos=e.home=g.player+V{lead,0};
+   check(g.spell(e.boarDirection),"launch a fireball ahead of a running boar");
+   for(int i=0;i<hz&&e.boarRush>0;++i)g.update(dt,{},false);
+   check((g.enemies[0].hp<field.enemies[0].hp)==(edge<=0)&&g.fireballs.empty()==(edge<=0),
+         "a charging boar must catch up to a projectile before triggering the impact");
+  }
+  {
+   auto g=caldera;
+   // The line from here grazes the fountain at (17,41).
+   const V axis{-.877012312f,-.480467886f};
+   const V origin=V{17.8187408f,43.3322144f}-V{-axis.y,axis.x}*edge;
+   g.player=origin+axis*6.24f;
+   g.enemies={g.makeEnemy(898,CinderhornType,origin)};
+   auto& e=g.enemies[0];e.boarChargeCd=0;
+   check(g.prepareCharge(e,.02f,g.canSeePlayer(e,g.player),distance(g.player,origin))==(edge>0),
+         "a cinderhorn plans a rush only if its body can clear the fountain");
+   // The hero can still step behind cover during an existing windup.
+   e.boarWindup=.076f;e.boarAim=g.player;e.boarDirection=axis;
+   for(int i=0;i<hz&&!e.boarRecovery;++i)g.update(dt,{},false);
+   check(e.boarRecovery>0&&e.boarHit==(edge>0)&&(g.hp<caldera.hp)==e.boarHit,
+         "the rush follows the same tangent used to check cover before the warning");
+  }
+ }
+}
+
 void boarChargeTests(){
+ rushEdgeTests();
+ for(int type:{SlateIbex,FrostLynx}){
+  auto g=boarArena();g.location=WorldLocation::Ridge;g.player=ridge::Arena;
+  g.enemies.front()=g.makeEnemy(91,type,g.player-V{4.2f,0});g.enemies.front().boarChargeCd=0;
+  auto owl=g.makeEnemy(92,CopperOwl,g.player-V{2.15f,0});owl.owlFlight=ridge::Flight::Exposed;
+  g.enemies.push_back(owl);
+  check(g.chargeObstacleTime(g.enemies[0],{3,0})<=1,"a grounded owl blocks the charge lane");
+  auto& flying=g.enemies.back();flying.owlFlight=ridge::Flight::Storm;flying.owlTarget=g.player-V{11,0};
+  check(g.chargeObstacleTime(g.enemies[0],{3,0})>1,"an owl steering the storm leaves the ground lane clear");
+  for(int step=0;step<60;step++)g.update(.02f,{},false);
+  check(g.enemies[0].boarCharges==1&&g.enemies[0].boarHit&&g.hp<g.maxHp(),
+        "the ibex and lynx can start and land a charge under a hovering owl");
+  g.enemies.resize(1);g.hp=g.maxHp();
+  auto& runner=g.enemies[0];runner=g.makeEnemy(91,type,g.player-V{6.4f,0});runner.boarChargeCd=0;
+  const V start=runner.pos;g.update(.02f,{},false);
+  check(!runner.chargeBusy()&&runner.pos.x>start.x,"short charges approach before committing beyond their reach");
+  for(int step=0;step<150&&!runner.boarHit;step++)g.update(.02f,{},false);
+  check(runner.boarCharges==1&&runner.boarHit&&g.hp<g.maxHp(),"the first rush reaches a stationary hero at the edge of sight");
+ }
  for(int fps:{30,60,120}){
   auto g=boarArena();auto rng=g.rng,combat=g.combatRng;float startHp=g.hp;
   float expected=g.incomingDamage(float(g.enemies[0].damage()),DamageType::Physical)*2;

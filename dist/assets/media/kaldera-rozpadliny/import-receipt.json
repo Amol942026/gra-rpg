@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\aury-rozpadliny-lot-20261220-0250\\pakiet.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\kaldera-rozpadliny",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\kaldera-rozpadliny\\rifts.png",
+      "sha256": "9b930d3cfda5115eea7e95f7b54280fe7ce1338842945562fc3a233aabda1e43",
+      "bytes": 1451713,
+      "role": "Cztery głębokie wyrwy w bazalcie"
+    }
+  ],
+  "provenance": {
+    "art": "Oryginalna grafika GPT Image, lokalna obróbka RealESRGAN x2plus w ComfyUI i warstwy w Kricie 5.3",
+    "license": "Grafika własna Emberfall. Model RealESRGAN x2plus na licencji BSD-3-Clause.",
+    "comfy": {
+      "model": "RealESRGAN_x2plus.pth",
+      "sha256": "49fafd45f8fd7aa8d31ab2a22d14d91b536c34494a5cfe31eb5d89c2fa266abb",
+      "device": "cuda:0",
+      "renderer": "ComfyUI native ImageUpscaleWithModel",
+      "source": "1741c843b23b5e7f864d99c8bafbb5da98ef3ac224a7143632cd3f890ae4cd15",
+      "result": "80d7cb0604e89dfd6071588160b1fadfc6318ed703d20773fbb1c6c5ee75f82c",
+      "seconds": 5.157590200076811
+    },
+    "krita": "C:\\AI2D\\sprites\\aury-rozpadliny-lot-20261220-0250\\Rozpadliny-zar.kra",
+    "sha": "34e104b0512f592268ca0fcb5a050e16ac80a94f6e2bea2d323851696a298521"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

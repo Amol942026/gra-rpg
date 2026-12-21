@@ -1,0 +1,173 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\eldrin-podszyt-20261220-01\\pakiet.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-00.png",
+      "sha256": "c78a7f24691ed483e609059266464358948b9b4c3728ab0bdac1a96a3f511134",
+      "bytes": 76325,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-01.png",
+      "sha256": "63554c5e0fd27d7b75471618e4c092c0e965fca8b77c24e6b8555090a36eee16",
+      "bytes": 106167,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-02.png",
+      "sha256": "21d80191344050d541ac9e6fdf7a7a9e39500026b7e4a754f66f78d573403fea",
+      "bytes": 62703,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-03.png",
+      "sha256": "d92be7154c3a4c17dbc3a2094722f0637b886a4a2dd6cc8034ce811c71b1b899",
+      "bytes": 303181,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-04.png",
+      "sha256": "4e7e00afc3676d8c582c98d823e9fd8afeb27353a3ec56525ba34dd421a8099d",
+      "bytes": 66290,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-05.png",
+      "sha256": "d374f2b281dc37c6adbf7d267c40b9c88b8a92a71eef46a5ae4b281d3c06f2de",
+      "bytes": 263526,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-06.png",
+      "sha256": "abfbf319c5c48c324e66214342409948c0ad28cec689224378ce4ac73f69d512",
+      "bytes": 71027,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-07.png",
+      "sha256": "808ec8d99c89a092fd3e4aab3464fe68ac48342473933fa1c9c576229c948b76",
+      "bytes": 86561,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-08.png",
+      "sha256": "39fc81bc99d1b595bbe20c8b51b5c6ca2ea0deef501bd8b40d21dd306b09ce3d",
+      "bytes": 56135,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-09.png",
+      "sha256": "c92fa08b975a1b37ada0dbd9ad692a5a9ba36354947957d42a40f7ea3d41be7f",
+      "bytes": 82599,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-10.png",
+      "sha256": "54560d6525450003f0a96ecf2b35e966e1ff26087c1ee4cf9b915ac22f63f3c8",
+      "bytes": 87590,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-11.png",
+      "sha256": "90723d312df4f997b983077dca595d021b393fc3aa391f728d68ed2b4cde2333",
+      "bytes": 87595,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-12.png",
+      "sha256": "3a65ae3f0046c0798e5cc8c028d03b5438193a8d113cebe95cab0342dd4fd556",
+      "bytes": 74369,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-13.png",
+      "sha256": "b28e19572fab6acaa503c251245032d2f9ae6fab53a1cd6cee40e70af58536ea",
+      "bytes": 113608,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-14.png",
+      "sha256": "52db0f3f9db01c7597e82e6418e8223c8f769b79f2067447f30860b4af72581b",
+      "bytes": 261450,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-15.png",
+      "sha256": "aa46416dcaab4752f03a34f9f8d7ce4e8cc14a55457bbb9405a86ef838345516",
+      "bytes": 25822,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-16.png",
+      "sha256": "817a96b6a2147b0f36cc6e2c9f381fe161287d2bbe78f0478271f32ec5af87ea",
+      "bytes": 5968,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-17.png",
+      "sha256": "d96fe5ab6a64b4a6d9de3c605858ef5f0643213a19f22f356c85a6eb3a55db4c",
+      "bytes": 8688,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-18.png",
+      "sha256": "a1c4336c7a8ab9039124acc077075f39b22b50e7d025d7eb14c0f484132fbab1",
+      "bytes": 12526,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-19.png",
+      "sha256": "eb0194127d24676c4ab66f52c02c9a1a33af2ec04184b4c805e7b88cc56fccd8",
+      "bytes": 13316,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\mebel-20.png",
+      "sha256": "4fa6229a057b1da5acae50d4f8ebf0b675f13b0173687befcef3c904a25db927",
+      "bytes": 11030,
+      "role": "Wyposażenie i rośliny Wieży Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\miron-warstwy.png",
+      "sha256": "06c366a917b0d56cd3a911b1b9cd2ee81d989f8685b9448052b06b6b78d3f51a",
+      "bytes": 109535,
+      "role": "Ruchome części Mirona i nieruchoma lada"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\pracownia-eldrina\\runo.png",
+      "sha256": "48f70dd3fa39e984fe582ef569d21f6119f1853cc4b368e0e2b23d55c7e87e04",
+      "bytes": 260539,
+      "role": "Leśne runo i podszyt"
+    }
+  ],
+  "provenance": {
+    "art": "Emberfall • oryginalny Miron podzielony na siedem warstw, własne ilustracje GPT Image, lokalna obróbka w ComfyUI i Kricie",
+    "license": "Własna grafika do gry, bez zasobów zewnętrznych. Lokalny RealESRGAN x2plus (BSD-3-Clause).",
+    "runtime_bytes": 22200320,
+    "comfy": {
+      "model": "RealESRGAN_x2plus.pth",
+      "sha256": "49fafd45f8fd7aa8d31ab2a22d14d91b536c34494a5cfe31eb5d89c2fa266abb",
+      "device": "cuda:0",
+      "renderer": "ComfyUI native ImageUpscaleWithModel",
+      "source": "2c591064bdbe70670672e19c226f44464396043f22c64f11eb80f9ad7914f8e2",
+      "result": "f0553b8af7ea77818a5fecd4d5ec512bcc6436bda77804d5f88ccf1ac5779850",
+      "seconds": 5.094642400043085
+    },
+    "original": "306af2ee4324ab9271e64825a0b6bdbfc7b6507475fdb9a2478557ced0a4fa81",
+    "sources": {
+      "C:\\AI2D\\sprites\\eldrin-podszyt-20261220-01\\atelier.png": "2c591064bdbe70670672e19c226f44464396043f22c64f11eb80f9ad7914f8e2",
+      "C:\\AI2D\\sprites\\eldrin-podszyt-20261220-01\\ziemia.png": "9e1e785daaa49a198326f6808ac6fd126f8f93fe0ee076b516c64f700f878ec4",
+      "C:\\AI2D\\sprites\\eldrin-podszyt-20261220-01\\Miron.kra": "0ded5a857c7ee3f35fdea62e1dfbc7ee3c38255edd1a6b23e0e0386b23ef9a32",
+      "C:\\AI2D\\sprites\\eldrin-podszyt-20261220-01\\Podszyt.kra": "08640e66f2f4ef5892315e78afa8e80ca148ccfd5c42155ea51c426383849c07",
+      "C:\\AI2D\\sprites\\eldrin-podszyt-20261220-01\\Pracownia.kra": "7ac1333b7512bc6eb55b3f89401465d55fbdf7636e2ae2f1a7e528a485803210",
+      "C:\\AI2D\\animations\\eldrin-podszyt-20261220-01\\Miron.blend": "784ec35737c163e0072747147416ab9ef7c98d434c62ebaf6735dc80cce438f1",
+      "C:\\AI2D\\animations\\eldrin-podszyt-20261220-01\\motion.json": "c80118ae263fb76faf7994a3d8a63cdbdfc832f1e5b6461ed7bfb4c422df6241",
+      "C:\\AI2D\\pipeline\\runs\\eldrin-podszyt-20261220-01\\packing.js": "4b8bca5e4f8a195e09109a345979961b0a57c8921007f311505d6f848fcb9afc",
+      "C:\\AI2D\\pipeline\\runs\\eldrin-podszyt-20261220-01\\pieces.js": "f5643df12dc84cd7dc6a739a16cba0abec97933be7e74939414752376ab8a260"
+    }
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

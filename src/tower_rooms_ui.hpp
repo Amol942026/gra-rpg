@@ -13,13 +13,17 @@ bool useTowerTarget(WorldHover hit){
  if(type==4)return game.restAtTower(hit.index);if(type==9)return game.toggleTowerRune(hit.index);
  clearStoryMenus();towerPanelObject=hit.index;towerPage=0;towerPanelOpen=true;if(type==MerchantObjectType)openMerchantSelection();game.messageTime=0;game.sound(Cue::Ui,game.player);return true;
 }
-bool nearestTowerInteraction(){
- if(!gameplayInputAllowed()||!game.inTower())return false;
+WorldHover nearestTowerTarget(){
  WorldHover target;float best=999;
  if(game.mageReachable()){best=distance(game.player,MagePosition);target.kind=HoverKind::Mage;}
  for(int direction:{-1,1})if(game.stairReachable(direction)){float d=distance(game.player,direction==1?TowerStairUp:TowerStairDown);if(d<best){best=d;target.kind=HoverKind::TowerStair;target.index=direction;}}
  const auto& objects=towerFurnishings(game.towerFloor);
  for(int i=0;i<int(objects.size());i++)if(game.towerObjectReachable(i)){float d=distance(game.player,objects[i].pos);if(d<best){best=d;target.kind=HoverKind::TowerObject;target.index=i;}}
+ return target;
+}
+bool nearestTowerInteraction(){
+ if(!gameplayInputAllowed()||!game.inTower())return false;
+ const WorldHover target=nearestTowerTarget();
  if(target.kind==HoverKind::Mage)return talkToMage();
  if(target.kind==HoverKind::None){game.say("Podejdź do schodów lub wyposażenia i użyj E / PPM.");return false;}
  return useTowerTarget(target);
@@ -40,8 +44,11 @@ bool towerPanelInput(float dt){
  const bool merchant=towerFurnishings(game.towerFloor)[towerPanelObject].type==MerchantObjectType;
  if(merchant&&!game.merchantReachable()){closeTowerPanel();return true;}
  if(!IsWindowFocused())return true;
- if(merchant)
+ if(merchant){
+  if(IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))merchantClicks.clear();
+  else merchantClicks.moved(mouse.x,mouse.y);
   merchantGreetingAge=std::min(merchantGreetingAge+dt,story_speech::duration(mironGreeting(game)));
+ }
  if(IsKeyPressed(KEY_ESCAPE)||IsKeyPressed(KEY_ENTER)){closeTowerPanel();return true;}
  if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT))clickTowerPanel();return true;
 }

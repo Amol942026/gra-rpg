@@ -1,4 +1,4 @@
-"""Author and bake the two painted tower idles on flat, UV-mapped Blender meshes."""
+"""Eldrin's painted idle. Miron's jointed cutouts use atelier_blender.py."""
 
 import math
 from pathlib import Path
@@ -26,32 +26,13 @@ def eldrin_shapes(x, y):
             (2.1*toe+2.7*weight, -22.5*toe+1.6*weight))
 
 
-def miron_shapes(x, y):
-    # Fade to the belt; the hand on the ledger, flasks and entire counter are fixed.
-    torso = 1.-ease(370, 418, y)
-    head = 1.-ease(322, 351, y)
-    forearm = math.hypot((x-246)/68, (y-403)/(62 if y<403 else 43))
-    coin = (1.-ease(.48, 1., forearm))*(1.-ease(417, 436, y))
-    # Turn the forearm about the elbow; the brass coin follows the painted fingers.
-    wrist = .206
-    return ((torso*(-1.3+(x-255)*.046), -6.9*torso),
-            (head*(5.6+6.6*ease(227, 282, x)), head*(x-251)*.062),
-            (head*(330-y)*.091, head*(5.1+(x-252)*.073)),
-            (coin*(2.1+(y-406)*wrist), -coin*(2.7+(x-206)*wrist)))
-
-
-# Times are seconds on the original 30 Hz gesture timeline. The pauses between glances, taps and checks of the coin
-# are independent of the breathing period. First/last values also match in velocity.
+# Times are seconds on the original 30 Hz gesture timeline. The pauses between
+# glances and toe taps are independent of the breathing period.
 ELDRIN = (
     [(0,0),(.38,0),(1.72,1),(3.50,-.18),(4.05,-.10),(5.60,.91),(7.52,-.22),(9.42,.97),(11.29,-.16),(12.9,.87),(14.6,0),(15,0)],
     [(0,0),(.9,0),(1.70,-.82),(2.65,-.88),(3.42,-.19),(4.34,0),(6.1,0),(6.85,.88),(7.9,.95),(8.87,.22),(9.48,0),(15,0)],
     [(0,0),(1.25,0),(2.04,-.35),(3.5,0),(6.46,0),(7.2,.46),(8.25,.39),(9.2,0),(12.1,0),(12.78,.74),(13.35,.72),(14.08,0),(15,0)],
     [(0,0),(3.55,0),(3.81,.94),(3.95,.99),(4.08,0),(4.25,0),(4.46,.60),(4.57,0),(10.45,0),(10.73,.85),(10.85,.88),(11.03,0),(15,0)])
-MIRON = (
-    [(0,0),(.22,0),(1.5,.84),(3.3,-.25),(4.94,1),(6.77,-.18),(8.4,.91),(10.52,-.21),(11.73,.65),(13,0),(13.2,0)],
-    [(0,0),(1.15,0),(1.93,.75),(2.9,.82),(3.69,0),(5.6,0),(6.49,-.98),(8.23,-.88),(9.13,-.30),(9.88,0),(13.2,0)],
-    [(0,0),(2,0),(2.5,-.35),(3.48,0),(5.84,0),(6.62,.92),(7.8,1),(8.60,.45),(9.52,0),(13.2,0)],
-    [(0,0),(5.53,0),(6.32,.68),(7.02,.91),(7.53,.81),(7.85,.97),(8.63,.37),(9.18,0),(13.2,0)])
 
 AUTHOR_FPS = 30
 PLAYBACK_FPS = 36
@@ -64,10 +45,7 @@ def build(project, header, repo):
     configs = [
         ("Eldrin","Eldrin | oddech, spojrzenie i tupnięcie","assets/media/wieza-eldrina-ruch/eldrin.png",
          [0,42,68,79,91,105,121,139,157,179,204,233,256],
-         [0,41,58,77,97,119,145,171,184,197,208,225,249,294,329,353,372,384,395,406,416],eldrin_shapes,ELDRIN),
-        ("Miron","Miron | oddech, spojrzenie i ważenie monety","assets/media/miron-handlarz/miron.png",
-         [162,181,199,212,226,240,252,264,277,291,308,325,342],
-         [261,275,287,301,315,328,341,354,373,389,401,413,424,439,470,512,579],miron_shapes,MIRON)]
+         [0,41,58,77,97,119,145,171,184,197,208,225,249,294,329,353,372,384,395,406,416],eldrin_shapes,ELDRIN)]
     units = 4
     lines = ["#pragma once","","// Baked by tools/media/tower_idle_blender.py. Offsets refer to source-paint pixels.",
              "namespace tower_idle_data {",f"inline constexpr float OffsetUnit=1.f/{units};","struct Shape { signed char xy[8]; };",

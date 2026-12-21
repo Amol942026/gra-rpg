@@ -123,6 +123,7 @@ void drawOutsideGround(bool transition=false){
 // The wide ridge cells overlap heavily at the rim. Trim transparent
 // margins once, then submit all the visible bands in the same batch.
 std::array<prop_coverage::Coverage<12>,4> ridgeCoverage{};
+float mountainSubpixels=256.f;
 void drawMountain(int variant,Rectangle dest,Color tint){
  const auto tex=mountainArt[variant].texture;
  const auto& profile=ridgeCoverage[variant];
@@ -131,19 +132,28 @@ void drawMountain(int variant,Rectangle dest,Color tint){
   return;
  }
  const int count=int(profile.strips.size());
+ // The rasterizer rounds each strip's vertices independently. Derive
+ // its UVs from the same rounded outer rectangle as the complete ridge
+ // so neighbouring strips keep a single texture scale as the camera moves.
+ const float grid=renderScale*mountainSubpixels;
+ auto snap=[grid](float v){return std::round(v*grid)/grid;};
+ const float left=snap(dest.x),top=snap(dest.y);
+ const float width=snap(dest.x+dest.width)-left,height=snap(dest.y+dest.height)-top;
+ if(width<=0||height<=0)return;
  rlCheckRenderBatchLimit(4*count);rlSetTexture(tex.id);rlBegin(RL_QUADS);
  rlColor4ub(tint.r,tint.g,tint.b,tint.a);
  for(int i=0;i<count;i++){
   const auto band=profile.strips[i];if(band.empty())continue;
-  const float v0=i/float(count),v1=(i+1)/float(count);
-  const float y0=dest.y+dest.height*v0,y1=dest.y+dest.height*v1;
+  const float y0=snap(dest.y+dest.height*(i/float(count))),y1=snap(dest.y+dest.height*((i+1)/float(count)));
   if(y1<0||y0>WorldH)continue;
-  const float x0=dest.x+dest.width*band.left,x1=dest.x+dest.width*band.right;
+  const float x0=snap(dest.x+dest.width*band.left),x1=snap(dest.x+dest.width*band.right);
   if(x1<0||x0>WorldW)continue;
-  rlTexCoord2f(band.left,1-v0);rlVertex2f(x0,y0);
-  rlTexCoord2f(band.left,1-v1);rlVertex2f(x0,y1);
-  rlTexCoord2f(band.right,1-v1);rlVertex2f(x1,y1);
-  rlTexCoord2f(band.right,1-v0);rlVertex2f(x1,y0);
+  const float u0=(x0-left)/width,u1=(x1-left)/width;
+  const float v0=1-(y0-top)/height,v1=1-(y1-top)/height;
+  rlTexCoord2f(u0,v0);rlVertex2f(x0,y0);
+  rlTexCoord2f(u0,v1);rlVertex2f(x0,y1);
+  rlTexCoord2f(u1,v1);rlVertex2f(x1,y1);
+  rlTexCoord2f(u1,v0);rlVertex2f(x1,y0);
  }
  rlEnd();rlSetTexture(0);
 }
@@ -239,6 +249,10 @@ void drawFoothillBoundary(bool groundShade=true){
  native_world::endBlendMode();
 }
 void makeScenery(){
+ int bits=8;
+ if(auto get=reinterpret_cast<void(*)(unsigned,int*)>(glfwGetProcAddress("glGetIntegerv")))
+  get(0x0D50,&bits); // GL_SUBPIXEL_BITS
+ mountainSubpixels=float(1<<std::clamp(bits,4,12));
  makeOutsideGround();
  makeFoothillBoundary();
  desertPanorama=terrain_paint::load("desert-distance.png");

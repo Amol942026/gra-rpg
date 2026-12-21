@@ -12,8 +12,8 @@ inline constexpr float ShardOrigin=.40f,ShardReach=5.1f,ShardThickness=.23f;
 inline constexpr float EmberBreathReach=4.8f,AreaCoverPadding=.04f,ShardCoverPadding=.05f,VenomCoverPadding=.12f;
 struct PollenPatch {float ahead,radius;};
 inline constexpr std::array<PollenPatch,2> PollenPatches={{{2.05f,.82f},{4.25f,1.02f}}};
-inline bool insideLunarPollen(V origin,V direction,V target){
- for(auto patch:PollenPatches)if(distance(target,origin+direction*patch.ahead)<=patch.radius)return true;
+inline bool insideLunarPollen(V origin,V direction,V target,float edge=0){
+ for(auto patch:PollenPatches)if(distance(target,origin+direction*patch.ahead)<=patch.radius+edge)return true;
  return false;
 }
 inline EnemyAbility enemyAbility(int type){return type==ShardHedgehog?EnemyAbility::ShardVolley:type==EclipseMoth?EnemyAbility::LunarPollen:type==BellKeeper?EnemyAbility::CopperWave:type==10?EnemyAbility::VenomFan:type==9?EnemyAbility::CopperWave:type==16?EnemyAbility::ObsidianCleave:type==17?EnemyAbility::EmberBreath:EnemyAbility::None;}
@@ -28,21 +28,61 @@ inline const EnemyAbilityProfile& enemyAbilityProfile(int type){
 }
 inline bool enemyAbilityRealm(int type,WorldLocation realm){return enemyAbility(type)!=EnemyAbility::None&&enemyInfo(type).realm==realm;}
 inline V rotateAbilityDirection(V p,float angle){float c=std::cos(angle),s=std::sin(angle);return {p.x*c-p.y*s,p.x*s+p.y*c};}
-inline bool insideEnemyCleave(V relative,V direction){float along=relative.x*direction.x+relative.y*direction.y,side=relative.x*direction.y-relative.y*direction.x;return along>=.3f&&along<=5.2f&&std::abs(side)<=.72f;}
-inline bool insideEmberBreath(V relative,V direction){float radius=length(relative);return radius<=EmberBreathReach&&(radius<.15f||relative.x*direction.x+relative.y*direction.y>=radius*.819152f);}
+inline bool insideEnemyCleave(V relative,V direction,float edge=0){
+ const float along=relative.x*direction.x+relative.y*direction.y;
+ const float side=relative.x*direction.y-relative.y*direction.x;
+ return along>=.3f-edge&&along<=5.2f+edge&&std::abs(side)<=.72f+edge;
+}
+inline bool insideEmberBreath(V relative,V direction,float edge=0){
+ const float radius=length(relative),along=relative.x*direction.x+relative.y*direction.y;
+ // Project the contact margin onto the axis of the 35-degree half-cone.
+ return radius<=EmberBreathReach+edge&&(radius<.15f||along+edge*.573576f>=radius*.819152f);
+}
 constexpr float CopperWaveInner=.65f,CopperWaveOuter=3.4f;
 inline float copperWaveRadius(float phase){return CopperWaveInner+(CopperWaveOuter-CopperWaveInner)*std::clamp(phase,0.f,1.f);}
 // Earliest contact with an expanding annulus, including a moving hero/caster.
 // Both circle boundaries have quadratic roots; endpoint-only tests tunnel.
-inline float expandingWaveContact(V relative,V delta,float radius,float growth,float margin){
- std::array<float,6> candidates{};int count=0;candidates[count++]=0;candidates[count++]=1;
- for(float side:{-1.f,1.f}){
-  float r=radius+side*margin,a=delta.x*delta.x+delta.y*delta.y-growth*growth,b=2*(relative.x*delta.x+relative.y*delta.y-r*growth),c=relative.x*relative.x+relative.y*relative.y-r*r;
-  auto add=[&](float t){if(t>=0&&t<=1&&count<int(candidates.size()))candidates[count++]=t;};
-  if(std::abs(a)<1e-7f){if(std::abs(b)>1e-7f)add(-c/b);}
-  else{float d=b*b-4*a*c;if(d>=0){float root=std::sqrt(d);add((-b-root)/(2*a));add((-b+root)/(2*a));}}
+template<class Contact>
+inline float expandingWaveContact(V relative,V delta,float radius,float growth,float margin,Contact contact,
+                                  float edge=0,bool last=true){
+ std::array<double,6> candidates{};int count=0;candidates[count++]=0;candidates[count++]=1;
+ const double x=relative.x,y=relative.y,dx=delta.x,dy=delta.y,g=growth;
+ const double a=dx*dx+dy*dy-g*g;
+ const double approach=x*dx+y*dy-(radius+double(margin))*g;
+ auto add=[&](double t){if(t>0&&t<1)candidates[count++]=t;};
+ for(double side:{-1.,1.}){
+  const double r=radius+side*margin,b=x*dx+y*dy-r*g,c=x*x+y*y-r*r;
+  const double disc=b*b-a*c;
+  if(disc>=0){
+   // Pair the large root with the product of the roots. A wave
+   // and the hero can move at nearly the same radial speed.
+   const double q=-b-std::copysign(std::sqrt(disc),b);
+   if(a!=0)add(q/a);
+   if(q!=0)add(c/q);
+  }else if(side>0&&a>0){
+   // Rounding can move a tangent just outside the outer circle.
+   add(-b/a);
+  }
  }
- for(int i=1;i<count;i++){float value=candidates[i];int j=i;while(j>0&&candidates[j-1]>value){candidates[j]=candidates[j-1];j--;}candidates[j]=value;}
- for(int i=0;i<count;i++){float t=candidates[i];if(std::abs(length(relative+delta*t)-(radius+growth*t))<=margin+.0001f)return t;}
+ for(int i=1;i<count;i++){double t=candidates[i];int j=i;while(j>0&&candidates[j-1]>t){candidates[j]=candidates[j-1];j--;}candidates[j]=t;}
+ auto gap=[&](double t){
+  const double u=x+dx*t,v=y+dy*t;
+  return std::abs(std::sqrt(u*u+v*v)-(radius+g*t))-margin;
+ };
+ for(int i=0;i<count;i++){
+  const double first=candidates[i],miss=gap(first);
+  if(miss>1e-10){
+   // Only accept a numerical near miss at closest approach or
+   // the actual end of the cast, never at an arbitrary frame end.
+   if(miss>edge||(first==1&&!last)||(first==0&&approach<0))continue;
+  }
+  const double next=i+1<count?candidates[i+1]:first;
+  const float end=float(gap((first+next)*.5)<=1e-10?next:first);
+  const float hit=contact(float(first),end);
+  if(hit<=end)return hit;
+ }
  return 2;
+}
+inline float expandingWaveContact(V relative,V delta,float radius,float growth,float margin){
+ return expandingWaveContact(relative,delta,radius,growth,margin,[](float a,float){return a;});
 }

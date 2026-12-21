@@ -126,7 +126,10 @@ struct AnimationState {
     }
     void advance(float dx, float dy, float dt, bool sprint = false, bool faceMovement = true,bool allowStow=true,float maxTurnRate=0,TurnPlane plane=TurnPlane::Screen) {
         float travelled = std::hypot(dx, dy);
-        moving = travelled > 0.00001f;
+        // A slow slide along a tree must not repeatedly restart the
+        // sprint when one frame is split into short combat updates.
+        const float minimum=sprint&&dt>0?std::min(.00001f,.0006f*dt):.00001f;
+        moving = travelled > minimum;
         idleTime += dt;
         motionInitialized=true;
         moveBlend=(moving?1.f:0.f)+(moveBlend-(moving?1.f:0.f))*std::exp(-18.f*std::max(0.f,dt));

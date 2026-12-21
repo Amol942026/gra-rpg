@@ -8,6 +8,26 @@ bool runControlsQA(){
         welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=spellLessonOpen=false;quickPickerSlot=-1;dragging={};inventoryClicks.clear();mouse={0,0};nearbyPage=0;};
     auto pointAt=[](Rectangle r){mouse={r.x+r.width/2,r.y+r.height/2};};
     reset();prepareCanvas(1.f);
+    for(bool bow:{false,true})for(bool available:{false,true}){
+        reset();mouse={750,436};
+        game.shrines={};game.shrines[Game::SpeedGift][0]={game.player+V{-2,0},!available,0};
+        if(bow)game.equipment[0]=item(Kind::Bow);
+        check(bow?game.beginBow({1,0}):game.beginMeleeHold({1,0}),"prepare a release by the shrine");
+        for(int i=0;i<20;i++)game.update(.05f,{},false);
+        const auto start=game.time;
+        check(interactInReach(false),"a spent or available shrine consumes only the interaction key");
+        finishGameplayFrame(.02f,{},false,true,false);
+        check(game.time>start&&!game.holdingMelee()&&!game.bowDrawing,"field interaction still processes button up and the world clock");
+        const bool released=bow?game.arrows.size()==1:game.swing>0;
+        check(released!=available&&(game.speedSeconds>0)==available,"only a successful blessing cancels a held attack");
+    }
+    reset();game.activateField(WorldLocation::Desert);game.player=DesertFountains[0]+V{1.8f,0};
+    game.fountainUsed[0]=true;
+    check(game.startRoll({0,1})&&interactInReach(false),"a dry fountain can be passed during a dodge");
+    const float rollBefore=game.rollRemaining;
+    finishGameplayFrame(.02f,{},false,false,false);
+    check(game.rollRemaining<rollBefore&&game.rolling(),"E at the fountain does not stall the dodge");
+    reset();
     auto key=[](int code){return [code](int keyCode){return code==keyCode;};};
     const Spell order[]={Spell::Fireball,Spell::IceShard,Spell::LightningOrb,Spell::FireRain,Spell::StoneSkin,Spell::Fury};
     const int row[]={KEY_ONE,KEY_TWO,KEY_THREE,KEY_FOUR,KEY_FIVE,KEY_SIX};

@@ -9,10 +9,14 @@ void openSkills(){
  if(game.allocationRequired&&game.attributePoints>0){openStats();return;}
  game.cancelBow();weaponWheelOpen=statsOpen=spellBookOpen=false;skillsOpen=true;skillDraft={};skillDraftLevel=game.level;dragging={};
 }
-bool adjustSkill(int index,bool add){
+bool canAdjustSkill(int index,bool add){
  if(!game.skillAllocationPending()||index<0||index>=SkillCount)return false;
- if(add){if(skillDraftRemaining()<=0||(index==int(Skill::Healing)&&game.skillRank(Skill::Healing)+skillDraft[index]>=1))return false;skillDraft[index]++;}
- else{if(skillDraft[index]<=0)return false;skillDraft[index]--;}
+ if(!add)return skillDraft[index]>0;
+ return skillDraftRemaining()>0&&(index!=int(Skill::Healing)||game.skillRank(Skill::Healing)+skillDraft[index]<1);
+}
+bool adjustSkill(int index,bool add){
+ if(!canAdjustSkill(index,add))return false;
+ skillDraft[index]+=add?1:-1;
  audioSystem.play(Cue::Ui);return true;
 }
 bool confirmSkills(){
@@ -22,7 +26,8 @@ bool confirmSkills(){
 }
 bool clickSkills(){
  for(int i=0;i<SkillCount;i++){
-  for(bool add:{false,true})if(inside(skillAdjust(i,add))){adjustSkill(i,add);return true;}
+  // Hidden controls leave the whole card available for selection.
+  for(bool add:{false,true})if(inside(skillAdjust(i,add))&&adjustSkill(i,add))return true;
   if(inside(skillCard(i))){
    if(i==int(Skill::Healing)&&game.skillRank(Skill::Healing)>=1)return true;
    if(game.skillPoints==1&&skillDraftRemaining()==0&&skillDraft[i]==0)skillDraft={};
@@ -71,7 +76,10 @@ void drawSkillsMenu(){
   txt(TextFormat("%s · %d many%s · %s",profile.weaponName,profile.mana,skill==Skill::PiercingArrow?" + 1 strzała":"",key),x,y+35,14,Gold);
   txt(profile.effect,x,y+57,14,Muted);
   txt(skill==Skill::Healing?(rank?"POZNANE":"NIEZNANE"):TextFormat("RANGA %d",rank),x,y+89,14,skillDraft[i]?Green:rank?Gold:Muted);
-  for(bool add:{false,true}){Rectangle button=skillAdjust(i,add);bool enabled=game.skillAllocationPending()&&(add?skillDraftRemaining()>0&&(i!=2||rank<1):skillDraft[i]>0);if(enabled){panel(button,inside(button)?Card:Panel);center(add?"DODAJ":"COFNIJ",button.x+button.width/2,button.y+9,13,Gold);}}
+  for(bool add:{false,true})if(canAdjustSkill(i,add)){
+   Rectangle button=skillAdjust(i,add);panel(button,inside(button)?Card:Panel);
+   center(add?"DODAJ":"COFNIJ",button.x+button.width/2,button.y+9,13,Gold);
+  }
  }
  if(game.skillAllocationPending())center("Kliknij umiejętność, aby przypisać punkt. COFNIJ anuluje wybór.",720,647,16,Muted);
  bool ready=!game.skillAllocationPending()||skillDraftRemaining()==0;panel(skillsConfirm(),ready&&inside(skillsConfirm())?rgb(53,73,57):Card);

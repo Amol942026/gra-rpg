@@ -12,8 +12,19 @@ void projectLegacyShrines(Game& g){
  g.shrineSeed=roll();g.shrines={};g.placeShrines(true);
  check(g.inTower()||(g.speedShrine()&&g.attackShrine()&&g.defenseShrine()),"legacy scene has room for all three shrines");
 }
-// Only the southeast pillar of the old Sun Ruins moves off the chest.
+// Align only the named obstructions along the scorpion approaches
+// and the old Sun Ruins pillar over the chest.
 V expectedDesertPosition(const Prop& p){
+ if(p.type==9){
+  if(distance(p.pos,{3,27})==0&&std::abs(p.size-.995f)<.001f)return {4,26.25f};
+  if(distance(p.pos,{61,38})==0&&std::abs(p.size-.8f)<.001f)return {59.5f,37.25f};
+  if(distance(p.pos,{63,3})==0)return {64.4f,2.4f};
+  if(distance(p.pos,{87,3})==0)return {87,4.15f};
+  if(distance(p.pos,{22,46})==0)return {23.2f,45.55f};
+  if(distance(p.pos,{47,70})==0)return {47.4f,68.85f};
+ }
+ if(p.type==11&&distance(p.pos,{51,73})==0)return {50.6f,74.55f};
+ if(p.type==11&&distance(p.pos,{69,51})==0)return {68.5f,50};
  return p.type==10&&p.size==1&&distance(p.pos,{46,17})<.001f?Game::SunObelisk:p.pos;
 }
 // Verify the old prefix before aligning the deliberate appended world data for
@@ -67,6 +78,39 @@ void verifyAndAlignWorldExpansion(saves::Snapshot& original,const saves::Snapsho
  projectLegacyShrines(a);
 }
 void worldExpansionSaveTests(){
+ // An occupied destination must never be blocked when opening an old route.
+ struct Passage {WorldLocation realm;V oldPos,newPos;};
+ const Passage repairs[]={
+  {WorldLocation::Desert,{55,140},{55.6f,138.6f}},
+  {WorldLocation::Desert,{52,140},{51.5f,138.75f}},
+  {WorldLocation::Desert,{75,140},{74.5f,138.75f}},
+  {WorldLocation::Desert,{3,27},{4,26.25f}},
+  {WorldLocation::Desert,{61,38},{59.5f,37.25f}},
+  {WorldLocation::Swamp,{78.4f,45.32f},{79.1f,45.2f}}
+ };
+ for(bool active:{false,true})for(bool occupied:{false,true})for(const auto& move:repairs){
+  const auto realm=move.realm;
+  const auto oldPos=move.oldPos,newPos=move.newPos;
+  const bool desert=realm==WorldLocation::Desert;
+  Game game;game.activateField(realm);
+  const auto piece=std::find_if(game.props.begin(),game.props.end(),[&](const Prop& p){return distance(p.pos,newPos)<.001f;});
+  check(piece!=game.props.end(),"the new approach is present in the generated field");
+  piece->pos=oldPos;
+  game.player=desert?DesertArrival:marsh::Arrival;
+  if(occupied){
+   if(active)game.player=newPos;
+   else game.addGround(item(Kind::Mana),newPos);
+  }
+  if(!active){game.activateField(WorldLocation::Forest);game.player=ForestArrival;}
+  auto loaded=saves::decode(saves::encode({game,{},{},{}}));
+  auto& g=loaded.game;
+  const auto& props=active?g.props:g.storedField(realm).props;
+  check(std::any_of(props.begin(),props.end(),[&](const Prop& p){return distance(p.pos,occupied?oldPos:newPos)<.001f;}),
+        "only a free approach is migrated in an active or stored field");
+  check(distance(g.player,game.player)==0&&(!occupied||active||distance(g.ground.back().pos,newPos)==0),
+        "the change preserves the saved hero and loose items");
+  roundtrip(loaded);
+ }
  // V25 and V26 have eight chests with only the original three slots.
  // Verify the bonus explicitly before the byte comparison of everything else.
  auto alignLocalTreasure=[](saves::Snapshot& before,const saves::Snapshot& after){

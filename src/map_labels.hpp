@@ -6,13 +6,13 @@ struct MapNameplate {
 };
 template<class Emit> void forEachMapNameplate(Emit emit){
  if(game.inRidge()){
-  const int m=game.ridgeMirrorAt(game.player,2.9f);
+  const int m=game.reachableRidgeMirror();
   if(m>=0){auto q=screen(ridge::Mirrors[m]);const char* hint=m==1?"E · brama     Shift+E · skarbiec":m==0?"E · skieruj na schody":"E / PPM · obróć";
    emit(MapNameplate{"ZWIERCIADŁO",hint,{q.x,q.y-146},14,Gold,Text});}
-  if(game.owlFreed&&game.dawnFragments()<5&&distance(game.player,ridge::Roost)<2.55f){
-   const auto at=screen(ridge::Roost);emit(MapNameplate{"ODŁAMEK SERCA ŚWITU","E · podnieś",{at.x,at.y-122},14,Gold,Text});
+  if(const auto* body=game.ridgeShardSource()){
+   const auto at=screen(body->pos);emit(MapNameplate{"ODŁAMEK SERCA ŚWITU","E · podnieś",{at.x,at.y-122},14,Gold,Text});
   }
-  if(distance(game.player,ridge::Portal)<2.9f){
+  if(game.portalReachable(ridge::Portal)){
    const auto at=screen(ridge::Portal);emit(MapNameplate{"BRAMA POWROTNA","E · wróć do Eldrina",{at.x,at.y-138},14,Gold,Text});
   }return;
  }
@@ -28,8 +28,13 @@ template<class Emit> void forEachMapNameplate(Emit emit){
   const float crown=.5f*trader.opaqueTop-trader.oy;
   constexpr float clearance=13.f;
   constexpr float twoLines=20+6+14;
-  emit(MapNameplate{"MIRON",game.merchantReachable()?"E / PPM · HANDEL":"HANDLARZ",
-   {p.x,p.y+crown-clearance-twoLines},20,Gold,game.merchantReachable()?Text:Muted});
+  // Miron and the cauldron share part of their interaction circles.
+  const bool inReach=game.merchantReachable();
+  const auto target=nearestTowerTarget();
+  const bool byKey=target.kind==HoverKind::TowerObject&&
+                   towerFurnishings(MerchantFloor)[target.index].type==MerchantObjectType;
+  emit(MapNameplate{"MIRON",byKey?"E / PPM · HANDEL":inReach?"PPM · HANDEL":"HANDLARZ",
+   {p.x,p.y+crown-clearance-twoLines},20,Gold,inReach?Text:Muted});
  }
 }
 Rectangle mapNameplateBounds(const MapNameplate& label){

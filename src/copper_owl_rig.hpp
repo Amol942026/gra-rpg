@@ -1,5 +1,6 @@
 #pragma once
 #include "generated/copper_owl_flight.hpp"
+#include "generated/field_cycles.hpp"
 namespace ridge_art {
 using OwlPose=copper_owl_motion::Pose;
 inline float owlMix(float a,float b,float t){return a+(b-a)*t;}
@@ -18,6 +19,36 @@ inline OwlPose owlSample(const copper_owl_motion::Clip& clip,float time){
  const float f=std::clamp(time,0.f,1.f)*60;
  const int i=int(f);return owlBlend(clip[i],clip[std::min(i+1,60)],f-i);
 }
+// Evaluate the entire flight as one periodic motion. The pitch, feet and
+// tail follow the authored wrist, including across both glide boundaries.
+inline OwlPose owlCruise(float phase){
+ using namespace copper_owl_motion;
+ constexpr int n=int(field_cycles::loop.size());
+ static const auto cycle=[]{
+  std::array<OwlPose,n> result{};
+  const auto raw=[](int frame){
+   frame=(frame+n)%n;
+   return frame<68?owlSample(Beat,(frame%34)/34.f):owlSample(Glide,(frame-68)/28.f);
+  };
+  for(int i=0;i<n;++i){
+   const auto& key=field_cycles::loop[i];
+   // A short symmetric window smooths the joints without lag or image blending.
+   auto p=OwlPose{};
+   constexpr float weights[]={1,4,6,4,1};
+   for(int j=-2;j<=2;++j)p=owlAdd(p,raw(i+j),weights[j+2]/16.f);
+   p.height=key.height;p.surge=key.surge;p.stroke=key.stroke;p.wrist=key.wrist;
+   result[i]=p;
+  }
+  return result;
+ }();
+ const float f=phase*n;
+ const int i=int(f)%n;
+ const float t=f-std::floor(f);
+ const auto a=cycle[i],b=cycle[(i+1)%n];
+ const auto da=owlAdd(b,cycle[(i+n-1)%n],-1),db=owlAdd(cycle[(i+2)%n],a,-1);
+ auto out=owlBlend(a,b,t*t*(3-2*t));
+ return owlAdd(owlAdd(out,da,.5f*t*(1-t)*(1-t)),db,-.5f*t*t*(1-t));
+}
 inline float owlYaw(const AnimationState& state){
  const auto f=actorFacing(state.facingInitialized?state.facingAngle:int(state.direction)*PI/4);
  return std::atan2(f.x,f.y);
@@ -27,11 +58,9 @@ inline OwlPose owlLivePose(const Enemy& e,const AnimationState& motion,float fla
  using namespace copper_owl_motion;
  using ridge::Flight;
  const float t=std::clamp(e.owlClock/ridge::duration(e.owlFlight),0.f,1.f);
- // Two power strokes feed a short glide. All three join at the same authored
- // chest, wrist and foot pose. The feet lag independently of the wing phase.
- const float cycle=std::fmod(std::max(0.f,motion.idleTime)+std::abs(e.id%13)*.053f,2*BeatSeconds+GlideSeconds);
- auto beat=cycle<2*BeatSeconds?owlSample(Beat,std::fmod(cycle,BeatSeconds)/BeatSeconds):
-                              owlSample(Glide,(cycle-2*BeatSeconds)/GlideSeconds);
+ const float clock=std::max(0.f,motion.idleTime)+std::abs(e.id%13)*.053f;
+ constexpr float duration=2*BeatSeconds+GlideSeconds;
+ auto beat=owlCruise(std::fmod(clock,duration)/duration);
  // Screen roll reverses between an approaching and a receding owl. In
  // profile the inside of a level turn lies in depth, not across the screen.
  beat.bank-=motion.turnLean*14.f*std::cos(owlYaw(motion));
@@ -43,29 +72,32 @@ inline OwlPose owlLivePose(const Enemy& e,const AnimationState& motion,float fla
  case Flight::Watch:
   if(e.owlWhistled&&e.owlCooldown>ridge::OwlCooldown-ridge::OwlRecovery){
    const float k=(ridge::OwlCooldown-e.owlCooldown)/ridge::OwlRecovery;
-   p=owlBlend(owlSample(Recover,k),beat,enemy_death::window(k,.66f,1.f));
+   p=owlBlend(owlSample(Recover,k),beat,enemy_death::window(k,.48f,1.f));
   }
   break;
- case Flight::StormRise:p=owlBlend(beat,owlSample(Rise,t),enemy_death::window(t,0,.24f));break;
+ case Flight::StormRise:p=owlBlend(beat,owlSample(Rise,t),enemy_death::window(t,0,.34f));p.lookAside=beat.lookAside*(1-.30f*enemy_death::window(t,0,.78f));break;
  case Flight::Storm:
   p=owlSample(Storm,std::fmod(e.owlClock,StormSeconds)/StormSeconds);
   p.lookAside=beat.lookAside*.7f;
   p.bank-=motion.turnLean*7.f*std::cos(owlYaw(motion));
   break;
- case Flight::Settle:p=owlBlend(owlSample(Settle,t),beat,enemy_death::window(t,.70f,1.f));break;
- case Flight::Rise:p=owlBlend(beat,owlSample(Rise,t),enemy_death::window(t,0,.24f));p.lookAside=beat.lookAside;break;
+ case Flight::Settle:p=owlBlend(owlSample(Settle,t),beat,enemy_death::window(t,.56f,1.f));p.lookAside=beat.lookAside*(.7f+.3f*enemy_death::window(t,0,1));break;
+ case Flight::Rise:p=owlBlend(beat,owlSample(Rise,t),enemy_death::window(t,0,.34f));p.lookAside=beat.lookAside;break;
  case Flight::Above:p=owlSample(High,t);p.lookAside=beat.lookAside*(1-enemy_death::window(t,.66f,1));break;
- case Flight::Dive:p=owlSample(Dive,t);break;
+ case Flight::Dive:p=owlSample(Dive,ridge::divePose(t));break;
  case Flight::Exposed:{
   const auto stunned=owlSample(Exposed,t);
-  p=owlBlend(owlSample(Dive,intercepted),stunned,enemy_death::window(e.owlClock,0,.26f));
+  p=owlBlend(owlSample(Dive,ridge::divePose(intercepted)),stunned,enemy_death::window(e.owlClock,0,.26f));
   p=owlBlend(p,beat,enemy_death::window(t,.85f,1.f));break;
  }
  }
  if(e.owlFlight==Flight::Rise||e.owlFlight==Flight::Above){
-  const float entering=enemy_death::window(t,0,.24f);
-  const float leaving=1-enemy_death::window(t,.48f,1.f);
-  p.bank=(e.id&1?1.f:-1.f)*(e.owlFlight==Flight::Rise?17.f*entering:17.f*leaving);
+  const float tilt=(e.id&1?17.f:-17.f);
+  p.bank=e.owlFlight==Flight::Rise?owlMix(beat.bank,tilt,enemy_death::window(t,0,.56f)):
+                                   owlMix(tilt,Dive.front().bank,enemy_death::window(t,.24f,1.f));
+ }else if(e.owlFlight==Flight::StormRise||e.owlFlight==Flight::Settle){
+  const float drift=motion.turnLean*7.f*std::cos(owlYaw(motion));
+  p.bank-=drift*(e.owlFlight==Flight::StormRise?enemy_death::window(t,.25f,1.f):1-enemy_death::window(t,0,.55f));
  }
  if(flash>0){
   auto hurt=owlSample(Hurt,1-flash/enemyHitRecovery(CopperOwl));

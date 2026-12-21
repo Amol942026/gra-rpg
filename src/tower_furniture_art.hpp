@@ -1,7 +1,8 @@
 #pragma once
 #include "tower_hearth.hpp"
+#include "miron_idle.hpp"
 // Detailed furniture shares the staircase's 40:20 perspective and fixed light.
-// Physical meshes are baked once at 2x; only flame, water and magic move in play.
+// Painted 2x parts share their transforms with shadows and mouse picking.
 namespace tower_furniture {
 using P=tower_stairs::P;
 constexpr int ObjectCount=13,AlchemyTable=13,Window=14,Orb=15,Crystal=16,Heart=17,Herb=18,Flame=21,MerchantSprite=22,SpriteCount=23;
@@ -204,8 +205,10 @@ void make(){
    shadow=std::move(m.shadowFaces);m.draw();
   }EndMode2D();EndTextureMode();groundShadows[id]=shadow_geometry::bake(shadow);SetTextureFilter(s.art.texture,TEXTURE_FILTER_BILINEAR);
   Image source=LoadImageFromTexture(s.art.texture);ImageFlipVertical(&source);
-  const bool painted=tower_paint::apply(s.art.texture,source,id,id==MerchantSprite?merchant_art::Paint:nullptr);
-  s.animated=id==MerchantSprite&&painted&&FileExists(merchant_art::Paint);
+  const char* path=id==MerchantSprite?merchant_art::Paint:
+                   id<Flame?TextFormat("assets/media/pracownia-eldrina/mebel-%02d.png",id):nullptr;
+  const bool painted=tower_paint::apply(s.art.texture,source,id,path);
+  s.animated=id==MerchantSprite&&painted&&miron_idle::load();
   Color* pixels=LoadImageColors(source);s.mask.resize(s.w*s.h);int top=s.h;
   for(int n=0;n<s.w*s.h;n++){
    s.mask[n]=pixels[n].a>=210?255:0;
@@ -217,52 +220,175 @@ void make(){
   s.outline=LoadTextureFromImage(border);SetTextureFilter(s.outline,TEXTURE_FILTER_BILINEAR);UnloadImage(border);
  }
 }
-void unload(){for(auto& s:groundShadows)shadow_geometry::unload(s);for(auto& s:sprites){if(s.art.id)UnloadRenderTexture(s.art);if(s.outline.id)UnloadTexture(s.outline);s={};}tower_hearth::unload();}
-struct Part {int id;Vector2 shift{};float scale=1;Color tint=WHITE;};
-struct Parts {std::array<Part,8> values{};int count=0;void add(int id,Vector2 shift={},float scale=1,Color tint=WHITE){if(count<int(values.size()))values[count++]={id,shift,scale,tint};}};
+void unload(){for(auto& s:groundShadows)shadow_geometry::unload(s);for(auto& s:sprites){if(s.art.id)UnloadRenderTexture(s.art);if(s.outline.id)UnloadTexture(s.outline);s={};}tower_hearth::unload();miron_idle::unload();}
+struct Part {int id;Vector2 shift{};float scale=1;Color tint=WHITE;float angle=0;};
+struct Parts {
+ std::array<Part,8> values{};int count=0;
+ void add(int id,Vector2 shift={},float scale=1,Color tint=WHITE,float angle=0){
+  if(count<int(values.size()))values[count++]={id,shift,scale,tint,angle};
+ }
+};
 Parts parts(int type,float time,int floor){
  Parts p;p.add(type==MerchantObjectType?MerchantSprite:type==1&&floor==2?AlchemyTable:type);
- if(type==0)p.add(Crystal,{0,-193+std::sin(time*1.4f)*2},.85f);
- if(type==1&&floor!=2){Vector2 o=offset({.72f,-.32f,68});p.add(Flame,o,.64f+.04f*std::sin(time*6));}
- if(type==2)p.add(Orb,{0,-104+std::sin(time*1.4f)*2});
- if(type==3&&!tower_hearth::ready())for(int i=-2;i<=2;i++){Vector2 o=offset({i*.19f,.08f,21});p.add(Flame,o,1.17f+.14f*std::sin(time*4.3f+i*1.7f));}
- if(type==8)for(int i=0;i<3;i++){Vector2 o=offset({-.56f+i*.56f,.07f,19});o.x+=std::sin(time*1.3f+i)*1.2f;p.add(Herb+i,o,.8f);}
- if(type==11){p.add(Orb,{0,-100},.36f);for(int i=0;i<3;i++){float a=time*.4f+i*2*PI/3;p.add(Orb,{std::cos(a)*41,-100+std::sin(a)*18},.14f,i%2?rgb(244,205,120):rgb(162,214,222));}}
- if(type==12)p.add(Heart,{0,-104+std::sin(time*1.4f)*3});return p;
-}
-void drawSprite(int id,Vector2 base,float scale=1,Color tint=WHITE,bool hover=false,float time=0){
- const auto& s=sprites[id];if(!s.art.id)return;Rectangle target{base.x-s.ox*scale,base.y-s.oy*scale,s.w*.5f*scale,s.h*.5f*scale};
- if(s.animated){
-  tower_idle::drawFiltered(tower_idle_data::Miron,s.art.texture,target,time,hover,[&]{
-   if(hover)tower_idle::draw(tower_idle_data::Miron,s.outline,target,false,time,Gold);
-   tower_idle::draw(tower_idle_data::Miron,s.art.texture,target,true,time,tint);
-  });
-  return;
+ const auto air=atelier_motion::breeze(time);
+ if(type==0)p.add(Crystal,{0,-191+air.z*2.7f},.91f,WHITE,air.w*6);
+ if(type==1&&floor!=2)p.add(Flame,{44,-60},.41f+.055f*air.y,WHITE,air.y*8);
+ if(type==2)p.add(Orb,{0,-98+air.z*3},1,WHITE,air.w*10);
+ if(type==3&&!tower_hearth::ready())for(int i=-2;i<=2;i++){
+  p.add(Flame,{-3+10.f*i,-15+2.f*i},1.42f+.18f*std::sin(time*4.3f+i*1.7f));
  }
- if(hover)DrawTexturePro(s.outline,{0,0,float(s.w),float(s.h)},target,{0,0},0,Gold);
- DrawTexturePro(s.art.texture,{0,0,float(s.w),-float(s.h)},target,{0,0},0,tint);
+ if(type==8){
+  constexpr Vector2 roots[]={{-38,-7},{-5,-3},{34,7}};
+  for(int i=0;i<3;i++){
+   const auto gust=atelier_motion::breeze(time+i*.42f);
+   p.add(Herb+i,roots[i],i==1?1.12f:.91f,WHITE,5.5f*gust.x+(i-1)*7.f);
+  }
+ }
+ if(type==11){
+  p.add(Orb,{0,-95},.41f,WHITE,air.w*14);
+  for(int i=0;i<3;i++){
+   float a=time*(.53f+.13f*i)+i*2*PI/3;
+   p.add(Orb,{std::cos(a)*42,-95+std::sin(a)*14-std::cos(a)*9},.14f,i%2?rgb(255,215,146):rgb(162,221,238));
+  }
+ }
+ if(type==12)p.add(Heart,{0,-92+air.z*4},1.13f,WHITE,air.w*8);
+ return p;
+}
+void drawSprite(int id,Vector2 base,float scale=1,Color tint=WHITE,bool hover=false,float time=0,float angle=0){
+ const auto& s=sprites[id];if(!s.art.id)return;
+ if(s.animated){miron_idle::draw(base,scale,tint,hover,time);return;}
+ const Rectangle target{base.x,base.y,s.w*.5f*scale,s.h*.5f*scale};
+ const Vector2 pin{s.ox*scale,s.oy*scale};
+ if(hover)DrawTexturePro(s.outline,{0,0,float(s.w),float(s.h)},target,pin,angle,Gold);
+ DrawTexturePro(s.art.texture,{0,0,float(s.w),-float(s.h)},target,pin,angle,tint);
+}
+void drawPart(const Part& p,Vector2 base,float time,bool hover=false){
+ drawSprite(p.id,{base.x+p.shift.x,base.y+p.shift.y},p.scale,p.tint,hover,time,p.angle);
 }
 bool spriteContains(const Part& p,Vector2 base,Vector2 point,float time=0){
- const auto& s=sprites[p.id];Vector2 src{((point.x-base.x-p.shift.x)/p.scale+s.ox)*2,((point.y-base.y-p.shift.y)/p.scale+s.oy)*2};
- if(s.animated&&!tower_idle::sourceAt(tower_idle_data::Miron,time,src,src))return false;
- int x=int(std::floor(src.x)),y=int(std::floor(src.y));
+ const auto& s=sprites[p.id];
+ const float x0=point.x-base.x-p.shift.x,y0=point.y-base.y-p.shift.y;
+ const float c=std::cos(p.angle*DEG2RAD),sn=std::sin(p.angle*DEG2RAD);
+ const Vector2 src{((x0*c+y0*sn)/p.scale+s.ox)*2,((y0*c-x0*sn)/p.scale+s.oy)*2};
+ if(s.animated)return miron_idle::contains(src,time);
+ const int x=int(std::floor(src.x)),y=int(std::floor(src.y));
  return x>=0&&x<s.w&&y>=0&&y<s.h&&!s.mask.empty()&&s.mask[y*s.w+x];
 }
 bool contains(int type,Vector2 base,Vector2 point,float time,int floor){Parts p=parts(type,time,floor);for(int i=p.count-1;i>=0;i--)if(spriteContains(p.values[i],base,point,time))return true;return false;}
-void draw(int type,Vector2 base,float time,int floor,int index,bool hover){
- float x=base.x,y=base.y;Color accent=floor==0?Gold:floor==2?Green:floor==3?rgb(184,139,248):Blue;
-
- Parts p=parts(type,time,floor);drawSprite(p.values[0].id,base,1,WHITE,hover,time);
- if(type==0||type==2||type==12){float z=type==0?193:type==2?104:104;intro_art::glow(x,y-z,50,52,Fade(type==12?Gold:Blue,.12f));}
- if(type==3){
-  if(tower_hearth::ready())tower_hearth::draw(base,time);
-  else intro_art::glow(x-3,y-42,85,78,rgb(255,147,48,30));
+// Low arcs are split at the silhouette: the far half of the orbit passes
+// behind the glass, and highlights stay on the water or metal they belong to.
+void glint(float x,float y,float strength,Color tint,float size=3.f){
+ if(strength<.02f)return;
+ intro_art::glow(x,y,size*2.7f,size*2.7f,Fade(tint,.34f*strength));
+ intro_art::star(x,y,size*(.5f+.6f*strength),Fade(tint,strength));
+}
+float glimmer(float phase){
+ const float peak=std::max(0.f,std::cos(phase));
+ return peak*peak*peak*peak;
+}
+void orbit(Vector2 at,float time,bool front){
+ const float start=front?0:PI;
+ intro_art::arc(at.x,at.y,33,11,start,start+PI,Fade(Brass,front?.78f:.44f),.9f);
+ for(int i=0;i<3;i++){
+  const float a=time*.82f+i*2*PI/3;
+  if((std::sin(a)>=0)!=front)continue;
+  const float x=at.x+std::cos(a)*33,y=at.y+std::sin(a)*11;
+  glint(x,y,.76f+.2f*std::sin(3*a),rgb(255,230,151),3.7f);
  }
- for(int i=1;i<p.count;i++)drawSprite(p.values[i].id,{x+p.values[i].shift.x,y+p.values[i].shift.y},p.values[i].scale,p.values[i].tint,hover);
- if(type==2){intro_art::arc(x,y-102,34,12,time*.3f,time*.3f+PI*1.2f,Fade(Brass,.8f),1);for(int i=0;i<3;i++){float a=time*.6f+i*2*PI/3;intro_art::star(x+std::cos(a)*33,y-102+std::sin(a)*12,2,Gold);}}
- if(type==4){for(int i=0;i<3;i++){float age=std::fmod(time*.28f+i*.33f,1.f);ellipseOutline(x,y-49,4+age*27,2+age*13,Fade(rgb(167,226,229),(1-age)*.55f));}intro_art::glow(x,y-49,58,34,rgb(107,205,226,27));}
- if(type==7){for(int i=0;i<5;i++){float a=i*1.9f+time;ellipse(x+std::sin(a)*26,y-64+std::cos(a)*9,2+std::sin(a)*.6f,1.7f,rgb(176,221,166,175));float age=std::fmod(time*.3f+i*.19f,1.f);ellipse(x+std::sin(age*5+i)*12,y-75-age*42,6+age*9,4+age*5,rgb(165,210,182,int(31*(1-age))));}}
- if(type==9){bool lit=index>=0&&(game.towerRuneMask&(1<<index));Color c=lit?accent:rgb(80,105,121);if(lit)intro_art::glow(x-5,y-86,50,56,Fade(accent,.12f));line(x-13,y-88,x+2,y-99,c,2);line(x+2,y-99,x-3,y-73,c,2);line(x-3,y-73,x-13,y-88,c,1.5f);line(x-13,y-81,x+5,y-87,c,1.5f);}
- if(type==12){for(int i=1;i<5;i++){float a=time*.3f+i*2*PI/5;diamond(x+std::cos(a)*37,y-101+std::sin(a)*19,4,8,rgb(128,155,179,125));}ellipseOutline(x,y-61,25,12,Fade(Gold,.45f));}
+}
+void liquid(float x,float y,float time,bool potion){
+ const Color aura=potion?rgb(84,224,145):rgb(92,208,239);
+ const Color rim=potion?rgb(184,250,176):rgb(204,247,255);
+ intro_art::glow(x,y,49,23,Fade(aura,.26f));
+ for(int i=0;i<3;i++){
+  const float age=std::fmod(time*(potion?.38f:.29f)+i/3.f,1.f);
+  const float r=3+age*26,start=i*2+time*.72f;
+  intro_art::arc(x,y,r,r*.34f,start,start+2.9f,Fade(rim,.63f*std::sin(age*PI)),.92f);
+ }
+ for(int i=0;i<6;i++){
+  const float phase=i*2.4f,life=std::fmod(.39f*i+time*(potion?.62f:.32f),1.f);
+  const float u=x+std::sin(phase)*21+std::sin(time*2+i)*3,v=y+std::cos(phase)*5;
+  if(potion){
+   const float radius=(1.25f+i%3*.63f)*std::sin(life*PI);
+   ellipse(u,v-life*4,radius,radius*.79f,Fade(aura,.84f));
+   ellipse(u-radius*.3f,v-life*4-radius*.37f,radius*.44f,radius*.33f,Fade(rim,.85f));
+   const float drift=std::sin(time*1.6f+phase+life*4)*6;
+   intro_art::glow(u+drift,v-life*52,6+life*7,10+life*10,Fade(rim,.19f*std::sin(life*PI)));
+  }else glint(u,v-life*life*35,std::sin(life*PI)*.86f,rim,1.9f+i%2);
+ }
+}
+void draw(int type,Vector2 base,float time,int floor,int index,bool hover){
+ const float x=base.x,y=base.y;
+ const Parts p=parts(type,time,floor);
+ drawPart(p.values[0],base,time,hover);
+ if(type==MerchantObjectType)return;
+ const auto air=atelier_motion::breeze(time);
+ const float phase=time+std::max(index,0)*2.34f;
+ const Color ivory=rgb(255,228,167),ice=rgb(162,225,249),lilac=rgb(181,152,255);
+ if(type==0||type==2||type==12){
+  const Vector2 at{x,y+p.values[1].shift.y};
+  const Color hue=type==0?lilac:type==2?ice:Gold;
+  intro_art::glow(x,at.y,47,56,Fade(hue,.20f+.055f*air.z));
+  const float ledge=y-(type==0?168:type==2?61:54);
+  intro_art::glow(x,ledge,25,9,Fade(hue,.42f+.08f*air.z));
+  if(type==2)orbit(at,time,false);
+ }
+ for(int i=1;i<p.count;i++)drawPart(p.values[i],base,time,hover);
+ switch(type){
+  case 0:
+  case 12:{
+   const float height=y+p.values[1].shift.y;
+   const Color hue=type==0?lilac:Gold;
+   glint(x-2,height-10,.25f+.7f*glimmer(phase*1.7f),ivory);
+   for(int i=0;i<(type==0?4:9);i++){
+    const float age=std::fmod(time*(.28f+i*.014f)+i*.38197f,1.f);
+    const float a=phase*(i%2?.61f:-.72f)+i*2.4f;
+    const float r=(type==0?13.f:25.f)+std::sin(a*2)*4;
+    glint(x+std::cos(a)*r,height+(type==0?25:35)*(1-age*1.8f)+std::sin(a)*6,
+          std::sin(age*PI)*.9f,hue,1.6f+i%3*.56f);
+   }
+   break;
+  }
+  case 1:
+   if(floor==2){
+    glint(x-34,y-68,glimmer(phase*1.5f),ice);
+    glint(x-5,y-64,glimmer(phase*1.5f+2.4f),ivory,2.4f);
+    intro_art::glow(x-30,y-56,18,12,Fade(ice,.13f+.05f*air.z));
+   }else{
+    intro_art::glow(x+44,y-66,31,37,Fade(rgb(255,166,63),.39f+.09f*air.y));
+    intro_art::glow(x+16,y-37,52,22,Fade(ivory,.14f+.04f*air.y));
+    glint(x+44,y-64,.75f+.13f*air.y,ivory,2);
+   }
+   break;
+  case 2:orbit({x,y+p.values[1].shift.y},time,true);break;
+  case 3:{
+   if(tower_hearth::ready())tower_hearth::draw(base,time);
+   intro_art::glow(x-5,y-34,74,60,Fade(rgb(255,135,39),.16f+.042f*air.y));
+   glint(x-5,y-155,glimmer(time*.8f)*.7f,ivory,4);
+   break;
+  }
+  case 4:liquid(x,y-50,time,false);break;
+  case 5:glint(x+41,y-80,glimmer(phase*1.36f),ivory,3.8f);break;
+  case 6:glint(x+14,y-81,glimmer(phase*1.24f),ivory,3.8f);break;
+  case 7:liquid(x,y-65,time,true);break;
+  case 9:{
+   const bool lit=index>=0&&(game.towerRuneMask&(1<<index));
+   const Color rune=lit?rgb(214,176,255):rgb(131,157,179);
+   if(lit)intro_art::glow(x-2,y-69,50,59,Fade(lilac,.23f+air.z*.07f));
+   constexpr Vector2 path[]={{-13,-67},{2,-83},{10,-67},{-5,-49},{-13,-67},{10,-67}};
+   for(size_t i=1;i<std::size(path);i++){
+    const auto a=path[i-1],b=path[i];
+    line(x+a.x+1,y+a.y+1,x+b.x+1,y+b.y+1,rgb(29,32,55),2.2f);
+    line(x+a.x,y+a.y,x+b.x,y+b.y,Fade(rune,(lit?.84f:.59f)+.14f*std::cos(phase*2-i)),1.6f);
+   }
+   if(lit)glint(x-1,y-67,.6f+.35f*air.z,ivory,5);
+   break;
+  }
+  case 10:glint(x+50,y-111,glimmer(phase*.95f),ice,5.4f);break;
+  case 11:
+   intro_art::glow(x,y-95,30,31,Fade(ice,.16f+.05f*air.z));
+   glint(x-4,y-99,.7f+.2f*air.z,ivory);
+   break;
+ }
 }
 }

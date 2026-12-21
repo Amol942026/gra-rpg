@@ -1,6 +1,7 @@
 #pragma once
 #include "rlgl.h"
 #include "wind_motion.hpp"
+#include "plant_filter.hpp"
 
 namespace tree_wind {
 // Tall crowns bend gradually. Short plants spend their movement closer to
@@ -8,9 +9,9 @@ namespace tree_wind {
 struct Profile{float height,amplitude,flex;};
 inline Profile profile(int type){
     switch(type){
-        case 0:return {165,1.48f,.78f};
-        case 4:return {165,1.72f,1.18f};
-        case 5:return {165,1.58f,.92f};
+        case 0:return {200,.94f,.78f};
+        case 4:return {200,1.f,1.18f};
+        case 5:return {200,.96f,.92f};
         case 12:return {155,1.85f,1.33f};
         case 2:case ForestDecorationStart+4:return {64,1.32f,1.35f};
         case ForestDecorationStart+1:return {45,1.27f,1.52f};
@@ -29,9 +30,16 @@ struct Motion {
  Profile plant;
  float sway,ripplePhase;
  Motion(const Prop& prop,float time):plant(profile(prop.type)){
-  time*=wind_motion::Rate;
   const float phase=prop.pos.x*.71f+prop.pos.y*.43f;
-  sway=gust(prop.pos,time)*(2.4f+5.7f*std::sin(time*1.05f+phase)+1.7f*std::sin(time*1.73f+phase*.7f));
+  time*=wind_motion::Rate;
+  if(forest_tree_art::slot(prop.type)>=0){
+   // The full-size crowns have three texels per mesh unit. Let their
+   // mass filter the short gusts so even the tips travel continuously,
+   // keeping the underlying leaves sharp without blending frames.
+   time*=.5f;
+   sway=2.4f*gust(prop.pos,time)+5.35f*std::sin(time*1.05f+phase)+.50f*std::sin(time*1.73f+phase*.7f);
+   plant.flex*=.28f;
+  }else sway=gust(prop.pos,time)*(2.4f+5.7f*std::sin(time*1.05f+phase)+1.7f*std::sin(time*1.73f+phase*.7f));
   ripplePhase=time*2.6f+phase;
  }
  float bend(float sourceY)const{
@@ -55,16 +63,22 @@ struct Samples {
   bends.back()=wind.bend(230);
  }
 };
-struct Entry {V position;int type;float time;Samples samples;};
+struct Entry {V position;int type;float time;int step;Samples samples;};
 inline std::vector<Entry> frameSamples;
 inline void init(){frameSamples.reserve(256);}
-inline void beginFrame(){frameSamples.clear();}
+inline void beginFrame(){
+ frameSamples.clear();
+ // Picking precedes drawing. Use the actual world resolution, including
+ // dynamic scaling, until the camera for this pass supplies its matrix.
+ plant_filter::view={renderScale,renderScale,0,0};
+}
 inline const Samples& samples(const Prop& prop,float time){
  if(cached&&shared){
-  for(const auto& entry:frameSamples)if(entry.type==prop.type&&entry.position.x==prop.pos.x&&entry.position.y==prop.pos.y&&entry.time==time)return entry.samples;
+  const int step=graphicsQuality.detail().plantStep;
+  for(const auto& entry:frameSamples)if(entry.type==prop.type&&entry.position.x==prop.pos.x&&entry.position.y==prop.pos.y&&entry.time==time&&entry.step==step)return entry.samples;
   if(frameSamples.size()<256){
    if(frameSamples.capacity()<256)init();
-   frameSamples.push_back({prop.pos,prop.type,time,Samples(prop,time)});return frameSamples.back().samples;
+   frameSamples.push_back({prop.pos,prop.type,time,step,Samples(prop,time)});return frameSamples.back().samples;
   }
  }
  // Reference rendering and unusually crowded views keep identical behaviour
@@ -86,11 +100,11 @@ bool propVisible(const Prop& prop,Vector2 base){
     return base.x>=-half&&base.x<=WorldW+half&&base.y>=-std::max(50.f,22.f*size)
         &&base.y<=WorldH+std::max(210.f,208.f*size);
 }
-void drawPropTexture(const Prop& prop,Texture2D texture,bool upright,Color tint){
+void drawPropTexture(const Prop& prop,Texture2D texture,bool upright,Color tint,plant_filter::Batch* group=nullptr){
     if(prop.type==13&&volcano_art::gateFrame().id){volcano_art::drawPortal(prop,upright,tint);return;}
     if(volcanoSceneryProp(prop.type)){volcano_art::drawProp(prop,upright,tint);return;}
     Vector2 base=screen(prop.pos);
-    if(prop.type==caldera_tree_fit::Type){
+    if(caldera_tree_fit::supports(prop.type)){
         caldera_tree_fit::draw(caldera_tree_fit::mount(prop,base),texture,upright,tint);
         return;
     }
@@ -120,21 +134,31 @@ void drawPropTexture(const Prop& prop,Texture2D texture,bool upright,Color tint)
     }
     // Filtered, connected quads preserve fractional-pixel movement of the crown.
     const auto& wind=tree_wind::samples(prop,game.time);
-    rlSetTexture(texture.id);rlBegin(RL_QUADS);rlColor4ub(tint.r,tint.g,tint.b,tint.a);
     const int step=graphicsQuality.detail().plantStep;
+    const auto bend=[&](int y){return tree_wind::cached?wind.bends[y/5]:treeBend(prop,float(y),game.time);};
+    plant_filter::Batch single;
+    const int slot=upright?-1:(group?*group:single).add(base,size,texture,step,bend);
+    rlSetTexture(texture.id);rlBegin(RL_QUADS);rlColor4ub(tint.r,tint.g,tint.b,tint.a);
     for(int y=0;y<230;y+=step){
         const int end=std::min(y+step,230);
         const auto band=prop_coverage::profiles[prop.type].strip(y,end,texture.id);
         if(band.empty())continue;
         float top=base.y+(y-208)*size,bottom=base.y+(end-208)*size;
-        float left0=base.x+(-90+(tree_wind::cached?wind.bends[y/5]:treeBend(prop,float(y),game.time)))*size;
-        float left1=base.x+(-90+(tree_wind::cached?wind.bends[end/5]:treeBend(prop,float(end),game.time)))*size;
+        float left0=base.x+(-90+bend(y))*size;
+        float left1=base.x+(-90+bend(end))*size;
         float v0=y/230.f,v1=end/230.f;if(!upright){v0=1-v0;v1=1-v1;}
         const float a=band.left*180*size,b=band.right*180*size;
-        rlTexCoord2f(band.left,v0);rlVertex2f(left0+a,top);
-        rlTexCoord2f(band.left,v1);rlVertex2f(left1+a,bottom);
-        rlTexCoord2f(band.right,v1);rlVertex2f(left1+b,bottom);
-        rlTexCoord2f(band.right,v0);rlVertex2f(left0+b,top);
+        // The coverage shader computes UVs on the pixel grid. Use the
+        // spare coordinate to select this plant and strip once per vertex.
+        if(slot>=0)rlTexCoord2f(float(slot),float(y/step));
+        auto point=[&](float x,float y,float u,float v){
+            if(slot<0)rlTexCoord2f(u,v);
+            rlVertex2f(x,y);
+        };
+        point(left0+a,top,band.left,v0);
+        point(left1+a,bottom,band.left,v1);
+        point(left1+b,bottom,band.right,v1);
+        point(left0+b,top,band.right,v0);
     }
     rlEnd();rlSetTexture(0);
 }
@@ -143,8 +167,38 @@ bool waterAt(V p){return p.x<.5f||p.x>(MapSize-1.5f)||p.y<.5f||p.y>(MapSize-1.5f
 
 namespace forest_water {
 inline Shader material{};
-inline Texture2D variation{},valley{};
+inline Texture2D variation{},valley{},riverBanks{};
+inline int banksLocation=-1;
 inline int viewportLocation=-1,cameraLocation=-1,timeLocation=-1,valleyLocation=-1,valleyCropLocation=-1,waterLayersLocation=-1;
+
+// River limits in the 1672 x 941 valley painting. One lookup per scanline
+// keeps the banks, the island and the panorama in the same parallax space.
+inline Texture2D makeRiverBanks(){
+    struct Section{int row,left,right;};
+    constexpr Section outline[]={
+        {0,1325,1325},{302,1325,1325},{320,1326,1416},{354,1376,1530},
+        {377,1214,1495},{410,1094,1468},{426,1145,1444},{442,959,1424},
+        {470,780,1340},{492,729,1418},{515,633,1420},{535,525,1398},
+        {564,377,1350},{584,313,1292},{614,223,1222},{646,150,1296},
+        {686,180,1394},{754,189,1360},{799,270,1310},{845,390,1282},
+        {876,405,1198},{914,425,1120},{941,432,1127}
+    };
+    std::array<Vector4,941> rows{};
+    for(size_t i=1;i<std::size(outline);++i){
+        const auto a=outline[i-1],b=outline[i];
+        for(int y=a.row;y<b.row;++y){
+            const float t=(y+.5f-a.row)/(b.row-a.row);
+            rows[y]={a.left+t*(b.left-a.left),a.right+t*(b.right-a.right),0,0};
+        }
+    }
+    Image data{rows.data(),1,int(rows.size()),1,PIXELFORMAT_UNCOMPRESSED_R32G32B32A32};
+    auto texture=LoadTextureFromImage(data);
+    if(texture.id){
+        SetTextureFilter(texture,TEXTURE_FILTER_BILINEAR);
+        SetTextureWrap(texture,TEXTURE_WRAP_CLAMP);
+    }
+    return texture;
+}
 
 inline void init(){
     const std::string fragment=std::string(R"GLSL(#version 330
@@ -152,6 +206,7 @@ in vec2 fragTexCoord;
 out vec4 finalColor;
 uniform sampler2D texture0;
 uniform sampler2D valleyPaint;
+uniform sampler2D riverBanks;
 uniform vec4 valleyCrop;
 uniform vec2 viewportSize;
 uniform int paintedValley;
@@ -171,6 +226,7 @@ float reflectedLine(float phase,float width){
 }
 
 void main(){
+    vec2 pixel=fwidth(fragTexCoord)*valleyCrop.zw/viewportSize*vec2(1672.,941.);
     vec2 screen=fragTexCoord-origin;
     vec2 d=screen/vec2(40.0,20.0);
     vec2 world=vec2(d.y+d.x,d.y-d.x)*.5;
@@ -192,6 +248,26 @@ void main(){
     }
     if(bank>3.5) discard;
     float shore=max(0.,-bank);
+
+    // The map ends at a cliff. Distance from that cliff does not tell
+    // us whether the exposed background is water, trees or mountains.
+    vec2 uv=valleyCrop.xy+fragTexCoord/viewportSize*valleyCrop.zw;
+    vec3 painted=vec3(0.);
+    float coverage=1.;
+    if(paintedValley!=0){
+        painted=texture(valleyPaint,uv).rgb;
+        vec2 point=uv*vec2(1672.,941.);
+        vec2 banks=texture(riverBanks,vec2(.5,uv.y)).rg;
+        float margin=min(point.x-banks.x,banks.y-point.x);
+        float island=length((point-vec2(373.,585.))/vec2(46.,18.));
+        coverage=smoothstep(1.,23.,margin)*smoothstep(1.,1.45,island)*smoothstep(302.,389.,point.y);
+        // The glints use derivatives over a 2x2 pixel group. Keep the dry
+        // neighbours of a wet pixel active until those derivatives exist.
+        // The steepest bank moves 186 columns over 16 rows of the painting.
+        if(margin<=1.-pixel.x-12.*pixel.y||point.y<=302.-pixel.y){
+            finalColor=vec4(painted,1.);return;
+        }
+    }
 
     float age=.58*time;
     // Wind aligns the long highlights, while crossing waves and drifting
@@ -223,6 +299,7 @@ void main(){
         *mix(.65,1.10,highCrest);
     float fineGlint=waterLayers<3?0.:reflectedLine(finePhase+.12,.035+.031*fineHeight)
         *smoothstep(.37,.77,.67*chop.a+.33*grain.b+.12*swellLight);
+    if(coverage<=0.){finalColor=vec4(painted,1.);return;}
     // Little broken crests run inward, then dissolve at the foot of the bank.
     float wash=9.4*shore+2.56*age+2.8*warp.x+.35*chop.g;
     float foam=reflectedLine(wash,.20)*smoothstep(.43,.82,.75*chop.b+.25*grain.r)
@@ -243,12 +320,9 @@ void main(){
         water=mix(water,vec3(150,192,199),foam*.46);
         finalColor=vec4(water/255.,1.);return;
     }
-    vec2 view=fragTexCoord/viewportSize;
-    vec2 uv=valleyCrop.xy+view*valleyCrop.zw;
-    vec3 painted=texture(valleyPaint,uv).rgb;
     float nearBank=1.-smoothstep(.4,9.0,shore);
     float riverTint=smoothstep(-.013,.035,painted.b-painted.r);
-    float reflectivity=max(riverTint*.9,nearBank*.55);
+    float reflectivity=coverage*max(riverTint*.9,nearBank*.55);
     vec2 refractOffset=vec2(.0024*sin(chopPhase)+.0017*cos(finePhase),.0017*sin(swell+finePhase*.31));
     vec3 reflected=waterLayers==1?painted:texture(valleyPaint,uv+refractOffset*reflectivity).rgb;
     vec3 river=mix(vec3(.10,.19,.17),vec3(.105,.19,.205),shallow);
@@ -270,6 +344,7 @@ void main(){
     }
     variation=LoadTextureFromImage(noise);UnloadImage(noise);
     valley=terrain_paint::load("forest-valley.png");
+    if(valley.id)riverBanks=makeRiverBanks();
     SetTextureFilter(variation,TEXTURE_FILTER_BILINEAR);
     SetTextureWrap(variation,TEXTURE_WRAP_REPEAT);
     forest_wave_crests::init();
@@ -277,6 +352,7 @@ void main(){
     timeLocation=GetShaderLocation(material,"time");
     waterLayersLocation=GetShaderLocation(material,"waterLayers");
     valleyLocation=GetShaderLocation(material,"valleyPaint");
+    banksLocation=GetShaderLocation(material,"riverBanks");
     valleyCropLocation=GetShaderLocation(material,"valleyCrop");
     viewportLocation=GetShaderLocation(material,"viewportSize");
     const int painted=valley.id?1:0;
@@ -302,6 +378,7 @@ inline void draw(){
         const Rectangle crop=terrain_paint::panoramaCrop(valley);
         const float uv[]={crop.x/valley.width,crop.y/valley.height,crop.width/valley.width,crop.height/valley.height};
         SetShaderValueTexture(material,valleyLocation,valley);
+        SetShaderValueTexture(material,banksLocation,riverBanks);
         SetShaderValue(material,valleyCropLocation,uv,SHADER_UNIFORM_VEC4);
     }
     rlSetTexture(variation.id);rlBegin(RL_QUADS);rlColor4ub(255,255,255,255);
@@ -317,7 +394,8 @@ inline void unload(){
     forest_wave_crests::unload();
     if(variation.id)UnloadTexture(variation);
     if(valley.id)UnloadTexture(valley);
+    if(riverBanks.id)UnloadTexture(riverBanks);
     if(material.id&&material.id!=rlGetShaderIdDefault())UnloadShader(material);
-    variation={};valley={};material={};cameraLocation=timeLocation=valleyLocation=valleyCropLocation=-1;
+    variation={};valley={};riverBanks={};material={};cameraLocation=timeLocation=valleyLocation=valleyCropLocation=banksLocation=-1;
 }
 }

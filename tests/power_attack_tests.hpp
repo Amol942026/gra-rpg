@@ -46,6 +46,18 @@ void powerAttackTests(){
  g.beginMeleeHold({-1,0});advance(g,34);g.releaseMeleeHold({1,0});advance(g,10);
  check(g.enemies[0].hp<500&&g.enemies[1].hp==500&&g.enemies[2].hp==500,
        "charged sword uses release aim, keeps its inner reach and misses both the old outer edge and a close rear target");
+ for(V direction:{V{1,0},V{-1,-1},V{0,1},V{1,-1}}){
+  g=setup(Kind::Axe);
+  const V axis=normalized(direction),side{-axis.y,axis.x};
+  g.props.push_back({g.player+axis*(propRadius(0)+.29f),0,1});
+  enemy(g,1,axis*-1.12f);enemy(g,2,axis*.165f+side*1.12f);
+  check(g.walkable(g.player)&&g.enemyPositionClear(g.enemies[0].pos,g.enemies[0].radius())&&
+        g.enemyPositionClear(g.enemies[1].pos,g.enemies[1].radius()),"an axe can strike a tree with enemies in front and behind");
+  check(g.beginMeleeHold(axis),"begin a power chop next to the trunk");
+  advance(g,34);check(g.releaseMeleeHold(axis),"direct the power chop into the trunk");
+  advance(g,15);
+  check(g.enemies[0].hp==500&&g.enemies[1].hp<500,"a blocked chop still clips a forward target but cannot splash backwards");
+ }
  g=setup(Kind::Axe);g.beginMeleeHold({1,0});advance(g,34);g.startRoll({0,1});
  check(!g.holdingMelee()&&!g.releaseMeleeHold({1,0}),"rolling clears pending charge");
  g=setup(Kind::Dagger);g.beginMeleeHold({1,0});advance(g,34);

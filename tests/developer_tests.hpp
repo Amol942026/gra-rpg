@@ -66,6 +66,46 @@ void developerTests(){
   check(!summonDeveloperEnemy(arena,0)&&arena.enemies.size()==count,"a blocked location does not create an enemy through scenery");
  }
  {
+  // The biggest bodies fit only along the bridge axis. At the vault a
+  // legal sight ray through the chest gap is too narrow for their feet.
+  Game base;
+  for(const char* site:{"ridge-bridge","ridge-vault","heart"}){
+   check(developerStart(base,developerDestination(site),true,12593),"real DEV start beside the deck, vault or columns");
+   const V span=ridge::BridgeB-ridge::BridgeA,axis=normalized(span),side{-axis.y,axis.x};
+   const bool bridge=ridge::bridgeDeck(base.player);
+   for(int type:{DesertBossType,VolcanoBossType,BellKeeper,7,8}){
+    // The last lane follows the inside corner where the far bank meets the deck.
+    for(int lane=0;lane<=(bridge?3:0);lane++){
+     Game g=base;
+     if(g.location==WorldLocation::Forest)g.facing={1,0};
+     if(lane){
+      const float progress=lane==1?.68f:lane==2?.1f:.96f;
+      g.player=ridge::BridgeA+span*progress-side*(lane==2?1.15f:.6f);
+      g.facing=axis*-1.f;
+     }
+     const bool created=developerSpawnSafe(g,g.player)&&summonDeveloperEnemy(g,type);
+     check(created,"a valid DEV summon fits even along the rail");
+     if(!created)continue;
+     auto foe=g.enemies.back();
+     // Check the approach itself. An eruption and distant roots used to
+     // count as contact even from an otherwise sealed starting spot.
+     if(type==VolcanoBossType)foe.eruptionCd=6;
+     if(type==BellKeeper){foe.abilityCd=6;foe.keeperRootsCd=6;}
+     g.enemies={foe};
+     bool clear=g.canSeePlayer(foe)&&g.enemyPositionClear(foe.pos,foe.radius());
+     for(int tick=0;tick<6*30&&g.combatImpacts.empty();tick++){
+      const auto from=g.enemies.front().pos;
+      g.update(1.f/30,{},false);
+      const auto& e=g.enemies.front();
+      clear&=g.enemyPositionClear(e.pos,e.radius()-.00025f,0)&&
+             g.clearEnemySegment(from,e.pos,e.radius()-.00025f);
+     }
+     check(clear&&!g.combatImpacts.empty()&&g.hp==g.maxHp(),"the summon reaches its target without crossing a post or wall");
+    }
+   }
+  }
+ }
+ {
   Game arena;
   check(developerStart(arena,0,true),"start the developer combat arena");
   arena.enemies.clear();arena.props.clear();arena.player={20,20};arena.facing={1,0};
@@ -164,6 +204,23 @@ void developerTests(){
  check(developerStart(g,0,false)&&!g.inTower()&&!g.storyBlocked()&&!g.towerReturnPending&&!g.rolling()&&!g.bowDrawing&&!g.piercingArrowArmed&&g.openedCorpse==-1&&g.fireballs.empty()&&g.arrows.empty()&&g.effects.empty(),"jump during active story or combat clears old transient actions without leaving blocked control");
  g.attributePoints=5;g.skillPoints=1;g.allocationRequired=true;check(developerStart(g,11,false)&&g.attributePoints==5&&g.skillPoints==1&&!g.allocationRequired,"developer transfer keeps earned points and opens play immediately");
  check(developerStart(g,1,true)&&unlocked(g)&&g.xp==0&&g.dawnQuest==DawnQuest::Seeking&&!g.bossDead&&g.enemies.back().alive,"new forest session resets boss and quest with the developer loadout");
+ for(int k=0;k<Game::ShrineCount;k++){
+  Game jump=g;jump.enemies.clear();
+  const auto* shrine=jump.shrine(k);
+  check(shrine!=nullptr,"developer map has the selected shrine");
+  if(!shrine)continue;
+  const auto& desc=Game::ShrineTypes[k];
+  const FieldSite marker{desc.id,desc.name,jump.location,shrine->pos};
+  const V preferred=shrine->pos+V{1.25f,1.25f};
+  check(jumpToDeveloperSite(jump,marker)&&distance(jump.player,preferred)<.001f,
+        "unoccupied shrine keeps its usual landing");
+  jump.player=g.player;
+  jump.enemies.push_back(jump.makeEnemy(1,1,preferred));
+  check(jumpToDeveloperSite(jump,marker)&&developerSpawnSafe(jump,jump.player)&&distance(jump.player,preferred)>2.5f&&
+        distance(jump.player,shrine->pos)<=Game::ShrineRange&&jump.useShrine(k),
+        "a pursuer at the usual landing leaves other sides of the shrine usable");
+  check(!jumpToDeveloperSite(jump,marker),"alternate landings cannot reactivate a spent shrine");
+ }
  {
   Game jump=g;auto& caster=jump.enemies.back();caster.boulderWindup=.08f;caster.boulderTarget=jump.player;
   const V oldTarget=jump.player;

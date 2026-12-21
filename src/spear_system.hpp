@@ -46,7 +46,7 @@ SpearContact spearContact(bool charged,const AnimationState& pose)const{
 }
 SpearContact spearContact(bool charged)const{return spearContact(charged,animation);}
 float weaponContactBlock(V origin,V delta,float padding)const{
- float block=solidContact(origin,delta,padding);
+ float block=shotObstruction(origin,delta,padding);
  const V end=origin+delta;
  if(end.x<MapWalkMin||end.x>MapWalkMax)block=std::min(block,(std::clamp(end.x,MapWalkMin,MapWalkMax)-origin.x)/delta.x);
  if(end.y<MapWalkMin||end.y>MapWalkMax)block=std::min(block,(std::clamp(end.y,MapWalkMin,MapWalkMax)-origin.y)/delta.y);
@@ -55,11 +55,33 @@ float weaponContactBlock(V origin,V delta,float padding)const{
 float weaponContactBlock(V delta,float padding)const{return weaponContactBlock(player,delta,padding);}
 struct MeleeStep {float previous,dt;V start;AnimationState pose;const CombatStep* combat=nullptr;};
 struct MeleeContact {V origin;AnimationState pose;ImpactTime when;};
+// In the last part of the windup, turn the hero to place the rendered
+// blade on the aim line. The grip is off-centre and follows the gait.
+void alignThrust(AnimationState& pose,float previous,float dt)const{
+ const bool charged=activePowerMelee()==PowerStyle::Spear;
+ if(!charged&&!spearActive())return;
+ const auto style=charged?PowerStyle::Spear:PowerStyle::Count;
+ const float mark=meleeDuration-strikeTimes(style).first;
+ const float rate=powerAttackRate(style),left=(previous-mark)/rate;
+ constexpr float settle=.10f;
+ // Share the contact tolerance with crossesStrike. A rounding residue
+ // after the hit must not steer the blade again on the next step.
+ if(dt<=0||previous<=mark+ContactEpsilon||left-dt>=settle)return;
+ const auto tip=spear_motion::impactTip(pose,equipment[0].kind,charged);
+ // Invert the same ground projection as spearContact. Only the
+ // bearing changes, the tip and hit distance still come from the pose.
+ const float x=facing.x-facing.y,y=(facing.x+facing.y)*.5f;
+ pose.targetAngle=std::atan2(y*tip.y+x*tip.x*ActorGroundSquash,
+                             x*tip.y-y*tip.x/ActorGroundSquash);
+ const float fraction=previous-dt*rate<=mark+ContactEpsilon?1.f:1.f-(left-dt)/std::min(left,settle);
+ const float turn=std::remainder(pose.targetAngle-pose.facingAngle,2*AnimationPi);
+ pose.facingAngle=std::remainder(pose.facingAngle+turn*fraction,2*AnimationPi);
+}
 void hitWeapon(Enemy& enemy,float amount,bool critical,V direction,ImpactTime when){
  hit(enemy,amount,DamageType::Physical,critical,direction,HitSource::Ordinary,Kind::None,when);
 }
 bool crossesStrike(const MeleeStep& step,float at)const{
- const float mark=meleeDuration-at+.00001f;
+ const float mark=meleeDuration-at+ContactEpsilon;
  return step.previous>mark&&swing<=mark;
 }
 // Strike times are in clip seconds. Sample the swept movement at impact,
@@ -71,8 +93,10 @@ MeleeContact meleeContact(const MeleeStep& step,float at)const{
  if(fraction>=1.f)return {player,animation,when};
  const V travel=(player-step.start)*fraction;
  auto pose=step.pose;
- if(archetype(equipment[0].kind)==Kind::Spear)
+ if(archetype(equipment[0].kind)==Kind::Spear){
   pose.advance(travel.x,travel.y,step.dt*fraction,animation.sprinting,false,false);
+  alignThrust(pose,step.previous,step.dt*fraction);
+ }
  return {step.start+travel,pose,when};
 }
 std::pair<float,float> strikeTimes(PowerStyle style)const{
@@ -82,6 +106,24 @@ std::pair<float,float> strikeTimes(PowerStyle style)const{
  if(weapon==Kind::Axe&&meleeDuration==AxeAttackDuration)return {AxeImpactFrame/60.f,0};
  if(weapon==Kind::Dagger&&meleeDuration==DaggerAttackDuration)return {DaggerImpactFrame/60.f,swingStrong?SkillDaggerSecond:0.f};
  return {};
+}
+// Broad phase only. The actual arc, blade tip, obstruction and damage are
+// still evaluated by the equipped weapon at the sampled impact pose.
+float pendingStrikeReach(const MeleeStep& step)const{
+ const auto style=activePowerMelee();
+ const auto strikes=strikeTimes(style);
+ auto pending=[&](float at){return at>0&&crossesStrike(step,at);};
+ if(!pending(strikes.first)&&!pending(strikes.second))return 0;
+ const auto weapon=archetype(equipment[0].kind);
+ if(weapon==Kind::Spear)return length(spearContact(style==PowerStyle::Spear).ray);
+ const float padding=weapon==Kind::Dagger?SpearTipRadius:0.f;
+ if(style!=PowerStyle::Count)return powerAttack(style).reach+padding;
+ if(swingStrong)return weapon==Kind::Axe?SkillAxeReach:SkillDaggerReach+padding;
+ return MeleeRange+padding;
+}
+static float thrustContact(V origin,V ray,V target,float radius){
+ if(leavingBody(origin-target,ray,radius))return 2;
+ return shotContact(origin-target,ray,radius,true);
 }
 void updateTimedWeaponAttack(const MeleeStep& step){
  if(step.previous<=0||heroImmobilized()||knockedBack()||rolling()||inTower())return;
@@ -103,7 +145,8 @@ void updateTimedWeaponAttack(const MeleeStep& step){
    for(auto& enemy:enemies)if(enemy.alive&&!enemy.highOwl()){
     const V offset=targetAt(enemy,when)-origin;
     const float reach=length(offset);
-    if(reach<=SkillAxeReach&&offset.x*axis.x+offset.y*axis.y>=reach*.32f&&weaponContactBlock(origin,offset,MeleeCoverPadding)>1)
+    if(reach<=SkillAxeReach+ImpactEdge&&offset.x*axis.x+offset.y*axis.y>=reach*.32f-ImpactEdge&&
+       weaponContactBlock(origin,offset,MeleeCoverPadding)>1)
      hitWeapon(enemy,amount,critical,offset,when);
    }
    return;
@@ -113,7 +156,7 @@ void updateTimedWeaponAttack(const MeleeStep& step){
   const float block=weaponContactBlock(origin,ray,padding);
   Enemy* first=nullptr;float closest=block;
   for(auto& enemy:enemies)if(enemy.alive&&!enemy.highOwl()){
-   const float t=segmentCircle(origin,ray,targetAt(enemy,when),enemy.radius()+padding);
+   const float t=thrustContact(origin,ray,targetAt(enemy,when),enemy.radius()+padding);
    if(t>1||t>=block)continue;
    if(spear)hitWeapon(enemy,amount,critical,ray,when);
    else if(t<closest){closest=t;first=&enemy;}
@@ -123,13 +166,13 @@ void updateTimedWeaponAttack(const MeleeStep& step){
   if(second)sound(Cue::Swing,origin);
   return;
  }
- if(axe){hitMeleeArea(origin,float(damage()),false,when);return;}
+ if(axe){hitMeleeArea(origin,float(damage()),when);return;}
  const V delta=spear?spearContact(false,pose).ray:normalized(facing)*MeleeRange;
  const float padding=spear?0.f:SpearTipRadius;
  const float block=weaponContactBlock(origin,delta,padding);
  Enemy* first=nullptr;float contact=block;
  for(auto& enemy:enemies)if(enemy.alive&&!enemy.highOwl()){
-  const float t=segmentCircle(origin,delta,targetAt(enemy,when),enemy.radius()+padding);
+  const float t=thrustContact(origin,delta,targetAt(enemy,when),enemy.radius()+padding);
   if(t<contact){contact=t;first=&enemy;}
  }
  if(contact>1.f)return;
