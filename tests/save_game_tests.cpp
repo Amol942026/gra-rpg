@@ -609,6 +609,19 @@ int main(int argc,char** argv){
   auto continued=saves::decode(saves::encode(throwing));
   auto shattering=throwing;while(shattering.game.boulderImpacts.empty())shattering.game.update(.05f,{},false);
   check(shattering.game.knockedBack(),"actual throw creates a live impulse before saving");roundtrip(shattering);
+  {
+   auto pushed=s;
+   auto& actor=pushed.game.enemies.front();
+   actor.stonePushLeft=.28f;actor.stonePush={.8f,-.5f};
+   roundtrip(pushed);
+   auto copy=saves::decode(saves::encode(pushed));
+   check(distance(Game::consumeStonePush(copy.game.enemies.front(),.02f),Game::consumeStonePush(actor,.02f))<.00001f,
+         "mid-shock save resumes the same enemy impulse");
+   check(saves::decode(envelope(pushed,66)).game.enemies.front().stonePushLeft==0,
+         "v66 actors load without an invented push");
+   actor.stonePushLeft=2;
+   rejects([&]{saves::decode(envelope(pushed,saves::CurrentVersion));},"reject out-of-range enemy push timer");
+  }
   auto recoilRestored=saves::decode(saves::encode(shattering));auto fractureSnapshot=shattering;
   for(float elapsed:{.7f,1.4f}){
    auto fallen=shattering;for(int i=0;i<int(elapsed/.05f+.1f);i++)fallen.game.update(.05f,{},false);

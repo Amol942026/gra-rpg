@@ -7,6 +7,51 @@ Game guardianArena(){
 }
 void guardianKnockbackTests(){
  auto landing=[](V hero){Game g=guardianArena();g.enemies.clear();g.player=hero;g.boulders.push_back({{17,20},{20,20},{19.7f,20},.45f,.5f,25,70,BoulderDamage,13});return g;};
+ for(int hz:{20,60,144,240}){
+  auto g=landing({20,20.72f});
+  const V at{20,19.28f};
+  g.enemies.push_back(g.makeEnemy(1,1,at));
+  auto& beast=g.enemies.front();beast.windup=.2f;
+  const float hp=beast.hp;
+  g.update(.05f,{},false);
+  check(g.knockedBack()&&beast.windup==0&&beast.stonePushLeft>0&&
+        length(beast.stonePush+g.heroKnockback)<.0001f,"same pulse pushes enemy and hero in opposite directions and stops the windup");
+  const auto target=at+beast.stonePush;
+  for(float left=BoulderKnockbackDuration;left>1e-6f;){
+   const float dt=std::min(left,1.f/hz);g.update(dt,{},false);left-=dt;
+  }
+  check(distance(beast.pos,target)<.001f&&beast.hp==hp&&beast.stonePushLeft<.00001f,
+        "boulder push follows the full slowing impulse at every update rate without friendly damage");
+ }
+ {
+  auto g=landing({24,24});
+  for(const auto p:{V{20,20},V{20,21.6f},V{20,18.39f},V{21,20},V{19,20}}){
+   g.enemies.push_back(g.makeEnemy(1+int(g.enemies.size()),1,p));
+  }
+  auto& targets=g.enemies;targets[3].id=13;targets[4].alive=false;
+  g.updateBoulders(.05f,g.player);
+  check(!g.knockedBack()&&targets[0].stonePush.x>1.3f&&targets[1].stonePush.y>.5f&&
+        targets[2].stonePushLeft==0&&targets[3].stonePushLeft==0&&targets[4].stonePushLeft==0,
+        "centre follows incoming rock, rim is inclusive, owner and dead actors stay put even on player miss");
+  g=landing({24,24});
+  g.enemies.push_back(g.makeEnemy(2,1,{21.52f,20}));
+  g.props.push_back({{20.7f,20},3,1});
+  g.updateBoulders(.05f,g.player);
+  check(!g.enemies[0].stonePushLeft,"solid cover blocks the ground pulse");
+  g=landing({24,24});
+  g.enemies.push_back(g.makeEnemy(2,1,{20.5f,20}));
+  auto& wolf=g.enemies.front();wolf.windup=.2f;
+  g.chests[0].location=g.location;g.chests[0].pos=wolf.pos+V{wolf.radius()+ChestRadius+.46f,0};
+  check(g.enemyPositionClear(wolf.pos,wolf.radius()),"wolf starts clear of the obstacle before the landing");
+  g.update(.05f,{},false);
+  for(int n=0;n<9;n++)g.update(.05f,{},false);
+  const auto& pushed=g.enemies.front();
+  // constrainEnemy resolves contacts at +.002, while route planning
+  // deliberately requires +.003 to steer a path past the same object.
+  const float gap=distance(g.chests[0].pos,pushed.pos)-ChestRadius-pushed.radius();
+  check(pushed.pos.x>20.5f&&pushed.pos.x<21.5f&&gap>.0019f&&gap<.0021f&&g.enemyPositionClear(pushed.pos,pushed.radius(),0),
+        "swept push stops at a chest without leaving the creature inside its collider");
+ }
  for(int kind:{1,2,3})for(int hz:{20,31,60,144})for(float release:{.013f,.05f,.223f,.48f,.65f}){
   const V origin{20,20};
   auto g=landing(origin);g.developerSession=true;

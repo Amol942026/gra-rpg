@@ -241,6 +241,9 @@ struct Enemy {
  // A stride can be shorter than a screen pixel. Carry the rounding
  // error of the last addition, never the part blocked by a collision.
  V strideRemainder{};
+ // Remaining part of a ground shock, independent of the capped crowd recoil.
+ V stonePush{};
+ float stonePushLeft=0;
  bool dying()const{return !alive&&deathElapsed>=0;}
  // Body, hover mask and shadow lock on the cue frame. The remaining time
  // is available to ground particles while the corpse stays still.
@@ -484,6 +487,13 @@ struct VenomGlob {V pos,velocity;float remaining=7,damage=0;int owner=0;FlightRe
 struct LavaFissure {V pos;float age=0,delay=.95f,damage=48;int owner=VolcanoBossId;bool struck=false;};
 struct Boulder {V origin,target,pos;float age=0,duration=1,height=0,startHeight=0,damage=BoulderDamage;int owner=-1;};
 struct BoulderImpact {V pos;float life=BoulderImpactClock;float progress()const{return std::clamp(1-life/BoulderImpactClock,0.f,1.f);}};
+struct TalonGouge {
+ V pos,heading;
+ int owner;
+ static constexpr float Duration=.64f,Contact=5.f/60.f;
+ float life=Duration;
+ float elapsed()const{return Duration-life;}
+};
 struct BoulderSocket {V ground;float height;};
 inline float segmentCircle(V start,V delta,V center,float radius){
  V offset=start-center;float c=offset.x*offset.x+offset.y*offset.y-radius*radius;
@@ -598,6 +608,7 @@ struct Game {
  bool lastBowPower=false;
  std::vector<Fireball> fireballs;std::vector<Explosion> explosions;
  std::vector<Boulder> boulders;std::vector<BoulderImpact> boulderImpacts;
+ std::vector<TalonGouge> talonGouges;
  Attributes attributes{};int attributePoints=0;bool allocationRequired=false;
  SkillRanks skillRanks{};int skillPoints=0;
  std::array<bool,SkillSlotCount> skillAssigned{{true,true,true}};
@@ -706,10 +717,11 @@ struct Game {
   cancelEnemyAbilities();
   cancelVolcanoAttacks();
   cancelCharges();
-  boulders.clear();boulderImpacts.clear();
+  boulders.clear();boulderImpacts.clear();talonGouges.clear();
   clearHeroHitReaction();
   clearHeroKnockback();
   for(auto& e:enemies){
+   e.stonePush={};e.stonePushLeft=0;
    if(e.boulderWindup>0||e.boulderRecovery>0)e.boulderCd=std::max(e.boulderCd,double(BoulderFirstDelay));
    e.boulderWindup=e.boulderRecovery=0;
    if(!e.alive)continue;
@@ -1563,6 +1575,7 @@ struct Game {
   }
   e.pos=at; // A fatal interruption ends the charge here, before moveEnemies.
   beginEnemyDeath(e,previousFlash);
+  e.stonePush={};e.stonePushLeft=0;
   sound(enemyDyingCue(e.type),e.pos);
   e.alive=false;e.hp=0;e.animation.moving=false;e.windup=e.strike=e.flash=e.boulderWindup=e.boulderRecovery=0;e.recoil={};e.patrolGoalActive=false;e.behavior=EnemyBehavior::Idle;
   e.boarWindup=e.boarRush=e.boarRecovery=0;e.boarDirection=e.boarAim={};e.boarHit=false;e.eruptionWindup=0;
@@ -1714,7 +1727,9 @@ struct Game {
      if(!starts||!starts[i].committedAtEnd)advanceCharge(e,step,heroFrom+(heroEnd-heroFrom)*(float(sub)/steps),heroFrom+(heroEnd-heroFrom)*(float(sub+1)/steps),wasRolling,rollElapsed+sub*step,combat,sub*step);
     }
     else{
-     const V delta=terrain_height::step(location,e.pos,(desired[i]+e.recoil)*step);
+     // Let the usual terrain and crowd solver stop a blast at solid objects.
+     const V delta=e.stonePushLeft>0?consumeStonePush(e,step):
+                    terrain_height::step(location,e.pos,(desired[i]+e.recoil)*step);
      if(delta.x!=0||delta.y!=0){
       const V stride=delta+e.strideRemainder;
       e.pos=beforeStep+stride;
@@ -1864,6 +1879,7 @@ struct Game {
   };
   age(pierceFlashes,dt);age(effects,dt);age(combatImpacts,dt);age(duneDust,dt);
   age(explosions,dt);age(boulderImpacts,dt*(BoulderImpactClock/guardian_break::Duration));
+  age(talonGouges,dt);
  }
  void beginWindup(Enemy& e){
   e.detour.turns.clear();
@@ -2056,6 +2072,10 @@ struct Game {
    auto& e=enemies[i];starts.push_back({e.pos});
    const bool finishingStrike=e.strike>0;
    const bool recovering=e.attack>ContactEpsilon||e.strike>ContactEpsilon;
+   if(e.alive&&e.stonePushLeft>0){
+    tick(e.flash);tickActionTimer(e.attack,dt);
+    continue;
+   }
    if(e.alive&&e.type==CopperOwl&&e.owlFlight==ridge::Flight::Watch)beginOwlFlight(e,before);
    else tick(e.flash);
    tickActionTimer(e.attack,dt);cooldown(e.strike);
@@ -2274,6 +2294,9 @@ struct Game {
     beginWindup(actor);
   }
   for(const auto& hit:combat.contacts)applyEnemyHit(&combat,hit);
+  // combatWindow ends this stride at the rock's landing, even when a
+  // simultaneous player shot changes the order of the two collision passes.
+  for(const auto& pulse:combat.stonePulses)pushFromBoulder(pulse);
   for(size_t i=0;i<enemies.size();i++){
    auto& e=enemies[i];if(!e.alive)continue;
    V movement=e.pos-starts[i].pos;

@@ -168,12 +168,13 @@ inline void weaponCarryTests(){
  for(int id=FirstSpear;id<ItemKindCount;id++)if(spearVariant(Kind(id)))for(int frame=0;frame<=SpearFrames;frame++)for(float stride:{-1.f,0.f,1.f}){
   auto pose=evaluate(.25f,1,0,0);
   const float slide=spear_motion::apply(pose,Kind(id),frame/float(SpearFrames),1,stride);
+  check(slide+weapon_profiles::SpearHeel<=-3.f,"rear palm never slips off the butt of a spear");
   const Vec rear=pose.world[data::HandR].p,front=pose.world[data::HandL].p;
   check(length(front-rear)>8&&length(front-rear)<14,"both hands hold the same spear shaft through the thrust");
   if(frame==SpearImpactFrame){
    const auto axis=(front-rear)*(1/length(front-rear));
    const auto profile=weapon_profiles::spear(Kind(id));
-   check(front.y-rear.y>8&&std::abs(front.z-rear.z)<5&&rear.y+axis.y*(profile.tipOffset()+slide)>80,
+   check(front.y-rear.y>8&&std::abs(front.z-rear.z)<5&&rear.y+axis.y*(profile.tipOffset()+slide)>95,
          "spear tip reaches farther ahead of the hero at contact");
   }
   for(int side=0;side<2;side++){

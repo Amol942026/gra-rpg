@@ -1,5 +1,29 @@
 # Raport konfiguracji — 19.10.2026
 
+**Obroty Varkhora, chód Dzwonnika, pchnięcie i szpony Sowy, 22.12.2026**
+
+W `C:\AI2D\animations\emberfall-krok-i-cios-20261222` znajdują się
+`Varkhor-ramiona.blend` oraz `Impulsy.blend`. Do odtworzenia ruchu otwórz
+kopię `C:\AI2D\animations\varkhor-20261221-04\Varkhor.blend` w Blenderze 5.3.
+Ustaw zmienną `DEST` na nowy katalog i przez lokalny MCP wykonaj kolejno
+`tools/media/varkhor_shoulders_blender.py` oraz `tools/media/field_contact_blender.py`.
+Porównaj eksporty `varkhor_shoulders.hpp` i `field_contact_motion.hpp` z
+odpowiednikami w `src/generated`. Przed podmianą zachowaj poprzednią wersję.
+
+Oba barki mają 160 par ustawień na pełny obrót. Kolejność rysowania całych
+ramion zależy od ich głębokości względem napierśnika. Dzwonnik obraca mech
+razem z grzbietem. Ruch końców zależy od nacisku rękawa przeliczonego na
+zakres krzywej `Hem`. Krzywa `Thrust` jest wspólna dla ruchu włóczni
+i obliczeń zasięgu. `Rake` i `Debris` sterują chybionym atakiem Sowy.
+Miejsce kontaktu pozostaje na ziemi po poderwaniu ptaka.
+
+Uruchamiaj testy w ukrytym oknie z `--no-audio --background-test`.
+Dla `--inspection-qa` ustaw `EMBERFALL_HUD_SCENERY_REVIEW` na nowy katalog
+raportu oraz `EMBERFALL_CONTACT_REVIEW=1`. Dla `--graphics-qa` ustaw
+`EMBERFALL_MARSH_REVIEW` na osobny katalog oraz `EMBERFALL_MARSH_KEEPER_REVIEW=1`.
+Obie próby można połączyć. Ujęcia pochodzą z renderera rozgrywki.
+Wyniki są w `C:\AI2D\pipeline\runs\gra-szesc-poprawek-20261222`.
+
 **Woda many i krew w kapliczkach życia, 21.12.2026**
 
 Wspólna tekstura `assets/media/tafle-fontann/tafle.png` mieści dwa pola

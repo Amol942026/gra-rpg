@@ -76,6 +76,38 @@ bool updateGuardianThrow(Enemy& e,float dt,bool visible,float distanceToPlayer){
  }
  return false;
 }
+static V stoneImpulse(V away,V incoming,float proximity){
+ if(length(away)<.001f)away=incoming;
+ if(length(away)<.001f)away={1,0};
+ return normalized(away)*(BoulderKnockbackDistance*(1-.6f*std::clamp(proximity/BoulderKnockbackRadius,0.f,1.f)));
+}
+static V consumeStonePush(Enemy& e,float dt){
+ const float before=e.stonePushLeft/BoulderKnockbackDuration;
+ tickActionTimer(e.stonePushLeft,dt);
+ const float after=e.stonePushLeft/BoulderKnockbackDuration;
+ const auto delta=e.stonePush*(before*before-after*after);
+ if(!e.stonePushLeft)e.stonePush={};
+ return delta;
+}
+void pushFromBoulder(const StonePulse& pulse){
+ for(auto& e:enemies){
+  if(!e.alive||e.id==pulse.owner||e.owlOverhead())continue;
+  const V away=e.pos-pulse.center;
+  const float proximity=length(away);
+  if(proximity>BoulderKnockbackRadius+RollSpeed*ContactEpsilon||!clearEnemySegment(pulse.center,e.pos,0))continue;
+  e.stonePush=stoneImpulse(away,pulse.incoming,proximity);
+  e.stonePushLeft=BoulderKnockbackDuration;
+  e.recoil=e.strideRemainder={};e.detour={};
+  // Break the current action without dealing damage or deleting shots in flight.
+  e.windup=e.strike=e.boulderWindup=e.eruptionWindup=e.sandCastPulse=0;
+  e.varkhorPunch={};e.keeperPunchAim={};
+  e.endAbility();
+  if(e.chargeBusy()){
+   e.boarChargeCd=std::max(e.boarChargeCd,double(BoarChargeFirstDelay));
+   e.boarWindup=e.boarRush=0;endChargeRecovery(e);
+  }
+ }
+}
 void updateBoulders(float dt,V playerBefore,bool wasRolling=false,float rollElapsed=0,CombatStep* combat=nullptr){
  if(dt<=0||boulders.empty())return;
  for(size_t i=0;i<boulders.size();){
@@ -88,6 +120,11 @@ void updateBoulders(float dt,V playerBefore,bool wasRolling=false,float rollElap
   if(block<=1||next>=b.duration-.00001f){
    const bool blocked=block<=1;V impact=blocked?b.pos+delta*block:b.target;float impactTime=elapsed*(blocked?block:1);
    float amount=b.damage;V incoming=end-b.origin;bool dodged=wasRolling&&rollProtects(rollElapsed+impactTime);
+   if(!blocked){
+    const StonePulse pulse{impact,incoming,b.owner};
+    if(combat)combat->stonePulses.push_back(pulse);
+    else pushFromBoulder(pulse);
+   }
    boulders.erase(boulders.begin()+i);
    if(boulderImpacts.size()<MaxBoulderImpacts)boulderImpacts.push_back({impact});sound(Cue::GuardianCrash,impact);
    // Interpolate the actual hero movement at landing, independent of FPS.
@@ -110,7 +147,7 @@ void updateBoulders(float dt,V playerBefore,bool wasRolling=false,float rollElap
       applyEnemyHit(combat,{impactTime,amount,heroAtImpact,0,away,DamageType::Physical,DamageSource::Boss});
      if(!dead()){
       clearHeroHitReaction();
-      heroKnockback=normalized(away)*(BoulderKnockbackDistance*(1-.6f*std::clamp(proximity/BoulderKnockbackRadius,0.f,1.f)));
+      heroKnockback=stoneImpulse(away,incoming,proximity);
       heroKnockbackRemaining=BoulderKnockbackDuration;heroKnockdownRemaining=HeroKnockdownDuration;
       // Older saves can still carry an unwrapped heading at the moment of impact.
       const float heading=animation.facingInitialized?animation.facingAngle:int(animation.direction)*AnimationPi/4;

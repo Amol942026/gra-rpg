@@ -778,16 +778,15 @@ inline bool draw(int type,float x,float y,float size,const AnimationState& state
   if(ember>0&&!shadow)caldera_attack_art::fireOrb(impHands(parts[4],parts[5],view).center,caldera_attack_art::heldOrbScale,ember,action/.45f,0);
   rlPopMatrix();return false;
  }
- auto paint=[&](int p,Texture2D texture,Color tint,float dx=0,float dy=0,float u0=0,float u1=1){auto k=parts[p];Rectangle source{float(direction*atlas.cell),float(p*atlas.cell),float(atlas.cell),float(atlas.cell)};
+ auto paint=[&](int p,Texture2D texture,Color tint,float dx=0,float dy=0){auto k=parts[p];Rectangle source{float(direction*atlas.cell),float(p*atlas.cell),float(atlas.cell),float(atlas.cell)};
   if(broken)tint.a=static_cast<unsigned char>(std::lround(tint.a*(*broken)[p].visibility));
   if(!tint.a)return;
   if(step&&texture.id==atlas.art.id){
    if(p==3){
-    if(u1<=u0)return;
-    const Rectangle cell{float(azimuth%16*128)+128*u0,float(azimuth/16*176),128*(u1-u0),176};
+    const Rectangle cell{float(azimuth%16*128),float(azimuth/16*176),128,176};
     DrawTexturePro(varkhorTorso,cell,
-       {(k.pivot.x-64+k.shift.x)*s+dx,(k.pivot.y-115+k.shift.y)*s+dy,64*(u1-u0)*s*k.scaleX,88*s*k.scaleY},
-       {(k.pivot.x-32-64*u0)*s*k.scaleX,(k.pivot.y-16)*s*k.scaleY},k.angle,tint);
+       {(k.pivot.x-64+k.shift.x)*s+dx,(k.pivot.y-115+k.shift.y)*s+dy,64*s*k.scaleX,88*s*k.scaleY},
+       {(k.pivot.x-32)*s*k.scaleX,(k.pivot.y-16)*s*k.scaleY},k.angle,tint);
     return;
    }
    if(!shadow&&p!=0){
@@ -832,6 +831,15 @@ inline bool draw(int type,float x,float y,float size,const AnimationState& state
  if(drake)order=direction>=5?drakeBackOrder:frontOrder;
  const int activeArmFront[]={0,1,2,9-punch,3,punch};
  if(punch>=4&&!anchoredBoss)order=side<-.37f?backOrder:activeArmFront;
+ // Neither the arm nor the armour is cut into vertical slices. The far
+ // gauntlet also goes behind the legs. Swap only with the shoulders apart.
+ const int leading=joints[0].depth>=joints[1].depth?4:5;
+ const int bossOrder[]={0,9-leading,1,2,3,leading};
+ if(step){
+  order=bossOrder;
+  if(std::abs(step->d.x)<.11f)order=step->d.y>0?frontOrder:backOrder;
+  if(punch>=4&&skillWeight>.1f&&step->d.y>.35f)order=activeArmFront;
+ }
  if(!shadow&&outline.a)for(Vector2 delta:{Vector2{-1.5f,0},Vector2{1.5f,0},Vector2{0,-1.5f},Vector2{0,1.5f}})for(int n=0;n<6;n++)paint(order[n],atlas.silhouette,outline,delta.x,delta.y);
  const bool relit=!shadow&&volcano_corpse_material::begin(atlas.relief,enemy_death::ease(collapse),atlas.authoredRest);
  for(int n=0;n<6;n++){
@@ -846,20 +854,6 @@ inline bool draw(int type,float x,float y,float size,const AnimationState& state
    // pixels supply matching UVs while the captured jaw relaxes during death.
    EndShaderMode();
    volcano_corpse_material::begin(drake_mouth::art,enemy_death::ease(collapse),false);
-  }
-  if(step&&!shadow&&n==3){
-   // Move the occlusion edge across the passing shoulder. The two
-   // disjoint ranges draw each texel once, even during a slow turn.
-   const bool right=step->d.x>=0,front=step->d.y>=0;
-   const int closer=right?4:5,farther=9-closer,passing=front?farther:closer;
-   const float cover=1-enemy_death::window(joints[passing-4].depth,-.25f,.25f);
-   const float cut=right?cover:1-cover;
-   if(!front)paint(farther,atlas.art,tint);
-   paint(3,atlas.art,tint,0,0,right?cut:0,right?1:cut);
-   paint(passing,atlas.art,tint);
-   paint(3,atlas.art,tint,0,0,right?0:cut,right?cut:1);
-   if(front)paint(closer,atlas.art,tint);
-   break;
   }
   paint(p,shadow?atlas.silhouette:atlas.art,tint);
  }

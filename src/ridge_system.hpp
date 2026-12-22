@@ -482,8 +482,15 @@ bool updateRidgeOwl(Enemy& owl,float dt,bool wasRolling,float rollAge=0,V motion
   // crosses the edge of the strike during the rest of the frame.
   const float impact=std::clamp(remaining,0.f,dt);
   const V at=dt>0?player-motion*(1-impact/dt):player;
-  if(!(wasRolling&&rollProtects(rollAge+impact))&&ridge::withinTalons(at,owl.owlTarget,approach,ImpactEdge)&&owlFlightLane(owl.owlTarget,at))
+  if(!(wasRolling&&rollProtects(rollAge+impact))&&ridge::withinTalons(at,owl.owlTarget,approach,ImpactEdge)&&owlFlightLane(owl.owlTarget,at)){
    enemyContact(combat,{impact,float(owl.damage()),at,.25f,normalized(approach),DamageType::Physical,DamageSource::Boss});
+  }else if(!blockedGround(owl.owlTarget,0)){
+   // A dodge or a sidestep leaves the feet at the committed target.
+   // The beam interception above never makes contact with the ground.
+   if(talonGouges.size()>=24)talonGouges.erase(talonGouges.begin());
+   const auto dir=length(approach)>.001f?normalized(approach):normalized(player-owl.pos);
+   talonGouges.push_back({owl.owlTarget,length(dir)>.001f?dir:V{1,0},owl.id});
+  }
   owl.owlCooldown=ridge::OwlCooldown;
  }else{owl.owlCooldown=.85f;owl.owlWhistled=false;}
  phase(Flight::Watch);return true;

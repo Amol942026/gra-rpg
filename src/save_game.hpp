@@ -25,7 +25,7 @@
 namespace ember::saves {
 namespace fs=std::filesystem;
 constexpr size_t MaxBytes=4*1024*1024,MaxEntries=8192;
-constexpr int CurrentVersion=66;
+constexpr int CurrentVersion=67;
 struct Error:std::runtime_error {using std::runtime_error::runtime_error;};
 inline void require(bool ok){if(!ok)throw Error("Nieprawidłowy lub niezgodny zapis gry.");}
 struct Snapshot {Game game{};IntroSequence intro{};TowerSequence tower{};std::string date{};};
@@ -137,6 +137,14 @@ inline void visit(Archive& a,Enemy& v){
   a(v.strideRemainder);
   require(std::abs(v.strideRemainder.x)<=.00002f&&std::abs(v.strideRemainder.y)<=.00002f);
  }else if(a.reading)v.strideRemainder={};
+ if(a.version>=67){
+  a(v.stonePushLeft);
+  require(v.stonePushLeft>=0&&v.stonePushLeft<=BoulderKnockbackDuration);
+  if(v.stonePushLeft>0){
+   a(v.stonePush);
+   require(v.alive&&!v.chargeBusy()&&!v.owlOverhead()&&length(v.stonePush)<=BoulderKnockbackDistance+.0001f);
+  }else if(a.reading)v.stonePush={};
+ }else if(a.reading){v.stonePushLeft=0;v.stonePush={};}
  if(a.version>=64&&v.abilityAge>=0){
   a(v.abilityAgeCarry);
   require(std::abs(v.abilityAgeCarry)<=.00000012f);

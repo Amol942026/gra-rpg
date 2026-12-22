@@ -1291,7 +1291,7 @@ inline std::array<Sleeve,2> poseSleeves(const ActorFrame& pose,const Surface& me
   skinPose.tipPressure=striking?barkKey(pose.phase,&BarkMotion::tips):tipPressure;
   skinPose.striking=striking;
   skinPose.outward=std::clamp(side*s-c*marsh_keeper_shoulder::FoliageHinge[3],-1.f,1.f);
-  if(pose.melee||pose.rootCast){
+  if(pose.melee||pose.rootCast||pose.clip==clips::Walk){
    const float x=mesh.vertex[1].x-mesh.vertex[0].x,y=mesh.vertex[1].y-mesh.vertex[0].y;
    const float length=std::max(.001f,std::hypot(x,y));skinPose.coatAxis={x/length,y/length};
   }
@@ -1301,7 +1301,10 @@ inline std::array<Sleeve,2> poseSleeves(const ActorFrame& pose,const Surface& me
    skinPose.coverBlend=marsh_leech::ease(pose.gaitWeight/.65f);
    skinPose.walkingHem=pose.gaitWeight>0.f;
    const auto key=sampleMossPress(interpolate(pressure,tipPressure,.35f),true);
-   skinPose.canopyLift=key.lift;
+   // WalkHem stores absolute pressure (0..0.42), while the Blender
+   // response is parameterised by a complete zero-to-one stroke.
+   const float load=key.lift/marsh_keeper_shoulder::WalkHem.back().lift;
+   skinPose.canopyLift=contact_motion::sample(contact_motion::Hem,load);
    skinPose.brushReach=key.brush;
   }
  }
@@ -1551,7 +1554,7 @@ inline float rimLift(const MossRim& rim,float x){
  const int col=std::min(int(index),int(rim.size()-2));
  return interpolate(rim[col],rim[col+1],index-col);
 }
-inline float rimPin(const Sleeve& arm){return arm.castingHem?-24.f:arm.walkingHem?0.f:-4.f;}
+inline float rimPin(const Sleeve& arm){return arm.castingHem?-24.f:arm.walkingHem?5.f:-4.f;}
 inline float rimFreeEdge(const Sleeve& arm){return arm.castingHem?24.f:17.f;}
 inline float mossLayerLift(const Sleeve& arm,int layer,float rise){
  return layer!=3||arm.striking?rise:arm.castingHem?.88f*rise:0.f;
@@ -1579,13 +1582,15 @@ inline MossContact mossContact(const Sleeve& arm){
  if(arm.walkingHem){
   // Follow the shoulder in its own plane. Switching to another painted
   // sleeve view cannot change which part of the hem is carrying the load.
-  contact.lean=-.12f*direction;
+  contact.lean=-.069f*direction;
   const float center=std::clamp(.34f*upper.x,-10.f,10.f);
   const float direct=1.f-marsh_leech::ease(std::abs(arm.outward)/.38f);
-  const float height=(13.f+4.f*direct)*arm.canopyLift;
+  // The sewn back of the cloak turns as one rigid surface. Only the free
+  // ends can ride up on the sleeve, even at full stride or in profile.
+  const float height=(3.92f+.25f*direct)*arm.canopyLift;
   // End-on, spread the pressure across the visible tips on both sides
   // of the shoulder. Keep the stitched root and peak lift fixed.
-  const float radius=27.f+3.f*direct;
+  const float radius=31.f+4.f*direct;
   for(std::size_t col=0;col<contact.rim.size();col++){
    const float t=(RimColumns[col]-center)/radius;
    const float support=std::max(0.f,1.f-t*t);
@@ -1660,7 +1665,7 @@ inline GrassCard grassCard(const Sleeve& arm,int layer,const MossContact& contac
   const auto link=marsh_keeper_shoulder::MossLinks[row];
   const float pressed=marsh_leech::ease((arm.brushReach-onset-link.delay)/.41f);
   const float falling=1.f-marsh_leech::ease((arm.brushSettle-retreat-link.delay*.50f)/.30f);
-  const float bend=arm.walkingHem&&row<4?0.f:contact.lean*std::min(1.44f,link.bend*strength*pressed*falling);
+  const float bend=arm.walkingHem&&row<5?0.f:contact.lean*std::min(1.44f,link.bend*strength*pressed*falling);
   const auto step=rotate({0.f,GrassRows[row+1]-GrassRows[row]},bend);
   card.ribs[row+1]={card.ribs[row].x+step.x,card.ribs[row].y+step.y};
  }

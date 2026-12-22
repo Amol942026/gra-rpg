@@ -66,17 +66,20 @@ for fr in range(1,162):
     for i,flank in enumerate((-1,1)):
         f=1+(k+48*i)%96
         s.frame_set(int(f),subframe=f-int(f))
-        # One shoulder passes behind the collar, the facing one in front.
-        depth=-flank*fx+.36*fy
-        offset=flank*(27 if not i else 26)*fy+2.25*fx
-        up=19.5+flank*fx*8.15-.95*fx*fx
-        neutral=flank*(1-fy)*9.25-4.25*fx
-        width=1+.055*depth-.035*fx*fx
-        length=1+.042*depth
+        # The shoulder caps track the outer rim of the cuirass. At the
+        # silhouette exchange the arms pass outside the breastplate.
+        depth=-flank*fx
+        side=flank*fy
+        spread=28.8+3.1*fy*fy
+        offset=side*spread-1.6*fx
+        up=19.5-9.2*depth-.95*fx*fx
+        neutral=flank*(1-fy)*9.25-3.1*fx-2.8*side
+        width=1+.058*depth-.05*fx*fx
+        length=1+.062*depth
         key(sockets[i],fr,offset,up,depth*.13,-neutral,width,length)
         drive,raise_y=swing.location[:2]
         amplitude=degrees(swing.rotation_euler.z)
-        key(arms[i],fr,0,0,0,fx*amplitude*.94,1,1+(fy*drive*3.35-raise_y*.72)/37)
+        key(arms[i],fr,0,0,0,fx*amplitude*.84,1,1+(fy*drive*2.35-raise_y*.72)/37)
 for o in [root,*sockets,*arms]:linear(o)
 rows=[]
 for fr in range(1,162):
@@ -88,7 +91,8 @@ for fr in range(1,162):
     rows.append(row)
 assert max(abs(u-v) for a,b in zip(rows[0],rows[-1]) for u,v in zip(a,b))<.00005
 assert max(abs(sum(x[0] for x in pair)) for pair in rows)<5
-assert max(math.dist(a[0][:2],b[0][:2]) for a,b in zip(rows,rows[1:]))<1.12
+assert max(math.dist(a[i][:2],b[i][:2]) for a,b in zip(rows,rows[1:]) for i in range(2))<1.24
+assert all(abs(a[2]+b[2])<1e-5 for a,b in rows)
 lines=['#pragma once','// Blender 5.3: tools/media/varkhor_shoulders_blender.py. Local to the breastplate.',
        'namespace varkhor_shoulders {','struct Socket {float x,y,depth,angle,width,length;};',
        'inline constexpr Socket keys[][2]={']

@@ -107,7 +107,17 @@ inline OwlPose owlLivePose(const Enemy& e,const AnimationState& motion,float fla
  }
  return p;
 }
-struct OwlState {OwlPose pose;float yaw,ground,fallSide;float hovering=0;};
+struct OwlState {OwlPose pose;float yaw,ground,fallSide;float hovering=0,rake=0;};
+inline float rakeYaw(const TalonGouge& mark){
+ return std::atan2(mark.heading.x-mark.heading.y,mark.heading.x+mark.heading.y);
+}
+inline void rakePose(OwlState& state,float elapsed){
+ state.rake=contact_motion::sample(contact_motion::Rake,elapsed*(60.f/28));
+ state.pose.grip=owlMix(state.pose.grip,1.f,state.rake);
+ state.pose.toes-=15.f*state.rake;
+ state.pose.pitch+=9.f*state.rake;
+ state.pose.surge+=6.f*state.rake;
+}
 inline OwlState owlState(const Enemy& e){
  using namespace copper_owl_motion;
  const bool replica=summonedEnemyId(e.id);
@@ -121,7 +131,14 @@ inline OwlState owlState(const Enemy& e){
     enemy_death::window(e.owlClock,.12f,.29f)*(1-enemy_death::window(e.owlClock/ridge::Land,.85f,1.f)):0;
  if(e.alive){
   const float at=e.owlFlight==ridge::Flight::Exposed?ridge::diveFraction(e.pos,e.owlFrom,e.owlTarget):0;
-  return {owlLivePose(e,motion,e.flash,at),yaw,ground,0,hover};
+  OwlState state{owlLivePose(e,motion,e.flash,at),yaw,ground,0,hover};
+  if(e.owlFlight==ridge::Flight::Watch&&e.owlWhistled)
+   for(const auto& mark:game.talonGouges)if(mark.owner==e.id){
+    rakePose(state,mark.elapsed());
+    state.yaw=owlTurn(yaw,rakeYaw(mark),state.rake);
+    break;
+   }
+  return state;
  }
  const float contact=enemy_death::groundContact(CopperOwl);
  auto p=replica&&e.corpseGrounded()?Fall.back():owlSample(replica?Fall:Release,elapsed);
@@ -169,6 +186,15 @@ inline Vector2 owlPoint(const OwlPatch& patch,Vector2 uv){
                         q[0].y+(q[1].y-q[0].y)*uv.x+(q[2].y-q[1].y)*uv.y};
  return {q[0].x+(q[2].x-q[3].x)*uv.x+(q[3].x-q[0].x)*uv.y,
          q[0].y+(q[2].y-q[3].y)*uv.x+(q[3].y-q[0].y)*uv.y};
+}
+inline Vector2 talonPoint(const OwlDrawing& drawing,int leg){
+ const auto& toe=drawing.parts[WingBands+1+leg*2];
+ Vector2 tip=owlPoint(toe,{.5f,.5f});
+ for(auto uv:toe.cut->hull){
+  const auto point=owlPoint(toe,uv);
+  if(point.y>tip.y)tip=point;
+ }
+ return tip;
 }
 inline OwlDrawing owlDrawing(OwlState state){
  const OwlPose p=state.pose;const float yaw=std::remainder(state.yaw,2*PI);
@@ -443,6 +469,10 @@ inline OwlDrawing owlDrawing(OwlState state){
    support=std::max(support,owlPoint(drawing.parts[i],uv).y);
  }
  drawing.anchorY=owlMix(65.f,support,state.ground)+p.height;
+ if(state.rake>0){
+  const auto a=talonPoint(drawing,0),b=talonPoint(drawing,1);
+  drawing.anchorY=owlMix(drawing.anchorY,(a.y+b.y)*.5f-2.f,state.rake);
+ }
  return drawing;
 }
 

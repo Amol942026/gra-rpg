@@ -28,7 +28,7 @@ bool runDeveloperQA(const char* review){
    quadrants|=1u<<((site.position.x>=MapSize/2?1:0)+(site.position.y>=MapSize/2?2:0));
    sites++;
    const Color sample=GetImageColor(pixels,int(point.x),int(point.y));
-   drawn+=sample.r==231&&sample.g==219&&sample.b==186;
+   drawn+=sample.r==255&&sample.g>=215&&sample.b<180;
    hoveredNames&=hoveredFieldSite(realm,fieldMinimapPoint(minimapRect(),site.position))==&site;
    if(!previewSite&&site.position.x>70&&site.position.y>70)previewSite=&site;
   }

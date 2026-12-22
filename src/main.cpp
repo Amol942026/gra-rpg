@@ -730,7 +730,7 @@ void drawWorld(bool backgroundReady=false){
   for(const auto& chest:game.chests)if(chest.location==game.location)
    ridge_art::contact(3,screen(chest.pos),2*treasure_art::Scale);
  }
- if(game.inRidge()||game.developerSession){ridge_art::owlWarnings();ridge_art::owlStorms(false);}
+ if(game.inRidge()||game.developerSession){ridge_art::owlWarnings();ridge_art::owlStorms(false);ridge_art::talonDebris(false);}
  desert_tumbleweeds::drawShadows();
  if(game.inMarsh()){
   for(const auto& prop:game.props)if(viewBounds.prop(prop)){
@@ -899,7 +899,7 @@ void drawWorld(bool backgroundReady=false){
  foliage.finish();
  marsh_lantern::endScene();
  if(game.inVolcano()||game.developerSession)enemy_ability_art::air();
- if(game.inRidge()||game.developerSession)ridge_art::owlStorms(true);
+ if(game.inRidge()||game.developerSession){ridge_art::owlStorms(true);ridge_art::talonDebris(true);}
  if(!game.fissures.empty())volcano_art::eruptionPlumes();
  // Composite the regional wind over the world. Combat flashes and HUD follow.
  wind_post::draw();
@@ -978,8 +978,7 @@ const FieldSite* hoveredFieldSite(WorldLocation realm,Vector2 pointer){
 void drawFieldSiteMarkers(Rectangle map,WorldLocation realm){
  for(const auto& site:FieldSites)if(site.realm==realm){
   const Vector2 p=fieldMinimapPoint(map,site.position,realm);
-  DrawCircleV(p,3,Ink);
-  DrawCircleV(p,1.7f,rgb(231,219,186));
+  minimap_marker::landmark(p);
  }
 }
 void drawFieldSiteTooltip(){
@@ -991,7 +990,7 @@ void drawFieldSiteTooltip(){
  const float height=game.developerSession?45.f:28.f;
  const float width=std::max(textWidth(site->name,15),game.developerSession?textWidth(jumpHint,12):0.f)+24;
  const Rectangle label{p.x-width-11,std::max(8.f,p.y-height*.5f),width,height};
- DrawCircleLinesV(p,4.4f,Gold);
+ DrawCircleLinesV(p,5.6f,Gold);
  panel(label,rgb(12,22,25,250));
  txt(site->name,label.x+12,label.y+6,15,Text);
  if(game.developerSession)txt(jumpHint,label.x+12,label.y+25,12,Gold);
@@ -1041,6 +1040,7 @@ void minimap(){const Rectangle r=minimapRect();panel(r,Fade(Panel,.92f));
  auto point=[&](V p){return fieldMinimapPoint(r,p);};
  const Texture2D ground=game.inRidge()?ridge_art::mini:game.inMarsh()?marsh_art::mini:game.inVolcano()?volcano_art::minimap:game.inDesert()?desert_art::minimap:minimapTerrain;
  DrawTexturePro(ground,{0,0,float(ground.width),float(ground.height)},minimapSurface(r),{},0,WHITE);
+ drawEnemyMarkers(r);
  drawFieldSiteMarkers(r,game.location);
  for(const auto& c:game.chests)if(c.location==game.location){
   const Vector2 p=point(c.pos);diamond(p.x,p.y,1.7f,1.7f,c.opened?Muted:Gold);
@@ -1057,7 +1057,6 @@ void minimap(){const Rectangle r=minimapRect();panel(r,Fade(Panel,.92f));
   DrawCircleV(p,5.f,Ink);
   shrine_art::marker(k,p,2.7f);
  }
- drawEnemyMarkers(r);
  for(const auto& e:game.enemies)if(e.alive&&enemyBoss(e.type))
   minimap_marker::boss(point(e.pos));
  drawMinimapHero(point(game.player),48.f/78.f);

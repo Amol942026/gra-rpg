@@ -871,7 +871,11 @@ inline void loadActors(){
   float outward=clamp(sleeveSide*foliageView.y-foliage.z*foliageHinge.w,-1.,1.);
   vec4 left=leafSprig(socket,local,lift,outward,-1.,sleeveSide,size);
   vec4 right=leafSprig(socket,local,lag,outward,1.,sleeveSide,size);
-  return outward>0.?layerOver(left,right):layerOver(right,left);
+  vec4 lower=outward>0.?left:right,upper=outward>0.?right:left;
+  // The two cuts share a bilinear stencil. A trace of the opposite blade
+  // can tint a solid leaf as the tips pass. Preserve the outside silhouette.
+  upper.a*=mix(1.,smoothstep(.04,.12,upper.a),smoothstep(.9,1.,lower.a));
+  return layerOver(lower,upper);
  }
  float strikeFront(float t,float row){
   if(t<=0.||t>=1.)return clamp(t,0.,1.);

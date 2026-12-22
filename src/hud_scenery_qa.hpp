@@ -47,7 +47,7 @@ bool reviewHudScenery(const fs::path& out){
   auto image=LoadImageFromTexture(miniTarget.texture);ImageFlipVertical(&image);return image;
  };
  float maxError=0;
- int tracked=0,removed=0;
+ int tracked=0,removed=0,landmarks=0,distinct=0;
  for(auto realm:{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp,WorldLocation::Ridge}){
   game=Game{};game.activateField(realm);
   game.player=game.inRidge()?ridge::Arrival:game.inMarsh()?marsh::Arrival:
@@ -55,13 +55,35 @@ bool reviewHudScenery(const fs::path& out){
   if(!miniTarget.id)break;
   Image actual=mapImage();
   passed&=ExportImage(actual,(out/("map-"+std::to_string(int(realm))+".png")).string().c_str());UnloadImage(actual);
+  // Put a red dot directly under every waypoint. Isolate the two relevant
+  // layers so that a chest, portal or the player's arrow cannot mask it.
+  game.enemies.clear();
+  for(const auto& site:FieldSites)if(site.realm==realm)
+   game.enemies.push_back(game.makeEnemy(1,1,site.position));
+  BeginTextureMode(miniTarget);ClearBackground(BLANK);
+  BeginMode2D({{0,0},{map.x,map.y},0,1});
+  drawEnemyMarkers(map);drawFieldSiteMarkers(map,realm);
+  EndMode2D();EndTextureMode();
+  Image crowded=LoadImageFromTexture(miniTarget.texture);ImageFlipVertical(&crowded);
+  for(const auto& site:FieldSites)if(site.realm==realm){
+   auto p=fieldMinimapPoint(map,site.position);
+   int yellow=0,red=0;
+   for(int y=int(p.y-map.y)-3;y<=int(p.y-map.y)+3;++y)
+    for(int x=int(p.x-map.x)-3;x<=int(p.x-map.x)+3;++x){
+     const auto c=GetImageColor(crowded,x,y);
+     yellow+=c.r>240&&c.g>210&&c.b<185;
+     red+=c.r>190&&c.g<100;
+    }
+   ++landmarks;distinct+=yellow>=22&&red==0;
+  }
+  UnloadImage(crowded);
   game.enemies.assign(minimap_marker::BatchSize,game.makeEnemy(1,1,{30,30}));
   game.enemies.push_back(game.makeEnemy(900,1,{70,66}));
   auto& trackedEnemy=game.enemies.back();
   for(int i=0;i<=24;i++){
    trackedEnemy.pos={68+.27f*i,65-.16f*i};trackedEnemy.alive=i<24;
    const Vector2 p=fieldMinimapPoint(map,trackedEnemy.pos);
-   Image image=mapImage();
+   Image image=mapImage(true);
    if(!image.data){passed=false;break;}
    float cx=0,cy=0,weight=0;
    for(int y=int(p.y-map.y)-3;y<=int(p.y-map.y)+3;++y)
@@ -108,6 +130,8 @@ bool reviewHudScenery(const fs::path& out){
   UnloadRenderTexture(miniTarget);
  }
  log<<"Tracked "<<tracked<<"/120. Max red centre error "<<maxError<<" px. Removed "<<removed<<"/5"<<std::endl;
+ log<<"Visible locations above enemies "<<distinct<<"/"<<landmarks<<std::endl;
+ check(distinct==landmarks&&distinct>0,"yellow landmark cores cover coincident red dots in all five realms");
  check(tracked==120&&maxError<.7f&&removed==5,"living enemies move with the scene and leave no stale dots");
  check(fountain_liquid::ready(),"refraction shader and liquid pigments loaded");
  for(auto realm:{WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp}){
@@ -262,6 +286,62 @@ bool reviewHudScenery(const fs::path& out){
   boss->strike=meleeRecovery(boss->type);
   check(std::abs(boss->volcanoAction()-.45f)<.001f,"Varkhor reaches contact during the melee hit");
   shot(direction<0?"strike-left.png":"strike-right.png");
+ }
+ if(std::getenv("EMBERFALL_CONTACT_REVIEW")){
+  const auto capture=[&](const char* clip,int n,V anchor,int w,int h,int up){
+   if(n==0)fs::create_directories(out/clip);
+   renderScene();
+   const auto at=screen(anchor);
+   Image im=LoadImageFromTexture(canvas.texture);
+   const float top=std::round(at.y)-up,left=std::round(at.x)-w/2;
+   if(!im.data||top<0||left<0||top+h>im.height||left+w>im.width){
+    if(im.data)UnloadImage(im);
+    check(false,"capture stays inside canvas");return;
+   }
+   ImageCrop(&im,{left,im.height-top-h,float(w),float(h)});ImageFlipVertical(&im);
+   passed&=ExportImage(im,(out/clip/TextFormat("%03d.png",n)).string().c_str());UnloadImage(im);
+  };
+  game=Game{};game.enemies.clear();game.props.clear();game.player={20,20};
+  game.equipment[0]=item(Kind::Spear);game.messageTime=0;
+  const V east=normalized(V{1,-1});
+  game.animation.faceAim(east.x,east.y,true);
+  check(game.attack(east),"normal spear attack in scene");
+  for(int i=0;i<=SpearFrames;++i){
+   if(i)game.update(1.f/60,{},false);
+   if(i==SpearImpactFrame)log<<"Spear reach "<<length(game.spearContact(false).ray)<<std::endl;
+   capture("spear",i,game.player+east*.74f,244,170,139);
+  }
+  game=Game{};game.activateField(WorldLocation::Ridge);game.ridgeLight={true,true,true};
+  game.enemies.clear();game.messageTime=0;game.player=ridge::Roost+east*1.95f;
+  game.enemies.push_back(game.makeEnemy(1220,CopperOwl,ridge::Roost-east*3.1f));
+  auto& owl=game.enemies.back();
+  owl.owlFrom=owl.pos;owl.owlTarget=ridge::Roost;owl.owlFlight=ridge::Flight::Dive;owl.owlWhistled=true;
+  owl.animation.faceAim(east.x,east.y,true);owl.behavior=EnemyBehavior::Chase;
+  float lowest=1000;int seenMarks=0;
+  for(int i=0;i<66;++i){
+   game.update(1.f/60,{},false);
+   if(!game.talonGouges.empty()){
+    ++seenMarks;
+    const auto model=ridge_art::owlDrawing(ridge_art::owlState(owl));
+    const float ground=(ridge_art::talonPoint(model,0).y+ridge_art::talonPoint(model,1).y)*.5f;
+    lowest=std::min(lowest,model.anchorY-ground);
+   }
+   capture("talons",i,ridge::Roost,366,336,270);
+  }
+  log<<"Talon miss depth "<<lowest<<" px, effect frames "<<seenMarks<<std::endl;
+  check(lowest>=-2.1f&&lowest<=0&&seenMarks>34&&game.talonGouges.empty(),"missed talons reach ground, rise and leave no lingering debris");
+  game=Game{};game.enemies.clear();game.props.clear();game.player={20,20};game.messageTime=0;
+  const V landing=game.player;
+  for(int side:{-1,1})game.enemies.push_back(game.makeEnemy(30+side,1,landing+east*(side*1.08f)));
+  for(auto& actor:game.enemies)actor.windup=.5f;
+  game.boulders.push_back({{17,17},landing,{18.8f,18.8f},.3f,.5f,97,70,BoulderDamage,13});
+  for(int i=0;i<53;++i){
+   game.update(1.f/60,{},false);
+   game.effects.clear(); // Keep floating numbers out of the recoil clip.
+   capture("shock",i,landing,332,276,174);
+   if(i==36)check(game.knockedBack()&&distance(game.enemies[0].pos,game.enemies[1].pos)>3.4f,
+                  "hero and both nearby creatures recoil from a single landing");
+  }
  }
  game=Game{};refreshDisplayLayout();return passed;
 }

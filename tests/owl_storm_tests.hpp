@@ -61,6 +61,11 @@ void owlTakeoffTests(){
    check(dodge.startRoll({0,-1}),"a roll just before the talons land is legal");
    dodge.update(.024f,{},false);
    while(time<impact+.012-1e-7)advance(impact+.012);
+   check(g.talonGouges.empty()&&dodge.talonGouges.size()==1&&
+         distance(dodge.talonGouges[0].pos,bird.owlTarget)<.001f,
+         "only missed talons dig into the committed patch of ground");
+   for(int frame=0;frame<14;++frame)dodge.update(.05f,{},false);
+   check(dodge.talonGouges.empty()&&dodge.hp==arena.hp,"flying earth settles without a second hit");
    check(bird.owlFlight==Flight::Watch&&g.hp<arena.hp&&dodge.enemies.front().owlFlight==Flight::Watch&&
          dodge.hp==arena.hp,"a fraction left on the ascent clock cannot delay the strike by one full frame");
   }

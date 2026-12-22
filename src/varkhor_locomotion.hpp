@@ -84,10 +84,10 @@ struct Step {
   k.shift={chest.pivot.x+chest.shift.x+offset.x-pivot.x,
            chest.pivot.y+chest.shift.y+offset.y-pivot.y};
   const float raised=punch==p?skill*action.lateralRaise:0.f;
-  const float walking=joint.angle+flank*breath*1.25f-d.x*beat.swing*gait*.94f;
+  const float walking=joint.angle+flank*breath*1.25f-d.x*beat.swing*gait*.84f;
   k.angle=chest.angle+walking*(1-raised);
   k.scaleX=turn_art::mix(joint.width,1,raised);
-  k.scaleY=turn_art::mix(joint.length*(1+gait*(d.y*beat.drive*3.35f-beat.raise*.72f)/37),1,raised);
+  k.scaleY=turn_art::mix(joint.length*(1+gait*(d.y*beat.drive*2.35f-beat.raise*.72f)/37),1,raised);
   if(p==punch&&raised>0){
    Vector2 local{};
    if(target){

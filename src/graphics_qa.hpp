@@ -1785,6 +1785,21 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
    mossFollowsArm&=open>.90f&&closed<.06f;
   }
   check(mossFollowsArm,"keeper presses the moss tips at the forward reach of each upper arm and releases them on the backswing");
+  float rimPeak=0,axisError=0;
+  for(int yaw=0;yaw<Facings;yaw++)for(int frame=0;frame<32;frame++){
+   const float phase=frame/32.f;
+   const ActorFrame p{3,yaw,clips::Walk,0,0.f,phase,phase,1.f};
+   const auto surface=buildSurface(p);
+   const auto a=surface.vertex.front(),b=surface.vertex[Side-1];
+   const float roll=std::atan2(b.y-a.y,b.x-a.x);
+   for(const auto& arm:keeper::sleeves(p,surface)){
+    const auto contact=keeper::mossContact(arm);
+    for(float lift:contact.rim)rimPeak=std::max(rimPeak,lift);
+    axisError=std::max(axisError,std::abs(roll-std::atan2(arm.coatAxis.y,arm.coatAxis.x)));
+   }
+  }
+  report<<"Walking moss: peak tip lift "<<rimPeak<<" texels, axis error "<<axisError<<" rad\n";
+  check(rimPeak>2.f&&rimPeak<=4.171f&&axisError<.0001f,"walking tips flex locally and both patches follow the rigid back");
   check(keeper::sleeveDepth(-1.f)==0.f&&keeper::sleeveDepth(0.f)==0.f&&keeper::sleeveDepth(.32f)==1.f&&
         keeper::sleeveDepth(.10f)<keeper::sleeveDepth(.25f),
         "keeper changes walking sleeve depth gradually between the two solid layer positions");
@@ -1883,7 +1898,11 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
    int fixedRoots=0,shiftedRoots=0;
    bool clothIntact=target.id!=0;
    int biggestCoatDelta=0,biggestAirDelta=0,depthOrderErrors=0,biggestDepthDelta=0;
-   if(clothIntact)for(int bearing=0;bearing<Facings;bearing+=2)for(float phase:{.08f,.24f,.36f,.53f,.72f,.89f}){
+   // Keep the original occlusion probes, then sample the intervening
+   // gait too. A short tip bend can pass between adjacent pixel centres.
+   constexpr float probes[]{.08f,.24f,.36f,.53f,.72f,.89f};
+   if(clothIntact)for(int bearing=0;bearing<Facings;bearing+=2)for(int sample=0;sample<30;sample++){
+    const float phase=sample<6?probes[sample]:(sample-6)/24.f;
     const ActorFrame p{3,bearing,clips::Walk,0,.375f,phase,phase,1.f};
     const auto mesh=buildSurface(p);
     const auto arms=keeper::sleeves(p,mesh);
@@ -2075,21 +2094,26 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
        const Vector2 pivot{-outward*hinge[0]-twig*sprigs[0],hinge[1]};
        const float lag=arm.side>0?fallback.tips.x:fallback.tips.y;
        const float angle=-(twig<0?pressure:lag)*(outward*hinge[2]+twig*sprigs[1]);
-       const auto spun=keeper::rotate(pivot,angle);
-       const Vector2 position{root.x+pivot.x-spun.x,root.y+pivot.y-spun.y};
+       // The walking hem and the coat share a rigid reference frame.
+       // Derive it from two distant mesh vertices, not the sleeve's own axis.
+       const auto start=mesh.vertex.front(),end=mesh.vertex[Side-1];
+       const float roll=std::atan2(end.y-start.y,end.x-start.x);
+       const auto pin=keeper::rotate(pivot,roll),spun=keeper::rotate(pivot,angle+roll);
+       const Vector2 position{root.x+pin.x-spun.x,root.y+pin.y-spun.y};
        // Compare interior leaf texels with a regular rigid DrawTexturePro
        // card sampled from the same paint, independently of the coat mesh.
        BeginTextureMode(target);ClearBackground(BLANK);
        DrawTexturePro(tex,{uv.x-12.f,uv.y+6.f,24.f,16.f},{position.x,position.y,24.f,16.f},
-                     {12.f,-6.f},angle*(180.f/PI),WHITE);
+                     {12.f,-6.f},(angle+roll)*(180.f/PI),WHITE);
        EndTextureMode();
        Image card=LoadImageFromTexture(target.texture);ImageFlipVertical(&card);
        for(float y:{14.f,16.f,18.f})for(float distance:{7.f,8.f,9.f}){
         const float x=twig*distance;
-        const auto tip=keeper::rotate({x,y},angle);
+        const auto tip=keeper::rotate({x,y},angle+roll);
         const int px=int(position.x+tip.x),py=int(position.y+tip.y);
         const Vector2 otherPivot{-outward*hinge[0]+twig*sprigs[0],hinge[1]};
-        const auto other=keeper::rotate({px+.5f-root.x-otherPivot.x,py+.5f-root.y-otherPivot.y},
+        const auto local=keeper::rotate({px+.5f-root.x,py+.5f-root.y},-roll);
+        const auto other=keeper::rotate({local.x-otherPivot.x,local.y-otherPivot.y},
                                         (twig<0?lag:pressure)*(outward*hinge[2]-twig*sprigs[1]));
         if(twig*(other.x+otherPivot.x+.16f*(other.y+otherPivot.y-16.f))<3.f)continue;
         Vector2 cell{};

@@ -40,6 +40,7 @@ static constexpr float ContactEpsilon=.00001f;
 // Convert the timing tolerance to walking distance for inclusive impact boundaries.
 // The same last stride can round to either side of the marker.
 static constexpr float ImpactEdge=BootsSpeed*ContactEpsilon;
+struct StonePulse {V center,incoming;int owner;};
 struct CombatStep {
  double attack,fury,defense,skin;
  bool held;
@@ -48,6 +49,7 @@ struct CombatStep {
  TargetStep targets{};
  std::vector<ChargeContact>* pendingCharges=nullptr;
  V travelFrom{},travelTo{};
+ std::vector<StonePulse> stonePulses{};
  void interrupt(float elapsed){interrupted=std::min(interrupted,elapsed);}
  // A simultaneous hit still sees the guard or roll already in progress.
  // Use the same tolerance as windups, independent of enemy iteration order.
@@ -702,6 +704,7 @@ float combatWindow(float remaining,V input,bool running,int& approaches)const{
  };
  const bool travelling=input.x!=0||input.y!=0||rolling()||knockedBack();
  if(!inTower())for(const auto& e:enemies)if(e.alive){
+  if(e.stonePushLeft>0){cut(e.stonePushLeft);continue;}
   // Cooldowns advance only while the enemy sees the hero. Finish that
   // interval before starting the windup, even in a long render frame.
   const auto readyAt=[&](float at){

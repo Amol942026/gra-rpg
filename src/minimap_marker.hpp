@@ -88,6 +88,14 @@ inline void enemies(const Vector2* points,int count){
   DrawCircleV(points[i],1.55f,{250,47,40,255});
  }
 }
+// A dark keyline keeps a landmark legible on sand and in a red crowd.
+inline constexpr Color SiteGold{255,224,62,255};
+inline void landmark(Vector2 p){
+ DrawCircleV(p,4.7f,{20,19,15,255});
+ DrawCircleV(p,3.4f,{210,132,22,255});
+ DrawCircleV({p.x,p.y-.25f},3.f,SiteGold);
+ DrawCircleV({p.x-.95f,p.y-1.25f},.84f,{255,250,176,255});
+}
 inline void boss(Vector2 p){
  DrawCircleV(p,4.2f,{44,15,12,255});
  DrawCircleV(p,3.55f,{247,200,101,255});
