@@ -61,6 +61,11 @@ void skillTests(){
    V p=g.player+offset;g.enemies.push_back({100+int(g.enemies.size()),0,p,p,500,500});
    g.enemies.back().windup=100;
   }
+  g.combatRng.seed(1); // Match non-critical contacts for the two ranks.
+  auto trained=g;
+  trained.skillRanks[int(skill)]=6;
+  check(trained.useMeleeSkill(skill,{1,0}),"higher weapon rank can start the same move");
+  for(int frame=0;frame<33;frame++)trained.update(1.f/60,{},false);
   const float full=g.mana;
   check(g.useMeleeSkill(skill,{1,0})&&g.mana==full-profile.mana&&g.strongSwingActive()&&g.skillCooldown(skill)==profile.cooldown,"weapon skill spends mana once and starts its own cooldown");
   for(int frame=0;frame<10;frame++)g.update(1.f/60,{},false);
@@ -69,6 +74,8 @@ void skillTests(){
   for(int frame=10;frame<33;frame++)g.update(1.f/60,{},false);
   check(g.enemies[0].hp<(skill==Skill::DoubleThrust?first:500)&&g.enemies[2].hp==500,"weapon skill damages forward target and keeps rear target safe");
   check((g.enemies[1].hp<500)==(skill!=Skill::DoubleThrust),"axe cleave and spear line can hit multiple enemies");
+  check(std::abs(g.enemies[0].hp-trained.enemies[0].hp-.50f*g.damage())<.001f,
+        "five extra ranks add half the attack to the complete skill, including both dagger thrusts");
   check(!g.useMeleeSkill(skill,{1,0}),"individual cooldown remains after the ordinary attack delay expires");
  }
  for(Kind weapon:{Kind::Sword,Kind::Axe,Kind::Dagger,Kind::Spear,Kind::Bow}){

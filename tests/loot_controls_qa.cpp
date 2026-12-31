@@ -75,6 +75,29 @@ int main(int argc,char** argv){
  check(game.bag[11].kind==Kind::Helmet&&game.equipment[1].empty(),"a drag/drop cannot become the first half of a double click at its destination");
  reset();game.bag[10]=item(Kind::Bow);game.bag[5]=item(Kind::Arrow,0,20);doubleClick(bagRect(10),92);
  check(game.equipment[0].kind==Kind::Bow&&!game.bowDrawing&&game.arrows.empty()&&game.ammoCount()==20,"equipping a bow by double click never draws or releases a shot");
+ // A wound still allows a drop. Defeat and a compulsory level-up take
+ // over before the next release, including the first frame of the panel.
+ for(int event=0;event<3;event++){
+  reset();playClock.cancel();game.shrines={};
+  game.bag[12]=item(Kind::Axe);point(bagRect(12));leftClickGameplay({},94);
+  check(dragging.place==Place::Bag&&dragging.index==12,"hold item during combat");
+  const V at=game.player+V{1.14f,0};
+  game.enemies.push_back({550,1,at,at,300,300});
+  auto& e=game.enemies.back();e.windup=.025f;e.abilityCd=2;e.attack=1;
+  game.hp=event==0?1.f:float(game.maxHp());
+  if(event==1){
+   game.xp=experienceForLevel(game.level)-1;e.hp=1;e.windup=.33f;
+   game.arrows.push_back({at+V{e.radius()+.09f+.25f,0},{-10,0},6,200});
+  }
+  playClock.beginInput();finishGameplayFrame(.05,{},false,false,true);
+  check(game.dead()==(event==0)&&game.allocationRequired==(event==1)&&
+        (event!=2||game.hp<game.maxHp()),"the intended hit resolves during the drag");
+  check(game.bag[12].kind==Kind::Axe,"no interruption spends the held item");
+  if(event==2){
+   point(bagRect(13));release();
+   check(game.bag[13].kind==Kind::Axe&&game.bag[12].empty(),"nonfatal hit preserves a pending transfer");
+  }else check(dragging.place==Place::None&&inventoryClicks.time<0,"defeat or level-up clears drag before drawing the panel");
+ }
  world_shadows::unload();actor_art::finishShadowFrame();fallen_art::unload();unloadHoverArt();unloadSkillArt();unloadTowerRoomArt();tower_stairs::unload();tower_furniture::unload();desert_art::unload();sand_prison::unload();treasure_art::unload();
  for(auto& texture:propArt)UnloadRenderTexture(texture);UnloadRenderTexture(terrain);UnloadTexture(minimapTerrain);if(canvas.id)UnloadRenderTexture(canvas);if(worldCanvas.id)UnloadRenderTexture(worldCanvas);typography.clear();audioSystem.shutdown();CloseWindow();
  report<<"Checks: "<<checks<<"; failures: "<<failures<<'\n';std::printf("Loot controls: %d/%d checks passed\n",checks-failures,checks);return failures?2:0;

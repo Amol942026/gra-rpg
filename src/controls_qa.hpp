@@ -3,11 +3,55 @@
 bool runControlsQA(){
     fs::create_directories("qa-v13");std::ofstream report("qa-v13/controls-tests.txt");int checks=0,failures=0;
     auto check=[&](bool ok,const char* label){checks++;if(!ok)failures++;report<<(ok?"PASS: ":"FAIL: ")<<label<<'\n';report.flush();};
-    auto reset=[](){game=Game{};game.props.clear();game.enemies.clear();game.ground.clear();game.player={15,15};
+    auto reset=[](){playClock.cancel();game=Game{};game.props.clear();game.enemies.clear();game.ground.clear();game.player={15,15};
         game.learnedSpells=spellBit(Spell::Fireball);game.chooseSpell(Spell::Fireball);
         welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=spellLessonOpen=false;quickPickerSlot=-1;dragging={};inventoryClicks.clear();mouse={0,0};nearbyPage=0;};
     auto pointAt=[](Rectangle r){mouse={r.x+r.width/2,r.y+r.height/2};};
     reset();prepareCanvas(1.f);
+    {
+        const float initialScale=renderScale;
+        const int initialWidth=WorldW,initialHeight=WorldH;
+        auto tangentDrop=[&](int seed,WorldLocation realm,int width,int height,V from,V to){
+            reset();game=Game(seed);
+            if(realm!=WorldLocation::Forest)game.activateField(realm);
+            if(realm==WorldLocation::Ridge)game.ridgeLight={true,true,true};
+            const auto view=DisplayLayout::fit(width,height);
+            renderScale=view.zoom;WorldW=view.logicalWidth-SidebarWidth;WorldH=view.logicalHeight;
+            game.player=from;game.bag[12]=item(Kind::Mana,0,9);
+            const auto before=game.ground.size();
+            mouse=screen(to);
+            check(game.canDropAt(to)&&!game.canDropAt(toWorld(mouse)),"Only the edge of the cursor pixel is within reach");
+            beginDrag({Place::Bag,12});finishDrag();
+            const auto& ground=game.ground;
+            check(game.bag[12].empty()&&ground.size()==before+1&&ground.back().value.count==9&&
+                  game.canDropAt(ground.back().pos)&&screen(ground.back().pos).x==mouse.x&&screen(ground.back().pos).y==mouse.y,
+                  "Drop stays in the indicated pixel and is immediately reachable");
+            if(ground.size()!=before+1)return;
+            const Slot onGround{Place::Ground,ground.back().id};
+            mouse=screen(from+normalized(to-from)*3.f);
+            if(hoverSlot().place==Place::Ground){
+                // The icon extends above its footprint, so it can intercept
+                // a longer drag. It remains a valid swap target in that case.
+                game.bag[13]=item(Kind::Health);
+                beginDrag({Place::Bag,13});finishDrag();
+                check(game.bag[13].kind==Kind::Mana&&game.bag[13].count==9&&ground.size()==before+1&&
+                      ground.back().value.kind==Kind::Health,"Swapping with the icon of an accessible stack keeps both items");
+            }
+            check(game.transfer(onGround,{Place::Bag,12})&&ground.size()==before,
+                  "Item placed at the edge can be retrieved");
+            game.bag[14]=item(Kind::Health);
+            check(!game.canDropAt(dropPositionAt(mouse))&&hoverSlot().place==Place::None,
+                  "The second drag ends beyond reach on an empty patch");
+            beginDrag({Place::Bag,14});finishDrag();
+            check(game.bag[14].kind==Kind::Health&&game.ground.size()==before,"An out-of-reach drag stays in the bag");
+        };
+        tangentDrop(778049,WorldLocation::Ridge,1280,720,{35.6773376f,99.8332291f},{37.423172f,101.622658f});
+        tangentDrop(1033360,WorldLocation::Forest,3440,1440,{138.467422f,116.151382f},{140.235886f,114.384323f});
+        tangentDrop(1964158,WorldLocation::Forest,1280,720,{43.8566017f,22.5448723f},{41.7481842f,21.2015285f});
+        tangentDrop(2068391,WorldLocation::Desert,1366,768,{21,41},{23.1971931f,39.8073807f});
+        tangentDrop(2792345,WorldLocation::Desert,1280,720,{10,128},{8.62487888f,125.91217f});
+        renderScale=initialScale;WorldW=initialWidth;WorldH=initialHeight;
+    }
     for(bool bow:{false,true})for(bool available:{false,true}){
         reset();mouse={750,436};
         game.shrines={};game.shrines[Game::SpeedGift][0]={game.player+V{-2,0},!available,0};
@@ -107,6 +151,54 @@ bool runControlsQA(){
               "releasing LPM when the meter first fills activates the charged attack");
     }
 
+    // At this point in a roll the simulation camera is several pixels
+    // ahead. The outermost pixel that showed the item must still select it.
+    reset();game.addGround(item(Kind::Sword),game.player+V{2,-2});
+    game.startRoll({1,-1});playClock.beginInput();playClock.advance(game,.0126f,{1,-1});
+    const V afterRollStep=game.player;
+    {
+        PlayClock::View view(playClock,game);
+        const auto loot=screen(game.ground[0].pos);mouse={loot.x+15.5f,loot.y-14};
+        check(pickWorld(mouse).kind==HoverKind::Ground,"hover includes visible edge while the camera is moving");
+    }
+    playClock.beginInput();
+    check(mouse.x>=screen(game.ground[0].pos).x+16,"roll moves the simulation camera past the test pixel");
+    const auto clicked=pickWorld(mouse);
+    check(clicked.kind==HoverKind::Ground&&clicked.index==game.ground[0].id&&distance(game.player,afterRollStep)==0,
+          "click at a visible edge uses the displayed camera without changing movement");
+    // An item leaves reach on the last tick of a roll. The pointer must
+    // still identify the first card it saw, never use its new neighbour.
+    reset();game.forage.clear();game.chests={};game.hp=25;game.mana=15;
+    game.startRoll({1,-1});playClock.beginInput();playClock.advance(game,.0126f,{1,-1});
+    const V landed=game.player;
+    V shown{};Vector2 releasePixel{};
+    {
+        PlayClock::View view(playClock,game);
+        shown=game.player;releasePixel=screen(shown+V{1,1});
+    }
+    const V rollStep=landed-shown;
+    game.addGround(item(Kind::Mana),shown+rollStep*.5f-normalized(rollStep)*2.5f);
+    game.addGround(item(Kind::Health),shown+V{-1,0});
+    for(int i=1;i<=4;i++)game.addGround(item(Kind::Sword),shown+V{.35f*i,-.3f});
+    {
+        PlayClock::View view(playClock,game);
+        check(nearbyEntries().size()==6,"the visible roll frame has a second page of nearby items");
+    }
+    playClock.beginInput();pointAt(lootRect(0));
+    check(nearby().size()==5&&hoverSlot().index==game.ground.front().id&&distance(landed,game.player)==0,
+          "input retains the visible nearby order as the first item leaves range");
+    check(!rightClickWorldOrInventory()&&game.hp==25&&game.mana==15&&game.ground.size()==6,
+          "right click neither consumes a different potion nor uses the old one beyond reach");
+    changeLootPage(1);
+    check(nearbyPage==1&&hoverSlot().index==game.ground.back().id,"the page button addresses the displayed final item");
+    game.bag[7]=item(Kind::Helmet);beginDrag({Place::Bag,7});mouse=releasePixel;finishDrag();
+    {
+        PlayClock::View view(playClock,game,PlayClock::Pass::Pointer);
+        const Vector2 placed=screen(game.ground.back().pos);
+        check(game.bag[7].empty()&&game.ground.back().value.kind==Kind::Helmet&&
+              placed.x==releasePixel.x&&placed.y==releasePixel.y,"dropping from the bag uses the rendered ground pixel during a roll");
+    }
+    check(distance(landed,game.player)==0,"a moving inventory release never rewinds the player");
     reset();game.addGround(item(Kind::Sword),game.player+V{-1,0});
     target=screen(game.ground[0].pos);mouse={target.x,target.y-14};leftClickGameplay({});
     check(dragging.place==Place::Ground&&game.swing==0,"LPM on ground loot begins dragging without attacking");
@@ -172,7 +264,7 @@ bool runControlsQA(){
     pointAt(actionRect(2));leftClickGameplay({});
     check(quickPickerEvent(true,false)&&quickPickerSlot<0&&!paused,"Escape closes the picker before the pause menu");
     reset();
-    for(Vector2 p:{Vector2{minimapRect().x+90,minimapRect().y+118},Vector2{90,710},Vector2{180,55},Vector2{-20,400}}){
+    for(Vector2 p:{Vector2{minimapRect().x+90,minimapRect().y+118},Vector2{journalRect().x+22,journalRect().y+16},Vector2{180,55},Vector2{-20,400}}){
         mouse=p;leftClickGameplay({});
         check(!rightClickWorldOrInventory()&&game.mana==100&&game.swing==0,"minimap, journal, title and outside-window clicks do not trigger combat");
     }
@@ -219,5 +311,9 @@ bool runControlsQA(){
     for(const auto& binding:expeditionControls)check(textWidth(binding.action,14)<244,"control label fits its column");
     resumeFromMenu();
     reset();openSpellBook();renderScene();saveTexture(canvas,"qa-v13/controls-spell-book.png");
+    // The following tests capture live gameplay from the same renderer.
+    spellBookOpen=spellLessonOpen=false;
+    spellBookNotice.clear();
+    invalidatePausedWorld();
     report<<"Checks: "<<checks<<"; failures: "<<failures<<'\n';return failures==0;
 }

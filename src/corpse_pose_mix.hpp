@@ -51,7 +51,10 @@ inline bool draw(Vector2 anchor,float phase,Falling moving,Resting settled){
  const bool opaque=native_world::drawingWorld,depth=actor_art::sceneDepth;
 
  rlDrawRenderBatchActive();rlDisableScissorTest();
- rlMatrixMode(RL_MODELVIEW);rlPushMatrix();rlLoadIdentity();
+ // Keep the local transform stack selected while inside a ground slope.
+ // Forcing RL_MODELVIEW before the pop would restore that slope into the
+ // camera and the outer pop would replace the window zoom with identity.
+ rlPushMatrix();rlLoadIdentity();
  rlSetMatrixProjection(MatrixOrtho(0,Width,Height,0,0,1));
  rlSetMatrixModelview(MatrixScale(scaleX,scaleY,1));
  rlViewport(0,0,Width,Height);
@@ -63,7 +66,7 @@ inline bool draw(Vector2 anchor,float phase,Falling moving,Resting settled){
  };
  capture(falling,moving);capture(resting,settled);
  actor_art::sceneDepth=depth;
- rlMatrixMode(RL_MODELVIEW);rlPopMatrix();
+ rlPopMatrix();
  rlSetMatrixProjection(projection);rlSetMatrixModelview(view);
  rlEnableFramebuffer(framebuffer);rlViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
  if(clipped){rlScissor(scissor[0],scissor[1],scissor[2],scissor[3]);rlEnableScissorTest();}

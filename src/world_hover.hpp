@@ -8,21 +8,34 @@ std::array<std::vector<unsigned char>,PropTypeCount> movingPropAlpha;
 std::array<Texture2D,PropTypeCount> propOutlines{};
 
 void initHoverArt(){
+ nearby_portraits::init();
  plant_filter::load();
  for(int type=0;type<PropTypeCount;type++){
-  Image source=LoadImageFromTexture(propArt[type].texture);ImageFlipVertical(&source);Color* pixels=LoadImageColors(source);int w=source.width,h=source.height,radius=int(3*w/(180*propArtScale(type)));
+  Image source=LoadImageFromTexture(propArt[type].texture);
+  if(!source.data)continue;
+  ImageFormat(&source,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  const auto* pixels=static_cast<const Color*>(source.data);
+  const int w=source.width,h=source.height,radius=int(3*w/(180*propArtScale(type)));
+  auto& mask=propMasks[type];mask.resize(w*h);
+  auto& alpha=movingPropAlpha[type];
   if(tree_wind::moves(type)){
-   prop_coverage::profiles[type].prepare(propArt[type].texture,pixels);
-   auto& alpha=movingPropAlpha[type];alpha.resize(w*h);
-   for(int i=0;i<w*h;i++)alpha[i]=pixels[i].a;
+   prop_coverage::profiles[type].prepare(propArt[type].texture,pixels,true);
+   alpha.resize(w*h);
   }
-  auto& mask=propMasks[type];mask.resize(w*h);for(int i=0;i<w*h;i++)mask[i]=pixels[i].a>=160?255:0;UnloadImageColors(pixels);UnloadImage(source);
+  for(int y=0;y<h;y++){
+   const Color* row=pixels+(h-1-y)*w;
+   for(int x=0;x<w;x++){
+    mask[y*w+x]=row[x].a>=160?255:0;
+    if(!alpha.empty())alpha[y*w+x]=row[x].a;
+   }
+  }
+  UnloadImage(source);
   Image border=GenImageColor(w,h,BLANK);auto* out=static_cast<Color*>(border.data);
   sprite_outline::paint(out,w,w,h,{radius,1,1,0,1},[&](int i){return mask[i];});
-  propOutlines[type]=LoadTextureFromImage(border);UnloadImage(border);SetTextureFilter(propArt[type].texture,TEXTURE_FILTER_BILINEAR);SetTextureFilter(propOutlines[type],TEXTURE_FILTER_BILINEAR);
+  propOutlines[type]=sprite_outline::uploadMask(border);UnloadImage(border);SetTextureFilter(propArt[type].texture,TEXTURE_FILTER_BILINEAR);SetTextureFilter(propOutlines[type],TEXTURE_FILTER_BILINEAR);
  }
 }
-void unloadHoverArt(){for(auto texture:propOutlines)if(texture.id)UnloadTexture(texture);}
+void unloadHoverArt(){nearby_portraits::unload();for(auto texture:propOutlines)if(texture.id)UnloadTexture(texture);}
 
 // Reject distant objects before evaluating terrain height, animation, sorting
 // or hit masks. The flat envelope includes the full relief and pixel snapping.
@@ -139,13 +152,10 @@ bool worldPointerAllowed(Vector2 p) {
     if(!CheckCollisionPointRec(p,{0,116,WorldW,WorldH-222.f}))return false;
     if(archetype(game.equipment[0].kind)==Kind::Bow&&CheckCollisionPointRec(p,{195,112,515,36}))return false;
     if(shrine_art::overTimer(p))return false;
-    if(CheckCollisionPointRec(p,minimapRect()))return false; // minimap
+    if(minimapPan.held||overMinimap(p))return false;
     if(developerSummonHudHit(p))return false;
     if(CheckCollisionPointRec(p,journalRect()))return false;
-    if(game.messageTime>0){
-        float width=std::min(760.f,textWidth(game.message,13)+32);
-        if(CheckCollisionPointRec(p,{WorldW/2.f-width/2,WorldH-156.f,width,29}))return false;
-    }
+    if(game.messageTime>0&&!weaponWheelOpen&&CheckCollisionPointRec(p,messageRect()))return false;
     return true;
 }
 
@@ -158,6 +168,9 @@ struct PropMaskRow {
     plant_filter::Axis axis{};
     int shift=0,weight=0;
     plant_filter::View camera{};
+    plant_filter::Roots roots{};
+    const unsigned char* image=nullptr;
+    int v=0,height=0;
     int coverage(float x)const{
         if(axis.step){
             const int u=axis.at(camera.column(x))-shift-128;
@@ -165,6 +178,12 @@ struct PropMaskRow {
             const int at=std::clamp(u,0,(width-1)*256);
             const int i=at>>8,j=std::min(i+1,width-1),t=at&255;
             auto sample=[&](const unsigned char* row){return row[i]*(256-t)+row[j]*t;};
+            if(image){
+                const int fy=std::clamp(roots.source(u+128,v)-128,0,(height-1)*256);
+                const auto* row=image+(fy>>8)*width;
+                const auto* next=row+((fy>>8)+1<height?width:0);
+                return (sample(row)*(256-(fy&255))+sample(next)*(fy&255)+32768)>>16;
+            }
             return (sample(pixels)*(256-weight)+sample(lower)*weight+32768)>>16;
         }
         const float local=(x-left)*pixelsPerPoint;
@@ -197,8 +216,13 @@ PropMaskRow propMaskRow(const Prop& prop,Vector2 base,float worldY){
         auto bend=[&](int row){return grid.bend(tree_wind::cached?wind.bends[row/5]:treeBend(prop,float(row),game.time));};
         const int at=std::clamp(v-128,0,(texture.height-1)*256);
         const int i=at>>8,j=std::min(i+1,texture.height-1);
-        return {alpha.data()+i*texture.width,0,0,texture.width,alpha.data()+j*texture.width,0,
+        PropMaskRow result{alpha.data()+i*texture.width,0,0,texture.width,alpha.data()+j*texture.width,0,
                 grid.x,grid.shift(v,bend(y),bend(end)),at&255,view};
+        if(v>176*grid.density*plant_filter::Subtexel){
+            result.roots=plant_filter::Roots::at(prop,size,grid.density);
+            result.image=alpha.data();result.v=v;result.height=texture.height;
+        }
+        return result;
     }
     if(sourceY<0||sourceY>=230)return {};
     const int row=int(sourceY*texture.height/230);
@@ -240,7 +264,7 @@ float occluderOpacity(Rectangle art,Vector2 player,actor_art::Silhouette& silhou
     if(!silhouette.ready){
         const auto heroRig=std::find_if(actor_art::frameRigs.begin(),actor_art::frameRigs.end(),
                                        [](const auto& entry){return entry.first==0;});
-        if(heroRig==actor_art::frameRigs.end())return 1.f;
+        if(heroRig==actor_art::frameRigs.end()||!heroRig->second.overlapsArt(art))return 1.f;
         heroRig->second.rasterize(silhouette);
     }
     // Incidental contact with a leaf or a weapon tip does not hide the hero.
@@ -279,6 +303,7 @@ float propOpacity(const Prop& prop,Vector2 base,Vector2 player,bool inFront,acto
 WorldHover pickWorld(Vector2 point) {
     WorldHover hit;
     if(!worldPointerAllowed(point))return hit;
+    PlayClock::View view(playClock,game,PlayClock::Pass::Pointer);
     V world=toWorld(point);
     hit.tile={std::round(world.x),std::round(world.y)};
     hit.tileValid=hit.tile.x>=0&&hit.tile.x<MapSize&&hit.tile.y>=0&&hit.tile.y<MapSize;
@@ -319,7 +344,8 @@ WorldHover pickWorld(Vector2 point) {
         }else if(it->type==4){
             const Enemy& e=game.enemies[it->index];position=e.pos;kind=HoverKind::Corpse;id=e.id;
             Vector2 p=screen(position);
-            if(CheckCollisionPointRec(point,fallenEnemyBounds(e,p)))touched=corpseArt(e,p.x,p.y,BLANK,&point);
+            const CorpseSupport support(e,p);
+            if(CheckCollisionPointRec(point,support.bounds(fallenEnemyBounds(e,p))))touched=support.draw(e,BLANK,&point);
         }else{
             position=game.player;Vector2 p=screen(position);
             if(CheckCollisionPointRec(point,{p.x-112,p.y-140,224,182})){
@@ -359,14 +385,52 @@ const char* towerActionKeys(WorldHover hit){
     return target.kind==hit.kind&&target.index==hit.index?"E / LPM / PPM":"LPM / PPM";
 }
 
+// The cursor and inspection panel describe the same action, including
+// temporary locks. Avoid advertising a use that the input handler rejects.
+struct FieldHint {
+ const char* suffix;
+ const char* detail;
+};
+inline const char* fieldWaitHint(){
+ if(game.rolling())return "Poczekaj na koniec uniku.";
+ if(game.heroImmobilized())return "Poczekaj na uwolnienie.";
+ return "Poczekaj, aż odzyskasz kontrolę.";
+}
+inline FieldHint shrineOrFountainHint(WorldHover hit){
+ const bool shrine=hit.kind==HoverKind::Shrine;
+ const int i=hit.index;
+ const auto* gift=shrine?game.shrine(i):nullptr;
+ if(shrine){
+  if(!gift)return {"",""};
+  if(gift->spent)return {" · wygasła",""};
+ }else{
+  if(!game.hasFountains()||i<0||i>=FountainCount)return {"",""};
+  if(game.fountainSpent(i))return {" · wyczerpane","Moc źródła została wykorzystana."};
+ }
+ if(!game.canUseFieldObject())return {"",fieldWaitHint()};
+ if(gift&&game.shrineSeconds(i)>0)
+  return {" · dar wciąż działa","Poczekaj, aż poprzedni dar wygaśnie."};
+ const V at=gift?gift->pos:game.fountains()[i];
+ if(distance(game.player,at)>(gift?Game::ShrineRange:FountainUseRange))
+  return {" · podejdź bliżej","Podejdź bliżej (maks. 2,5 pola)."};
+ if(!gift&&game.fountainResourceFull(i))
+  return i==0?FieldHint{" · pełna mana","Mana jest pełna. Źródło zachowuje moc."}
+             :FieldHint{" · pełne zdrowie","Zdrowie jest pełne. Źródło zachowuje moc."};
+ return {" · E / LPM / PPM","Użyj E / LPM / PPM."};
+}
+
 void drawHoveredName() {
     if(hovered.kind!=HoverKind::Prop&&hovered.kind!=HoverKind::Corpse&&hovered.kind!=HoverKind::Forage&&hovered.kind!=HoverKind::Mage&&hovered.kind!=HoverKind::TowerObject&&hovered.kind!=HoverKind::TowerStair&&hovered.kind!=HoverKind::Chest&&hovered.kind!=HoverKind::Fountain&&hovered.kind!=HoverKind::Shrine)return;
     std::string name;Color color=Gold;
     if(hovered.kind==HoverKind::Shrine){
         const auto* s=game.shrine(hovered.index);if(!s)return;
-        name=std::string(Game::ShrineTypes[hovered.index].name)+(s->spent?" · wygasła":" · E / LPM / PPM");
+        name=std::string(Game::ShrineTypes[hovered.index].name)+shrineOrFountainHint(hovered).suffix;
         color=s->spent?Muted:shrine_art::accent(hovered.index);
-    }else if(hovered.kind==HoverKind::Fountain){name=std::string(game.fountainLabel(hovered.index))+(game.fountainSpent(hovered.index)?" · wyczerpane":" · E / LPM / PPM");color=hovered.index==0?Blue:rgb(238,123,123);}
+    }else if(hovered.kind==HoverKind::Fountain){
+        if(!game.hasFountains()||hovered.index<0||hovered.index>=FountainCount)return;
+        name=std::string(game.fountainLabel(hovered.index))+shrineOrFountainHint(hovered).suffix;
+        color=hovered.index==0?Blue:rgb(238,123,123);
+    }
     else if(hovered.kind==HoverKind::TowerStair||hovered.kind==HoverKind::TowerObject){
         const bool stair=hovered.kind==HoverKind::TowerStair;
         const auto& room=towerFurnishings(game.towerFloor);
@@ -382,7 +446,7 @@ void drawHoveredName() {
         const auto* c=game.findChest(hovered.index);if(!c)return;
         name="Skrzynia skarbów";
         if(c->opened&&!Game::lootCount(c->loot))name+=" · pusta";
-        else if(game.openedChest!=c->id)name+=game.chestReachable(c->id)?" · E / LPM / PPM":" · podejdź bliżej";
+        else if(game.canUseFieldObject()&&game.openedChest!=c->id)name+=game.chestReachable(c->id)?" · E / LPM / PPM":" · podejdź bliżej";
     }
     else if(hovered.kind==HoverKind::Mage){name=game.mageReachable()?"Eldrin · E / PPM: porozmawiaj":"Eldrin · podejdź bliżej";}
     else if(hovered.kind==HoverKind::Corpse){
@@ -390,7 +454,7 @@ void drawHoveredName() {
         name=e->type==CopperOwl?std::string("Miedziana Sowa"):std::string("Ciało: ")+enemyInfo(e->type).name;
         if(e->type==CopperOwl&&e->dying())name+=" · zaczekaj na lądowanie";
         else if(!Game::lootCount(e->loot))name+=e->type==CopperOwl?" · odpoczywa":" · brak łupu";
-        else if(game.openedCorpse!=e->id)name+=game.corpseReachable(e->id)?" · PPM":" · podejdź bliżej";
+        else if(game.canUseFieldObject()&&game.openedCorpse!=e->id)name+=game.corpseReachable(e->id)?" · PPM":" · podejdź bliżej";
     }else if(hovered.kind==HoverKind::Forage){
         name="Borowik · pospolity · +10 HP";color=WHITE;
     }else{

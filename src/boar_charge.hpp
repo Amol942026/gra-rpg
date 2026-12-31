@@ -35,7 +35,10 @@ bool prepareCharge(Enemy& e,float dt,bool visible,float range){
  // Short rushes need a closer approach. Leave the hero's radius as a
  // margin so a stationary target is inside the sweep before it ends.
  const float reach=rushRange(e);
- if(dt>0&&visible&&range>=charge.minRange-ImpactEdge&&range<=reach+ImpactEdge&&e.boarChargeCd<=ContactEpsilon&&e.attack<=0&&e.windup<=0&&e.strike<=0){
+ // At the end of a roll both feet may have crossed the takeoff
+ // threshold in the same time tolerance. Account for both strides.
+ const float edge=ImpactEdge+enemySpeed(e.type)*ContactEpsilon;
+ if(dt>0&&visible&&range>=charge.minRange-edge&&range<=reach+edge&&e.boarChargeCd<=ContactEpsilon&&e.attack<=0&&e.windup<=0&&e.strike<=0){
   // Keep approaching until the whole body can reach first contact.
   const V run=normalized(player-e.pos)*std::max(0.f,range-e.radius()-HeroBodyRadius);
   if(chargeObstacleTime(e,run)<=1.f)return false;
@@ -45,7 +48,7 @@ bool prepareCharge(Enemy& e,float dt,bool visible,float range){
  }
  return false;
 }
-float chargeObstacleTime(const Enemy& e,V delta,bool last=true)const{
+float chargeObstacleTime(const Enemy& e,V delta,bool last=true,bool simultaneous=false)const{
  float first=2;const float radius=e.radius();
  auto contact=[&](V center,float gap){
   V offset=e.pos-center;
@@ -58,13 +61,17 @@ float chargeObstacleTime(const Enemy& e,V delta,bool last=true)const{
   if(start.x*start.x+start.y*start.y<=gap*gap+.0002f&&start.x*delta.x+start.y*delta.y>=0)return 2.f;
   return shotContact(offset,delta,gap,last,e.strideRemainder);
  };
- for(const auto& prop:props)if(prop.type!=RidgeRefuge||!inRidge())anyPropContact(prop,[&](V center,float r){
-  first=std::min(first,contact(center,radius+r+.002f));return first<=0;
- });
+ auto nearby=sceneryIndex.candidates(e.pos+delta*.5f,radius+.002f+length(delta)*.5f);
+ for(int i=nearby.next(0);i<int(props.size());i=nearby.next(i+1)){
+  const auto& prop=props[i];
+  if(prop.type!=RidgeRefuge||!inRidge())anyPropContact(prop,[&](V center,float r){
+   first=std::min(first,contact(center,radius+r+.002f));return first<=0;
+  });
+ }
  for(int k=0;k<ShrineCount;k++)if(const auto* shrine=this->shrine(k))first=std::min(first,contact(shrine->pos,radius+ShrineRadius+.002f));
  for(const auto& chest:chests)if(chest.location==location)first=std::min(first,contact(chest.pos,radius+ChestRadius+.002f));
  // Use the same ground bodies as ordinary pursuit and crowd separation.
- for(const auto& other:enemies)if(&other!=&e&&other.alive&&!other.owlOverhead()){
+ for(const auto& other:enemies)if(&other!=&e&&other.alive&&!other.owlOverhead()&&(!simultaneous||other.boarRush<=0)){
   first=std::min(first,contact(other.pos,radius+other.radius()+.002f));
  }
  const float low=MapWalkMin+radius,high=MapWalkMax-radius;
@@ -107,6 +114,58 @@ float chargeObstacleTime(const Enemy& e,V delta,bool last=true)const{
  }
  return first;
 }
+// Two simultaneous rushes must use the same starting positions. Advancing
+// one first would let it run an extra half-stride into the other's path.
+struct RushSweep {
+ const Enemy* body;
+ V stride;
+ float end,obstacle;
+};
+void prepareRushSweeps(std::vector<RushSweep>& paths,float dt,V from,V to,bool rolling,float rollAge,
+                       CombatStep* combat,float offset,const StrideStart* starts)const{
+ paths.clear();
+ if(dt<=0)return;
+ for(size_t i=0;i<enemies.size();++i){
+  const auto& e=enemies[i];
+  if(!e.alive||e.boarRush<=0||(starts&&starts[i].committedAtEnd))continue;
+  const float span=std::min(dt,e.boarRush);
+  const V delta=e.boarDirection*(chargeProfile(e.type).speed*span);
+  const float wall=chargeObstacleTime(e,delta,e.boarRush-span<.000001f,true);
+  float limit=std::min(1.f,wall);
+  // A pounce stops on the player, a boar runs through.
+  if(e.type!=BoarType&&!e.boarHit&&!dead()){
+   const float hit=shotContact(e.pos-from,delta-(to-from)*(span/dt),e.radius()+HeroBodyRadius,
+                               e.boarRush-span<.000001f,e.strideRemainder);
+   if(hit<=limit&&!(rolling&&canEvadeAt({combat,offset+span*hit})&&rollProtects(rollAge+span*hit)))limit=hit;
+  }
+  paths.push_back({&e,e.boarDirection*(chargeProfile(e.type).speed*dt),limit*(span/dt),wall});
+ }
+ // Advance to the next impact or stop. Every pass ends at least one
+ // path. A later arrival can then hit the two stationary bodies.
+ float at=0;
+ for(size_t pass=0;pass<paths.size()&&at<1;++pass){
+  float next=1;
+  for(const auto& p:paths)if(p.end>at)next=std::min(next,p.end);
+  RushSweep *left=nullptr,*right=nullptr;
+  for(size_t i=0;i<paths.size();++i)for(size_t j=i+1;j<paths.size();++j){
+   auto& a=paths[i];auto& b=paths[j];
+   if(a.end<=at&&b.end<=at)continue;
+   const V relative=(a.end>at?a.stride:V{})-(b.end>at?b.stride:V{});
+   const V gap=(a.body->pos-b.body->pos)+(a.body->strideRemainder-b.body->strideRemainder)
+             +(a.stride*std::min(at,a.end)-b.stride*std::min(at,b.end));
+   if(ridge::dot(gap,relative)>=0)continue;
+   const float radius=a.body->radius()+b.body->radius()+EnemySeparation;
+   const float t=shotContact(gap,relative,radius,false,{},next-at);
+   if(t>1)continue;
+   next=at+(next-at)*t;
+   left=&a;right=&b;
+  }
+  if(left)for(auto* p:{left,right})if(p->end>at){
+   p->end=next;p->obstacle=std::min(1.f,next*dt/std::min(dt,p->body->boarRush));
+  }
+  at=next;
+ }
+}
 void resolveChargeContact(const Enemy& e,const ChargeContact& contact,CombatStep* combat){
  if(contact.dodged){
   sound(Cue::Dodge,contact.hit.at);effects.push_back({contact.hit.at,"UNIK",.65f,3});
@@ -115,7 +174,7 @@ void resolveChargeContact(const Enemy& e,const ChargeContact& contact,CombatStep
   if(e.type==CinderhornType)sound(Cue::CinderhornAttack,contact.point);
  }
 }
-void advanceCharge(Enemy& e,float dt,V heroFrom,V heroTo,bool wasRolling,float rollAge,CombatStep* combat=nullptr,float offset=0){
+void advanceCharge(Enemy& e,float dt,V heroFrom,V heroTo,bool wasRolling,float rollAge,CombatStep* combat=nullptr,float offset=0,float planned=-1){
  if(dt<=0)return;
  const auto& charge=chargeProfile(e.type);
  float remaining=dt,elapsed=0;
@@ -141,7 +200,7 @@ void advanceCharge(Enemy& e,float dt,V heroFrom,V heroTo,bool wasRolling,float r
   // the previous step, never motion blocked by scenery or another actor.
   const V delta=e.boarDirection*(charge.speed*used);
   const bool last=e.boarRush-used<.000001f;
-  const float obstacle=chargeObstacleTime(e,delta,last);
+  const float obstacle=planned>=0?planned:chargeObstacleTime(e,delta,last);
   float travel=std::min(1.f,obstacle);
   V from=heroFrom+(heroTo-heroFrom)*(elapsed/dt),to=heroFrom+(heroTo-heroFrom)*((elapsed+used)/dt);
   const float contact=shotContact(e.pos-from,delta-(to-from),e.radius()+HeroBodyRadius,last,e.strideRemainder);

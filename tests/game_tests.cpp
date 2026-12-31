@@ -12,6 +12,7 @@ int total(const Game&g){int n=0;for(auto&i:g.bag)if(!i.empty())n+=i.count;for(au
 #include "spell_learning_tests.hpp"
 #include "world_expansion_tests.hpp"
 #include "combat_press_tests.hpp"
+#include "play_clock_tests.hpp"
 #include "crowd_combat_tests.hpp"
 #include "progression_tests.hpp"
 #include "corpse_tests.hpp"
@@ -90,6 +91,7 @@ int main(int argc,char** argv){
  dialogueContextTests();
  volcanoTests();
  boarChargeTests();
+ playClockTests();
  cinderhornChargeTests();
  performanceCollisionTests();
  fieldCollisionTests();

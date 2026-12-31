@@ -28,7 +28,7 @@ bool nearestTowerInteraction(){
  if(target.kind==HoverKind::None){game.say("Podejdź do schodów lub wyposażenia i użyj E / PPM.");return false;}
  return useTowerTarget(target);
 }
-void closeTowerPanel(){towerPanelOpen=false;towerPanelObject=-1;game.sound(Cue::Ui,game.player);}
+void closeTowerPanel(){bagScroll.held=false;towerPanelOpen=false;towerPanelObject=-1;game.sound(Cue::Ui,game.player);}
 bool clickTowerPanel(){
  if(!towerPanelOpen)return false;
  int type=towerFurnishings(game.towerFloor)[towerPanelObject].type;
@@ -50,6 +50,8 @@ bool towerPanelInput(float dt){
   merchantGreetingAge=std::min(merchantGreetingAge+dt,story_speech::duration(mironGreeting(game)));
  }
  if(IsKeyPressed(KEY_ESCAPE)||IsKeyPressed(KEY_ENTER)){closeTowerPanel();return true;}
+ if(merchant&&merchantBagPointer(GetMouseWheelMove(),IsMouseButtonPressed(MOUSE_BUTTON_LEFT),
+                                  IsMouseButtonDown(MOUSE_BUTTON_LEFT),IsMouseButtonReleased(MOUSE_BUTTON_LEFT)))return true;
  if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT))clickTowerPanel();return true;
 }
 void towerParagraph(const char* text,float x,float y,float width,Color color=Muted){
@@ -88,7 +90,19 @@ void drawTowerPanel(){
    if(towerPage==1)title="Pięciu strażników";
   }
   center(type==12?TextFormat("Odzyskane części: %d / 5",game.recoveredDawnFragments()):title,720,307,24,accent,true);
-  icon(item(type==12?Kind::DawnShard:Kind::RuneStone),720,382,1.7f);towerParagraph(towerChronicleText(towerPage,game),348,448,743,Text);
+  const auto relic=tower_furniture::relics;
+  if(relic.id){
+   const bool dawn=type==12;
+   const Color light=dawn?rgb(255,178,65):rgb(75,193,240);
+   intro_art::glow(720,383,82,56,Fade(light,.20f));
+   for(float h:{-1.f,1.f}){
+    line(720+h*55,383,720+h*102,383,Fade(light,.43f));
+    diamond(720+h*53,383,2.4f,3.8f,light);
+    diamond(720+h*107,383,1.5f,1.5f,Fade(light,.57f));
+   }
+   DrawTexturePro(relic,{dawn?0.f:320.f,0,320,320},{675,338,90,90},{},0,WHITE);
+  }else icon(item(type==12?Kind::DawnShard:Kind::RuneStone),720,382,1.7f);
+  towerParagraph(towerChronicleText(towerPage,game),348,448,743,Text);
  }
  if(type!=7){for(bool next:{false,true}){Rectangle button=towerPageButton(next);panel(button,inside(button)?Card:Panel);center(next?"DALEJ":"WSTECZ",button.x+75,button.y+12,17,accent);}center(TextFormat("%d / 3",towerPage+1),720,681,17,Muted);}
  center("Gra jest zatrzymana · ENTER / ESC — zamknij",720,735,15,Muted);

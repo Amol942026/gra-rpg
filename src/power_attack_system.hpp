@@ -42,7 +42,7 @@ bool releaseMeleeHold(V aim){
  if(timeHeld<PowerHoldTime||style==PowerStyle::Count)return attack(aim);
  const auto& attack=powerAttack(style);
  aimMelee(aim);faceThrust();animation.stopSprint();animation.swordStow=0;
- meleeDuration=swing=attack.duration;attackCd=attack.cooldown/powerAttackRate(style);swingStrong=false;
+ meleeDuration=swing=attack.duration;beginAttackCooldown(attack.cooldown/powerAttackRate(style));swingStrong=false;
  sound(Cue(int(Cue::PowerSword)+int(style)),player);
  return true;
 }

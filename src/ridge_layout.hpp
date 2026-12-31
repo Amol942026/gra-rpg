@@ -1,5 +1,6 @@
 #pragma once
 #include "generated/field_motion.hpp"
+#include "generated/observatory_motion.hpp"
 // The same signed distances define the walk surface, the painted coast and the minimap.
 namespace ridge {
 inline constexpr V Arrival{27,112},Portal{23,114},Refuge{24,109},PineShelf{37,101};
@@ -14,9 +15,10 @@ inline V stairPost(int index){
 }
 inline constexpr std::array<V,3> Mirrors={V{37,102.8f},V{77.5f,56.9f},V{103.4f,33.2f}};
 struct Span{V a,b;float width;};
+inline constexpr float DeckHalfWidth=1.58f;
 inline constexpr Span Trail[]={
  {Arrival,StairFoot,4.7f},{StairFoot,StairHead,3.15f},{StairHead,Pass,5.f},
- {Pass,BridgeA,3.f},{BridgeA,BridgeB,1.58f},{BridgeB,Fork,4.5f},
+ {Pass,BridgeA,3.f},{BridgeA,BridgeB,DeckHalfWidth},{BridgeB,Fork,4.5f},
  {Fork,Gate,3.6f},{Gate,Arena,4.f},{Fork,VaultDoor,3.1f},{VaultDoor,Vault,3.8f}
 };
 struct Shelf{V center;float rx,ry;};
@@ -28,7 +30,7 @@ inline float segment(V p,V a,V b){return distance(p,a+(b-a)*along(p,a,b));}
 inline float bridge(V p){return segment(p,BridgeA,BridgeB);}
 inline bool bridgeDeck(V p){
  const float t=along(p,BridgeA,BridgeB);
- return t>.002f&&t<.998f&&bridge(p)<=1.58f;
+ return t>.002f&&t<.998f&&bridge(p)<=DeckHalfWidth;
 }
 inline float landMargin(V p,float* otherEdge=nullptr){
  float edge=-1000,other=-1000;
@@ -41,32 +43,40 @@ inline float landMargin(V p,float* otherEdge=nullptr){
   const float u=d.x/shelf.rx,v=d.y/shelf.ry;
   include((1-std::sqrt(u*u+v*v))*std::min(shelf.rx,shelf.ry));
  }
- for(const auto& span:Trail)if(span.width!=1.58f)
+ for(const auto& span:Trail)if(span.width!=DeckHalfWidth)
   include(span.width-segment(p,span.a,span.b));
  const float rim=.42f*std::sin(p.x*.62f+p.y*.27f)+.29f*std::sin(p.y*1.03f-p.x*.21f);
  if(otherEdge)*otherEdge=other+rim;
  return edge+rim;
 }
 inline float margin(V p){
- return std::max(landMargin(p),1.58f-bridge(p));
+ return std::max(landMargin(p),DeckHalfWidth-bridge(p));
+}
+inline bool nearDeckBounds(V p){
+ constexpr float reach=DeckHalfWidth+.001f;
+ return p.x>=BridgeA.x-reach&&p.x<=BridgeB.x+reach&&p.y>=BridgeB.y-reach&&p.y<=BridgeA.y+reach;
 }
 inline bool outsideLand(V p,float required){
- // Each shelf, trail and bridge distance changes by at most one per tile.
+ // The deck is a capsule. Check it independently so a point on the
+ // bridge never needs to scan the shore of every island. Use the same
+ // subtraction as margin(), including the inclusive boundary.
+ if(nearDeckBounds(p)&&DeckHalfWidth-bridge(p)>=required)return false;
+ // Each shelf and trail distance changes by at most one per tile.
  // The two rim waves add at most .42*|(.62,.27)|+.29*|(-.21,1.03)|.
  // From a cell centre to its corner the combined change is below 1.13.
  // Keep the exact calculation throughout this band, including narrow ledges.
- if(p.x>=0&&p.x<MapSize&&p.y>=0&&p.y<MapSize){
+ if(required>=0&&p.x>=0&&p.x<MapSize&&p.y>=0&&p.y<MapSize){
   static const auto centres=[]{
    std::array<float,MapSize*MapSize> values{};
    for(int y=0;y<MapSize;++y)for(int x=0;x<MapSize;++x)
-    values[y*MapSize+x]=margin({x+.5f,y+.5f});
+    values[y*MapSize+x]=landMargin({x+.5f,y+.5f});
    return values;
   }();
   const float centre=centres[int(p.y)*MapSize+int(p.x)];
   if(centre>required+1.14f)return false;
   if(centre<required-1.14f)return true;
  }
- return margin(p)<required;
+ return required<0?margin(p)<required:landMargin(p)<required;
 }
 inline float road(V p){
  float nearest=100;
@@ -125,9 +135,11 @@ inline constexpr float BridgePostX=53,BridgePostSpan=1430,BridgeDeckRow=229,Brid
 inline V projection(V p){return {(p.x-p.y)*40,(p.x+p.y)*20-elevation(p)*32};}
 // The two pairs of posts do not line up along an isometric normal. Register
 // the foot of each one to the same sloping painted deck used by the renderer.
+inline constexpr float BridgePostRadius=.49f,BridgeBraceRadius=.29f;
 struct BridgePost {
  float x,footRow;
  V center,base,brace;
+ V low{},high{};
  bool front()const{return footRow>BridgeDeckRow;}
 };
 inline V bridgePoint(float x,float row){
@@ -148,12 +160,18 @@ inline const std::array<BridgePost,4>& bridgePosts(){
    // supporting the deck. Both overlap otherwise traversable rock.
    post.base=post.front()?bridgePoint(post.x,352):post.center;
    post.brace=post.front()?bridgePoint(post.x<768?150:1380,282):post.center;
+   // Enclose the post and both slanted struts, also when the artwork
+   // puts the base below the trail. Keep a margin for float rounding.
+   constexpr float bound=BridgePostRadius+.001f;
+   post.low={std::min({post.center.x,post.base.x,post.brace.x})-bound,
+             std::min({post.center.y,post.base.y,post.brace.y})-bound};
+   post.high={std::max({post.center.x,post.base.x,post.brace.x})+bound,
+              std::max({post.center.y,post.base.y,post.brace.y})+bound};
   }
   return result;
  }();
  return posts;
 }
-inline constexpr float BridgePostRadius=.49f,BridgeBraceRadius=.29f;
 inline bool nearBridgeLanding(V p,float pad){
  const float range=4.5f+pad;
  return (std::abs(p.x-BridgeA.x)<range&&std::abs(p.y-BridgeA.y)<range)||
@@ -161,10 +179,11 @@ inline bool nearBridgeLanding(V p,float pad){
 }
 // Signed distance to the closest upright or strut. The same geometry
 // governs walking, rolls, enemy separation and old save recovery.
-inline float bridgePostDistance(V p,float pad,V* normal=nullptr,bool frontOnly=false){
+inline float bridgePostDistance(V p,float pad,V* normal=nullptr,bool frontOnly=false,bool contactOnly=false){
  if(!nearBridgeLanding(p,pad))return 1000;
  float nearest=1000;
  for(const auto& post:bridgePosts()){
+  if(contactOnly&&(p.x<post.low.x-pad||p.x>post.high.x+pad||p.y<post.low.y-pad||p.y>post.high.y+pad))continue;
   auto test=[&](V contact,float radius){
    const V delta=p-contact;
    const float d=length(delta);
@@ -179,7 +198,9 @@ inline float bridgePostDistance(V p,float pad,V* normal=nullptr,bool frontOnly=f
  }
  return nearest;
 }
-inline bool bridgePostBlocked(V p,float pad){return bridgePostDistance(p,pad)<pad;}
+inline bool bridgePostBlocked(V p,float pad,bool frontOnly=false){
+ return bridgePostDistance(p,pad,nullptr,frontOnly,true)<pad;
+}
 inline float separateBridgePosts(V& p,float radius){
  const V start=p;
  for(int step=0;step<4;++step){
@@ -317,7 +338,7 @@ struct Light {
  }
  // A projectile can cross the void, but not a wall, a post or unmelted ice.
  bool barrierBlocked(V p,float pad,float radius,bool frontOnly=false)const{
-  if(bridgePostDistance(p,radius,nullptr,frontOnly)<radius||refugeFoundation(p,radius))return true;
+  if(bridgePostBlocked(p,radius,frontOnly)||refugeFoundation(p,radius))return true;
   return (!steps&&across(p,0,pad))||
          (!gate&&across(p,1,pad))||(!vault&&across(p,2,pad));
  }
@@ -328,6 +349,16 @@ struct Light {
  }
  bool blocked(V p,float pad=0,float bodyRadius=-1)const{
   return structureBlocked(p,pad,bodyRadius)||outsideLand(p,.12f+pad);
+ }
+ // A straight segment whose two ends fit the convex walking strip
+ // cannot go over the side. The enlarged midpoint must also exclude
+ // every post, strut or ice barrier for the whole sweep. Use the regular
+ // terrain test at the banks and within floating-point noise of an edge.
+ bool acrossDeck(V from,V delta,float radius)const{
+  if(!nearDeckBounds(from))return false;
+  const float limit=DeckHalfWidth-.12f-radius-.00004f;
+  return bridge(from)<limit&&bridge(from+delta)<limit&&
+         !structureBlocked(from+delta*.5f,radius+length(delta)*.5f+.00004f);
  }
  V beamEnd()const{
   constexpr V directions[]={{1,0},{0,-1},{-1,0},{0,1}};
@@ -342,6 +373,15 @@ inline constexpr float OwlSight=16.f,OwlLeash=20.f,OwlStrikeRange=5.8f,OwlCruise
 // opens the talons and brakes the wings during the nearly vertical strike.
 inline float diveRemaining(float t){return 1-field_motion::sample(field_motion::owlTravel,t);}
 inline float divePose(float t){return field_motion::sample(field_motion::owlMotion,t);}
+// The last stroke is vertical. Keep the approach high until the owl is
+// above the locked target, then bring the toes all the way down to the snow.
+inline constexpr float StaggerLanding=.26f;
+inline float plungeWeight(float t){
+ return observatory_motion::at(observatory_motion::plunge,(t-.49f)/.51f);
+}
+inline float reboundWeight(float t){
+ return observatory_motion::at(observatory_motion::rebound,t);
+}
 inline float diveFraction(V p,V from,V target){
  const V path=target-from;
  if(dot(path,path)<.0001f)return 0;

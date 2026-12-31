@@ -38,6 +38,7 @@ inline void load(){
         vec4 tile=tiles[i];
         vec2 p=tile.xy+uv*tile.zw;
         vec4 base=ink(i,p);
+        if(base.a==0.)continue;
         if(mode==0&&base.a>.90){
             // Area sampling tames single-texel glints on the scaled limbs.
             // Keep the original coverage so the body, shadow and picking agree.

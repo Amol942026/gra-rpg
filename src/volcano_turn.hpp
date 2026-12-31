@@ -94,7 +94,7 @@ inline float reaperY(int frame,float y){
 static_assert(dune_jackal_turn_atlas::Count==glass_reaper_turn_atlas::Count);
 static_assert(dune_jackal_turn_atlas::Count%8==0);
 inline bool singleDirectionalPaint(const Artwork& art){return &art==&jackal||&art==&reaper;}
-inline Shader program{},warriorProgram{};
+inline Shader program{},warriorProgram{},shardProgram{},reaperProgram{};
 inline bool filtered(){return program.id && program.id!=rlGetShaderIdDefault();}
 inline bool continuousImp(){return impCels.color.id&&impContour.ready()&&filtered();}
 inline const Artwork* forType(int type){
@@ -318,7 +318,7 @@ struct Locations {
  int jointBox,jointAxis,impNode,edgeJaw,shellAngle,solidLayerOrder,legU,legV,legSplit,reaperCoat,reaperShoulders;
  int heldInk,heldU,heldV,heldActive,forearmU,forearmV,forearmSplit;
 };
-inline Locations loc{},warriorLoc{};
+inline Locations loc{},warriorLoc{},shardLoc{},reaperLoc{};
 inline void unloadCelPages(Artwork& art){
  for(auto& page:art.cels){
   if(page.color.id)UnloadTexture(page.color);
@@ -341,7 +341,9 @@ inline void unload(){
  unloadPages(jackal);unloadPages(reaper);
  if(filtered())UnloadShader(program);
  if(warriorProgram.id&&warriorProgram.id!=rlGetShaderIdDefault())UnloadShader(warriorProgram);
- program={};warriorProgram={};
+ if(shardProgram.id&&shardProgram.id!=rlGetShaderIdDefault())UnloadShader(shardProgram);
+ if(reaperProgram.id&&reaperProgram.id!=rlGetShaderIdDefault())UnloadShader(reaperProgram);
+ program={};warriorProgram={};shardProgram={};reaperProgram={};
 }
 inline void loadProgram(){
  if(program.id)return;
@@ -352,8 +354,11 @@ in vec4 fragColor;
 out vec4 finalColor;
 uniform sampler2D texture0, page1, material, turnFlow;
 uniform int flowView;
-#ifdef LIVE_WARRIOR
+#if defined(LIVE_WARRIOR) || defined(BROKEN_WARRIOR)
 const int impNode=-1,edgeJaw=0,solidLayerOrder=0;
+const float shellAngle=-1.;
+#elif defined(LIVE_REAPER)
+const int impNode=-6,edgeJaw=1,solidLayerOrder=0;
 const float shellAngle=-1.;
 #else
 uniform int impNode,edgeJaw,solidLayerOrder;
@@ -383,9 +388,32 @@ vec2 unbend(vec2 uv,vec4 box,vec3 axis){
     float a=-bend*clamp(w,0.,1.),c=cos(a),s=sin(a);
     return box.xy+vec2(c*q.x-s*q.y,s*q.x+c*q.y)/box.zw;
 }
+#if defined(LIVE_WARRIOR) || defined(BROKEN_WARRIOR)
+// Reconstruct each plate from the original, padded, premultiplied atlas.
+// Combine the central cubic weights into one bilinear lookup per axis.
+// The four low-weight corner taps are omitted and the filter renormalized.
+vec4 platePaint(vec2 coords){
+    vec2 texel=1./vec2(textureSize(texture0,0));
+    vec2 pos=coords/texel-.5, f=fract(pos), base=floor(pos)+.5;
+    vec2 a=-.5*f*(1.-f)*(1.-f), d=-.5*f*f*(1.-f);
+    vec2 c=f*(.5+f*(2.-1.5*f)), mid=1.-a-d;
+    vec2 center=(base+c/mid)*texel;
+    vec2 lo=(base-1.)*texel, hi=(base+2.)*texel;
+    vec4 core=texture(texture0,center);
+    vec4 sum=core*(mid.x*mid.y)
+        +mid.y*(a.x*texture(texture0,vec2(lo.x,center.y))+d.x*texture(texture0,vec2(hi.x,center.y)))
+        +mid.x*(a.y*texture(texture0,vec2(center.x,lo.y))+d.y*texture(texture0,vec2(center.x,hi.y)));
+    vec4 filtered=sum/(mid.x+mid.y-mid.x*mid.y);
+    float alpha=clamp(filtered.a,0.,1.);
+    return vec4(clamp(filtered.rgb,vec3(0.),vec3(alpha)),alpha);
+}
+#endif
 vec4 pigment(vec4 tile,vec2 uv) {
     if(any(lessThan(uv,vec2(0))) || any(greaterThan(uv,vec2(1))))return vec4(0.0);
     vec2 coords=vec2(fract(tile.x),tile.y)+uv*tile.zw;
+#if defined(LIVE_WARRIOR) || defined(BROKEN_WARRIOR)
+    if(tile.x<1.)return platePaint(coords);
+#endif
     if(impNode>=0 || impNode==-5){
         vec2 dim=vec2(tile.x>=1.0?textureSize(page1,0):textureSize(texture0,0));
         vec2 px=coords*dim-.5;
@@ -430,7 +458,11 @@ vec4 registeredTexel(vec4 tile,vec2 uv){
     vec2 inside=clamp(at,top+.5,top+size-.5);
     vec4 paint=texture(texture0,inside/dim);
     paint.a=(255.*paint.a-128.)/12.-length(at-inside);
+#ifdef LIVE_REAPER
+    if(paint.a>.65 && fragTexCoord.x<=300.){
+#else
     if(impNode==-6 && paint.a>.65){
+#endif
         vec2 pos=inside-.5;
         vec2 crisp=floor(pos)+smoothstep(vec2(.07),vec2(.93),fract(pos))+.5;
         paint.rgb=mix(paint.rgb,texture(texture0,crisp/dim).rgb,.9*smoothstep(.65,1.6,paint.a));
@@ -471,6 +503,13 @@ vec4 overLayer(vec4 top,vec4 below){
 }
 vec4 reaperLayers(vec4 layers[6],int drawOrder[6],float coat,float shoulder){
     vec4 normal=vec4(0),seated=vec4(0),coatNormal=vec4(0),coatSeated=vec4(0);
+#ifdef LIVE_REAPER
+    // Away from the two small joins only the ordinary armour order contributes.
+    if(coat==0.&&shoulder==0.){
+        for(int i=0;i<6;i++)normal=overLayer(layers[drawOrder[i]],normal);
+        return normal;
+    }
+#endif
     int nearLeg=1;
     for(int i=0;i<6;i++){
         int part=drawOrder[i];
@@ -501,13 +540,22 @@ void main() {
     float x=fragTexCoord.x-float(group)*2048.0;
     bool shadow=x>800.0,mask=x>300.0;
     vec3 point=vec3(x-(shadow?1024.0:mask?512.0:0.0),fragTexCoord.y,1.0);
-    vec4 layers[6];
     float coat=0.;
+#ifdef BROKEN_WARRIOR
+    // Each fragment of armour addresses exactly one layer. Keep the
+    // original triangle and UV interpolation down to the last edge pixel.
+    vec4 mixed;
+    {
+        int i=group-1;
+        if(i<0||i>5)discard;
+#else
+    vec4 layers[6];
     for(int i=0;i<6;i++){
         layers[i]=vec4(0.0);
         if(group>0 && i!=group-1)continue;
+#endif
+#if !defined(LIVE_WARRIOR) && !defined(BROKEN_WARRIOR)
         vec3 samplePoint=point;
-#ifndef LIVE_WARRIOR
         if(i>=4){
             vec4 shoulder=reaperShoulders[i-4];
             if(shoulder.z!=0.){
@@ -530,10 +578,25 @@ void main() {
 #else
         vec2 at=vec2(dot(axisU[i],point),dot(axisV[i],point));
 #endif
+#ifdef LIVE_WARRIOR
+        if(i>=4&&jointAxis[i].z!=0.){
+            vec4 box=jointBox[i];
+            at=unbend(at,box,jointAxis[i]);
+        }
+#else
         if(jointAxis[i].z!=0.)at=unbend(at,jointBox[i],jointAxis[i]);
-        if(any(lessThan(at,vec2(0))) || any(greaterThan(at,vec2(1))))continue;
+#endif
+        if(any(lessThan(at,vec2(0))) || any(greaterThan(at,vec2(1)))){
+#ifdef BROKEN_WARRIOR
+            discard;
+#else
+            continue;
+#endif
+        }
+#if !defined(LIVE_WARRIOR) && !defined(BROKEN_WARRIOR)
         if(i==3&&!mask&&!shadow)
             coat=reaperCoat.y*smoothstep(reaperCoat.x-.025,reaperCoat.x+.025,at.y);
+#endif
         vec2 a=at,b=at;
         bool shell=i==3&&shellAngle>=0.;
         if(!shell && impNode!=-4 && flowView>=0 && phase.x>0. && phase.x<1.){
@@ -562,7 +625,7 @@ void main() {
             float opacity=mix(paint.a,smoothstep(.10,.90,paint.a),k);
             paint*=opacity/paint.a;
         }
-#ifndef LIVE_WARRIOR
+#if !defined(LIVE_WARRIOR) && !defined(LIVE_REAPER)
         if(!mask && phase.z>0.0 && paint.a>0.0039){
             vec2 ga=guide0[i].xy+at*guide0[i].zw,gb=guide1[i].xy+at*guide1[i].zw;
             vec4 guide=mix(texture(material,ga),texture(material,gb),phase.y);
@@ -580,6 +643,10 @@ void main() {
             paint.rgb=mix(paint.rgb,cooled*paint.a,phase.z);
         }
 #endif
+#ifdef BROKEN_WARRIOR
+        mixed=paint;
+    }
+#else
         layers[i]=paint;
     }
     vec4 left=vec4(0),right=vec4(0);
@@ -596,6 +663,9 @@ void main() {
         }
         // The pauldron remains under the cuirass while the forearm can
         // pass in front. The moving seam resolves occlusion on one silhouette.
+#ifdef LIVE_REAPER
+        if(max(max(max(layers[0].a,layers[1].a),max(layers[2].a,layers[3].a)),max(layers[4].a,layers[5].a))==0.)discard;
+#endif
         vec4 socket=reaperShoulders[1];
         float shoulder=1.-smoothstep(socket.w+1.,socket.w+2.,length(point.xy-socket.xy));
         float seam=clamp(.5+point.x/90.,.22,.78);
@@ -622,6 +692,7 @@ void main() {
             orderMix=smoothstep(crossAt-.045,crossAt+.045,phase.y);
         }
         mixed=impNode==-5||solidLayerOrder!=0?left:mix(left,right,orderMix);
+#ifndef LIVE_WARRIOR
         if(coat>0.){
             // The belt covers the hip sockets. The lower cloth goes behind
             // the legs, so it cannot hide a moving shin or boot.
@@ -640,7 +711,9 @@ void main() {
             }
             mixed=mix(mixed,behind,coat);
         }
+#endif
     }
+#endif
     if(shadow){
         if(mixed.a<.62)discard;
         finalColor=vec4(fragColor.a);
@@ -667,6 +740,10 @@ void main() {
  // Let the shader compiler discard all of the sickle rig, death relief
  // and other creatures' interpolation paths for the common six-layer pose.
  if(filtered())warriorProgram=compile("#define LIVE_WARRIOR\n",warriorLoc);
+ if(filtered())shardProgram=compile("#define BROKEN_WARRIOR\n",shardLoc);
+ // Only the signed-distance sickle rig has fixed paint registration.
+ // The generic program remains valid for the fallback art and driver.
+ if(filtered())reaperProgram=compile("#define LIVE_REAPER\n",reaperLoc);
 }
 inline void calibrateRegisteredViews(Artwork& art){
  const auto& page=art.pages[0];
@@ -768,8 +845,7 @@ inline void loadPages(Artwork& art){
   if(filtered())ImageAlphaPremultiply(&image);
   page.color=LoadTextureFromImage(image);
   if(!filtered()){
-   for(size_t n=0;n<page.alpha.size();n++)pixels[n]={255,255,255,page.alpha[n]};
-   page.mask=LoadTextureFromImage(image);
+   page.mask=sprite_outline::uploadWhite(page.alpha,image.width,image.height);
    SetTextureFilter(page.mask,TEXTURE_FILTER_BILINEAR);
   }
   UnloadImage(image);
@@ -803,8 +879,7 @@ inline void loadImpCels(){
  if(filtered())ImageAlphaPremultiply(&image);
  impCels.color=LoadTextureFromImage(image);
  if(!filtered()){
-  for(size_t i=0;i<impCels.alpha.size();i++)pixels[i]={255,255,255,impCels.alpha[i]};
-  impCels.mask=LoadTextureFromImage(image);SetTextureFilter(impCels.mask,TEXTURE_FILTER_BILINEAR);
+  impCels.mask=sprite_outline::uploadWhite(impCels.alpha,image.width,image.height);SetTextureFilter(impCels.mask,TEXTURE_FILTER_BILINEAR);
  }
  UnloadImage(image);
  SetTextureFilter(impCels.color,TEXTURE_FILTER_BILINEAR);
@@ -1419,12 +1494,15 @@ struct Rig {
   }
   return false;
  }
- void begin(Texture2D relief,float collapse){
+ void begin(Texture2D relief,float collapse,bool fragments=false){
   materialWeight=collapse;
   if(!filtered())return;
-  const bool warrior=warriorProgram.id&& &art==&sentinel&&collapse==0&&!art.signedEdges&&!art.directCels();
-  const Shader program=warrior?warriorProgram:turn_art::program;
-  const auto& loc=warrior?warriorLoc:turn_art::loc;
+  const bool stone=&art==&sentinel&&!art.signedEdges&&!art.directCels();
+  const bool shard=fragments&&stone&&shardProgram.id;
+  const bool warrior=!shard&&stone&&warriorProgram.id&&collapse==0;
+  const bool sickle=&art==&reaper&&art.signedEdges&&jaw==0&&collapse==0&&reaperProgram.id;
+  const Shader program=shard?shardProgram:warrior?warriorProgram:sickle?reaperProgram:turn_art::program;
+  const auto& loc=shard?shardLoc:warrior?warriorLoc:sickle?reaperLoc:turn_art::loc;
   BeginShaderMode(program);
   Vector3 axes[6]{};Vector4 boxes[6]{};
   for(int p=0;p<6;p++){
@@ -1434,7 +1512,7 @@ struct Rig {
   }
   auto send=[&](int loc,const void* ptr,int type){SetShaderValueV(program,loc,ptr,type,6);};
   send(loc.jointAxis,axes,SHADER_UNIFORM_VEC3);send(loc.jointBox,boxes,SHADER_UNIFORM_VEC4);
-  if(!warrior){
+  if(!warrior&&!shard){
    SetShaderValueV(program,loc.legU,lowerLegU,SHADER_UNIFORM_VEC3,4);
    SetShaderValueV(program,loc.legV,lowerLegV,SHADER_UNIFORM_VEC3,4);
    SetShaderValueV(program,loc.legSplit,legSplit,SHADER_UNIFORM_VEC3,4);
@@ -1466,7 +1544,7 @@ struct Rig {
   const bool deform=&art==&imp&&continuousImp();
   const int impNode=&art==&reaper?-6:art.directCels()?-5:singleDirectionalPaint(art)?-3:&art!=&imp?-1:
                     deform?-4:impCels.color.id?-3:art.flow.id?angle.base*5+angle.sample%4:-2;
-  if(!warrior){
+  if(!warrior&&!shard&&!sickle){
    SetShaderValue(program,loc.impNode,&impNode,SHADER_UNIFORM_INT);
    const int edgeJaw=art.signedEdges?jaw+1:0;
    SetShaderValue(program,loc.edgeJaw,&edgeJaw,SHADER_UNIFORM_INT);

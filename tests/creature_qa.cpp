@@ -6,14 +6,16 @@
 #undef main
 int main(int argc,char** argv){
  if(argc!=3||std::string(argv[1])!="--no-audio")return 3;
+ // Resolve the source fixtures before changing directory for game assets.
+ fs::path heroFrames=fs::absolute(__FILE__).parent_path()/"fixtures"/"hero-appearance";
  fs::current_path(fs::absolute(argv[0]).parent_path());fs::path root=argv[2];fs::create_directories(root/"frames");fs::create_directories(root/"poses");
  SetTraceLogLevel(LOG_ERROR);SetConfigFlags(FLAG_WINDOW_HIDDEN);sync_present::useOpenGL();InitWindow(W,H,"Emberfall creatures --no-audio");if(!IsWindowReady())return 4;
  audioSystem.init(false,false);makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();prepareCanvas(1);
  int checks=0,failures=0,writes=0;std::ofstream log(root/"checks.txt");auto check=[&](bool ok,const std::string& label){checks++;if(!ok)failures++;log<<(ok?"PASS ":"FAIL ")<<label<<'\n';log.flush();};
  auto save=[&](RenderTexture2D target,fs::path path){Image im=LoadImageFromTexture(target.texture);ImageFlipVertical(&im);if(!ExportImage(im,path.string().c_str()))writes++;UnloadImage(im);};
  check(!audioSystem.available,"audio device is closed");check(creature_paint::atlas.id!=0,"Krita atlas loaded");
- // Compare the shared renderer against actual hero PNGs retained before this
- // task; creature surface work must preserve the player's latest walk/sword.
+ // A packaged QA run can carry the same reference set beside the executable.
+ if(!fs::is_directory(heroFrames))heroFrames="qa-creatures/before/hero";
  RenderTexture2D heroSample=LoadRenderTexture(400,420);const char* heroModes[]={"idle","walk","run","slash"};
  for(int mode=0;mode<4;mode++){
   game=Game{};game.equipment={item(Kind::Sword),{},item(Kind::Shield),item(Kind::WolfCloak),item(Kind::Boots),{}};
@@ -22,8 +24,8 @@ int main(int argc,char** argv){
   game.swing=0;game.bowDrawing=false;game.bowReleaseTime=0;game.rollRemaining=0;game.swingStrong=false;
   if(mode==3){game.meleeDuration=SwingDuration;game.swing=(1-phase)*SwingDuration;}
   actor_art::finishShadowFrame();BeginTextureMode(heroSample);ClearBackground(BLANK);hero(200,320,2.7f,false);EndTextureMode();
-  fs::path before=fs::path("qa-creatures/before/hero")/(std::string(heroModes[mode])+"-17.png");
-  // Packaged QA receives these explicit fixtures alongside its executable.
+  fs::path before=heroFrames/(std::string(heroModes[mode])+"-17.png");
+  if(!fs::is_regular_file(before)){check(false,"missing hero fixture "+before.string());continue;}
   Image actual=LoadImageFromTexture(heroSample.texture);ImageFlipVertical(&actual);Image baseline=LoadImage(before.string().c_str());
   bool same=baseline.data&&baseline.width==actual.width&&baseline.height==actual.height;int difference=0;
   if(same){Color* a=LoadImageColors(actual),*b=LoadImageColors(baseline);for(int n=0;n<actual.width*actual.height;n++)difference+=std::abs(int(a[n].r)-b[n].r)+std::abs(int(a[n].g)-b[n].g)+std::abs(int(a[n].b)-b[n].b)+std::abs(int(a[n].a)-b[n].a)>4;UnloadImageColors(a);UnloadImageColors(b);}
@@ -35,35 +37,39 @@ int main(int argc,char** argv){
   auto a=creature_motion::sample(family,0),b=creature_motion::sample(family,1);check(std::abs(a.travel-b.travel)+std::abs(a.lift-b.lift)+std::abs(a.sway-b.sway)<.00001f,"native gait loop "+std::to_string(family));
   for(int f=0;f<60;f++){auto k=creature_motion::sample(family,f/60.f);check(std::isfinite(k.travel)&&k.lift>=0&&k.lift<=1.001f,"finite contact gait");}
  }
- RenderTexture2D sample=LoadRenderTexture(360,420),sheet=LoadRenderTexture(1440,1260);
+ // Keep the original pixel scale. A raised treant crown and the extended
+ // fist of the sentinel must fit entirely inside the silhouette test.
+ constexpr int sw=480,sh=512;
+ constexpr float ax=sw*.5f,ay=sh-82.f;
+ RenderTexture2D sample=LoadRenderTexture(sw,sh),sheet=LoadRenderTexture(4*sw,3*sh);
  BeginTextureMode(sheet);ClearBackground(Ink);EndTextureMode();
  for(int type=0;type<12;type++)for(int direction=0;direction<8;direction++)for(int action=0;action<3;action++){
   AnimationState s;s.direction=Direction(direction);s.phase=.17f;s.idleTime=.7f;s.moving=action!=0;s.moveBlend=action!=0?1:0;s.motionInitialized=true;
   actor_art::finishShadowFrame();float hit=action==2?1:0;float scale=type==11?1.8f:type==7||type==8||type==10?2.1f:2.8f;
-  BeginTextureMode(sample);ClearBackground(BLANK);actor_art::draw(type+1,180,342,scale,s,hit);EndTextureMode();
+  BeginTextureMode(sample);ClearBackground(BLANK);actor_art::draw(type+1,ax,ay,scale,s,hit);EndTextureMode();
   Image im=LoadImageFromTexture(sample.texture);ImageFlipVertical(&im);Color* px=LoadImageColors(im);int opaque=0,border=0;
   // Compare the efficient GPU buffer with the original immediate submission.
-  actor_art::gpuCreatureDraw=false;BeginTextureMode(sample);ClearBackground(BLANK);actor_art::draw(type+1,180,342,scale,s,hit);EndTextureMode();actor_art::gpuCreatureDraw=true;
+  actor_art::gpuCreatureDraw=false;BeginTextureMode(sample);ClearBackground(BLANK);actor_art::draw(type+1,ax,ay,scale,s,hit);EndTextureMode();actor_art::gpuCreatureDraw=true;
   Image legacy=LoadImageFromTexture(sample.texture);ImageFlipVertical(&legacy);Color* old=LoadImageColors(legacy);int backendDifference=0;
-  for(int n=0;n<360*420;n++)backendDifference+=std::abs(int(px[n].r)-old[n].r)+std::abs(int(px[n].g)-old[n].g)+std::abs(int(px[n].b)-old[n].b)+std::abs(int(px[n].a)-old[n].a)>6;
+  for(int n=0;n<sw*sh;n++)backendDifference+=std::abs(int(px[n].r)-old[n].r)+std::abs(int(px[n].g)-old[n].g)+std::abs(int(px[n].b)-old[n].b)+std::abs(int(px[n].a)-old[n].a)>6;
   check(backendDifference<8,"GPU backend matches original material/depth/color / different pixels="+std::to_string(backendDifference));UnloadImageColors(old);UnloadImage(legacy);
-  for(int y=0;y<420;y++)for(int x=0;x<360;x++)if(px[y*360+x].a>230){opaque++;border+=x<2||x>=358||y<2||y>=418;}
+  for(int y=0;y<sh;y++)for(int x=0;x<sw;x++)if(px[y*sw+x].a>230){opaque++;border+=x<2||x>=sw-2||y<2||y>=sh-2;}
   check(opaque>250&&border==0,"complete silhouette type="+std::to_string(type)+" direction="+std::to_string(direction)+" action="+std::to_string(action));
   // Sparse GPU-versus-pointer checks, excluding anti-aliased edges.
-  int mismatch=0,interior=0;for(int y=25;y<410;y+=29)for(int x=15;x<345;x+=31){
-   bool solid=true,empty=true;for(int dy:{-2,0,2})for(int dx:{-2,0,2}){int a=px[(y+dy)*360+x+dx].a;solid&=a>230;empty&=a<8;}
-   if(!solid&&!empty)continue;Vector2 point{float(x)+.5f,float(y)+.5f};bool picked=actor_art::draw(type+1,180,342,scale,s,hit,false,false,Kind::Sword,false,BLANK,&point);
+  int mismatch=0,interior=0;for(int y=25;y<sh-10;y+=29)for(int x=15;x<sw-15;x+=31){
+   bool solid=true,empty=true;for(int dy:{-2,0,2})for(int dx:{-2,0,2}){int a=px[(y+dy)*sw+x+dx].a;solid&=a>230;empty&=a<8;}
+   if(!solid&&!empty)continue;Vector2 point{float(x)+.5f,float(y)+.5f};bool picked=actor_art::draw(type+1,ax,ay,scale,s,hit,false,false,Kind::Sword,false,BLANK,&point);
    mismatch+=solid?!picked:picked;interior+=solid;
   }
   // A thin scorpion in profile can fall between sparse grid lines. Find an
   // actual opaque interior pixel rather than weakening its picking assertion.
-  if(!interior)for(int y=4;y<416&&!interior;y++)for(int x=4;x<356&&!interior;x++){
-   bool solid=true;for(int dy:{-2,0,2})for(int dx:{-2,0,2})solid&=px[(y+dy)*360+x+dx].a>230;
-   if(solid){Vector2 point{float(x)+.5f,float(y)+.5f};interior++;mismatch+=!actor_art::draw(type+1,180,342,scale,s,hit,false,false,Kind::Sword,false,BLANK,&point);}
+  if(!interior)for(int y=4;y<sh-4&&!interior;y++)for(int x=4;x<sw-4&&!interior;x++){
+   bool solid=true;for(int dy:{-2,0,2})for(int dx:{-2,0,2})solid&=px[(y+dy)*sw+x+dx].a>230;
+   if(solid){Vector2 point{float(x)+.5f,float(y)+.5f};interior++;mismatch+=!actor_art::draw(type+1,ax,ay,scale,s,hit,false,false,Kind::Sword,false,BLANK,&point);}
   }
   check(mismatch==0&&interior>0,"pointer matches visible body type="+std::to_string(type)+" direction="+std::to_string(direction)+" action="+std::to_string(action)+" interior="+std::to_string(interior)+" mismatch="+std::to_string(mismatch));UnloadImageColors(px);UnloadImage(im);
   save(sample,root/"poses"/TextFormat("type-%02d-dir-%d-action-%d.png",type,direction,action));
-  if(direction==1&&action==1){int col=type%4,row=type/4;BeginTextureMode(sheet);DrawTexturePro(sample.texture,{0,0,360,-420},{float(col*360),float(row*420),360,420},{0,0},0,WHITE);txt(enemyInfo(type).name,col*360.f+25,row*420.f+382,18,Gold);EndTextureMode();}
+  if(direction==1&&action==1){int col=type%4,row=type/4;BeginTextureMode(sheet);DrawTexturePro(sample.texture,{0,0,sw,-sh},{float(col*sw),float(row*sh),sw,sh},{0,0},0,WHITE);txt(enemyInfo(type).name,float(col*sw+25),float((row+1)*sh-38),18,Gold);EndTextureMode();}
  }
  save(sheet,root/"bestiary.png");UnloadRenderTexture(sample);UnloadRenderTexture(sheet);
  RenderTexture2D movie=LoadRenderTexture(1440,1080);

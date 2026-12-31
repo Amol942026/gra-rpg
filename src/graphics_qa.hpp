@@ -240,15 +240,39 @@ void verifyMarshFalls(Check check,std::ostream& report){
 }
 
 template<class Check>
-void verifyKeeperFringe(Check check,std::ostream& report){
+void verifyKeeperFringe(Check check,std::ostream& report,std::vector<Color>& reference){
  using namespace marsh_art;
  const auto& paint=paintings[BellKeeper-PeatToad];
  int tested=0,least=turn::CellH[3],leaks=0;
+ int crests=0,detached=0;
  for(int i=0;i<int(paint.pages.size());++i){
   char path[96];
   std::snprintf(path,sizeof(path),"assets/media/mokradla-obrot/views-3-%d.png",i);
   Image before=LoadImage(path),after=LoadImageFromTexture(paint.pages[i].texture);
   if(before.data&&after.data&&before.width==after.width&&before.height==after.height){
+   ImageFormat(&before,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+   readBarkMeridians(paint,i,before,reference);
+    // Measure the extra blades in the real atlas before registering the new
+    // outline. Each visible tip needs an unbroken path down into the coat.
+    for(const auto& r:paint.views)if(r.page==i&&r.w<=turn::CellW[3]){
+     std::array<bool,turn::CellW[3]> below{};
+     int tips=0;
+     for(int row=46;row>=r.top;--row){
+      std::array<bool,turn::CellW[3]> here{};
+      for(int x=1;x<r.w-1;++x){
+       const int u=r.x+x,v=r.y+row-r.top;
+       const auto alpha=GetImageColor(after,u,v).a;
+       here[x]=alpha>16&&(row==46||below[x-1]||below[x]||below[x+1]);
+       if(row<=37&&alpha>=128&&!GetImageColor(before,u,v).a){
+        ++tips;
+        detached+=!here[x];
+       }
+      }
+      below=here;
+     }
+     crests+=tips>0;
+    }
+   registerKeeperOutline(paint,i,before);
    for(const auto& r:paint.views)if(r.page==i){
     int rows=0;
     for(int y=0;y<r.h;++y){
@@ -275,21 +299,499 @@ void verifyKeeperFringe(Check check,std::ostream& report){
        <<tested<<" / "<<least<<" / "<<leaks<<'\n';
  check(tested==ViewCount&&least>=5,"individual hanging moss fibres remain distinct throughout the keeper turn");
  check(tested==ViewCount&&leaks==0,"shoulder moss preserves every alpha edge and the rest of the keeper painting");
+ report<<"Keeper views with raised tips / isolated tip pixels: "<<crests<<" / "<<detached<<'\n';
+ check(crests==ViewCount&&detached==0,"keeper grass stands above the collar and stays rooted throughout the turn");
+}
+
+template<class Check>
+void verifyKeeperOverlap(Check check,std::ostream& report){
+ using namespace marsh_art;
+ // Render the actual foremost sleeve pass on a transparent ground. Interior
+ // pixels may be hidden or visible, never translucent over the entire arm.
+ const auto target=LoadRenderTexture(128,144);
+ if(!target.id){check(false,"keeper arm has a render target");return;}
+ int samples=0,partial=0,exposed=0;
+ for(int facing:{32,96})for(int sign:{-1,1})for(int step:{2,3,4,5}){
+  const ActorFrame p{3,facing+sign*step,clips::Walk,0,.125f,.3f,.3f,1.f};
+  const auto arms=keeper::sleeves(p,buildSurface(p));
+  const auto& arm=arms.back();
+  const auto project=[&](Vector2 v){return Vector2{64+v.x-arm.shoulder.x,30+v.y-arm.shoulder.y};};
+  auto capture=[&](bool split){
+   BeginTextureMode(target);ClearBackground(BLANK);native_world::beginSourceOver();
+   beginPartInk(0,split?keeper::sleeveReveal(arm.depth,1.f,1.f):Vector4{},keeper::sleevePlane(arm,project));
+   drawSleeve(arm,WHITE,project);EndShaderMode();EndBlendMode();EndTextureMode();
+   return LoadImageFromTexture(target.texture);
+  };
+  const Image whole=capture(false),front=capture(true);
+  if(whole.data&&front.data)for(int y=0;y<whole.height;++y)for(int x=0;x<whole.width;++x){
+   if(GetImageColor(whole,x,y).a<254)continue;
+   const auto alpha=GetImageColor(front,x,y).a;
+   ++samples;partial+=alpha>4&&alpha<250;exposed+=alpha>=250;
+  }
+  if(whole.data)UnloadImage(whole);
+  if(front.data)UnloadImage(front);
+ }
+ UnloadRenderTexture(target);
+ report<<"Keeper turning arm, solid / seam / total: "<<exposed<<" / "<<partial<<" / "<<samples<<'\n';
+ check(samples>3000&&exposed>samples/5&&exposed<4*samples/5&&partial*12<samples,
+       "keeper sleeves pass the body with an opaque advancing edge");
+}
+
+template<class Check>
+void verifyKeeperTurn(Check check,std::ostream& report){
+ using namespace marsh_art;
+ // Check against independent attachment data. A winding strip can remain
+ // sharp and still slide over a shoulder, or briefly run backwards in profile.
+ const auto& projection=marsh_keeper_turn::Projection;
+ const float radius=projection[0],height=projection[1],limit=projection[2];
+ float slip=0,rise=0,orbit=0,rateError=0,ripple=0,edgeRate=0;
+ int attachments=0;
+ bool ordered=true;
+ for(int i=0;i<ViewCount;++i){
+  const float heading=float(i)/ViewCount,bearing=heading*Facings;
+  const int face=int(std::round(bearing));
+  const ActorFrame p{BellKeeper-PeatToad,face%Facings,clips::Walk,0,bearing-face,0,0,0};
+  const float across=std::cos(2*PI*heading);
+  auto test=[&](Vector2 mount,float u,float y){
+   const float angle=2*PI*(u-heading),x=(mount.x-turn::AnchorX[3])*mantleWidth(p);
+   orbit=std::max(orbit,std::hypot(x-radius*std::sin(angle),mount.y-y+height*(1.f-std::cos(angle))));
+   if(std::cos(angle)<=0||std::abs(std::sin(angle))>limit)return;
+   const auto uv=coatUV(heading,x);
+   slip=std::max(slip,std::abs(std::remainder(uv.x-u,1.f))*ViewCount);
+   rise=std::max(rise,std::abs(mount.y+uv.y-y));
+   ++attachments;
+  };
+  for(int side:{-1,1})
+   test(keeper::sleeveSocket(p,side,across),(side>0?.5f:0.f)+side*marsh_keeper_turn::Shoulder,61.f);
+  const auto hook=keeper::bellGuide(p);
+  // Check the exposed hook itself. On the back the free bell tucks under
+  // the hood, while the point sewn to the cloth continues around the arc.
+  const Vector2 pin=keeper::mantleMount(p,0,{});
+  test(std::sin(2*PI*heading)>=0.f?Vector2{hook.x,hook.y}:pin,.25f,50.f);
+  for(int x=-40;x<=40;++x){
+   const auto at=coatUV(heading,float(x)),prior=coatUV(heading-1.f/ViewCount,float(x));
+   const float dx=at.x-coatUV(heading,x-1.f).x;
+   const float scale=dx*2*PI*radius;
+   ordered&=scale>.9998f&&scale<2.31f&&at.x>prior.x;
+   rateError=std::max(rateError,std::abs((at.x-prior.x)*ViewCount-1.f));
+   edgeRate=std::max(edgeRate,scale);
+   ripple=std::max(ripple,std::abs(at.y-prior.y));
+   if(std::abs(x)<radius*limit){
+    const float angle=2*PI*(at.x-heading);
+    orbit=std::max(orbit,std::hypot(x-radius*std::sin(angle),at.y-height*(1.f-std::cos(angle))));
+   }
+  }
+ }
+ report<<"Keeper orbit, phase error / ripple / attachment path error / outer rate: "
+       <<rateError<<" / "<<ripple<<" / "<<orbit<<" / "<<edgeRate<<'\n';
+ check(rateError<.0002f&&ripple<.0001f&&orbit<.005f,"keeper centre and both flanks follow a rigid turn including the hidden half");
+ report<<"Keeper visible mounts / maximum slip in texels / rise error in pixels: "
+       <<attachments<<" / "<<slip<<" / "<<rise<<'\n';
+ check(attachments>500&&slip<.02f&&rise<.005f,"keeper moss stays pinned to both shoulders and the bell hanger");
+ check(ordered&&edgeRate>2.f,"keeper edges turn away without folding or reversing across the seam");
+
+ // Hold the stride still at eight phases and sweep the heading by one
+ // displayed step. Match anatomical sides even when draw order swaps.
+ float maxJointDelta=0,maxSwingError=0;
+ for(int phase=0;phase<8;++phase){
+  std::array<std::array<Vector2,6>,3> poses{};
+  std::array<std::array<float,6>,ViewCount/2> path{};
+  for(int i=-2;i<=ViewCount/2;++i){
+   const float facing=float((2*i+ViewCount)%ViewCount)*Facings/ViewCount;
+   const int b=int(std::round(facing));
+   const ActorFrame p{3,b%Facings,clips::Walk,2*phase,facing-b,phase/8.f,phase/8.f,1.f};
+   auto& current=poses[(i+2)%3];
+   for(const auto& arm:keeper::sleeves(p,buildSurface(p))){
+    const int k=arm.side>0?3:0;
+    current[k]=arm.shoulder;current[k+1]=arm.elbow;current[k+2]=arm.cuff;
+   }
+   if(i<0)continue;
+   for(int k=0;k<6;++k){
+    const auto a=poses[i%3][k],b=poses[(i+1)%3][k],c=current[k];
+    path[i%(ViewCount/2)][k]=b.x;
+    maxJointDelta=std::max(maxJointDelta,std::hypot(a.x-2*b.x+c.x,a.y-2*b.y+c.y));
+   }
+  }
+  // The midpoint of two projections 45 degrees away on a circular path
+  // is cos(45) times the central projection. A smooth but weaving arm
+  // can meet a per-frame speed bound and still fail this check.
+  constexpr int length=ViewCount/2;
+  for(int j=0;j<length;++j)for(int k=0;k<6;++k){
+   const float mid=.5f*(path[(j+length/8)%length][k]+path[(j+7*length/8)%length][k]);
+   maxSwingError=std::max(maxSwingError,std::abs(mid-.70710678f*path[j][k]));
+  }
+ }
+ report<<"Keeper maximum change of joint displacement per turn step: "<<maxJointDelta<<'\n';
+ report<<"Keeper largest arm arc deviation: "<<maxSwingError<<'\n';
+ check(maxSwingError<.06f,"keeper forearms and both shoulders travel on a single projected arc");
+ check(maxJointDelta<.07f,"keeper arms turn smoothly without following leaf edges at any stride phase");
+
+ constexpr int cols=8,w=112,h=160,anchor=150;
+ const auto target=LoadRenderTexture(cols*w,cols*h);
+ if(!target.id){check(false,"keeper turn has a render target");return;}
+ constexpr int steps[]{-2,-1,0,1,2,8};
+ std::array<Image,std::size(steps)> frames{};
+ for(std::size_t index=0;index<frames.size();++index){
+  const int step=steps[index];
+  BeginTextureMode(target);ClearBackground(BLANK);
+  for(int n=0;n<cols*cols;++n){
+   const float heading=float(n*Facings)/(cols*cols)+step*(float(Facings)/ViewCount);
+   const int bearing=int(std::round(heading));
+   const ActorFrame p{BellKeeper-PeatToad,(bearing+Facings)%Facings,clips::Walk,0,heading-bearing,0,0,0};
+   auto project=[&](Vector2 v){return Vector2{(n%cols)*w+w/2+v.x,(n/cols)*h+anchor+v.y};};
+   beginInk(p,0,{},{},{});
+   drawSurface(p,buildSurface(p),WHITE,project);
+   EndShaderMode();
+  }
+  EndTextureMode();
+  frames[index]=LoadImageFromTexture(target.texture);
+ }
+ // Test the composite too. Smooth joints and a perfectly registered coat
+ // can still hide a jump each time the sleeve changes its cut-out.
+ constexpr int batch=cols*cols,interval=ViewCount/keeper::PartViews;
+ static_assert(ViewCount%batch==0&&ViewCount%keeper::PartViews==0&&interval>1);
+ std::array<std::array<float,2>,ViewCount> coverage{};
+ std::array<std::array<float,2>,ViewCount> sleeveSpan{};
+ std::array<int,2> shoulderGaps{},missedJoints{},jointSamples{};
+ std::array<std::array<keeper::Sleeve,2>,batch> sleeves{};
+ // A gradual bulge may pass the adjacent-frame test. Measure the complete
+ // turn in three strips so that movement at one height cannot cancel another.
+ constexpr int seams[]{40,47,53,59};
+ std::array<std::array<float,3>,ViewCount> yoke{};
+ bool complete=keeper::grassEdges.id&&inkGrassArc>=0&&inkWalkYoke>=0&&inkWalkMantle>=0;
+ for(int base=0;complete&&base<ViewCount;base+=batch){
+  BeginTextureMode(target);ClearBackground(BLANK);
+  for(int n=0;n<batch;++n){
+   const float yaw=float(base+n)/ViewCount,heading=yaw*Facings,phase=std::fmod(4*yaw,1.f);
+   const int bearing=int(std::round(heading));
+   const ActorFrame p{BellKeeper-PeatToad,bearing%Facings,clips::Walk,int(phase*clips::Frames),heading-bearing,phase,phase,1.f};
+   const auto mesh=buildSurface(p);
+   sleeves[n]=keeper::sleeves(p,mesh);
+   drawLayers(p,mesh,WHITE,0,[&](Vector2 v){
+    return Vector2{(n%cols)*w+w/2+v.x,(n/cols)*h+anchor+v.y};
+   });
+  }
+  EndTextureMode();
+  auto sheet=LoadImageFromTexture(target.texture);
+  if(!sheet.data){complete=false;break;}
+  for(int n=0;n<batch;++n){
+   for(int y=seams[0];y<78;++y)for(int x=0;x<w;++x){
+    const int row=cols*h-1-((n/cols)*h+anchor-turn::AnchorY[3]+y);
+    // Alpha blending onto transparent black squares a single edge's alpha.
+    const float alpha=GetImageColor(sheet,(n%cols)*w+x,row).a/255.f;
+    const float opacity=std::sqrt(alpha);
+    if(y>=46&&y<64)coverage[base+n][x>=w/2]+=opacity/18.f;
+    if(y>=60)sleeveSpan[base+n][x>=w/2]+=opacity/18.f;
+    if(y<seams[3])yoke[base+n][(y>=seams[1])+(y>=seams[2])]+=opacity;
+   }
+   // A narrow cut at the armpit can leave both joints covered while the
+   // arm appears detached. Follow the actual link, not a fixed screen row.
+   for(const auto& arm:sleeves[n]){
+    const int side=arm.side>0;
+    const Vector2 axis=Vector2Normalize(Vector2Subtract(arm.elbow,arm.shoulder));
+    for(int along=4;along<=28;++along)for(int across=-4;across<=4;++across){
+     const Vector2 at{arm.shoulder.x+along*axis.x+across*axis.y,
+                      arm.shoulder.y+along*axis.y-across*axis.x};
+     const int x=int(std::floor(at.x))+w/2,y=int(std::floor(at.y))+anchor;
+     const bool inside=x>=0&&x<w&&y>=0&&y<h;
+     ++jointSamples[side];
+     if(!inside||GetImageColor(sheet,n%cols*w+x,cols*h-1-(n/cols*h+y)).a<64)++shoulderGaps[side];
+     if(along>=12&&std::abs(across)==4){
+      const auto local=keeper::grassLocal(arm,at);
+      if(keeper::yokeCoverage(arm,local,keeper::ShoulderLayer::Wood)<.5f)++missedJoints[side];
+     }
+    }
+   }
+  }
+  UnloadImage(sheet);
+ }
+ // The outline can stay steady while each sleeve drags a second copy of
+ // the bark across the chest or back. Compare against the same moving
+ // torso, including the bell on the front, at four phases of the stride.
+ // Include both approaches from profile. The sleeve passes through
+ // the front seam well before the central view of the chest.
+ struct TurnArc {const char* name;float start,span;bool bell;};
+ constexpr TurnArc arcs[]={{"rear",.59375f,.3125f,false},{"front",.09375f,.3125f,true},
+                           {"right profile",0.f,.125f,true},{"left profile",.5f,-.125f,true}};
+ auto turnSheet=[&](TurnArc arc,bool assembled,CoatView view=CoatView::Complete){
+  BeginTextureMode(target);ClearBackground(BLANK);native_world::beginSourceOver();
+  for(int n=0;n<batch;++n){
+   const float yaw=arc.start+arc.span*(float(n)/(batch-1)),heading=yaw*Facings,phase=(n%4)*.25f;
+   const int bearing=int(std::round(heading));
+   const ActorFrame p{BellKeeper-PeatToad,bearing%Facings,clips::Walk,int(phase*clips::Frames),heading-bearing,phase,phase,1.f};
+   auto project=[&](Vector2 v){return Vector2{(n%cols)*w+w/2+v.x,(n/cols)*h+anchor+v.y};};
+   const auto mesh=buildSurface(p);
+   if(assembled)drawLayers(p,mesh,WHITE,0,project,view);
+   else{
+    if(arc.bell){
+     const auto metal=keeper::bellPose(p,mesh);
+     const auto pin=project(metal.anchor);
+     beginInk(p,0,{pin.x,pin.y,metal.angle,1.f},{metal.heading,1.f,metal.opening},metal.cloak);
+    }else beginInk(p,0,{},{},{});
+    drawSurface(p,mesh,WHITE,project);
+    EndShaderMode();
+   }
+  }
+  EndBlendMode();EndTextureMode();
+  return LoadImageFromTexture(target.texture);
+ };
+ // Hold the arm still and release only the contact tracks. This separates
+ // actual bark uncovered by a tuft from apparent motion caused by the elbow.
+ const auto tuftSheet=[&](bool supported){
+  BeginTextureMode(target);ClearBackground(BLANK);native_world::beginSourceOver();
+  for(int n=0;n<batch;++n){
+   const float phase=(n%2?0.f:.5f);
+   const ActorFrame p{3,(n/2)*Facings/(batch/2),clips::Walk,int(phase*clips::Frames),0,phase,phase,1.f};
+   const auto arms=keeper::sleeves(p,buildSurface(p));
+   auto& arm=sleeves[n][0];
+   arm=arms[arms[0].side!=(n%2?KeeperLeftHand:KeeperRightHand)];
+   if(!supported)arm.tuftLift={};
+   beginPartInk(0);
+   drawSleeve(arm,WHITE,[&](Vector2 v){
+    return Vector2{(n%cols)*w+w/2+(v.x-arm.shoulder.x),(n/cols)*h+40+(v.y-arm.shoulder.y)};
+   });
+   EndShaderMode();
+  }
+  EndBlendMode();EndTextureMode();
+  return LoadImageFromTexture(target.texture);
+ };
+ const Image loose=tuftSheet(false),pressed=tuftSheet(true);
+ std::array<int,2> cleared{},seated{};
+ int outlineMisses=0;
+ if(loose.data&&pressed.data)for(int n=0;n<batch;++n){
+  const auto& arm=sleeves[n][0];
+  for(int y=-10;y<28;++y)for(int x=-26;x<26;++x){
+   const int col=n%cols*w+w/2+x,row=cols*h-1-(n/cols*h+40+y);
+   const auto a=GetImageColor(loose,col,row),b=GetImageColor(pressed,col,row);
+   if(b.a>240&&a.a>240&&a.g>a.r+3){
+    cleared[n%2]+=b.r>b.g+12;
+    seated[n%2]+=b.g>b.r+3;
+   }
+   if(b.a>240){
+    const Vector2 v{arm.shoulder.x+x+.5f,arm.shoulder.y+y+.5f};
+    outlineMisses+=keeper::coverage(arm,0,v)<.5f&&keeper::coverage(arm,1,v)<.5f;
+   }
+  }
+ }
+ if(loose.data)UnloadImage(loose);
+ if(pressed.data)UnloadImage(pressed);
+ report<<"Keeper outer tufts, lifted / still covering wood (right, left) / missed silhouette: "
+       <<cleared[0]<<", "<<cleared[1]<<" / "<<seated[0]<<", "<<seated[1]<<" / "<<outlineMisses<<'\n';
+ check(keeper::shoulderTufts.id&&std::min(cleared[0],cleared[1])>300&&std::min(seated[0],seated[1])>1000&&outlineMisses==0,
+       "both shoulders raise their loose tufts while the attached moss stays solid and selectable");
+ for(const auto& arc:arcs){
+  const Image reference=turnSheet(arc,false),dressed=turnSheet(arc,true);
+  // Neither the swinging bell nor the exposed arms belong to the width of
+  // the coat. Keep all moving moss in the width test. Check pigment against
+  // the complete character, and the full silhouette in the sweep above.
+  const Image shoulders=turnSheet(arc,true,CoatView::MantleOnly);
+  int tested=0,dragged=0;
+  int mantleSamples=0,mantleLeaks=0;
+  float narrow=w,wide=0,lowerMin=w,lowerMax=0;
+  if(reference.data&&dressed.data&&shoulders.data)for(int n=0;n<batch;++n){
+   float span=0,lower=0;
+   // The centre can stay still while a second set of moving fibres cuts
+   // through the lower shoulders. Check every opaque texel up to 45°
+   // either side of the front and back, including both outer edges.
+   const float yaw=arc.start+arc.span*(float(n)/(batch-1));
+   const bool facing=std::abs(std::sin(2*PI*yaw))>=.7071f;
+   for(int y=48;y<78;++y)for(int x=-w/2;x<w/2;++x){
+    const int col=(n%cols)*w+w/2+x,row=cols*h-1-((n/cols)*h+anchor-turn::AnchorY[3]+y);
+    const auto alpha=GetImageColor(shoulders,col,row).a;
+    if(y>=60&&y<67)span+=alpha/(255.f*7.f);
+    if(y>=68&&y<72)lower+=alpha/(255.f*4.f);
+    const bool centre=y>=54&&y<70&&x>=-25&&x<25;
+    if(!centre&&!facing)continue;
+    const auto a=GetImageColor(reference,col,row),b=GetImageColor(dressed,col,row);
+    const bool changed=b.a<250||std::max({std::abs(a.r-b.r),std::abs(a.g-b.g),std::abs(a.b-b.b)})>3;
+    if(centre){++tested;dragged+=a.a<250||changed;}
+    if(facing&&a.a==255){++mantleSamples;mantleLeaks+=changed;}
+   }
+   narrow=std::min(narrow,span);wide=std::max(wide,span);
+   lowerMin=std::min(lowerMin,lower);lowerMax=std::max(lowerMax,lower);
+  }
+  if(reference.data)UnloadImage(reference);
+  if(shoulders.data)UnloadImage(shoulders);
+  if(dressed.data)UnloadImage(dressed);
+  report<<"Keeper "<<arc.name<<", displaced / tested texels, width min / max: "<<dragged<<" / "<<tested<<", "<<narrow<<" / "<<wide<<'\n';
+  report<<"Keeper "<<arc.name<<", below shoulders (rows 68-71), width min / max: "<<lowerMin<<" / "<<lowerMax<<'\n';
+  if(arc.span>.25f){
+   report<<"Keeper "<<arc.name<<", full shoulder band (rows 48-77), changed / opaque: "
+         <<mantleLeaks<<" / "<<mantleSamples<<'\n';
+   check(mantleSamples>80000&&mantleLeaks==0,arc.bell?
+         "keeper chest stays intact between the bell and both moving sleeves":
+         "keeper back remains continuous under both sleeves during turns");
+  }
+  check(tested==batch*50*16&&dragged==0&&narrow>60.f&&wide-narrow<2.f&&lowerMin>60.f&&lowerMax-lowerMin<3.f,
+        arc.span<0.f?"keeper left profile keeps one continuous shoulder pattern while turning forward":
+        arc.start==0.f?"keeper right profile keeps one continuous shoulder pattern while turning forward":
+        arc.bell?"keeper sleeves leave the chest pattern and width stable through a walking turn":
+                 "keeper sleeves leave the rear shoulder pattern and width stable through a walking turn");
+ }
+ UnloadRenderTexture(target);
+ float ordinary=0,crossing=0,peak=0,sleevePeak=0;
+ for(int i=0;i<ViewCount;++i)for(int side=0;side<2;++side){
+  sleevePeak=std::max(sleevePeak,std::abs(sleeveSpan[i][side]-sleeveSpan[(i+ViewCount-1)%ViewCount][side]));
+  const float delta=std::abs(coverage[i][side]-coverage[(i+ViewCount-1)%ViewCount][side]);
+  peak=std::max(peak,delta);
+  if(i%interval==interval/2)crossing+=delta;
+  else ordinary+=delta;
+ }
+ ordinary/=2*(ViewCount-keeper::PartViews);
+ crossing/=2*keeper::PartViews;
+ report<<"Keeper walking shoulder edge, ordinary / view change / worst (px): "<<ordinary<<" / "<<crossing<<" / "<<peak<<'\n';
+ check(complete&&ordinary>.02f&&crossing<1.4f*ordinary&&peak<.75f,"keeper shoulders turn through each moss view without silhouette jumps");
+ report<<"Keeper outer arm and moss edge, worst step (px): "<<sleevePeak<<'\n';
+ check(complete&&sleevePeak<.75f,"keeper outer arms stay continuous across the entire walking turn");
+ for(int side=0;side<2;++side){
+  report<<"Keeper "<<(side?"left":"right")<<" arm, gaps / samples / clipped by pointer mask: "
+        <<shoulderGaps[side]<<" / "<<jointSamples[side]<<" / "<<missedJoints[side]<<'\n';
+  check(complete&&jointSamples[side]==ViewCount*25*9&&!shoulderGaps[side]&&!missedJoints[side],
+        side?"keeper left upper arm remains joined under the moss":"keeper right upper arm remains joined under the moss");
+ }
+ bool stable=complete;
+ for(int band=0;band<3;++band){
+  float lo=w,hi=0;
+  for(const auto& section:yoke){
+   const float span=section[band]/(seams[band+1]-seams[band]);
+   lo=std::min(lo,span);hi=std::max(hi,span);
+  }
+  report<<"Keeper assembled collar rows "<<seams[band]<<"-"<<seams[band+1]-1<<", min / max width: "<<lo<<" / "<<hi<<'\n';
+  stable&=lo>52.f&&hi-lo<4.f;
+ }
+ check(stable,"keeper shoulder roots and moving leaves keep one steady collar throughout a walking turn");
+ const bool ready=std::all_of(frames.begin(),frames.end(),[](Image i){return i.data!=nullptr;});
+ // A horizontal scrolling strip can pass a test for constant pixel drift.
+ // Instead compare all six rendered poses with the projected material
+ // including bilinear sampling along both axes and the light at the rim.
+ Image paint=barkStrip.id?LoadImageFromTexture(barkStrip):Image{};
+ auto tracks=[&](int first,int last){
+  if(!ready||!paint.data)return false;
+  double edge=0,pulse=0,error=0;
+  int count=0,samples=0;
+  float worst=0;
+  const auto luma=[](Color c){return (2*c.r+5*c.g+c.b)/8.f;};
+  for(int n=0;n<cols*cols;++n)for(int x=-30;x<30;++x){
+   const int u=(n%cols)*w+w/2+x;
+   const float px=x+.5f;
+   const auto uv=coatUV(float(n)/(cols*cols),px);
+   const float shade=1.f-(px<0?.21f:.35f)*std::min(1.f,uv.y/height);
+   for(int y=first;y<last;++y){
+    const int v=cols*h-1-((n/cols)*h+anchor-turn::AnchorY[3]+y);
+    if(x>=-16&&x<15){
+     const auto read=[&](int f,int dx=0){return luma(GetImageColor(frames[f],u+dx,v));};
+     edge+=std::abs(read(1)-read(1,1));
+     pulse+=std::abs(read(2)-.5f*(read(1)+read(3)));
+     ++count;
+    }
+    for(int f=0;f<int(frames.size());++f){
+     const Color c=GetImageColor(frames[f],u,v);
+     if(c.a!=255)continue;
+     // Sample the base and the two premultiplied loops independently,
+     // inverting the projected arc on the CPU for each painted radius.
+     const auto sample=[&](int layer,float rise){
+      const auto coord=coatUV(float(n)/(cols*cols),px*radius/(radius+rise));
+      const float col=coord.x*ViewCount+steps[f],row=coord.y*(height+.34f*rise)/height;
+      const int i=int(std::floor(col)),k=(i+ViewCount)%ViewCount,j=int(row);
+      auto line=[&](int r){
+       const auto a=GetImageColor(paint,k,layer*turn::CellH[3]+y+r);
+       const auto b=GetImageColor(paint,(k+1)%ViewCount,layer*turn::CellH[3]+y+r);
+       return Vector2{Lerp(luma(a),luma(b),col-i),Lerp(a.a,b.a,col-i)/255.f};
+      };
+      return Vector2Lerp(line(j),line(j+1),row-j);
+     };
+     const auto wood=sample(0,0),lower=sample(2,3.4f),top=sample(3,8.f);
+     const float expected=shade*(top.x+(1-top.y)*(lower.x+(1-lower.y)*wood.x));
+     const float delta=std::abs(expected-luma(c));
+     worst=std::max(worst,delta);error+=delta;++samples;
+    }
+   }
+  }
+  report<<"Keeper turn rows "<<first<<"-"<<last-1<<", contrast / midpoint error / samples / mean & worst pigment errors: "
+        <<edge/count<<" / "<<pulse/count<<" / "<<samples<<" / "<<error/std::max(1,samples)<<" / "<<worst<<'\n';
+  return samples>5*count&&worst<2.f&&error<.5*samples&&edge>25*count&&pulse<.12*edge;
+ };
+ check(tracks(40,56),"keeper moss keeps its fine strands registered and sharp through a turn");
+ check(tracks(72,111),"keeper trunk retains detail without pulsing across consecutive bearings");
+ if(paint.data)UnloadImage(paint);
+ for(auto frame:frames)if(frame.data)UnloadImage(frame);
+}
+
+// Compare the uploaded paintings against the original cells. Several sheets
+// store motion masks below the artwork, so an alpha-only check is insufficient.
+inline bool keeperPaintDetail(Texture2D texture,const char* path,int cellWidth,int paintedRows,std::ostream& report){
+ if(!texture.id)return false;
+ Image src=LoadImage(path),gpu=LoadImageFromTexture(texture);
+ bool intact=src.data&&gpu.data&&src.width==gpu.width&&src.height==gpu.height;
+ double before=0,after=0;
+ if(intact){
+  ImageFormat(&src,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  ImageFormat(&gpu,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  const auto* original=static_cast<const Color*>(src.data);
+  const auto* uploaded=static_cast<const Color*>(gpu.data);
+  auto edge=[](Color a,Color b){return std::abs(2*(a.r-b.r)+5*(a.g-b.g)+a.b-b.b);};
+  for(int y=0;y<src.height;++y)for(int x=0;x<src.width;++x){
+   int i=y*src.width+x;
+   const auto a=original[i],b=uploaded[i];
+   if(y>=paintedRows||a.a<255)intact&=ColorToInt(a)==ColorToInt(b);
+   else{
+    intact&=a.a==b.a;
+    if(x%cellWidth&&original[i-1].a==255){
+     before+=edge(a,original[i-1]);after+=edge(b,uploaded[i-1]);
+    }
+   }
+  }
+ }
+ if(src.data)UnloadImage(src);
+ if(gpu.data)UnloadImage(gpu);
+ report<<"Keeper texture contrast ratio "<<path<<": "<<after/std::max(1.,before)<<'\n';
+ return intact&&before>0&&after>before*1.02&&after<before*1.6;
 }
 
 template<class Check>
 void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPlates={}){
- verifyKeeperFringe(check,report);
  {
   using namespace marsh_art;
+  // Vary coverage alone across a wrap seam, then add a single light
+  // fibre. Only the difference in pigment should trigger sharpening.
+  {
+   constexpr int w=32;
+   std::array<Color,w*3> row{};
+   for(int i=0;i<int(row.size());i++){
+    const auto a=static_cast<unsigned char>(((i+1)%4)*64);
+    row[i]={static_cast<unsigned char>(a/4),static_cast<unsigned char>(a/2),0,a};
+   }
+   const auto before=row;
+   auto sharpen=[&]{keeper::fibres::sharpen<true>(row.data(),w,w,3,1.30f,keeper::fibres::Alpha::Premultiplied);};
+   sharpen();
+   const bool clean=std::memcmp(row.data(),before.data(),sizeof(row))==0;
+   row[w].g=48;
+   sharpen();
+   bool bounded=true;
+   for(int i=0;i<int(row.size());i++)
+    bounded&=row[i].a==before[i].a&&std::max({row[i].r,row[i].g,row[i].b})<=row[i].a;
+   check(clean&&bounded&&row[w].g>48,"keeper sharpens translucent fibres without tinting alpha edges");
+  }
+  check(keeperPaintDetail(keeper::skin,"assets/media/mokradla-obrot/keeper-arm-skin.png",
+                          keeper::SleeveW,14*keeper::SleeveH,report),
+        "keeper bark and fists gain detail without modifying the packed moss stencils");
+  check(keeperPaintDetail(keeper::footInk,"assets/media/mokradla-obrot/keeper-feet.png",
+                          keeper::FootW,keeper::footInk.height,report),
+        "keeper foot paintings gain detail and retain their original edges");
+  check(keeperPaintDetail(bellPaint.texture,"assets/media/mokradla-obrot/keeper-bell-turn.png",
+                          BellTileW,bellPaint.texture.height,report),
+        "keeper bell etching gains detail without outlines");
+  std::vector<Color> reference(ViewCount*turn::CellH[3]);
+  verifyKeeperFringe(check,report,reference);
+  composeBark(reference,loadMantleFringe());
   const auto& paint=paintings[BellKeeper-PeatToad];
-  bool grain=barkStrip.id&&barkStrip.width==ViewCount&&barkStrip.height==turn::CellH[3]&&inkBark>=0&&inkBarkFrame>=0;
+  bool grain=barkStrip.id&&barkStrip.width==ViewCount&&barkStrip.height==4*turn::CellH[3]&&inkCoatProjection>=0&&inkBark>=0&&inkBarkFrame>=0;
   bool attached=false;
   if(grain){
    auto strip=LoadImageFromTexture(barkStrip);
    grain=strip.data;
    if(grain){
-    // Compare the uploaded material, not just the presence of the source file.
+    // Validate the pigments before filtering, then the entire texture on the GPU.
     // Every quarter-turn must retain both exposed bark and separate hanging tufts.
     Image moss=LoadImage(MossPath);
     if(moss.data&&moss.width==ViewCount&&moss.height==MossRows){
@@ -297,7 +799,7 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
      for(int q=0;q<4;++q){
       int tips=0,wood=0;
       for(int y=15;y<MossRows-11;++y)for(int x=q*ViewCount/4;x<(q+1)*ViewCount/4;++x){
-       const Color leaf=GetImageColor(moss,x,y),actual=GetImageColor(strip,x,y+MossTop);
+       const Color leaf=GetImageColor(moss,x,y),actual=reference[(y+MossTop)*ViewCount+x];
        if(leaf.a==255){
         ++tips;
         attached&=std::abs(leaf.r-actual.r)<=1&&std::abs(leaf.g-actual.g)<=1&&std::abs(leaf.b-actual.b)<=1;
@@ -309,13 +811,88 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
      }
     }
     if(moss.data)UnloadImage(moss);
+    const auto original=reference;
+    bool covered=paintKeeperCoat(reference);
+    int relief=0,green=0,fronds=0;
+    for(int y=0;y<turn::CellH[3];++y)for(int x=0;x<ViewCount;++x){
+     const int i=y*ViewCount+x;
+     const auto old=original[i],now=reference[i];
+     covered&=old.a==now.a;
+     if(y<30||y>131)covered&=ColorToInt(old)==ColorToInt(now);
+     if(x>=44&&x<212&&y>=48&&y<116&&ColorToInt(old)!=ColorToInt(now))
+      fronds+=now.g>now.r+8;
+     if(x>=300&&x<468&&y>=48&&y<116&&ColorToInt(old)!=ColorToInt(now)){
+      relief+=now.r>now.g+20;green+=now.g>now.r+8;
+     }
+    }
+    report<<"Keeper back, warm ridges / green leaves: "<<relief<<" / "<<green<<'\n';
+    check(covered&&relief>500&&green>500,"keeper mossy back has warm wooden ridges and preserves the outline, crown and hem");
+    check(fronds>900,"keeper ferns frame the bell on the front");
+    const auto flat=reference;
+    if(covered)lightKeeperMoss(reference);
+    int tips=0,shadows=0;
+    bool sameCoverage=true;
+    for(std::size_t i=0;i<reference.size();++i){
+     const auto old=flat[i],now=reference[i];
+     sameCoverage&=old.a==now.a;
+     const int y=int(i)/ViewCount;
+     if(y<30||y>=132)sameCoverage&=ColorToInt(old)==ColorToInt(now);
+     else{
+      tips+=now.g>now.r+6&&now.g>old.g+20;
+      shadows+=old.g>now.g+20;
+     }
+    }
+    report<<"Keeper raised fibres, lit tips / contact shadows: "<<tips<<" / "<<shadows<<'\n';
+    check(sameCoverage&&tips>500&&shadows>500,
+          "keeper moss catches light and casts shadows without tinting the exposed wood");
+    check(keeper::fibres::appendCurtains<ViewCount,turn::CellH[3]>(reference),
+          "keeper loads the individual moss paintings");
+    // Measure both loops at the facing meridian, before natural foreshortening.
+    int tuftCount=0;
+    float spanError=0,aspectError=0;
+    auto measureTufts=[&](const auto& patches,bool outer){
+     const float radius=marsh_keeper_turn::Projection[0]+keeper::fibres::MossRelief[outer];
+     const float step=2.f*PI*radius/ViewCount;
+     for(const auto& patch:patches){
+      const float error=std::abs(patch.columns(ViewCount,outer)*step-patch.height());
+      spanError=std::max(spanError,error);
+      aspectError=std::max(aspectError,error/patch.height());
+      ++tuftCount;
+     }
+    };
+    measureTufts(keeper::fibres::undergrowth,false);
+    measureTufts(keeper::fibres::canopy,true);
+    report<<"Keeper tuft count / max span error (px) / max aspect error: "
+          <<tuftCount<<" / "<<spanError<<" / "<<aspectError<<'\n';
+    check(tuftCount>0&&spanError<.23f&&aspectError<.01f,
+          "keeper square moss cutouts preserve proportions on both loops");
+    filterBark(reference);
+    constexpr int area=ViewCount*turn::CellH[3];
+    int innerOnly=0,outerOnly=0,both=0,freeBark=0;
+    bool premultiplied=true;
+    for(int i=32*ViewCount;i<124*ViewCount;++i){
+     const auto a=reference[2*area+i],b=reference[3*area+i];
+     for(const auto c:{a,b})premultiplied&=std::max({c.r,c.g,c.b})<=c.a;
+     innerOnly+=a.a>160&&b.a<64;
+     outerOnly+=b.a>160&&a.a<64;
+     both+=a.a>160&&b.a>160;
+     freeBark+=a.a<64&&b.a<64;
+    }
+    report<<"Keeper moss, inner only / outer only / overlap / open: "
+          <<innerOnly<<" / "<<outerOnly<<" / "<<both<<" / "<<freeBark<<'\n';
+    check(premultiplied&&innerOnly>1000&&outerOnly>1000&&both>1000&&freeBark>1000,
+          "keeper has overlapping but visibly separate tufts with clean transparent edges");
+    check(strip.format==PIXELFORMAT_UNCOMPRESSED_R8G8B8A8&&
+          std::memcmp(strip.data,reference.data(),reference.size()*sizeof(Color))==0,
+          "keeper GPU preserves the two coats and both moss loops through the wrap seam");
     for(int x=0;x<ViewCount;++x){
      int light=0,dark=765;
      for(int y=39;y<124;++y){
       const auto c=GetImageColor(strip,x,y);
       const int value=int(c.r)+c.g+c.b;
       light=std::max(light,value);dark=std::min(dark,value);
-      grain&=c.a>245;
+      const auto wood=GetImageColor(strip,x,y+turn::CellH[3]);
+      grain&=c.a>245&&wood.a>245;
      }
      grain&=light-dark>40;
     }
@@ -324,12 +901,18 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
   }
   check(grain,"keeper has a continuous, fully painted strip of bark across all headings");
   check(attached,"separate moss clumps keep their pigments and leave visible bark on every side of the keeper");
+  // Equal global spread can hide a swelling shoulder offset by a narrow
+  // waist. Check both edges of each band in displayed units, including
+  // the changing centre of the mantle as the camera sees the profile.
+  constexpr int bands[][2]={{46,56},{56,70},{75,93},{95,115}};
+  float bandMin[]={100,100,100,100},bandMax[4]{},drift[4]{};
   float low=100,high=0,skew=0;
+  float gutter=100.f;
   for(int n=0;n<ViewCount&&n<int(paint.views.size());++n){
    const auto& view=paint.views[n];const auto& page=paint.pages[view.page];
    double ink=0,total=0,total2=0;
    for(int y=0;y<view.h;y++)for(int x=0;x<view.w;x++)
-    if(page.alpha[(view.y+y)*page.texture.width+view.x+x]>=128){ink++;total+=x;total2+=x*x;}
+    if(page.alpha.at(view.x+x,view.y+y)>=128){ink++;total+=x;total2+=x*x;}
    ActorFrame pose{};pose.species=BellKeeper-PeatToad;pose.clip=clips::Walk;
    const float heading=float(n)*Facings/ViewCount;
    pose.bearing=int(std::round(heading))%Facings;pose.residual=heading-std::round(heading);
@@ -339,8 +922,33 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
    const float sx=std::hypot(b.x-a.x,b.y-a.y)/turn::CellW[pose.species];
    const float sy=std::hypot(c.x-a.x,c.y-a.y)/turn::CellH[pose.species];
    const float width=ink?float(std::sqrt(total2/ink-total*total/(ink*ink)))*sx*mesh.paintWidth:0;
+   for(int k=0;k<4;++k){
+    float mass=0,moment=0,offset=0;
+    for(int y=bands[k][0];y<bands[k][1];++y){
+     const auto sample=[&](int x){return page.alpha.at(view.x+x,view.y+y-view.top);};
+     // Keep the outside texel clear even for the tightest packed view.
+     // A clipped edge can otherwise jump by a whole pixel at the next view.
+     if(k<2)gutter=std::min(gutter,1.f-std::max(sample(1),sample(view.w-2))/255.f);
+     for(int x=0;x<view.w;++x){
+      const float a=sample(x)/255.f;
+      mass+=a;moment+=a*(view.left+x+.5f-turn::AnchorX[3]);
+     }
+     offset+=marsh_keeper_stride::Profile[y-marsh_keeper_stride::FirstRow].forward;
+    }
+    const float h=bands[k][1]-bands[k][0];
+    const float span=mass*mesh.paintWidth/h;
+    bandMin[k]=std::min(bandMin[k],span);bandMax[k]=std::max(bandMax[k],span);
+    const float expected=offset*std::cos(n*(2.f*PI/ViewCount))/h;
+    drift[k]=std::max(drift[k],std::abs(moment*mesh.paintWidth/std::max(mass,1.f)-expected));
+   }
    low=std::min(low,width);high=std::max(high,width);
    skew=std::max(skew,std::abs(sy-1));
+  }
+  report<<"Keeper shoulder minimum spare texel fraction: "<<gutter<<'\n';
+  check(gutter>.04f,"keeper upper coat clears both atlas gutters for every direction");
+  for(int k=0;k<4;++k){
+   report<<"Keeper outline band "<<bands[k][0]<<" width and centre deviation: "<<bandMin[k]<<" / "<<bandMax[k]<<" / "<<drift[k]<<'\n';
+   check(bandMax[k]-bandMin[k]<2.f&&drift[k]<.6f,"keeper silhouette keeps each shoulder and trunk band steady throughout yaw");
   }
   report<<"Keeper projected spread "<<low<<" to "<<high<<" px, vertical stretch "<<skew<<'\n';
   check(int(paint.views.size())==ViewCount&&low>15&&high/low<1.02f&&skew<.0001f,
@@ -376,6 +984,8 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
  }
  check(marsh_art::ready(),"all marsh directional paintings and deformation data are resident");
  if(marsh_art::ready()){
+  verifyKeeperOverlap(check,report);
+  verifyKeeperTurn(check,report);
   verifyMarshFalls(check,report);
   verifyKeeperBellPaint(check,report);
  }
@@ -410,6 +1020,32 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
   }
   const auto chamber=profileArm(0,melee_data::KeeperStrikeSwingStart),impact=profileArm(0,.50f);
   check(keeper::hasRaiseTrack,"keeper loads both Blender-guided links of the overhead strike");
+  float stepInError=0.f,collarError=0.f;
+  for(int view=0;view<Facings;view++)for(float step:{0.f,.25f,.5f,.75f}){
+   ActorFrame p{3,view,clips::Walk,int(step*clips::Frames),0.f,step,step,1.f};
+   const auto walking=keeper::sleeves(p,buildSurface(p));
+   p.clip=clips::Attack;p.melee=true;p.frame=0;p.phase=0.f;
+   p.stepInPhase=step;p.stepInWeight=1.f;
+   for(const auto& from:walking){
+    p.punchSide=from.side;
+    const auto arms=keeper::sleeves(p,buildSurface(p));
+    const auto& to=arms[arms[0].side!=from.side];
+    const auto jump=[&](Vector2 a,Vector2 b){
+     return std::hypot((a.x-from.shoulder.x)-(b.x-to.shoulder.x),
+                       (a.y-from.shoulder.y)-(b.y-to.shoulder.y));
+    };
+    stepInError=std::max({stepInError,jump(from.elbow,to.elbow),jump(from.cuff,to.cuff),
+                          Vector3Distance(from.tuftLift,to.tuftLift)});
+    for(const auto& arm:arms){
+     const auto& start=walking[walking[0].side!=arm.side];
+     collarError=std::max({collarError,std::abs(arm.walkYoke.w-start.walkYoke.w),
+                           Vector3Distance(start.tuftLift,arm.tuftLift),keeper::grassLift(arm)});
+    }
+   }
+  }
+  report<<"Keeper stride to punch, largest joint or tuft offset: "<<stepInError<<" px\n";
+  check(stepInError<.01f,"either striking arm inherits its elbow, wrist and moss from the last step");
+  check(collarError<.01f,"both shoulders retain their sleeve contour and tuft positions without a second fringe at punch onset");
   check(keeper::skin.id&&keeper::hasBarkMotion&&chamber.grip>4.99f&&impact.grip>4.99f&&
         profileArm(0,0.f).grip==0.f&&profileArm(0,1.f).grip==0.f,
         "keeper closes the hand before impact and opens it again on returning to rest");
@@ -453,10 +1089,11 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
   for(int hand:{KeeperLeftHand,KeeperRightHand})for(int view=0;view<Facings;view++){
    const float toward=-float(hand);
    if(toward*std::cos(view*2.f*PI/Facings)<.37f)continue;
-   const auto rest=profileArm(view,0.f,hand);
+   // Exercise the locked forward arc even after a turn or a save reload.
+   const auto rest=profileArm(view,0.f,hand,1);
    const float hip=toward*(rest.cuff.x-rest.shoulder.x);
    for(int key=0;key<=26;key++){
-    const auto arm=profileArm(view,keeper::RaiseEnd*key/48.f,hand);
+    const auto arm=profileArm(view,keeper::RaiseEnd*key/48.f,hand,1);
     const float wrist=toward*(arm.cuff.x-arm.shoulder.x);
     behindHip=std::max(behindHip,hip-wrist);
     if(key>=18)frontWrist=std::min(frontWrist,wrist);
@@ -476,6 +1113,40 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
    }
   report<<"Keeper frontal lift, least outward wrist and elbow clearance: "<<frontalWrist<<" / "<<frontalElbow<<" px\n";
   check(frontalWrist>15.f&&frontalElbow>2.f,"the frontal fist rises beside its own moss collar before coming above the brow");
+  // Use real target bearings, not just the two axial views. Test the lift,
+  // descent past the bell and the return separately from the contact pose.
+  std::array<float,3> outsideElbow{1000,1000,1000},outsideFist=outsideElbow;
+  float belowTarget=0.f;
+  for(int hand:{KeeperRightHand,KeeperLeftHand})for(int view=0;view<Facings;view++){
+   const float yaw=view*2.f*PI/Facings,c=std::cos(yaw),s=std::sin(yaw);
+   if(s<.60f||hand*c>.001f)continue;
+   const float depth=s*ActorGroundSquash;
+   const int arc=keeperTargetLiftArc({c*.5f+depth,-c*.5f+depth},hand);
+   for(float reach:{60.f,82.f})for(int step=0;step<180;step++){
+    const float phase=keeperPlayback(step/180.f);
+    int part=-1;
+    if(phase>=.13f&&phase<=.37f)part=0;
+    if(phase>=.485f&&phase<=.494f)part=1;
+    if(phase>=.66f&&phase<=.85f)part=2;
+    const bool landing=phase>=.494f&&phase<=.50f;
+    if(part<0&&!landing)continue;
+    ActorFrame p{3,view,clips::Attack,0,0.f,phase,0.f,0.f,{},true};
+    p.punchSide=hand;p.punchArc=arc;p.punchAim={reach*c,reach*depth-68.f};
+    const auto arms=keeper::sleeves(p,buildSurface(p));
+    const auto& arm=arms[arms[0].side!=hand];
+    if(landing)belowTarget=std::max(belowTarget,arm.cuff.y-p.punchAim.y);
+    if(part<0)continue;
+    outsideElbow[part]=std::min(outsideElbow[part],hand*(arm.elbow.x-arm.shoulder.x));
+    outsideFist[part]=std::min(outsideFist[part],hand*(arm.cuff.x-arm.shoulder.x));
+   }
+  }
+  for(int part=0;part<3;part++){
+   report<<"Keeper outer elbow / fist, "<<(part==0?"lift":part==1?"descent":"return")<<": "
+         <<outsideElbow[part]<<" / "<<outsideFist[part]<<" px\n";
+   check(outsideElbow[part]>10.f&&outsideFist[part]>15.f,"both hands pass outside their own shoulder on the three-quarter arc");
+  }
+  report<<"Keeper maximum fist travel below the intended hit before contact: "<<belowTarget<<" px\n";
+  check(belowTarget<.1f,"the outside blow comes down to the player without scooping back up from below");
   const auto elbowBend=[](const keeper::Sleeve& arm){
    const Vector2 upper{arm.elbow.x-arm.shoulder.x,arm.elbow.y-arm.shoulder.y};
    const Vector2 lower{arm.cuff.x-arm.elbow.x,arm.cuff.y-arm.elbow.y};
@@ -583,7 +1254,10 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
     const auto wrist=rows[10].center,knuckle=rows[12].center;
     if(bearing==0||bearing==64)frontal&=(bearing==0?1.f:-1.f)*(moving.cuff.x-moving.shoulder.x)>12.f;
     else {
-     frontal&=std::abs(moving.cuff.x-moving.shoulder.x)<33.f;
+     // Keep the original inner limit. On the way down the fist now travels
+     // beyond the elbow to clear the bell on the outside of its own shoulder.
+     const float out=(bearing==32?-1.f:1.f)*(moving.cuff.x-moving.shoulder.x);
+     frontal&=out> -33.f&&out<(bearing==32?52.f:33.f)&&std::abs(moving.elbow.x-moving.shoulder.x)<33.f;
      palmSolid&=std::hypot(wrist.x-knuckle.x,wrist.y-knuckle.y)>5.f;
     }
    }
@@ -964,6 +1638,35 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
      if(grass.data){UnloadImage(grass);UnloadImage(distal);}
      UnloadImage(body);UnloadImage(sleeve);UnloadImage(formed);
     }
+   // Stationary poses also match when both clips omit the walking yoke.
+   // Check the *moving* handoff in the rendered sprite on both shoulders.
+   int newFringe=0;
+   if(target.id)for(int facing:{25,32,39,96})for(float step:{0.f,.5f}){
+    ActorFrame p{3,facing,clips::Walk,int(step*clips::Frames),0.f,step,step,1.f};
+    const auto mesh=buildSurface(p);
+    const auto before=snapshot([&]{drawLayers(p,mesh,WHITE,0,project);});
+    const auto sockets=keeper::sleeves(p,mesh);
+    p.clip=clips::Attack;p.melee=true;p.frame=0;p.phase=0.f;
+    p.stepInPhase=step;p.stepInWeight=1.f;
+    for(int hand:{KeeperRightHand,KeeperLeftHand}){
+     p.punchSide=hand;
+     const auto raised=buildSurface(p);
+     const auto after=snapshot([&]{drawLayers(p,raised,WHITE,0,project);});
+     for(const auto& arm:sockets){
+      const auto pivot=project(arm.shoulder);
+      int added=0;
+      for(int y=int(pivot.y)-16;y<=int(pivot.y)+10;y++)for(int x=int(pivot.x)-21;x<=int(pivot.x)+21;x++){
+       const auto a=GetImageColor(before,x,y),b=GetImageColor(after,x,y);
+       added+=a.a<80&&b.a>160&&b.g>b.r+6&&b.g>1.3f*b.b;
+      }
+      newFringe=std::max(newFringe,added);
+     }
+     UnloadImage(after);
+    }
+    UnloadImage(before);
+   }
+   report<<"Keeper largest new patch of moss above either shoulder on the first frame: "<<newFringe<<" px\n";
+   check(target.id&&newFringe<=4,"stepping into a punch does not sprout a new layer of moss");
    int minKnuckles=1000,leastView=0,leastSide=0;
    float leastPhase=0.f;
    if(target.id)for(int hand:{KeeperRightHand,KeeperLeftHand})
@@ -1484,7 +2187,7 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
     int solid=0;
     for(int y=0;y<rect.h;y+=3)for(int x=0;x<rect.w;x+=3){
      // The actor, its shadow and the cursor all read this single composed cel.
-     if(page.alpha[(rect.y+y)*page.texture.width+rect.x+x]<192)continue;
+     if(page.alpha.at(rect.x+x,rect.y+y)<192)continue;
      solid++;
      const Vector2 q{surface.bounds.x+rect.left+x+.5f,surface.bounds.y+rect.top+y+.5f};
      walkCels&=marsh_art::hit(pose,surface,q);
@@ -1770,20 +2473,44 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
   check(shoulders,"keeper sleeves overlap the opaque painted mantle at both shoulders in every pose");
   check(grounded,"keeper keeps sleeves above the ground at the end of the fall");
   check(clearance,"keeper elbows and cuffs keep an outward path in every stride on lateral and diagonal views");
-  bool mossFollowsArm=true;
+  bool mossFollowsArm=true,armTiming=true;
   for(int bearing:{0,Facings/2})for(int side:{-1,1}){
    float furthest=-100.f,nearest=100.f,open=0.f,closed=1.f;
+   int elbowPeak=0,wristPeak=0;
+   float ahead=-100.f,behind=100.f;
    for(int frame=0;frame<64;frame++){
     const float phase=frame/64.f;
     const ActorFrame p{3,bearing,clips::Walk,0,0.f,phase,phase,1.f};
     const auto arms=keeper::sleeves(p,buildSurface(p));
     const auto& arm=arms[arms[0].side!=side];
     const float forward=(arm.elbow.x-arm.shoulder.x)*(bearing==0?1.f:-1.f);
-    if(forward>furthest){furthest=forward;open=arm.mossPressure;}
+    const float lower=(arm.cuff.x-arm.elbow.x)*(bearing==0?1.f:-1.f);
+    if(forward>furthest){furthest=forward;open=arm.mossPressure;elbowPeak=frame;}
     if(forward<nearest){nearest=forward;closed=arm.mossPressure;}
+    if(lower>ahead){ahead=lower;wristPeak=frame;}
+    behind=std::min(behind,lower);
    }
+   const int lag=(wristPeak-elbowPeak+64)%64;
+   const float foot=keeper::stepAt(elbowPeak/64.f+(side>0?.5f:0.f)).advance;
+   armTiming&=lag>=2&&lag<=7&&furthest-nearest>11.f&&ahead-behind>10.f&&foot<0.f;
    mossFollowsArm&=open>.90f&&closed<.06f;
   }
+  check(armTiming,"keeper elbow leads the heavy wrist and swings opposite the foot on both sides");
+  // Sample between the authored keys as well. A linear interpolation
+  // can hit every pose while changing wrist speed abruptly at a key.
+  float wristJump=0.f;
+  for(int axis:{0,1}){
+   float previous=0.f,current=0.f;
+   for(int f=-2;f<256;++f){
+    const auto links=keeper::swingAtStep(f/256.f,float(axis),float(1-axis));
+    const float next=links.x+links.y;
+    if(f>=0)wristJump=std::max(wristJump,std::abs(previous-2*current+next));
+    previous=current;
+    current=next;
+   }
+  }
+  report<<"Keeper wrist maximum change of displacement per 1/256 step: "<<wristJump<<'\n';
+  check(wristJump<.02f,"keeper wrist speed is continuous through the arm keys and the stride seam");
   check(mossFollowsArm,"keeper presses the moss tips at the forward reach of each upper arm and releases them on the backswing");
   check(keeper::sleeveDepth(-1.f)==0.f&&keeper::sleeveDepth(0.f)==0.f&&keeper::sleeveDepth(.32f)==1.f&&
         keeper::sleeveDepth(.10f)<keeper::sleeveDepth(.25f),
@@ -1834,6 +2561,10 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
   check(depthSeam,"keeper both sleeves emerge below the mantle and obey near and far occlusion");
   if(keeper::shoulderGrass.id){
    float previousSwing=0.f,swing=0.f,lift=0.f,step=0.f,stitch=0.f;
+   // Follow each physical blade in sleeve space. Constant stride phase
+   // must give constant lift even as the arm turns edge-on and back.
+   std::array<std::array<std::array<float,8>,32>,2> atStart{};
+   float yawLift=0.f,tipStep=0.f;
    for(int bearing=0;bearing<Facings;bearing+=4)for(int frame=0;frame<32;frame++){
     const float phase=frame/32.f;
     ActorFrame p{3,bearing,clips::Walk,0,.37f,phase,phase,1.f};
@@ -1845,15 +2576,27 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
      const auto contact=keeper::mossContact(arm);
      auto former=arm;
      former.walkingHem=false;
-     const auto key=keeper::sampleMossPress(std::max(arm.mossPressure,arm.tipPressure),false);
+     const auto key=keeper::sampleMossPress(std::max(arm.mossPressure,arm.tipPressure));
      former.canopyLift=key.lift;former.brushReach=key.brush;
      const auto swinging=keeper::mossContact(former);
-     const auto after=keeper::mossContact(next[next[0].side!=arm.side]);
+     const auto& following=next[next[0].side!=arm.side];
+     const auto after=keeper::mossContact(following);
      for(int col=0;col<int(contact.rim.size());col++){
       lift=std::max(lift,contact.rim[col]);
       step=std::max(step,std::abs(after.rim[col]-contact.rim[col]));
      }
      for(int layer:keeper::GrassCover){
+      const auto tipAt=[&](const keeper::Sleeve& sleeve,const keeper::MossContact& c,int col){
+       const float rise=keeper::mossLayerLift(sleeve,layer,c.rim[col]);
+       return keeper::carryRim(sleeve,24.f,rise);
+      };
+      auto& base=atStart[arm.side>0][frame][layer];
+      if(!bearing)base=tipAt(arm,contact,8);
+      for(int col:{4,8,12}){
+       const float here=tipAt(arm,contact,col);
+       yawLift=std::max(yawLift,std::abs(here-base));
+       tipStep=std::max(tipStep,std::abs(tipAt(following,after,col)-here));
+      }
       const auto leaves=keeper::grassCard(arm,layer,contact),old=keeper::grassCard(former,layer,swinging);
       for(std::size_t row=0;row<leaves.ribs.size();row++){
        swing=std::max(swing,std::abs(leaves.ribs[row].x));
@@ -1870,12 +2613,16 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
          <<previousSwing<<" / "<<swing<<", "<<lift<<" / "<<step<<" / "<<stitch<<" px\n";
    check(stitch<.001f&&swing<3.f&&swing<.40f*previousSwing&&lift>2.f&&lift<7.15f&&step<1.1f,
          "keeper's gait keeps the upper moss fixed and flexes just the lower tips with a continuous shoulder load");
+   report<<"Keeper moss change on turn at fixed step / tip travel per 1/64 stride: "<<yawLift<<" / "<<tipStep<<" px\n";
+   check(yawLift<.01f&&tipStep<.21f&&tipStep>.08f&&swing<1.f&&lift<3.f,
+         "keeper moss follows the arm without a second lift at the side view");
   }
   {
    const auto target=LoadRenderTexture(224,208);
    const auto project=[](Vector2 v){return Vector2{112.f+v.x,176.f+v.y};};
    std::array<int,2> protectedPixels{},hemPixels{},clearCoatPixels{},coveredCoatPixels{},openAirPixels{};
    std::array<int,2> solidViews{},visibleForearms{};
+   std::array<int,2> bicepsSamples{},bicepsCovered{};
    std::array<int,2> uncoveredSockets{},mossPigment{},edgeOnFlex{};
    std::array<int,2> rigidSamples{},rigidMatches{};
    std::array<int,2> bronzeSamples{},bronzeMatches{};
@@ -1947,7 +2694,10 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
       for(auto sleeve:arms){
        const float opacity=sleeve.side>0?covers.x:covers.y;
        if(opacity<=0.f)continue;
-       if(relaxed)sleeve.mossPressure=sleeve.tipPressure=sleeve.canopyLift=sleeve.brushReach=0.f;
+       if(relaxed){
+        sleeve.mossPressure=sleeve.tipPressure=sleeve.canopyLift=sleeve.brushReach=0.f;
+        sleeve.tuftLift={};
+       }
        drawShoulderGrass(p,sleeve,WHITE,opacity,project,0,&metal);
       }
      };
@@ -2074,14 +2824,19 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
        const auto& sprigs=marsh_keeper_shoulder::FoliageSprigs;
        const Vector2 pivot{-outward*hinge[0]-twig*sprigs[0],hinge[1]};
        const float lag=arm.side>0?fallback.tips.x:fallback.tips.y;
-       const float angle=-(twig<0?pressure:lag)*(outward*hinge[2]+twig*sprigs[1]);
-       const auto spun=keeper::rotate(pivot,angle);
-       const Vector2 position{root.x+pivot.x-spun.x,root.y+pivot.y-spun.y};
+       const auto trunkAxis=Vector2Subtract(mesh.vertex[1],mesh.vertex[0]);
+       const float roll=std::atan2(trunkAxis.y,trunkAxis.x);
+       const float angle=roll-(twig<0?pressure:lag)*(outward*hinge[2]+twig*sprigs[1]);
+       const auto spun=keeper::rotate(pivot,angle),base=keeper::rotate(pivot,roll);
+       const Vector2 position{root.x+base.x-spun.x,root.y+base.y-spun.y};
        // Compare interior leaf texels with a regular rigid DrawTexturePro
        // card sampled from the same paint, independently of the coat mesh.
        BeginTextureMode(target);ClearBackground(BLANK);
-       DrawTexturePro(tex,{uv.x-12.f,uv.y+6.f,24.f,16.f},{position.x,position.y,24.f,16.f},
+       const float half=12.f/mesh.paintWidth;
+       beginInk(p,0,{},{},{});
+       DrawTexturePro(tex,{uv.x-half,uv.y+6.f,2*half,16.f},{position.x,position.y,24.f,16.f},
                      {12.f,-6.f},angle*(180.f/PI),WHITE);
+       EndShaderMode();
        EndTextureMode();
        Image card=LoadImageFromTexture(target.texture);ImageFlipVertical(&card);
        for(float y:{14.f,16.f,18.f})for(float distance:{7.f,8.f,9.f}){
@@ -2102,6 +2857,21 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
         rigidMatches[arm.side>0]+=difference(expected,actual)<=2;
        }
        UnloadImage(card);
+      }
+      // The centre of the near upper arm below the loose tips must stay
+      // visible even where the torso is opaque. Test the final composite,
+      // not just the joint positions or the isolated leaf cut-out.
+      const auto elbow=project(arm.elbow);
+      const auto along=Vector2Normalize(Vector2Subtract(elbow,root));
+      for(float d:{26.f,28.f,30.f})for(float offset:{-3.f,0.f,3.f}){
+       const int x=int(root.x+along.x*d+along.y*offset);
+       const int y=int(root.y+along.y*d-along.x*offset);
+       const Color expected=GetImageColor(exposed,x,y);
+       if(expected.a!=255||GetImageColor(cloth,x,y).a!=255)continue;
+       if(visibleBellAlpha(p,mesh,metal,{x+.5f-112.f,y+.5f-176.f})>.001f)continue;
+       const Color actual=GetImageColor(assembled,x,y);
+       ++bicepsSamples[arm.side>0];
+       bicepsCovered[arm.side>0]+=actual.a!=255||difference(expected,actual)>2;
       }
       for(float t:{.33f,.49f,.65f,.79f}){
        const auto at=project({interpolate(arm.elbow.x,arm.cuff.x,t),interpolate(arm.elbow.y,arm.cuff.y,t)});
@@ -2149,6 +2919,10 @@ void verifyMarshActors(Check check,std::ostream& report,const fs::path& keeperPl
          <<mossOverBark[0]<<", "<<mossOverBark[1]<<" / "<<piercedMoss[0]<<", "<<piercedMoss[1]<<'\n';
    check(mossOverBark[0]>150&&mossOverBark[1]>150&&piercedMoss[0]==0&&piercedMoss[1]==0,
          "each moving shoulder stays below the solid portions of the lifted moss");
+   report<<"Keeper upper arm covered below the fringe, right / left: "
+         <<bicepsCovered[0]<<" of "<<bicepsSamples[0]<<" / "<<bicepsCovered[1]<<" of "<<bicepsSamples[1]<<'\n';
+   check(bicepsSamples[0]>100&&bicepsSamples[1]>100&&bicepsCovered[0]==0&&bicepsCovered[1]==0,
+         "keeper near upper arms remain solid below the moss on both approaches from profile");
    check(visibleForearms[0]>40&&visibleForearms[1]>40,
          "keeper keeps each visible forearm solid over its flank in profile");
    report<<"Keeper protected mantle pixels, right and left: "<<protectedPixels[0]<<", "<<protectedPixels[1]<<'\n';
@@ -2548,7 +3322,7 @@ void verifyJackalTurn(Check check,std::ostream& report){
    facings&=frame.facing==i&&frame.index==p;
    int top=jackal::Height,bottom=-1,filled=0;
    for(int y=0;y<jackal::Height;y++)for(int x=0;x<jackal::Width;x++){
-    const auto alpha=page.alpha[(int(rect.y)+y)*jackal::SheetWidth+int(rect.x)+x];
+    const auto alpha=page.alpha.at(int(rect.x)+x,int(rect.y)+y);
     if(alpha<128)continue;
     padded&=x>0&&x<jackal::Width-1&&y>0&&y<jackal::Height-1;
     top=std::min(top,y);bottom=std::max(bottom,y);filled++;
@@ -2806,7 +3580,7 @@ inline bool verifyRootCastMoss(std::ostream& report){
     arm.castSeat=0.f;
     arm.coverBlend=marsh_leech::ease(load/.65f);
     arm.mossPressure=arm.tipPressure=load;
-    const auto key=keeper::sampleMossPress(load,false);
+    const auto key=keeper::sampleMossPress(load);
     arm.canopyLift=key.lift;arm.brushReach=key.brush;
    }
    const auto moss=[&](const auto& sleeves){
@@ -2982,15 +3756,22 @@ inline bool captureMarshKeeperReview(const fs::path& output){
  const auto folder=output/"dzwonnik";
  fs::create_directories(folder);
  const auto& toll=enemyAbilityProfile(BellKeeper);
- constexpr int Fps=30,Orbit=128,Strides=3;
+ // A fixed camera shows subpixel travel without an integer crop following
+ // the actor. Preserve the existing close-up and its frame numbering.
+ const auto* review=std::getenv("EMBERFALL_MARSH_KEEPER_REVIEW");
+ const bool fixedOrbit=review&&std::strcmp(review,"orbit")==0;
+ const int Fps=fixedOrbit?60:30,Orbit=fixedOrbit?256:128,Strides=3;
  const int castFrames=int(std::ceil(toll.duration()*Fps));
  const Vector2 center{737,610};
  const float radius=Strides*BellKeeperWalkCycle/(2.f*PI);
  const auto start=GetTime();
+ double renderSeconds=0;
  const auto capture=[&](const Enemy& actor,Rectangle crop){
+  const double before=GetTime();
   game.enemies.assign(1,actor);
   prepareLiveWorld();
   Image image=marshReviewImage(target);
+  renderSeconds+=GetTime()-before;
   ImageCrop(&image,crop);
   return image;
  };
@@ -3005,6 +3786,7 @@ inline bool captureMarshKeeperReview(const fs::path& output){
   motion.moving=walking;
   motion.moveBlend=walking?1.f:0.f;
   actor.abilityAge=castAge;
+  if(fixedOrbit&&walking)return capture(actor,{center.x-120,center.y-190,240,240});
   const auto at=screen(point);
   return capture(actor,{at.x-108,at.y-182,216,220});
  };
@@ -3020,6 +3802,7 @@ inline bool captureMarshKeeperReview(const fs::path& output){
   const Vector2 position{center.x-radius*std::sin(yaw),center.y+radius*std::cos(yaw)*ActorGroundSquash};
   Image image=take(position,yaw,walkFrame,walking,walking?-1.f:(f-Orbit+.5f)/Fps);
   if(closing){
+   std::ofstream(output/"keeper-orbit-seconds.txt")<<renderSeconds<<'\n';
    passed=first.data&&image.data&&first.width==image.width&&first.height==image.height&&
           first.format==image.format&&!std::memcmp(first.data,image.data,GetPixelDataSize(image.width,image.height,image.format));
    std::ofstream(output/"keeper-loop-closure.txt")<<(passed?"PASS: first and virtual closing frames match pixel for pixel\n":
@@ -3146,6 +3929,7 @@ inline bool captureMarshMelee(const fs::path& output){
   bool clearsCollar=true;
   float stepHandX=0.f,backwardFromStep=0.f;
   const int expectedHand=hero.x-start.x-(hero.y-start.y)<0.f?KeeperLeftHand:KeeperRightHand;
+  const bool outsideLift=keeperTargetLiftArc(direction,expectedHand)<0;
   float approach=0.f,wait=0.f,burst=0.f;
   Vector2 fistDelta{};
   for(int frame=0;frame<ReviewTicks/stride&&passed;frame++){
@@ -3178,9 +3962,8 @@ inline bool captureMarshMelee(const fs::path& output){
      const float forward=-locked*(arm.cuff.x-arm.shoulder.x);
      if(step==wind)stepHandX=forward;
      if(raised.phase<=.25f)backwardFromStep=std::max(backwardFromStep,stepHandX-forward);
-     if(headOn&&raised.phase>=.16f&&raised.phase<=.33f){
-      // In an axial view horizontal motion is lateral. Follow the actual striking
-      // side and require both joints to clear the collar on the way up.
+     if(outsideLift&&raised.phase>=.16f&&raised.phase<=.33f){
+      // Horizontal motion is lateral on the outer arc, including oblique lifts.
       frontLiftSamples++;
       clearsCollar&=locked*(arm.cuff.x-arm.shoulder.x)>18.f&&locked*(arm.elbow.x-arm.shoulder.x)>3.f;
      }
@@ -3271,7 +4054,7 @@ inline bool captureMarshMelee(const fs::path& output){
   if(type==BellKeeper){
    std::ofstream hands(output/"keeper-hands.tsv",std::ios::app);
    hands<<take.name<<'\t'<<locked<<'\t'<<handStayed<<'\t'<<fistDelta.x<<'\t'<<fistDelta.y<<'\n';
-   const bool lift=headOn?(frontLiftSamples>8&&clearsCollar):backwardFromStep<3.f;
+   const bool lift=outsideLift?(frontLiftSamples>8&&clearsCollar):backwardFromStep<3.f;
    passed&=locked==expectedHand&&handStayed&&lift&&std::hypot(fistDelta.x,fistDelta.y)<15.f;
   }
   passed&=wind>=0&&hit>wind&&approach>.35f&&e.abilityCasts==0;
@@ -3983,6 +4766,57 @@ inline bool runMarshMistQA(const char* review){
  return passed;
 }
 
+inline bool runKeeperQA(const char* review){
+ const fs::path out=review&&*review?fs::path(review):fs::path("qa-local")/"dzwonnik";
+ fs::create_directories(out);
+ std::ofstream report(out/"keeper-tests.txt");
+ int checks=0,failures=0;
+ const auto check=[&](bool ok,const char* label){
+  ++checks;failures+=!ok;report<<(ok?"PASS: ":"FAIL: ")<<label<<'\n';report.flush();
+ };
+ check(IsWindowHidden()&&!audioSystem.available,"silent hidden actor test");
+ verifyMarshActors(check,report);
+ check(verifyRootCastMoss(report),"both raised sleeves and the moving tips have the same contact surface");
+ const Game saved=game;
+ const float oldScale=renderScale;
+ prepareMarshBestiary(false);
+ const auto target=LoadRenderTexture(WorldW,H);
+ game.player=marsh::Guardian+V{2.8f,-2.4f};
+ const V at=marsh::Guardian;
+ game.enemies={game.makeEnemy(1220,BellKeeper,at)};
+ auto& e=game.enemies.front();
+ bool exported=target.id!=0;
+ const double started=GetTime();
+ if(review&&*review)fs::create_directories(out/"ruch");
+ // Project each heading through the gameplay renderer, with exactly
+ // the same camera, lighting and vegetation as in the actual level.
+ for(int i=0;i<96&&exported;++i){
+  const float a=2*PI*i/96;
+  const V old=e.pos;
+  e.pos=at+V{std::sin(a)+std::cos(a)-1,std::sin(a)-std::cos(a)+1}*.64f;
+  const V delta=e.pos-old;
+  e.animation.advance(delta.x,delta.y,1.f/30,false,false);
+  e.animation.facingInitialized=true;
+  e.animation.facingAngle=e.animation.targetAngle=std::atan2(ActorGroundSquash*std::cos(a),-std::sin(a));
+  e.animation.direction=directionAtScreenAngle(e.animation.facingAngle);
+  game.time+=1.f/30;
+  if((!review||!*review)&&i%24)continue;
+  prepareLiveWorld();
+  const Vector2 p=screen(e.pos);
+  Image shot=marshReviewImage(target);
+  ImageCrop(&shot,{std::round(p.x)-122,std::round(p.y)-221,244,251});
+  if(!(i%24))exported=ExportImage(shot,(out/TextFormat("dzwonnik-%d.png",i/24)).string().c_str());
+  if(review&&*review)exported&=ExportImage(shot,(out/"ruch"/TextFormat("%03d.png",i)).string().c_str());
+  UnloadImage(shot);
+ }
+ if(target.id)UnloadRenderTexture(target);
+ report<<"Keeper gameplay render seconds: "<<GetTime()-started<<'\n';
+ check(exported,"render keeper moss in four directions during a walk");
+ game=saved;prepareCanvas(oldScale);prepareLiveWorld();
+ report<<"Checks: "<<checks<<" Failures: "<<failures<<'\n';
+ return failures==0;
+}
+
 bool runGraphicsQA(const char* marshReview=nullptr){
  fs::create_directories("qa-v21");std::ofstream report("qa-v21/graphics-tests.txt");int checks=0,failures=0;
  auto check=[&](bool ok,const char* label){checks++;failures+=!ok;report<<(ok?"PASS: ":"FAIL: ")<<label<<'\n';report.flush();};
@@ -4294,7 +5128,7 @@ bool runGraphicsQA(const char* marshReview=nullptr){
     sample.animation.facingInitialized=true;
     sample.animation.facingAngle=dir*PI/4;
     sample.animation.idleTime=.6f;
-    const Vector2 feet{360.f+(id-FirstSpear)*159.f,y};
+    const Vector2 feet{320.f+(id-FirstSpear)*159.f,y};
     const auto contact=sample.spearContact(charged);
     const Vector2 tip=power_fx::spearPoint(feet,contact,1);
     const auto draw=[&](const Vector2* probe){
@@ -4486,7 +5320,7 @@ bool runGraphicsQA(const char* marshReview=nullptr){
  const double sceneryStart=GetTime();
  refreshDisplayLayout();
  {
-  Image bank=LoadImageFromTexture(terrain.texture);ImageFlipVertical(&bank);
+  Image bank=terrain_surface::flatImage(terrain.texture);ImageFlipVertical(&bank);
   const float kx=float(bank.width)/TerrainWidth,ky=float(bank.height)/TerrainHeight;
   auto sample=[&](V p){
    const int x=int((TerrainOriginX+(p.x-p.y)*40)*kx),y=int((90+(p.x+p.y)*20)*ky);

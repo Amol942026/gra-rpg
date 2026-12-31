@@ -12,12 +12,19 @@ static float blockedMeleeLimit(int type){
 }
 bool searchRoute(const Enemy& e,V goal,float stop,const std::vector<const Prop*>& nearby,std::vector<V>& turns,
                  float step,int half,int budget,const std::vector<const Enemy*>& blockers={},bool alternateFinish=false,bool forAbility=false)const{
- const int width=half*2+1,cells=width*width,origin=cells/2;
+ const int width=half*2+1,cells=width*width;
  const float radius=e.radius();
  const RouteObstacles obstacles(*this,radius,&nearby);
- // Anchor the fine grid in the world. A few milliseconds' difference in
- // arrival time must not move the only passable lane between two obstacles.
- const V base=step>=.375f?e.pos:V{std::round(e.pos.x/step)*step,std::round(e.pos.y/step)*step};
+ // Anchor routes past rifts, and the leech's full-body approach to a
+ // bite, in the world. A small change in the starting feet must not
+ // move a shortcut across the bank. Charge the real first leg.
+ const bool fixedApproach=(inMarsh()&&e.type==MarshLeech)||
+                          (inVolcano()&&caldera_rifts::possible(e.pos,goal,radius+step));
+ const V base=step>=.375f&&!fixedApproach?e.pos:V{std::round(e.pos.x/step)*step,std::round(e.pos.y/step)*step};
+ // Keep the closest lattice point as a candidate. Replacing it by
+ // the feet removed the next forward step on one side of a cell's
+ // midpoint and the backward step on the other.
+ const int origin=fixedApproach?cells:cells/2;
  auto point=[&](int i){return i==origin?e.pos:base+V{float(i%width-half),float(i/width-half)}*step;};
  // A temporary detour around the front rank must not send a pursuer
  // back into the single-file queue when both it and the hero are
@@ -31,7 +38,8 @@ bool searchRoute(const Enemy& e,V goal,float stop,const std::vector<const Prop*>
   if(stayOnBank&&ridge::bridgeDeck(b))return false;
   for(const auto* other:blockers)
    if(segmentCircle(a,b-a,other->pos,radius+other->radius())<=1)return false;
-  if(a.x==e.pos.x&&a.y==e.pos.y){
+  const bool first=a.x==e.pos.x&&a.y==e.pos.y;
+  if(first){
    // A narrow tongue of water can fit between the first two path samples.
    const V stepStart=a+normalized(b-a)*std::min(length(b-a),enemySpeed(e.type)/120.f);
    if(blockedGround(stepStart,radius))return false;
@@ -44,10 +52,32 @@ bool searchRoute(const Enemy& e,V goal,float stop,const std::vector<const Prop*>
   int index;float cost,estimate;
   bool operator<(const Node& other)const{return estimate>other.estimate;}
  };
- std::priority_queue<Node> open;
- std::vector<float> cost(cells,1e9f);
- std::vector<int> parent(cells);
- cost[origin]=0;parent[origin]=origin;
+ // One workspace per pathfinding thread. Searches never nest. A parent
+ // can only be read after recording a finite cost in the current search.
+ struct Frontier:std::priority_queue<Node>{
+  std::vector<float> costs;
+  std::vector<int> parents,changed;
+  void reset(int n){
+   c.clear();
+   for(int index:changed)costs[index]=1e9f;
+   changed.clear();
+   if(int(costs.size())<n){
+    costs.resize(n,1e9f);
+    parents.resize(n);
+   }
+  }
+  void set(int cell,int parent,float cost){
+   if(costs[cell]==1e9f)changed.push_back(cell);
+   costs[cell]=cost;
+   parents[cell]=parent;
+  }
+ };
+ static thread_local Frontier workspace;
+ auto& open=workspace;
+ open.reset(cells+fixedApproach);
+ auto& cost=open.costs;
+ auto& parent=open.parents;
+ open.set(origin,origin,0);
  open.push({origin,0,distance(e.pos,goal)});
  int finish=-1;
  float estimate=0,best=0;
@@ -101,16 +131,19 @@ bool searchRoute(const Enemy& e,V goal,float stop,const std::vector<const Prop*>
   // eight neighbours. Test a wider fan only at the start of the fine
   // fallback, sweeping the complete body up to each candidate.
   const int fan=cell==origin&&alternateFinish&&step<=.25f?4:1;
+  const int center=cell==cells?cells/2:cell;
   for(int y=-fan;y<=fan;++y)for(int x=-fan;x<=fan;++x){
-   if((!x&&!y)||cell%width+x<0||cell%width+x>=width)continue;
-   const int next=cell+y*width+x;
-   if(next<0||next>=cells)continue;
+   if(center%width+x<0||center%width+x>=width)continue;
+   const int next=center+y*width+x;
+   if(next==cell||next<0||next>=cells)continue;
    const V candidate=point(next);
-   const float travel=current.cost+(fan>1?distance(at,candidate):step*(x&&y?1.41421356f:1.f));
+   const float leg=fan>1||cell==cells?distance(at,candidate):step*(x&&y?1.41421356f:1.f);
+   if(leg<.00005f)continue;
+   const float travel=current.cost+leg;
    if(travel>=cost[next]-.00001f)continue;
    const float left=std::max(0.f,distance(candidate,goal)-stop);
    if(travel+left>PursuitRouteLimit||!clear(at,candidate))continue;
-   parent[next]=cell;cost[next]=travel;
+   open.set(next,cell,travel);
    open.push({next,travel,travel+1.15f*left});
   }
  }
@@ -149,6 +182,13 @@ bool planLocalRoute(const Enemy& e,V goal,float stop,std::vector<V>& turns,
    if(d>stop+HeroBodyRadius&&d>=skill.minRange&&d<=skill.maxRange&&
       clearEnemySegment(e.pos,goal,0,&nearby)&&!canAimEnemyAbility(e,e.pos,goal)&&
       searchRoute(e,goal,skill.maxRange-.1f,nearby,turns,.5f,3,40,{},false,true))return true;
+  }
+  // A front strut leaves an attack arc narrower than the normal
+  // lattice. Test the final bearing on the approach around the post,
+  // using only the actual contact reach allowed for cornered targets.
+  if(inRidge()&&ridge::nearBridgeLanding(goal,2.f)&&canReachHeroEdge(e)){
+   const float reach=std::min(stop+HeroBodyRadius,blockedMeleeLimit(e.type))-.01f;
+   if(searchRoute(e,goal,reach,nearby,turns,.25f,36,1500,{},true))return true;
   }
   if(canReachHeroEdge(e)&&levelTerrain()&&planRimRoute(e,goal,stop,turns))return true;
  }
@@ -426,14 +466,18 @@ void rememberPursuitTarget(Enemy& e,V sighting)const{
  e.patrolWait=pursuitMemory(e);
  e.detour.queueDelay=0;
 }
-void noticeRangedHit(Enemy& e,V at)const{
+void noticeRangedHit(Enemy& e,V at,const V* contactPoint=nullptr)const{
  // A hit can reveal a shooter on the opposite bank even at short range.
  // Water, lava and gaps block walking, but they do not hide the shot.
  // Remember only this position. Attacks still need a clear approach.
  if(e.type==CopperOwl||dead()||inTower())return;
  const float range=distance(at,player);
  if(range<EnemySightRange&&clearEnemySegment(at,player,0))return;
- if(solidContact(at,player-at,0)<=1)return;
+ // A patrol can move its centre behind a trunk while a projectile hits
+ // its exposed side. Check from the actual contact too. A shooter who
+ // has since moved behind cover must still remain hidden.
+ if(solidContact(at,player-at,0)<=1&&
+    (!contactPoint||solidContact(*contactPoint,player-*contactPoint,0)<=1))return;
  rememberPursuitTarget(e,player);
  e.patrolWait=std::max(e.patrolWait,(range-EnemySightRange)/enemySpeed(e.type)+1.f);
 }
@@ -474,7 +518,7 @@ static float bridgeEntryMargin(V target,V axis){
 }
 // Leave turning room before the two posts. The closest pursuer with a
 // clear approach goes first. Equal distances are resolved by stable ID.
-bool bridgeApproach(const Enemy& e,V& entry,V heroTravel={})const{
+bool bridgeApproach(const Enemy& e,V& entry,V heroTravel={},const V* approach=nullptr)const{
  if(!inRidge()||!ridge::nearBridgeLanding(e.pos,2))return false;
  const V forward=normalized(ridge::BridgeB-ridge::BridgeA);
  for(int side:{1,-1}){
@@ -508,9 +552,13 @@ bool bridgeApproach(const Enemy& e,V& entry,V heroTravel={})const{
   // Neighbours yield to a body already in the merge lane. Give that
   // body its clear leg between the posts too, or it can wait for the
   // same neighbour when their shoulders are almost level. Clear a
-  // stale detour even immediately past the release line.
+  // stale detour even immediately past the release line. If the rail
+  // still blocks the direct approach, keep aligning on the next step
+  // too. Otherwise the same detour is planned and discarded every other
+  // substep without the pursuer ever following it.
   if(along<-.005f&&ridge::dot(target,axis)>0&&
-     ((along<=release&&merging(e.pos))||(!e.detour.turns.empty()&&along>release))&&
+     (along<=release?merging(e.pos):!e.detour.turns.empty()||
+      (approach&&!clearEnemySegment(e.pos,*approach,e.radius())))&&
      clearEnemySegment(e.pos,end,e.radius())){
    entry=end;
    return true;
@@ -634,8 +682,22 @@ bool canRoundTurn(const Enemy& e,V at,bool passed=false)const{
  return (passed||distance(at,turns.back())<enemySpeed(e.type)*.05f)&&
         clearEnemySegment(at,turns[turns.size()-2],e.radius()+.0021f);
 }
+bool onLastLeg(const Enemy& e)const{
+ const auto n=e.detour.turns.size();
+ return n==1||(n==2&&!onBridgeLane(e)&&(reachedTurn(e,e.pos)||canRoundTurn(e,e.pos)));
+}
 static constexpr float RouteRefresh=.65f,RouteRetry=.4f;
-V pursuitApproach(const Enemy& e,V delta,float d,float stop,bool visible)const{
+float searchGap(const Enemy& e)const{
+ // The hero can disappear behind cover too tight for a larger body.
+ // If even the body reduced by the search tolerance cannot fit here,
+ // every approach within that tolerance is blocked. Let the front of
+ // the pursuer reach the last sighting, just as on a steep bank.
+ constexpr float gap=.25f;
+ const float r=e.radius();
+ if(r<=gap)return gap;
+ return blockedGround(e.patrolGoal,r)||!enemyPositionClear(e.patrolGoal,r-gap,0)?r:gap;
+}
+V pursuitApproach(const Enemy& e,V from,V delta,float d,float stop,bool visible)const{
  // A ready moth between the dust patches only needs to reach the
  // inner patch. Do not skirt an obstacle further down the melee lane
  // if the direct flight to a valid casting position is already clear.
@@ -643,11 +705,23 @@ V pursuitApproach(const Enemy& e,V delta,float d,float stop,bool visible)const{
     e.attack<=ContactEpsilon&&enemyAbilityAvailable(e)){
   constexpr float nearRim=PollenPatches.front().ahead+PollenPatches.front().radius;
   constexpr float farRim=PollenPatches.back().ahead-PollenPatches.back().radius;
-  if(d>=nearRim&&d<=farRim)return e.pos+delta*((d-nearRim+.001f)/d);
+  if(d>=nearRim&&d<=farRim)return from+delta*((d-nearRim+.001f)/d);
  }
- return e.pos+delta*(std::max(0.f,d-stop)/d);
+ return d>stop?from+delta*((d-stop)/d):from;
 }
-V pursuitVelocity(Enemy& e,float dt,float attackRange,bool visible,V heroTravel)const{
+bool canLeaveLastTurn(const Enemy& e,V at,V target,V approach)const{
+ // A retreat can put the old attack spot out of range. Keep it until
+ // the direct approach fits, including a full stride at a bridge lip.
+ const V last=e.detour.turns.front();
+ const float speed=enemySpeed(e.type);
+ // Leave the same room as at intermediate turns. A route tangent
+ // to a pointed bank can strand the middle of the subsequent lunge.
+ const float margin=inMarsh()?.0021f:0.f;
+ const float clearance=e.radius()+(inRidge()&&ridge::bridgeDeck(at)?speed*.05f:margin);
+ return distance(at,last)<speed*.18f&&distance(last,target)>normalAttackRange(e)&&
+        clearEnemySegment(at,approach,clearance)&&clearStrikeLane(e,approach,target,margin);
+}
+V pursuitVelocity(Enemy& e,float dt,float attackRange,bool visible,V heroTravel,float hold=0)const{
  const V target=bridgeLeg(e),delta=target-e.pos;
  const float d=length(delta),speed=enemySpeed(e.type);
  if(dt<=0||d<.001f)return {};
@@ -656,10 +730,14 @@ V pursuitVelocity(Enemy& e,float dt,float attackRange,bool visible,V heroTravel)
  // impossible to stand on. First seek a clear angle at normal attack
  // range. Investigate the exact spot only once we can see it is empty.
  const bool investigate=!intermediate&&!visible&&d<=attackRange&&clearEnemySegment(e.pos,target,0);
- const float stop=intermediate?.15f:investigate?.25f:attackRange-.001f;
+ const float stop=intermediate?.15f:investigate?searchGap(e):attackRange-.001f;
  auto& route=e.detour;
+ // Crossing into range can leave less than a millitile to the usual
+ // goal. Do not plan a detour into the bank for that last sliver.
+ const bool arrived=visible&&!intermediate&&d<attackRange;
+ const V approach=arrived?e.pos:pursuitApproach(e,e.pos,delta,d,stop,visible&&!intermediate);
  V entry{};
- if(bridgeApproach(e,entry,visible?heroTravel:V{})){
+ if(bridgeApproach(e,entry,visible?heroTravel:V{},&approach)){
   const float step=distance(entry,e.pos);
   if(step>.001f){
    route.turns.clear();
@@ -673,7 +751,6 @@ V pursuitVelocity(Enemy& e,float dt,float attackRange,bool visible,V heroTravel)
   waitInQueue(e,dt,visible);
   return {};
  }
- const V approach=pursuitApproach(e,delta,d,stop,visible&&!intermediate);
  // A shared sighting advances the short bridge target along with the
  // pursuer. At the exit, separation can also push the leader past a
  // waypoint while the next leg still grazes a post. Drop the detour
@@ -685,20 +762,15 @@ V pursuitVelocity(Enemy& e,float dt,float attackRange,bool visible,V heroTravel)
      clearEnemySegment(e.pos,approach,e.radius()))route.turns.clear();
  }
  if(distance(route.target,target)>RouteRefresh||e.patrolBlocked>.18f)route.turns.clear();
+ // Turning can immediately expose a shorter approach. Check it now
+ // rather than spending a whole frame heading for the old attack spot.
+ if(route.turns.size()==2&&onLastLeg(e))route.turns.pop_back();
  // A spot chosen only to get back into sight can now be behind the
  // pursuer or occupied by a neighbour. Plan the final approach instead.
  const float sight=EnemySightRange-.25f;
  if(visible&&!intermediate&&route.turns.size()==1){
   const V last=route.turns.back();
-  // Even a small retreat can put the old attack spot out of range.
-  // If a neighbour occupies that spot, follow the now open final
-  // approach rather than pressing back into the same neighbour.
-  // At a bridge exit the deck and bank meet at a sharp inside corner.
-  // Keep the last waypoint unless a full stride fits around that lip.
-  const float clearance=e.radius()+(inRidge()&&ridge::bridgeDeck(e.pos)?speed*.05f:0.f);
-  if(distance(route.target,last)>=sight-.001f||
-     (distance(e.pos,last)<speed*.18f&&distance(last,target)>attackRange&&
-      clearEnemySegment(e.pos,approach,clearance)&&clearStrikeLane(e,approach,target)))
+  if(distance(route.target,last)>=sight-.001f||canLeaveLastTurn(e,e.pos,target,approach))
    route.turns.clear();
  }
  // Even the last few millimetres can decide whether the next leg
@@ -731,15 +803,31 @@ V pursuitVelocity(Enemy& e,float dt,float attackRange,bool visible,V heroTravel)
   }
  }
  if(route.turns.empty()){
-  if(e.patrolBlocked<.08f&&clearEnemySegment(e.pos,approach,e.radius())&&
-     (visible||clearEnemySegment(approach,target,0))&&clearStrikeLane(e,approach,target)){
-   // Pursue a moving hero at the midpoint of the stride. Always steering
-   // at the final position gives long frames an extra sideways lead.
+  // During recovery a melee attacker may already reach the hero's
+  // near edge. Finish the dry part of that stride in moveEnemies
+  // instead of planning a detour to an unnecessary closer position.
+  const bool holdingBank=hold>0&&inMarsh()&&canReachHeroEdge(e)&&d>=attackRange&&
+                         groundStepBlocked(e.pos,approach,e.radius());
+  if(e.patrolBlocked<.08f&&(holdingBank||(clearEnemySegment(e.pos,approach,e.radius())&&
+     (visible||clearEnemySegment(approach,target,0))&&clearStrikeLane(e,approach,target)))){
+   // Follow the same arc used to predict the attack boundary.
    if(visible&&!intermediate&&(heroTravel.x!=0||heroTravel.y!=0)){
     const V first=delta-heroTravel;
-    const V mid=delta-heroTravel*.5f-normalized(first)*(speed*dt*.5f);
-    if(length(mid)>.001f&&clearEnemySegment(e.pos,e.pos+normalized(mid)*(speed*dt),e.radius()))
-     return chaseVelocity(e,mid,speed,dt,true);
+    const float budget=speed*dt;
+    V course=pursuitCourse(e.pos,first,heroTravel,budget);
+    if(hold>0&&length(first)<=hold+budget+ImpactEdge){
+     // On a sidestep the target can move along the holding circle
+     // before it pulls away. Follow the curve in the ground plane,
+     // then convert the required stride back to surface speed.
+     const float flat=length(terrain_height::step(location,e.pos,normalized(course)*budget));
+     const V follow=closingStride(delta,heroTravel,dt,dt,flat/dt,hold);
+     const float travel=length(follow);
+     if(travel<.000001f)return {};
+     course=follow*(std::min(1.f,surfaceDistance(e.pos,e.pos+follow)/budget)/travel);
+    }
+    const float ratio=length(course);
+    if(ratio>.001f&&(holdingBank||clearEnemySegment(e.pos,e.pos+course*budget,e.radius())))
+     return chaseVelocity(e,course*(d/ratio),speed*ratio,dt,true);
    }
    return chaseVelocity(e,delta,speed,dt,visible);
   }
@@ -756,8 +844,14 @@ V pursuitVelocity(Enemy& e,float dt,float attackRange,bool visible,V heroTravel)
    // Even a failed search belongs to the start of the stride. Looking
    // again at the end could start a detour before the gap opens.
    const V prior=target-heroTravel;
-   if(visible&&!intermediate&&length(heroTravel)>0&&distance(e.pos,prior)>stop&&
-      canSeePlayer(e,prior))route.target=prior;
+   if(visible&&!intermediate&&length(heroTravel)>0&&distance(e.pos,prior)>stop&&canSeePlayer(e,prior)){
+    // At a closing corner the old spot can still permit a straight
+    // approach. A one-leg route to that spot would run into the bank
+    // even though the next target already needs a proper detour.
+    const V old=pursuitApproach(e,e.pos,prior-e.pos,distance(e.pos,prior),stop,true);
+    const bool closingCorner=inVolcano()&&clearEnemySegment(e.pos,old,e.radius())&&clearStrikeLane(e,old,prior);
+    if(!closingCorner&&(e.type!=MarshLeech||!clearStrikeLane(e,e.pos,prior)))route.target=prior;
+   }
    if(!planPursuitRoute(e,route.target,stop,route.turns)){
     route.unreachable=true;
     return {};
@@ -778,5 +872,6 @@ V pursuitVelocity(Enemy& e,float dt,float attackRange,bool visible,V heroTravel)
   if((passed||!onBridgeLane(e))&&canRoundTurn(e,e.pos,passed))route.turns.pop_back();
  }
  const V leg=route.turns.back()-e.pos;
- return chaseVelocity(e,leg,std::min(speed,length(leg)/dt),dt,visible);
+ const float pace=length(leg)<speed*dt?std::min(speed,surfaceDistance(e.pos,route.turns.back())/dt):speed;
+ return chaseVelocity(e,leg,pace,dt,visible);
 }

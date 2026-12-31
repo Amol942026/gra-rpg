@@ -4,7 +4,7 @@
 namespace dialogue_portraits {
 enum class Speaker {Eldrin,Wanderer,Miron};
 enum class Mouth {Open,Spread,Rounded,Teeth,Consonant,Closed,Silent};
-inline Texture2D portraits{};
+inline Texture2D portraits{},hudPortrait{};
 inline Shader speech{};
 inline int tileLoc=-1,mouthLoc=-1,poseLoc=-1;
 inline constexpr int Size=384,Stride=388;
@@ -65,8 +65,39 @@ inline Vector4 pose(std::string_view text,float age,bool complete){
  return {jaw*mixed,width*mixed/weight,rounding/weight,teeth/weight};
 }
 
+inline constexpr Rectangle portraitSource(Speaker speaker){return {float(2+int(speaker)*Stride),2,Size,Size};}
 inline void load(){
- portraits=LoadTexture("assets/media/portrety-dialogowe/portrety.png");
+ Image sheet=LoadImage("assets/media/portrety-dialogowe/portrety.png");
+ if(!sheet.data)return;
+ portraits=LoadTextureFromImage(sheet);
+ // Filter the small portrait independently so the adjacent faces cannot bleed into it.
+ const auto frame=portraitRect();
+ Image face=ImageFromImage(sheet,portraitSource(Speaker::Wanderer));
+ UnloadImage(sheet);
+ if(face.data){
+  ImageFormat(&face,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  // Fit the whole square below a narrow headroom strip. Continue the painted
+  // backdrop from the temples and soften only the very tips touching row zero.
+  const int margin=int(std::round(Size*(frame.height/frame.width-1)));
+  ImageResizeCanvas(&face,Size,Size+margin,0,margin,BLANK);
+  auto* pixels=static_cast<Color*>(face.data);
+  for(int x=0;x<Size;++x){
+   const float t=float(x)/Size;
+   for(int y=0;y<margin;++y){
+    const int row=(2*margin-1-y)*Size;
+    const Color sky=ColorLerp(pixels[row+25],pixels[row+Size-25],t);
+    const float crown=std::clamp(1.f-std::abs(t-.515f)*6.f,0.f,1.f);
+    const float weight=std::clamp(1.f-(margin-y-.5f)/(2+9*crown),0.f,1.f);
+    pixels[y*Size+x]=ColorLerp(sky,pixels[row+x],weight);
+   }
+  }
+  hudPortrait=ornament_art::reduced(face,int(frame.width)*2,int(frame.height)*2);
+  UnloadImage(face);
+  if(hudPortrait.id){
+   GenTextureMipmaps(&hudPortrait);
+   SetTextureFilter(hudPortrait,TEXTURE_FILTER_TRILINEAR);SetTextureWrap(hudPortrait,TEXTURE_WRAP_CLAMP);
+  }
+ }
  if(!portraits.id)return;
  SetTextureFilter(portraits,TEXTURE_FILTER_BILINEAR);SetTextureWrap(portraits,TEXTURE_WRAP_CLAMP);
  speech=LoadShader(nullptr,"assets/shaders/usta-dialogow.fs");
@@ -77,6 +108,8 @@ inline void load(){
 inline bool ready(){return portraits.id&&portraits.width==3*Stride&&portraits.height==Stride&&tileLoc>=0&&mouthLoc>=0&&poseLoc>=0;}
 inline void unload(){
  if(portraits.id)UnloadTexture(portraits);
+ if(hudPortrait.id)UnloadTexture(hudPortrait);
+ hudPortrait={};
  if(speech.id&&speech.id!=rlGetShaderIdDefault())UnloadShader(speech);
  portraits={};speech={};tileLoc=mouthLoc=poseLoc=-1;
 }
@@ -87,10 +120,10 @@ inline Rectangle imageRect(Rectangle frame){
 }
 inline void draw(Speaker speaker,Rectangle frame,Color accent,Vector4 mouthPose={}){
  panel(frame,rgb(26,24,28));
- DrawRectangleLinesEx(frame,1.f,Fade(accent,.68f));
+ uiFrameBorder(frame,1.f,Fade(accent,.68f));
  if(!portraits.id)return;
  const int index=int(speaker);
- const Rectangle src{float(2+index*Stride),2,Size,Size};
+ const Rectangle src=portraitSource(speaker);
  const bool talking=ready()&&mouthPose.x>.004f;
  if(talking){
   const Vector4 tile{src.x/portraits.width,src.y/portraits.height,

@@ -8,6 +8,7 @@ Edytuj ten plik po polsku. Przed zadaniem związanym z mediami przeczytaj `art/p
 
 ## Cisza i testy
 
+- Jeśli na czas testu wyłączysz mechanikę lub funkcję gry, włącz ją ponownie natychmiast po zakończeniu testu, także po błędzie lub przerwaniu próby. Sprawdź, czy działa w zwykłej rozgrywce i czy w wydaniu dla gracza nie zostały wymuszone ustawienia testowe.
 - Gdy test wykryje błąd renderowania lub inny błąd w sprawdzanej funkcji, od razu ustal przyczynę, napraw ją i ponów test przed zakończeniem pracy. Dotyczy to również błędów, które występowały wcześniej.
 - Uruchomienia gry, benchmarki, testy startu oraz diagnostyka grafiki i audio inicjowane przez agenta wymagają `--no-audio`. EXE gry uruchamiaj z `--background-test`, a pomocnicze programy QA w ukrytych oknach. Nie uaktywniaj ani nie przywracaj okien testowych.
 - Nie odtwarzaj dźwięku gry przez głośniki laptopa ani nie zmieniaj zapisanych preferencji w celu wyciszenia. Zwykły start przez użytkownika zachowuje audio.
@@ -36,3 +37,9 @@ Edytuj ten plik po polsku. Przed zadaniem związanym z mediami przeczytaj `art/p
 - Zapisz AUP3 i WAV, wywołaj `release_saved_project()` i zostaw sprawdzone okno otwarte. Zamknięcie edytowanego projektu może wywrócić Audacity, także przez okno. `close_project()` jest zablokowane. Nie przywracaj natywnego Close do sprzątania. Rejestr `audacity-managed-projects.json` ogranicza otwarte projekty robocze do ośmiu. Potem potok automatycznie używa FFmpeg/Pythona dla obsługiwanych receptur WAV, zapisując edytowalny JSON i `project=null`.
 - Ponawiaj tylko kontrole połączenia i bezpieczne zapytania. Po przekroczeniu limitu czasu sprawdź wynik operacji zmieniającej stan przed dalszym działaniem. Nie ponawiaj jej automatycznie. Klient oddziela opóźnione odpowiedzi unikatowym Message. OpenProject2 może zwrócić Failed mimo otwarcia, więc sprawdź unikatowe okno kopii i GetInfo. Do zakresu czasu używaj SelectTime. Parametry Normalize, w tym ApplyVolume, sprawdzaj w uruchomionej wersji.
 - Dostęp do `C:\AI2D`, potoków i okien może wymagać zatwierdzonego polecenia poza piaskownicą. Brak widoczności procesu w piaskownicy nie dowodzi jego zatrzymania. Bieżący `REPORT.md` potwierdza cztery AUP3 i 15 kontroli z trybem offline. Raporty 19+3 opisują historyczne zamykanie.
+
+## Sprzątanie po testach
+
+- W każdej sesji prowadź listę nowo utworzonych plików tymczasowych. Po udanych testach, zapisaniu wyników i zakończeniu własnych procesów testowych automatycznie usuń z tej listy tylko zbędne, odtwarzalne pliki. Dotyczy to pomocniczych EXE w `dist/qa-local/` oraz roboczych zrzutów i klatek PNG w `dist/qa-local/` i `C:\AI2D\pipeline\runs`.
+- Przed usunięciem sprawdź pełną ścieżkę, pochodzenie i aktualne użycie każdego pliku. Pomijaj dowiązania, punkty ponownej analizy, pliki współdzielone, zmienione przez inny proces, śledzone w Git oraz używane przez grę, narzędzia, inne sesje, raporty lub testy porównawcze. Nie kasuj katalogów zbiorczo ani według samego wieku, nazwy lub rozszerzenia.
+- Zachowuj `dist/Emberfall.exe`, zasoby i źródła, zapisy gry, kopie zapasowe, wzorce, końcowe podglądy, raporty, logi, licencje, manifesty i materiały potrzebne do odtworzenia błędu lub wznowienia pracy. Po błędzie lub w razie wątpliwości pozostaw pliki. Na koniec podaj liczbę usuniętych plików i odzyskane miejsce.

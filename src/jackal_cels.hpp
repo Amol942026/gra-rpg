@@ -331,8 +331,7 @@ inline void paintLimbs(const std::array<LimbQuad,16>& limbs,Canvas canvas,Color 
  using caldera_quadruped::mix;
  const float seam=turn_warp::LowerJoint;
  rlCheckRenderBatchLimit(int(limbs.size())*18);
- // Switching the primitive type in rlBegin resets the batch texture.
- rlBegin(RL_TRIANGLES);rlSetTexture(tex.id);
+ sprite_stream::beginTriangles(tex.id);
  for(const auto& q:limbs){
   const float light=shaded?q.light:1.f;
   rlColor4ub(tint.r*light,tint.g*light,tint.b*light,tint.a);
@@ -361,7 +360,7 @@ inline void paintLimbs(const std::array<LimbQuad,16>& limbs,Canvas canvas,Color 
    fan(part,count);
   }
  }
- rlEnd();rlSetTexture(0);
+ rlEnd();rlSetTexture(rlGetTextureIdDefault());
 }
 
 inline void transitionPass(const Turn& view,Canvas canvas,Color ink,int mode,const turn_warp::TorsoFit& fit={}){

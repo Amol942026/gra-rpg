@@ -1,5 +1,9 @@
 # Zależności i zasoby
 
+- „Droga do domu” w `assets/media/napisy-koncowe/home.ogg` to oryginalny utwór
+  napisany do zakończenia Emberfall. Partie instrumentalne zsyntetyzowano
+  w Csound i opracowano w Audacity. Pochodzenie nagrania i sumę kontrolną
+  zawiera `assets/media/napisy-koncowe/import-receipt.json`.
 - Atlas 24 ikon w `assets/media/trofea/trophies.png` powstał dla Emberfall
   z użyciem wbudowanego generatora obrazów, DreamShaper 8 Lykona i LCM-LoRA SD 1.5
   w lokalnym ComfyUI oraz Krity. Źródła i opis są w `art/loot/trofea`,

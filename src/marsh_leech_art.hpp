@@ -1,5 +1,6 @@
 #pragma once
 #include "marsh_leech_gait.hpp"
+#include "sprite_mesh_stream.hpp"
 #include "generated/marsh_melee_data.hpp"
 #include "marsh_death_pose.hpp"
 
@@ -180,7 +181,7 @@ struct Vertex {Vector2 point,uv;};
 
 template<class Project>inline void draw(const std::array<Key,Parts>& pose,Color tint,int mode,Project project){
  rlCheckRenderBatchLimit(12*int(passes.size()));
- rlBegin(RL_TRIANGLES);rlSetTexture(ink.id);
+ sprite_stream::beginTriangles(ink.id);
  for(const auto pass:passes){
   const auto& part=parts[pass.part];
   const auto& k=pose[pass.part];
@@ -215,7 +216,7 @@ template<class Project>inline void draw(const std::array<Key,Parts>& pose,Color 
    for(int i=1;i+1<count;i++){emit(polygon[0]);emit(polygon[i]);emit(polygon[i+1]);}
   }
  }
- rlEnd();rlSetTexture(0);
+ rlEnd();rlSetTexture(rlGetTextureIdDefault());
 }
 
 inline bool hit(const std::array<Key,Parts>& pose,Vector2 point){

@@ -1,5 +1,6 @@
 #pragma once
 #include "game.hpp"
+#include <type_traits>
 namespace ember {
 
 // The display can run at any refresh rate. Reuse the game's event sweeps
@@ -31,23 +32,100 @@ class PlayClock {
   float time=0;
   Pose hero{};
   std::vector<Body> bodies;
-  std::vector<V> arrows,fireballs,cinders,venom,rocks;
-  template<class T> static void store(const std::vector<T>& list,std::vector<V>& positions){
-   positions.resize(list.size());
-   for(size_t i=0;i<list.size();++i)positions[i]=list[i].pos;
+  // Only the owl has a second moving target and a separate altitude
+  // clock. Do not charge every actor in the field for this extra state.
+  struct FlightPose {
+   size_t index;
+   int id;
+   ridge::Flight phase;
+   float clock;
+   double cooldown;
+   V tornado,velocity;
+   void apply(Enemy& e,float age)const{
+    if(age<0){
+     e.owlClock=clock;e.owlCooldown=cooldown;e.owlTarget=tornado;e.owlStormVelocity=velocity;
+     return;
+    }
+    // A landing, a hit or the start of the next action owns its first
+    // pose outright. Interpolate only inside one continuous flight.
+    constexpr double tick=1./Hz+.00001;
+    if(!e.alive||e.id!=id||e.type!=CopperOwl||e.owlFlight!=phase||
+       e.owlClock<clock||e.owlClock-clock>tick)return;
+    e.owlClock+=(clock-e.owlClock)*age;
+    if(e.owlCooldown<=cooldown&&cooldown-e.owlCooldown<=tick)
+     e.owlCooldown+=(cooldown-e.owlCooldown)*age;
+    if(phase==ridge::Flight::Storm&&!outsideCircleBounds(e.owlTarget-tornado,.5f)){
+     e.owlTarget=e.owlTarget+(tornado-e.owlTarget)*age;
+     e.owlStormVelocity=e.owlStormVelocity+(velocity-e.owlStormVelocity)*age;
+    }
+   }
+  };
+  std::vector<FlightPose> flight;
+  void projectFlight(Game& g,float age)const{
+   for(const auto& f:flight)if(f.index<g.enemies.size())f.apply(g.enemies[f.index],age);
   }
-  template<class T> static void project(std::vector<T>& list,const std::vector<V>& positions,float age){
-   if(list.size()!=positions.size())return;
-   for(size_t i=0;i<list.size();++i){
-    V& p=list[i].pos;
-    if(age<0)p=positions[i];
-    else if(distance(positions[i],p)<.35f)p=p+(positions[i]-p)*age;
+  // Survivors keep their order, but a projectile can disappear anywhere
+  // in the list. New shots are appended and have no prior pose to blend.
+  struct Flight {
+   V pos,path;
+   float progress,detail;
+   int owner;
+   static Flight capture(const Arrow& a){return {a.pos,a.velocity,a.remaining,a.travelled,0};}
+   static Flight capture(const Fireball& a){return {a.pos,a.velocity,a.remaining,a.age,0};}
+   static Flight capture(const CinderBolt& a){return {a.pos,a.velocity,a.remaining,0,a.owner};}
+   static Flight capture(const VenomGlob& a){return {a.pos,a.velocity,a.remaining,0,a.owner};}
+   static Flight capture(const Boulder& b){return {b.pos,b.target,b.age,b.height,b.owner};}
+   template<class T>bool follows(const T& shot)const{
+    const auto now=capture(shot);
+    if(now.owner!=owner||path.x!=now.path.x||path.y!=now.path.y)return false;
+    constexpr float step=float(1./Hz);
+    if constexpr(std::is_same_v<T,Boulder>){
+     // A landing or a hit can divide this tick into shorter combat slices.
+     return std::abs(now.progress-(progress+step))<.000002f;
+    }
+    else{
+     // Every surviving shot has flown one full tick. Allow the rounding
+     // remainder of world coordinates near the far edge of a map.
+     const V error=(now.pos-pos)-path*step;
+     return now.progress<=progress&&std::abs(error.x)<.0001f&&std::abs(error.y)<.0001f;
+    }
+   }
+   template<class T>void apply(T& shot,float age)const{
+    const auto mix=[age](float now,float then){return age<0?then:now+(then-now)*age;};
+    shot.pos={mix(shot.pos.x,pos.x),mix(shot.pos.y,pos.y)};
+    if constexpr(std::is_same_v<T,Boulder>){
+     shot.height=mix(shot.height,detail);
+     shot.age=mix(shot.age,progress);
+    }else{
+     shot.remaining=mix(shot.remaining,progress);
+     if constexpr(std::is_same_v<T,Arrow>)shot.travelled=mix(shot.travelled,detail);
+     if constexpr(std::is_same_v<T,Fireball>)shot.age=mix(shot.age,detail);
+    }
+   }
+  };
+  std::vector<Flight> arrows,fireballs,cinders,venom,rocks;
+  template<class T> static void store(const std::vector<T>& list,std::vector<Flight>& poses){
+   poses.clear();poses.reserve(list.size());
+   for(const auto& item:list)poses.push_back(Flight::capture(item));
+  }
+  template<class T> static void project(std::vector<T>& list,const std::vector<Flight>& poses,float age){
+   if(age<0&&list.size()!=poses.size())return;
+   size_t prior=0;
+   for(auto& shot:list){
+    if(age>=0)while(prior<poses.size()&&!poses[prior].follows(shot))++prior;
+    if(prior==poses.size())break;
+    poses[prior++].apply(shot,age);
    }
   }
   void capture(const Game& g){
    realm=g.location;time=g.time;hero=Pose::capture(g.player,g.animation);
    bodies.clear();bodies.reserve(g.enemies.size());
-   for(const auto& e:g.enemies)bodies.push_back({e.id,Pose::capture(e.pos,e.animation)});
+   flight.clear();
+   for(const auto& e:g.enemies){
+    if(e.type==CopperOwl&&e.alive)
+     flight.push_back({bodies.size(),e.id,e.owlFlight,e.owlClock,e.owlCooldown,e.owlTarget,e.owlStormVelocity});
+    bodies.push_back({e.id,Pose::capture(e.pos,e.animation)});
+   }
    store(g.arrows,arrows);store(g.fireballs,fireballs);store(g.cinders,cinders);store(g.venomGlobs,venom);store(g.boulders,rocks);
   }
   void shots(Game& g,float age)const{
@@ -149,8 +227,27 @@ public:
    }
    for(size_t i=0;i<g.enemies.size();++i){
     auto& e=g.enemies[i];
-    if(e.alive&&e.id==last.bodies[i].id)now.bodies[i].pose.blend(last.bodies[i].pose,age,e.pos,e.animation);
+    if(!e.alive||e.id!=last.bodies[i].id)continue;
+    const auto& from=last.bodies[i].pose;
+    const auto& to=now.bodies[i].pose;
+    to.blend(from,age,e.pos,e.animation);
+    // One tick can contain several contacts at the join of the bank
+    // and deck. Its chord may cut the corner even though the actual
+    // feet followed the dry path. Stay on the nearest legal portion
+    // of that chord, both for drawing and pointer selection.
+    if(!e.owlOverhead()&&(e.pos.x!=to.pos.x||e.pos.y!=to.pos.y)&&
+       g.blockedGround(e.pos,e.radius())){
+     V inside=e.pos,clear=age<.5f?to.pos:from.pos;
+     if(g.blockedGround(clear,e.radius()))clear=to.pos;
+     for(int n=0;n<10;++n){
+      const V middle=(inside+clear)*.5f;
+      if(g.blockedGround(middle,e.radius()))inside=middle;
+      else clear=middle;
+     }
+     e.pos=clear;
+    }
    }
+   last.projectFlight(g,age);
    last.shots(g,age);
   }
   View(const View&)=delete;
@@ -162,6 +259,7 @@ public:
    for(size_t i=0;i<g.enemies.size();++i){
     auto& e=g.enemies[i];now.bodies[i].pose.apply(e.pos,e.animation);
    }
+   now.projectFlight(g,-1);
    now.shots(g,-1);
    clock.projecting=false;
   }

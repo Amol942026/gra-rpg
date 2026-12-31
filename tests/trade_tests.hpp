@@ -3,10 +3,39 @@ void tradeTests(){
  auto trader=[](){Game g;g.enterMageTower();g.towerFloor=MerchantFloor;g.dawnQuest=DawnQuest::AtTower;g.player=MerchantPosition+V{-1,0};return g;};
  auto same=[](const auto& a,const auto& b){for(size_t i=0;i<a.size();i++)if(a[i].kind!=b[i].kind||a[i].tier!=b[i].tier||a[i].count!=b[i].count)return false;return true;};
  Game g=trader();
+ // Verify the exact offer used by the shop and transaction, on both axes.
+ for(int cleared=0;cleared<=5;cleared++)for(int d=0;d<3;d++){
+  g.collectedFragments=cleared;g.difficulty=Difficulty(d);
+  std::array<bool,ItemKindCount> seen{};
+  int grade=0,strength=0;
+  auto totals=[&](int rank){
+   int r=0,p=0;
+   for(const auto& line:MerchantOffers){
+    Item v=line.at(rank);r+=int(itemRarity(v));p+=power(v);
+   }
+   return std::pair{r,p};
+  };
+  for(int i=0;i<int(MerchantOffers.size());++i){
+   const Item v=g.merchantOfferItem(i);
+   check(!v.empty()&&!seen[int(v.kind)]&&merchantSellable(v)&&!regionalGear(v.kind)&&!isTrophy(v.kind),
+         "Miron offers distinct goods without exclusive drops or story items");
+   seen[int(v.kind)]=true;grade+=int(itemRarity(v));strength+=power(v);
+   if(i<3)check(v.kind==MerchantOffers[i].kind,"basic supplies never leave the first three slots");
+   else check(gearSlot(v.kind)==gearSlot(MerchantOffers[i].kind),"gear replacements keep their equipment slot");
+   g.gold=100000;std::fill(g.bag.begin(),g.bag.end(),Item{});g.merchantArrows=MerchantArrowCapacity;
+   check(g.buyMerchantItem(i)==TradeResult::Success&&g.gold==100000-itemBuyPrice(v)&&
+         g.bag[0].kind==v.kind&&g.bag[0].tier==v.tier,"posted price, delivered item and equipment tier agree");
+  }
+  for(int step:{1,3})if(step==1?d>0:cleared>0){
+   auto [r,p]=totals(3*cleared+d-step);
+   check(grade>r&&strength>p,"stock gets rarer and stronger with every map and each difficulty step");
+  }
+ }
+ g=trader();
  for(int cash:{1,1000}){
   auto full=trader();
   std::fill(full.bag.begin(),full.bag.end(),item(Kind::Helmet));
-  const int price=itemBuyPrice(merchantOfferItem(0));
+  const int price=itemBuyPrice(g.merchantOfferItem(0));
   full.gold=cash;full.bag[1]=item(Kind::Gold,0,price);full.bag[9]=item(Kind::Gold,0,price+1);
   const auto money=full.goldBalance();
   check(full.buyMerchantItem(0)==TradeResult::Success&&full.gold==cash&&full.goldBalance()==money-price&&
@@ -21,7 +50,7 @@ void tradeTests(){
  for(bool reverse:{false,true}){
   auto full=trader();
   std::fill(full.bag.begin(),full.bag.end(),item(Kind::Helmet));
-  full.gold=itemBuyPrice(merchantOfferItem(0))-1;
+  full.gold=itemBuyPrice(g.merchantOfferItem(0))-1;
   full.bag[0]=item(Kind::Gold,0,99);full.bag[20]=item(Kind::Gold);
   if(reverse)std::swap(full.bag[0],full.bag[20]);
   check(full.buyMerchantItem(0)==TradeResult::Success&&full.gold==0&&full.goldBalance()==99&&
@@ -37,15 +66,15 @@ void tradeTests(){
  check(itemSellValue({})==0&&itemSellValue(item(Kind::DawnShard))==0&&!merchantSellable(item(Kind::DawnShard)),"story shards cannot be exchanged for money");
  for(int kind=1;kind<ItemKindCount;kind++){
   Item value=item(Kind(kind),0,1);
-  check(itemSellValue(value)>0||value.kind==Kind::DawnShard,"every ordinary item has a positive merchant value");
-  if(value.kind==Kind::DawnShard)continue;
+  check(itemSellValue(value)>0||dawnArtifact(value.kind),"every ordinary item has a positive merchant value");
+  if(dawnArtifact(value.kind))continue;
   check(itemSellValue(item(value.kind,0,7))==itemSellValue(value)&&itemStackValue(item(value.kind,0,7))==7LL*itemSellValue(value),"unit value is independent of stack size");
   if(gearSlot(value.kind)>=0)check(itemSellValue(item(value.kind,1))>itemSellValue(value),"upgraded equipment is worth more than its ordinary form");
   g=trader();g.bag[10]=value;auto before=g.goldBalance();
   check(g.sellMerchantItem({Place::Bag,10})==TradeResult::Success&&g.bag[10].empty()&&g.goldBalance()==before+itemSellValue(value)-(value.kind==Kind::Gold?1:0),"merchant buys each equipment and monster material kind at its displayed value");
  }
  for(int index=0;index<int(MerchantOffers.size());index++){
-  g=trader();std::fill(g.bag.begin(),g.bag.end(),Item{});g.gold=100000;Item offered=merchantOfferItem(index);auto money=g.goldBalance();
+  g=trader();std::fill(g.bag.begin(),g.bag.end(),Item{});g.gold=100000;Item offered=g.merchantOfferItem(index);auto money=g.goldBalance();
   check(g.buyMerchantItem(index)==TradeResult::Success&&g.bagCount(offered.kind)==1&&g.goldBalance()==money-itemBuyPrice(offered),"each stocked item can be bought for its quoted price");
   check(itemBuyPrice(offered)>itemSellValue(offered),"buying and immediately reselling cannot create gold");
   auto spent=g.goldBalance();check(g.sellMerchantItem({Place::Bag,0})==TradeResult::Success&&g.goldBalance()<money&&g.goldBalance()==spent+itemSellValue(offered),"round trip through the merchant conserves inventory and loses only the trading margin");
@@ -62,7 +91,7 @@ void tradeTests(){
  check(g.weaponSource(0).place==Place::None,"selling a bound weapon cannot leave a usable ghost wheel entry");
  g=trader();std::fill(g.bag.begin(),g.bag.end(),Item{});g.gold=10;g.bag[0]=item(Kind::Gold,0,30);
  check(g.goldBalance()==40&&g.buyMerchantItem(0)==TradeResult::Success&&g.goldBalance()==16&&g.gold==0&&g.bagCount(Kind::Gold)==16&&g.bagCount(Kind::Health)==1,"buying pays from wallet and then existing coin stacks");
- g=trader();std::fill(g.bag.begin(),g.bag.end(),Item{});for(auto& value:g.bag)value=item(Kind::Crystal,0,99);g.bag[0]=item(Kind::Gold,0,itemBuyPrice(merchantOfferItem(0)));
+ g=trader();std::fill(g.bag.begin(),g.bag.end(),Item{});for(auto& value:g.bag)value=item(Kind::Crystal,0,99);g.bag[0]=item(Kind::Gold,0,itemBuyPrice(g.merchantOfferItem(0)));
  check(g.buyMerchantItem(0)==TradeResult::Success&&g.bag[0].kind==Kind::Health,"spending an entire coin stack can free the slot needed by a purchased item");
  g=trader();std::fill(g.bag.begin(),g.bag.end(),Item{});g.gold=10000;g.bag[0]=item(Kind::Health,0,98);
  check(g.buyMerchantItem(0,3)==TradeResult::Success&&g.bag[0].count==99&&g.bag[1].kind==Kind::Health&&g.bag[1].count==2,"purchased potions fill the old stack and spill into a new slot without exceeding 99");
@@ -101,5 +130,28 @@ void tradeTests(){
  check(g.desertBossDead&&g.merchantArrows==20,"actual death of the second boss restores a fresh stock of twenty arrows");
  g.merchantArrows=3;Enemy duplicate{9999,DesertBossType,g.player,g.player,1,1};g.hit(duplicate,1000);
  check(g.merchantArrows==3,"repeated death notifications cannot create another arrow shipment");
+ for(auto mode:{Difficulty::Easy,Difficulty::Normal,Difficulty::Hard}){
+  Game route(12593,mode);
+  for(auto field:{WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp}){
+   route.activateField(field);
+   auto boss=std::find_if(route.enemies.begin(),route.enemies.end(),[](const Enemy& e){return enemyBoss(e.type);});
+   check(boss!=route.enemies.end(),"the shipment is tied to a real guardian");
+   if(boss==route.enemies.end())continue;
+   route.merchantArrows=0;
+   const char* next=field==WorldLocation::Desert?"Wydmy":field==WorldLocation::Volcano?"Varkhora":"Dzwonnika";
+   check(std::string(route.merchantMessage(TradeResult::OutOfStock)).find(next)!=std::string::npos,
+         "the empty shop names the next guardian");
+   route.merchantArrows=3;
+   route.hit(*boss,10000);
+   check(!boss->alive&&route.merchantArrows==MerchantArrowCapacity,
+         "a new shipment tops up remaining stock without exceeding the cap");
+   route.merchantArrows=0;
+   Enemy again{9999,boss->type,route.player,route.player,1,1};
+   route.hit(again,10000);
+   check(route.merchantArrows==0,"a defeated guardian never restocks twice");
+  }
+  check(std::string(route.merchantMessage(TradeResult::OutOfStock)).find("ostatnia")!=std::string::npos,
+        "no more deliveries are promised after the marsh");
+ }
  g=trader();g.gold=321;g.player=TowerStairDown;check(g.climbTower(-1)&&g.gold==321,"gold survives ordinary floor changes");
 }

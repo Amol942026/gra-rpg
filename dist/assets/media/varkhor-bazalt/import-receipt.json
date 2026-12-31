@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\emberfall-kaldera-20261229-0031\\projekt.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\varkhor-bazalt",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\varkhor-bazalt\\zbroja.png",
+      "sha256": "f1fdaf63551aca5d632d720243bf7576b352c8c0c1ed880cc1b7ad6050ee83b5",
+      "bytes": 1240292,
+      "role": "Dziewięć części 2D Varkhora, 3 x 3"
+    }
+  ],
+  "provenance": {
+    "authoring": "Oryginalny projekt Emberfall na podstawie dotychczasowego Varkhora. GPT Image, lokalny RealESRGAN x2plus w ComfyUI i Krita 5.3.4.1. Ruch z Blendera 5.3 przez MCP.",
+    "art": "C:\\AI2D\\sprites\\emberfall-kaldera-20261229-0031\\Varkhor.kra",
+    "prompt": "C:\\AI2D\\pipeline\\runs\\emberfall-kaldera-20261229-0031\\Prompty.md",
+    "workflow": "C:\\AI2D\\pipeline\\runs\\emberfall-kaldera-20261229-0031\\grafiki.json",
+    "original": "C:/Users/Amol/.codex/generated_images/01a12cb3-e3d1-7172-bf3f-7b7db5aa15a0/exec-8a1406cf-2fa7-49dc-a397-1e3c89e9776f.png"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

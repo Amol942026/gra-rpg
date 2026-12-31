@@ -1,0 +1,30 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\emberfall-detale-20261228-2301\\projekt-detale.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\detale-obserwatorium",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\detale-obserwatorium\\detale.png",
+      "sha256": "2e1ff2043cb6409327b24da7e91c5d3483d629396f720f800cb9fb1fbd4779a4",
+      "bytes": 1540051,
+      "role": "odznaka poziomu, złoto, pancerz i kępy mchu"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\detale-obserwatorium\\rozeta.png",
+      "sha256": "c01ae47efeeb4076a2b8bd227c3bada4c4c64248b9f3ef3e19b1b8c6d329b511",
+      "bytes": 2011656,
+      "role": "kompas astronomiczny na posadzce tarasu"
+    }
+  ],
+  "provenance": {
+    "authoring": "Oryginalna grafika Emberfall, GPT Image i Krita 5.3.4.1. Detal rozety przez lokalny RealESRGAN_x2plus w ComfyUI.",
+    "art": "C:\\AI2D\\sprites\\emberfall-detale-20261228-2301",
+    "workflow": "C:\\AI2D\\pipeline\\runs\\emberfall-detale-20261228-2301\\rozeta.json",
+    "origins": [
+      "C:/Users/Amol/.codex/generated_images/01a12cb3-e3d1-7172-bf3f-7b7db5aa15a0/exec-c1eedf32-5791-4ce7-aeaf-f306a01d938c.png",
+      "assets/media/taras-eldrina/taras.png"
+    ]
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

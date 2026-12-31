@@ -16,6 +16,121 @@ bool runDeveloperQA(const char* review){
  auto standardStart=[&](){return hasAmmo()&&game.level==100&&game.skillRanks==SkillRanks{1,1,1,1,1,1}&&game.learnedSpells==AllSpells&&game.ammoCount()==100&&game.bagCount(Kind::Health)==50&&game.bagCount(Kind::Mana)==50;};
  auto shot=[&](const char* name){std::string path=qaDir+name+".png";renderScene();BeginDrawing();presentCanvas();Image im=presentedImage();check(im.data&&im.width==GetRenderWidth()&&im.height==GetRenderHeight(),"developer screen reaches real presentation at current window size");if(im.data)ExportImage(im,path.c_str());UnloadImage(im);EndDrawing();finishFramePacing();};
  refreshDisplayLayout();
+ {
+  reset();
+  check(minimapZoom==1,"the chart opens at full extent");
+  zoomMinimap(1);check(minimapZoom==1,"scrolling over the world leaves the chart alone");
+  point(minimapRect());paused=true;zoomMinimap(1);paused=false;
+  check(minimapZoom==1,"a menu consumes its own wheel input");
+  for(auto realm:{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp,WorldLocation::Ridge}){
+   game=Game{};game.activateField(realm);
+   // Like a portal, load the field and then put the player on its own ground.
+   game.resetFieldArrival(game.inRidge()?ridge::Arrival:game.inMarsh()?marsh::Arrival:
+                          game.inVolcano()?VolcanoArrival:game.inDesert()?DesertArrival:ForestArrival);
+   point(minimapRect());
+   const auto& chart=realm==WorldLocation::Ridge?terrain_masks::Ridge:terrain_masks::Field;
+   for(int step=1;step<=3;step++){
+    if(step>1)zoomMinimap(1);
+    check(minimapZoom==step,"one wheel notch changes chart magnification by one level");
+    const auto viewport=fieldViewport(minimapRect(),realm);
+    const auto at=fieldMinimapPoint(minimapRect(),game.player);
+    const auto delta=fieldMinimapPoint(minimapRect(),game.player+V{2,-2});
+    check(CheckCollisionPointRec(at,fieldMapClip(minimapRect())),"the arrival point is visible at each zoom");
+    check(std::abs(delta.x-at.x-step*chart.sx*4)<.001f,"the centred map and markers have the same scale");
+    bool ok=true;int visible=0;
+    for(const auto& site:FieldSites)if(site.realm==realm){
+     const auto p=fieldMinimapPoint(minimapRect(),site.position);
+     const auto q=chart.world((p.x-viewport.origin.x)/step,(p.y-viewport.origin.y)/step);
+     ok&=distance(q,site.position)<.001f;
+     if(CheckCollisionPointRec(p,fieldMapClip(minimapRect()))){
+      ++visible;ok&=hoveredFieldSite(realm,p)==&site;
+     }else ok&=!hoveredFieldSite(realm,p);
+    }
+    check(ok&&visible,"zoomed locations follow the terrain and clipped markers cannot teleport");
+    const V arrival=game.player;
+    for(const auto& site:FieldSites)if(site.realm==realm){
+     game.player=site.position;
+     const auto pin=fieldMinimapPoint(minimapRect(),game.player);
+     check(CheckCollisionPointRec(pin,fieldMapClip(minimapRect()))&&hoveredFieldSite(realm,pin)==&site,
+           "each travel destination stays on the chart when the player gets there");
+    }
+    game.player=arrival;
+   }
+   zoomMinimap(1);check(minimapZoom==3,"maximum zoom stops at 3x");
+   for(int i=0;i<3;i++)zoomMinimap(-1);
+   check(minimapZoom==1,"zooming out stops at the entire field");
+  }
+  // Exercise the same press / hold / release path as the live input loop.
+  auto mapEvent=[](bool press,bool down,bool release,double t){
+   return minimapPointer(press,down,release,t,1.f/60);
+  };
+  for(auto realm:{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp,WorldLocation::Ridge,WorldLocation::MageTower}){
+   reset();minimapPan={};
+   if(realm==WorldLocation::MageTower){game.enterMageTower();game.towerFloor=TowerBalconyFloor;}
+   else{game.activateField(realm);game.player=game.inRidge()?ridge::Gate:V{71,71};}
+   const auto r=minimapRect();
+   auto marker=[&]{
+    if(!game.inTower())return fieldMinimapPoint(r,game.player);
+    const auto at=towerChartPoint(game.player);
+    return MapViewport{{r.x,r.y+36},TowerChartSize,at}.project(at);
+   };
+   for(int step=1;step<=3;step++){
+    minimapZoom=step;minimapPan={};point(r);
+    const V at=game.player;
+    const auto start=marker(),cursor=mouse;
+    bool ok=mapEvent(true,true,false,1);
+    for(auto offset:{Vector2{8,5},Vector2{-8,5},Vector2{-8,-5},Vector2{8,-5}}){
+     mouse={cursor.x+offset.x,cursor.y+offset.y};
+     ok&=mapEvent(false,true,false,1.1);
+     auto p=marker();
+     ok&=std::abs(p.x-start.x-offset.x)<.001f&&std::abs(p.y-start.y-offset.y)<.001f;
+    }
+    const auto end=marker();
+    ok&=mapEvent(false,false,true,1.2)&&!minimapPan.held&&end.x==marker().x&&end.y==marker().y;
+    check(ok&&distance(at,game.player)==0,"pan follows both axes at each zoom and stays on release");
+    mapEvent(true,true,false,2);mouse={500,410};mapEvent(false,true,false,2.1);
+    const bool captured=!worldPointerAllowed(mouse)&&minimapPan.moved;
+    check(captured&&mapEvent(false,false,true,2.2)&&!minimapPan.held&&game.swing==0&&!game.holdingMelee(),
+          "releasing over terrain consumes a map drag without attacking");
+    game.player=game.player+V{1,0};
+    for(int f=0;f<50;f++)mapEvent(false,false,false,3+f/60.);
+    check(!minimapPan.manual,"walking resumes map tracking");
+    game.player=at;
+   }
+  }
+  reset();minimapPan={};minimapZoom=1;waypointClicks={};
+  game.developerSession=true;
+  const auto& site=FieldSites[4];const auto start=game.player;
+  mouse=fieldMinimapPoint(minimapRect(),site.position);
+  mapEvent(true,true,false,1);mapEvent(false,false,true,1.01);
+  mapEvent(true,true,false,1.1);mouse.x+=19;mouse.y+=9;mapEvent(false,true,false,1.15);
+  mapEvent(false,false,true,1.2);
+  check(!waypointClicks.site&&distance(game.player,start)==0&&hoveredFieldSite(game.location,mouse)==&site,
+        "dragging the second click moves the tooltip and cannot teleport");
+  for(double t:{2.,2.15}){mapEvent(true,true,false,t);mapEvent(false,false,true,t+.04);}
+  check(distance(game.player,site.position)<9&&!minimapPan.manual,"two clicks on a panned pin still teleport");
+  point(minimapRect());mapEvent(true,true,false,3);mouse.y+=9;mapEvent(false,true,false,3.1);
+  paused=true;mapEvent(false,true,false,3.2);paused=false;
+  check(!minimapPan.held&&!minimapPan.manual,"opening a menu cancels pointer capture");
+  reset();
+  const int destination=developerDestination("tower-1");
+  check(developerStart(game,destination,true)&&game.inTower(),"visit Eldrin in a new DEV run");
+  game.player=MagePosition+V{1,0};
+  const int collected=game.dawnFragments();
+  check(talkToMage()&&towerStory.finale()&&towerStory.phase==TowerPhase::Opening&&
+        towerStory.dialogue().lines==RidgeReturnDialogue.data(),"DEV conversation opens the actual finale in the chamber");
+  for(int i=0;i<32;++i)towerAction(false,false,.05f);
+  check(towerStory.phase==TowerPhase::Dialogue&&game.dawnFragments()==collected&&
+        distance(game.player,MagePosition+V{1,0})<.001f,"watching the finale neither teleports nor awards progression");
+  const auto savedRoot=menuSaveRoot;menuSaveRoot=fs::path(qaDir)/"dev-finale-save";
+  towerAction(false,true,.01f);
+  check(towerStory.credits(),"DEV finale includes credits");
+  for(int i=0;i<14;i++)towerAction(false,false,.05f);
+  towerAction(false,true,.01f);
+  check(welcome&&!epilogueStore().inspect(0).valid,"DEV playback leaves the campaign epilogue slot untouched");
+  menuSaveRoot=savedRoot;
+  reset();
+ }
  for(const auto realm:{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano}){
   const Rectangle map{0,0,180,155};
   const auto marks=LoadRenderTexture(180,155);
@@ -109,27 +224,34 @@ bool runDeveloperQA(const char* review){
   const Kind kind=Kind(id);const int slot=gearSlot(kind);if(slot<0)continue;
   ++gearCount;check(game.equipment[slot].kind==kind||game.bagCount(kind)>0,"all equipment kinds are available in DEV");
  }
- check(gearCount==EquipmentKindCount&&bagPages()>2,"catalogue uses as many 25-slot pages as needed");
- for(int page=1;page<bagPages();page++){
-  point(bagPageRect(true));leftClickGameplay({});
-  point(bagRect(0));check(bagPage==page&&hoverSlot().index==page*BagSize,"next arrow maps each visible cell to the next page");
+ check(gearCount==EquipmentKindCount&&bagScroll.last()>5,"catalogue scrolls past one visible grid");
+ point(bagRect(0));
+ for(int row=1;row<=bagScroll.last();row++){
+  bagScroll.pointer(false,-1,false,false,false);
+  check(bagScroll.row==row&&hoverSlot().index==row*5,"wheel exposes each successive row of the same bag");
  }
- point(bagPageRect(true));leftClickGameplay({});
- check(bagPage==bagPages()-1,"next arrow stops at the last page");
- shot("last-inventory-page");
- point(bagPageRect(false));leftClickGameplay({});
- check(bagPage==bagPages()-2,"previous arrow returns a page");
+ bagScroll.pointer(false,-1,false,false,false);
+ check(bagIndex(BagSize-1)==int(game.bag.size())-1,"wheel stops at the last slot");
+ shot("last-inventory-row");
+ point(bagScroll.thumb(false));
+ check(bagScroll.pointer(false,0,true,true,false),"grab the handle");
+ mouse={100,100};
+ check(bagScroll.pointer(false,0,false,true,false)&&bagIndex(0)==0,"dragging outside the rail clamps at the beginning");
+ mouse.y=800;
+ check(bagScroll.pointer(false,0,false,false,true)&&!bagScroll.held&&bagScroll.row==bagScroll.last(),"release keeps the last row without a world click");
+ point(bagRect(0));bagScroll.pointer(false,5,false,false,false);
+ check(bagScroll.row==bagScroll.last()-5,"return towards earlier rows");
  const int index=bagIndex(0);
  const Item gear=game.bag[index];
  const int gearIndex=gearSlot(gear.kind);
- check(gearIndex>=0,"a later-page cell contains gear");
+ check(gearIndex>=0,"a lower row contains gear");
  if(gearIndex>=0){
   point(bagRect(0));leftClickGameplay({},1);finishDrag();leftClickGameplay({},1.1);
-  check(game.equipment[gearIndex].kind==gear.kind,"double click equips the item on the visible later page");
+  check(game.equipment[gearIndex].kind==gear.kind,"double click equips the item in the visible row");
  }
- openWeaponWheel();point(bagPageRect(true));clickWeaponWheel();
- check(bagPage==bagPages()-1,"weapon wheel also allows backpack paging");
- closeWeaponWheel();bagPage=0;
+ openWeaponWheel();point(bagRect(0));bagScroll.pointer(false,-5,false,false,false);
+ check(bagScroll.row==bagScroll.last(),"weapon wheel permits bag scrolling");
+ closeWeaponWheel();bagScroll={};
  mouse={107,170};check(worldPointerAllowed(mouse),"former DEV HUD area is usable world space");
  game.level=6;game.xp=17;developerBagSlot(game)=item(Kind::DawnShard);developerBagSlot(game)=item(Kind::Sword,2);game.skillRanks={3,2};game.attributes={4,3,2,1,3,4};auto old=game.bag;
  openDeveloperMenu();chooseDestination(10);point(developerMoveButton());clickDeveloperMenu();
@@ -143,10 +265,10 @@ bool runDeveloperQA(const char* review){
  developerBagSlot(game)=item(Kind::Mushroom,0,3);game.player={11,10.7f};check(nearestTowerInteraction()&&towerPanelOpen&&!developerMenuOpen,"developer start can immediately use ordinary cauldron interaction");int potions=game.bagCount(Kind::Health);check(game.brewTowerPotion(towerPanelObject,Kind::Health)&&game.bagCount(Kind::Health)==potions+1,"ordinary alchemy works with materials obtained in a developer session");shot("alchemy-start");
  closeTowerPanel();game.player=MerchantPosition;
  check(nearestTowerInteraction()&&towerPanelOpen&&towerFurnishings(game.towerFloor)[towerPanelObject].type==MerchantObjectType,"merchant interaction opens the actual trade panel");
- point(merchantBagPageRect(true));clickMerchantPanel();check(bagPage==1,"merchant opens the next DEV backpack page");
- point(merchantBagRect(0));clickMerchantPanel(2);check(merchantSale.index==BagSize,"merchant selects the item on that page");
+ point(merchantBagRect(0));merchantBagPointer(-5,false,false,false);check(bagIndex(0)==BagSize,"merchant scrolls the hero bag");
+ point(merchantBagRect(0));clickMerchantPanel(2);check(merchantSale.index==BagSize,"merchant selects the item in that row");
  const auto wallet=game.goldBalance();clickMerchantPanel(2.1);
- check(game.bag[BagSize].empty()&&game.goldBalance()>wallet,"double click sells the item on the visible later page");
+ check(game.bag[BagSize].empty()&&game.goldBalance()>wallet,"double click sells the item in the visible row");
  openDeveloperMenu();chooseDestination(1);point(developerNewButton());clickDeveloperMenu();
  check(!game.inTower()&&standardStart()&&!game.bossDead&&game.enemies.back().alive&&gameplayInputAllowed(),"fresh boss session grants the standard test character and a living guardian");
  for(Skill skill:{Skill::Cleave,Skill::DoubleThrust,Skill::Skewer}){
@@ -287,7 +409,7 @@ bool runDeveloperQA(const char* review){
  closeDeveloperMenu();if(startedFull)toggleFullScreen();PollInputEvents();refreshDisplayLayout();
  openPauseMenu();menuHomeAction(3);activateMenuRow(0);
  check(welcome&&!paused&&!developerActive&&!developerMenuOpen&&!game.developerSession,"return to main menu clears the developer session and its protection");
- check(bagPages()==1&&!clickBagPage(),"normal play has no backpack paging controls");
+ check(!bagScroll.last()&&!bagScroll.pointer(false,-1,true,true,false),"no scrollbar when all items fit");
  welcome=false;point(developerSummonHudRect());
  check(!developerSummonHudHit(mouse)&&worldPointerAllowed(mouse),"the DEV summon button leaves the same area playable in ordinary mode");
  menuNewGame();check(!game.developerSession&&game.maxHp()==100&&intro.active(),"a new expedition from the title uses normal resources and rules");

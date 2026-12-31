@@ -4,6 +4,54 @@
 // Exchange sides or change the shield on the same logical beats at very
 // different refresh rates. A few milliseconds used to decide who got hit.
 void playClockTests(){
+ // A hit removes the leading shot while its neighbors are still flying.
+ // Rendering and picking must sample those neighbors at the same instant.
+ {
+  Game volley;
+  volley.enemies.clear();volley.props.clear();volley.shrines={};volley.player={18,19};
+  for(int j=0;j<2;j++){
+   const V pos={40.f+j*3,45.f};
+   const float left=j?6.f:.008f;
+   volley.arrows.push_back({pos,{15,0},left,11});
+   volley.fireballs.push_back({pos,{8,0},left,12});
+   volley.cinders.push_back({pos,{CinderSpeed,0},left,14,134+j});
+   volley.venomGlobs.push_back({pos,{VenomSpeed,0},left,13,134+j});
+   const float u=j?0.f:.998f;
+   volley.boulders.push_back({pos,pos+V{4,0},pos+V{4*u,0},u*.8f,.8f,80,80,12,134+j});
+  }
+  PlayClock timeline;
+  timeline.beginInput();timeline.advance(volley,1./120,{});
+  check(volley.arrows.size()==1&&volley.fireballs.size()==1&&volley.cinders.size()==1&&
+        volley.venomGlobs.size()==1&&volley.boulders.size()==1,"one projectile per volley remains in flight");
+  const auto arrow=volley.arrows.front();
+  const auto spell=volley.fireballs.front();
+  const auto bolt=volley.cinders.front();
+  const auto glob=volley.venomGlobs.front();
+  const auto stone=volley.boulders.front();
+  for(auto pass:{PlayClock::Pass::Render,PlayClock::Pass::Pointer}){
+   {
+    PlayClock::View view(timeline,volley,pass);
+    auto halfway=[](float now,float start,float end){return std::abs(now-(start+end)*.5f)<.00001f;};
+    check(halfway(volley.arrows[0].pos.x,43,arrow.pos.x)&&halfway(volley.arrows[0].remaining,6,arrow.remaining)&&
+          halfway(volley.arrows[0].travelled,0,arrow.travelled),"flight distance tracks arrow position across a hit");
+    check(halfway(volley.fireballs[0].pos.x,43,spell.pos.x)&&halfway(volley.fireballs[0].age,0,spell.age)&&
+          halfway(volley.cinders[0].pos.x,43,bolt.pos.x)&&halfway(volley.venomGlobs[0].pos.x,43,glob.pos.x),
+          "magic, cinders and venom continue smoothly past a hit");
+    check(halfway(volley.boulders[0].pos.x,43,stone.pos.x)&&halfway(volley.boulders[0].age,0,stone.age)&&
+          halfway(volley.boulders[0].height,80,stone.height),"stone position and height follow the same clock");
+   }
+   check(volley.arrows[0].pos.x==arrow.pos.x&&volley.arrows[0].remaining==arrow.remaining&&
+         volley.arrows[0].travelled==arrow.travelled&&volley.fireballs[0].age==spell.age&&
+         volley.cinders[0].remaining==bolt.remaining&&volley.venomGlobs[0].remaining==glob.remaining&&
+         volley.boulders[0].height==stone.height&&volley.boulders[0].age==stone.age,
+         "the view restores exact projectile state before the next simulation tick");
+  }
+  // An arrow fired between ticks may now occupy the previous survivor's slot.
+  const V spawn=arrow.pos+V{.07f,0};
+  volley.arrows.push_back({spawn,{15,0},6,11});
+  PlayClock::View view(timeline,volley);
+  check(volley.arrows[1].pos.x==spawn.x&&volley.arrows[1].remaining==6,"a new arrow never borrows the old flight");
+ }
  // A release between ticks must select the same strike for each frame
  // split, including the exact half-tick at the power threshold.
  {
@@ -173,6 +221,54 @@ void playClockTests(){
   {PlayClock::View pick(corner,turn,PlayClock::Pass::Pointer);
    check(distance(visual,turn.player)==0,"a click follows the same curved motion");}
   check(distance(turn.player,next)==0,"curved camera motion cannot move the real hero");
+ }
+ // A lynx squeezed onto the bridge can cut the land/deck join
+ // between two simulation samples. Reproduce the actual endpoints.
+ {
+  Game turn(57273);turn.activateField(WorldLocation::Ridge);
+  turn.ridgeLight={true,true,true};turn.props.clear();turn.enemies.clear();
+  const V start{58.6849251f,74.7754517f},finish{58.668026f,74.76017f};
+  turn.enemies.push_back({2,FrostLynx,start,start,100,100});
+  auto& lynx=turn.enemies.front();
+  const float r=lynx.radius();
+  check(!turn.blockedGround(start,r)&&!turn.blockedGround(finish,r)&&turn.blockedGround((start+finish)*.5f,r),
+        "bank and bridge support the two ends of the step but not the chord");
+  PlayClock step;step.beginInput();step.advance(turn,1./120,{});
+  lynx.pos=finish;
+  V drawn{};
+  {PlayClock::View view(step,turn);drawn=lynx.pos;
+   check(!turn.blockedGround(drawn,r)&&distance(drawn,start)<distance(finish,start)&&
+         distance(drawn,finish)<distance(finish,start),"lynx keeps both feet on the bank or bridge");}
+  step.beginInput();
+  {PlayClock::View pick(step,turn,PlayClock::Pass::Pointer);
+   check(distance(lynx.pos,drawn)==0,"pointer uses the same legal bank pose");}
+  check(distance(lynx.pos,finish)==0,"bank pose does not change enemy position or next turn");
+ }
+ // Flight height and the vortex must use the same sub-tick as the
+ // visible feet. Neither rendering nor picking may steer the real storm.
+ {
+  Game hill(147931);hill.activateField(WorldLocation::Ridge);
+  hill.ridgeLight={true,true,true};hill.player={104.701141f,31.938110f};
+  hill.enemies={hill.makeEnemy(1220,CopperOwl,ridge::Roost)};
+  auto& owl=hill.enemies.front();
+  owl.owlFlight=ridge::Flight::Storm;owl.owlClock=1.f;owl.owlTarget=owl.pos;
+  owl.owlStormVelocity=normalized(hill.player-owl.pos)*ridge::StormSpeed;
+  const auto start=owl;
+  PlayClock timeline;timeline.beginInput();timeline.advance(hill,1./120,{});
+  const auto end=owl;
+  check(end.owlClock>start.owlClock&&distance(start.owlTarget,end.owlTarget)>.001f,
+        "moving vortex covers part of a tick");
+  const auto target=(start.owlTarget+end.owlTarget)*.5f;
+  for(auto pass:{PlayClock::Pass::Render,PlayClock::Pass::Pointer}){
+   {PlayClock::View view(timeline,hill,pass);
+    check(std::abs(owl.owlClock-(start.owlClock+end.owlClock)*.5f)<.00001f&&distance(owl.owlTarget,target)<.00002f,
+          "vortex and owl share the displayed tick");}
+   check(owl.owlClock==end.owlClock&&owl.owlCooldown==end.owlCooldown&&distance(owl.owlTarget,end.owlTarget)==0&&
+         distance(owl.owlStormVelocity,end.owlStormVelocity)==0,"view restores the exact active storm");
+  }
+  owl.owlFlight=ridge::Flight::Settle;owl.owlClock=0;
+  {PlayClock::View view(timeline,hill);
+   check(owl.owlClock==0,"a new phase cannot borrow a storm clock");}
  }
  // The slope is deliberately off the flat camera track.
  g.player={30,30};g.travelRemainder={};g.time=7200;clock.cancel();

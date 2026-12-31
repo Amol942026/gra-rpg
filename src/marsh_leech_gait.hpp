@@ -25,12 +25,36 @@ inline float pull(float phase){return ease((phase-FrontPlant)/(1.f-FrontPlant));
 inline ActorFacing lerp(ActorFacing a,ActorFacing b,float t){
  return {a.x+(b.x-a.x)*t,a.y+(b.y-a.y)*t};
 }
+// Keep the fixed part of each ring in local coordinates. Evaluating a
+// crawl used to repeat the power and the rest-pose sines every tick.
+struct RingShape {
+ float segment,body,side,amplitude;
+ explicit RingShape(float s):segment(s),
+  body((26.f-67.f*s+13.f*std::pow(s,3.4f))*PaintScale),
+  side(4.f*std::sin(2.f*AnimationPi*s)-6.5f*s*s),
+  amplitude(2.4f*std::sin(AnimationPi*s)){}
+ ActorFacing at(float phase,float front,float rear)const{
+  const float advance=(front*(1.f-segment)+rear*segment-phase)*MarshLeechCrawlCycle;
+  return {body+advance,(side+amplitude*std::sin(2.f*AnimationPi*phase-4.f*segment))*PaintScale};
+ }
+};
 inline ActorFacing ringLocal(float segment,float phase){
- const float body=26.f-67.f*segment+13.f*std::pow(segment,3.4f);
- const float side=4.f*std::sin(2.f*AnimationPi*segment)-6.5f*segment*segment+
-     2.4f*std::sin(AnimationPi*segment)*std::sin(2.f*AnimationPi*phase-4.f*segment);
- const float advance=(reach(phase)*(1.f-segment)+pull(phase)*segment-phase)*MarshLeechCrawlCycle;
- return {body*PaintScale+advance,side*PaintScale};
+ return RingShape(segment).at(phase,reach(phase),pull(phase));
+}
+struct JointForm {
+ RingShape shape{0};
+ ActorFacing rest{};
+};
+inline const auto& jointForms(){
+ static const auto forms=[]{
+  std::array<JointForm,Rings> result{};
+  for(int i=0;i<Rings;++i){
+   const RingShape shape(float(i)/(Rings-1));
+   result[i]={shape,shape.at(0,0,0)};
+  }
+  return result;
+ }();
+ return forms;
 }
 
 inline ActorFacing sucker(bool front,float phase,ActorFacing axis){
@@ -80,26 +104,38 @@ struct Joint {ActorFacing point,local;float yaw;};
 struct Spine {ActorFacing mouth;std::array<Joint,Rings> rings;};
 inline ActorFacing axis(float yaw){return {std::cos(yaw),std::sin(yaw)};}
 
-inline Spine traceSpine(const Grip& grip,float phase,float yaw,float weight){
- Spine result{};
- const float f=31.f*PaintScale+(reach(phase)-phase)*MarshLeechCrawlCycle*weight;
- result.mouth=project(f,0.f,axis(yaw));
- ActorFacing previous{f,0.f},point=result.mouth;
+// Between render frames only the two contact points drive the grip.
+// Keep the same path integral without evaluating the extra 19 joint angles.
+struct Contacts {ActorFacing mouth,rear;};
+inline Contacts traceContacts(const Grip& grip,float phase,float yaw,float weight,Spine* pose=nullptr){
+ const auto& forms=jointForms();
+ const float front=reach(phase),rear=pull(phase);
+ const float f=31.f*PaintScale+(front-phase)*MarshLeechCrawlCycle*weight;
+ const auto forward=axis(yaw);
+ const auto mouth=project(f,0.f,forward);
+ ActorFacing previous{f,0.f},point=mouth;
  float distance=0.f;
  const auto delayed=[&](float arc){
   // A section sees the heading from when the front passed that part of the trail.
   return yaw+grip.lag(std::max(0.f,arc-7.f)*.67f)*weight;
  };
  for(int i=0;i<Rings;i++){
-  const float station=float(i)/(Rings-1);
-  const auto local=lerp(ringLocal(station,0.f),ringLocal(station,phase),weight);
+  const auto& ring=forms[i];
+  const auto local=lerp(ring.rest,ring.shape.at(phase,front,rear),weight);
   const float ds=std::hypot(local.x-previous.x,local.y-previous.y);
-  const auto travel=project(local.x-previous.x,local.y-previous.y,axis(delayed(distance+.5f*ds)));
+  const float heading=delayed(distance+.5f*ds);
+  const auto travel=project(local.x-previous.x,local.y-previous.y,heading==yaw?forward:axis(heading));
   point={point.x+travel.x,point.y+travel.y};
   distance+=ds;
-  result.rings[i]={point,local,delayed(distance)};
+  if(pose)pose->rings[i]={point,local,delayed(distance)};
   previous=local;
  }
+ return {mouth,point};
+}
+
+inline Spine traceSpine(const Grip& grip,float phase,float yaw,float weight){
+ Spine result{};
+ result.mouth=traceContacts(grip,phase,yaw,weight,&result).mouth;
  return result;
 }
 
@@ -141,9 +177,9 @@ inline void advance(Grip& grip,float before,float after,float oldHeading,float h
  }
  grip.trace(std::atan2(forward.y,forward.x),std::hypot(movement.x,movement.y/ActorGroundSquash));
  grip.rest=0.f;
- const auto next=traceSpine(grip,after,grip.yaw,1.f);
+ const auto next=traceContacts(grip,after,grip.yaw,1.f);
  if(!grip.active){
-  grip.active=true;grip.front=next.mouth;grip.rear=next.rings.back().point;
+  grip.active=true;grip.front=next.mouth;grip.rear=next.rear;
   return;
  }
  const float end=after<before?after+1.f:after;
@@ -151,7 +187,7 @@ inline void advance(Grip& grip,float before,float after,float oldHeading,float h
  const float span=end-before;
  const float planted=span>0.f?(frontTime(std::min(end,1.f))-frontTime(before)+
      frontTime(end-1.f))/span:float(after>=FrontPlant);
- const auto rear=next.rings.back().point;
+ const auto rear=next.rear;
  const auto previousOffset=grip.offset;
  const float plantedRear=1.f-planted;
  // Share the rear hold between the body position and the flexible tail.

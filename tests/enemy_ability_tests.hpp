@@ -1,6 +1,18 @@
 #pragma once
 #include "enemy_ability_fixture.hpp"
 void travellingWaveOrderTests(){
+ // Recovery ends just after the projectile arrives. Only a survivor
+ // can commit to the new ability and spend its cooldown.
+ for(int type:{int(CopperScarabType),int(SandCobraType),int(BellKeeper)})for(int parts:{1,3,12})for(bool lethal:{false,true}){
+  auto g=enemyAbilityArena(type,type==BellKeeper?1.6f:1.15f);g.shrines={};g.level=30;
+  auto& caster=g.enemies.front();
+  caster.attack=.05f;caster.keeperRootsCd=10;
+  const float offset=caster.radius()+.09f+.012f*16;
+  g.arrows.push_back({caster.pos+V{offset,0},{-16,0},5,lethal?9999.f:25.f});
+  for(int n=0;n<parts;n++)g.update(.05f/parts,{},false);
+  check(caster.alive!=lethal&&g.arrows.empty()&&caster.abilityCasts==int(!lethal)&&
+        (caster.abilityCd>0)==!lethal,"a projectile can prevent the next cast before the attack cooldown expires");
+ }
  for(int type:{int(CopperScarabType),int(BellKeeper),int(ShardHedgehog)}){
   auto arena=enemyAbilityArena(type,2.4f);
   arena.shrines={};arena.level=30;

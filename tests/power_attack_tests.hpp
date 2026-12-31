@@ -10,9 +10,23 @@ void powerAttackTests(){
   g.enemies.back().windup=4;
  };
  auto advance=[](Game& g,int frames){for(int i=0;i<frames;i++)g.update(1.f/60,{},false);};
+ auto checkRecovery=[](Game action){
+  const float seconds=action.attackCd;
+  check(seconds>0&&action.attackCooldownFraction()==1,"the attack tile fills on release");
+  for(int n=0;n<16;n++)action.update(seconds/32,{},false);
+  check(std::abs(action.attackCooldownFraction()-.5f)<.001f,"half of the original attack lock fills half a tile");
+  for(int n=0;n<17;n++)action.update(seconds/32,{},false);
+  check(action.attackCd==0&&action.attackCooldownFraction()==0,"the tile clears when the attack unlocks");
+ };
  for(Kind kind:{Kind::Sword,Kind::Axe,Kind::Dagger,Kind::Spear}){
   auto g=setup(kind);
   const auto style=powerStyle(kind);const auto& profile=powerAttack(style);
+  auto quick=g;
+  check(quick.attack({1,0}),"a fresh weapon can tap before measuring its cadence");
+  checkRecovery(quick);
+  const float cycle=PowerHoldTime+profile.cooldown/powerAttackRate(style);
+  const float work=quick.attackCd*profile.multiplier*(profile.second>0?2:1);
+  check(work>=cycle*.95f&&work<=cycle*1.10f,"a full charge pays for its windup without outclassing repeated taps");
   enemy(g,1,{1.55f,0});enemy(g,2,{1.56f,1.25f});enemy(g,3,{-1.55f,0});
   check(g.beginMeleeHold({1,0})&&g.swing==0,"mouse press holds a melee attack without damage");
   advance(g,36);
@@ -20,6 +34,7 @@ void powerAttackTests(){
   check(g.releaseMeleeHold({1,0})&&!g.releaseMeleeHold({1,0})&&g.activePowerMelee()==style,
         "one release commits the matching weapon power attack");
   check(!g.sounds.empty()&&g.sounds.back().cue==Cue(int(Cue::PowerSword)+int(style)),"power attacks have separate weapon audio events");
+  checkRecovery(g);
   const float rate=powerAttackRate(style);
   advance(g,int(profile.contact*60/rate)-2);
   check(g.enemies[0].hp==500,"damage waits for the first visual contact");
@@ -70,6 +85,29 @@ void powerAttackTests(){
  const float normal=g.arrowDamage(g.bowCharge());
  check(g.releaseBow(true)&&g.arrows.size()==1&&g.arrows[0].power&&g.arrows[0].damage>normal&&g.ammoCount()==ammo-1&&
        g.activePowerVisual()==PowerStyle::Bow&&g.sounds.back().cue==Cue::PowerBow,"charged bow fires one enhanced arrow and spends one");
+ checkRecovery(g);
+ auto quickBow=setup(Kind::Bow);quickBow.bag[10]=item(Kind::Arrow);
+ check(quickBow.beginBow({1,0}),"draw a quick shot");
+ quickBow.bowDrawTime=BowMinDrawTime;
+ check(quickBow.releaseBow()&&!quickBow.lastBowPower,"fire a quick shot");
+ checkRecovery(quickBow);
+ auto cut=setup(Kind::Sword);cut.skillRanks[int(Skill::StrongCut)]=1;
+ check(cut.strongCut({1,0}),"start a strong cut");
+ checkRecovery(cut);
+ for(auto ammoType:AmmoTypes){
+  auto bow=setup(Kind::Bow);
+  bow.bag[5]=item(ammoType.kind,0,4);
+  for(int step=0;step<3;step++){
+   auto shot=bow;
+   check(shot.beginBow({1,0}),"draw the selected ammunition");
+   shot.bowDrawTime=PowerHoldTime+(BowDrawDuration-PowerHoldTime)*(.5f*step);
+   const float base=shot.arrowDamage(shot.bowCharge(),ammoType.kind);
+   check(shot.releaseBow(true)&&shot.ammoCount()==3&&shot.arrows.size()==1&&
+         shot.arrows[0].ammunition==ammoType.kind&&shot.arrows[0].power&&
+         std::abs(shot.arrows[0].damage-base*(1.45f+.225f*step))<.001f,
+         "each arrow earns a gradual bonus between the power threshold and full draw");
+  }
+ }
  for(int hz:{25,50,100,225})for(Kind kind:{Kind::Sword,Kind::Axe,Kind::Dagger,Kind::Spear,Kind::Bow}){
   const bool bow=kind==Kind::Bow;
   auto held=setup(kind);

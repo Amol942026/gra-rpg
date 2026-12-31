@@ -6,6 +6,69 @@ bool runSkillsQA(){
  auto point=[](Rectangle r){mouse={r.x+r.width/2,r.y+r.height/2};};
  auto gain=[](){game.xp=experienceForLevel(game.level)-1;Enemy victim{999,0,game.player,game.player,1,1};game.hit(victim,100);syncAdvancement();};
  reset();refreshDisplayLayout();check(!audioSystem.available,"skills diagnostic opens no audio device");
+ {
+  prepareCanvas(1);
+  const auto map=minimapRect();
+  check(!overMinimap({map.x+1,map.y+1})&&!overMinimap({map.x+map.width-1,map.y+map.height-1})&&
+        overMinimap({map.x+5,map.y+5})&&overMinimap({map.x+map.width*.5f,map.y+map.height-1}),
+        "rounded minimap excludes transparent corners and keeps the visible rim clickable");
+  check(dialogue_portraits::hudPortrait.id&&dialogue_portraits::hudPortrait.mipmaps>1,
+        "the Wanderer portrait from the dialogue sheet has filtered HUD sizes");
+  check(rollArt.id&&rollArt.width==256&&rollArt.height==256&&rollArt.mipmaps>1,
+        "dodge has a dedicated filtered roll illustration");
+  check(skillIconArt.id&&skillIconArt.mipmaps>1&&inventory_icons::ammoAtlas.id&&inventory_icons::ammoAtlas.mipmaps>1,
+        "the six skill illustrations and four ammunition types have filtered thumbnails");
+  // Check thumbnails at their smallest UI sizes. A successful atlas load alone
+  // would miss a repeated cell, a lost arrowhead or an invisible shaft.
+  auto icons=render_targets::colorOnly(40*SkillCount,80);
+  BeginTextureMode(icons);ClearBackground(BLANK);
+  for(int i=0;i<SkillCount;i++)skillIcon(Skill(i),20+40*i,20,.53f);
+  for(int i=0;i<int(AmmoTypes.size());i++)icon(item(AmmoTypes[i].kind),20+40*i,60,.59f);
+  EndTextureMode();
+  Image pixels=LoadImageFromTexture(icons.texture);
+  UnloadRenderTexture(icons);
+  if(pixels.data){
+   ImageFlipVertical(&pixels);
+   for(int row=0;row<2;row++){
+    const int count=row?int(AmmoTypes.size()):SkillCount;
+    std::array<unsigned,SkillCount> sums{};
+    for(int i=0;i<count;i++){
+     unsigned signature=2166136261u;
+     int bright=0,tip=0,shaft=0,tail=0;
+     for(int y=0;y<40;y++)for(int x=0;x<40;x++){
+      Color c=GetImageColor(pixels,i*40+x,row*40+y);
+      signature=(signature^ColorToInt(c))*16777619u;
+      bright+=c.r>100||c.g>100||c.b>100;
+      if(c.a>70){tip+=x>23&&y<16;shaft+=std::abs(x-20)<4&&std::abs(y-20)<4;tail+=x<16&&y>23;}
+     }
+     check(std::find(sums.begin(),sums.begin()+i,signature)==sums.begin()+i,"each thumbnail has a distinct rendering");
+     sums[i]=signature;
+     if(row)check(tip>5&&shaft>3&&tail>5,"merchant-size arrow has a tip, shaft and fletching");
+     else check(bright>65,"skill picker shows a lit illustration");
+    }
+   }
+   UnloadImage(pixels);
+  }else check(false,"thumbnail readback");
+  game=Game{};game.enemies.clear();game.player={15,15};game.messageTime=0;
+  game.skillRanks.fill(1);
+  for(int i=0;i<int(AmmoTypes.size());i++)game.bag[5+i]=item(AmmoTypes[i].kind,0,20);
+  game.enemies.push_back(game.makeEnemy(1220,BoarType,game.player+V{-1,1}));
+  auto& foe=game.enemies.back();
+  foe.hp*=.73f;
+  const auto bar=enemyHealthBar(foe,screen(foe.pos));
+  const auto bossBar=enemyHealthBar(game.makeEnemy(1221,StoneGuardianType,game.player+V{2,-2}),{500,500});
+  check(bar.width==40&&bar.height==4&&bossBar.width==82&&bossBar.height==4,"compact regular and boss health bars");
+  mouse=screen(foe.pos);mouse.y-=24;
+  const auto started=GetTime();
+  renderScene();saveTexture(canvas,"qa-v27/hud.png");
+  const auto elapsed=GetTime()-started;
+  const unsigned builds=hero_portrait::builds;
+  game.equipment[0]=item(Kind::Bow);
+  hero_portrait::prepare();
+  check(hero_portrait::ready&&builds==hero_portrait::builds,"equipping a bow reuses the same portrait");
+  report<<"HUD render and export: "<<elapsed<<" s\n";
+  reset();refreshDisplayLayout();
+ }
  game.hp=60;
  for(int i=0;i<SkillSlotCount;i++){
   game.selectWeapon(i==1?1:0);point(skillActionRect(i));leftClickGameplay({});
@@ -27,7 +90,22 @@ bool runSkillsQA(){
  point(skillCard(1));clickProgression();check(skillDraft==SkillRanks{0,1},"single-point selection can switch to other card before confirmation");
  point(skillAdjust(1,false));clickProgression();check(skillDraftRemaining()==1,"COFNIJ restores pending skill point");
  point(skillCard(0));clickProgression();
- for(float scale:{.8f,1.f,1.2f}){prepareCanvas(scale);mouse={0,0};renderScene();saveTexture(canvas,TextFormat("qa-v27/skills-menu-%d.png",int(scale*100)));}
+ for(float scale:{.8f,1.f,1.2f}){
+  prepareCanvas(scale);mouse={0,0};renderScene();
+  const std::string path=TextFormat("qa-v27/skills-menu-%d.png",int(scale*100));
+  saveTexture(canvas,path);
+  Image shot=LoadImage(path.c_str());
+  const Rectangle card=skillCard(0);
+  const auto greenAt=[&](float x,float y){
+   if(!shot.data)return false;
+   Color c=GetImageColor(shot,int(x*renderScale),int(y*renderScale));
+   return c.g>150&&c.g>c.r+40;
+  };
+  check(greenAt(card.x+12,card.y+.5f)&&greenAt(card.x+12,card.y+card.height-.5f)&&
+        greenAt(card.x+.5f,card.y+10)&&greenAt(card.x+card.width-.5f,card.y+10),
+        "selected skill retains all four visible edges at each display scale");
+  if(shot.data)UnloadImage(shot);
+ }
  point(skillsConfirm());clickProgression();check(!skillsOpen&&!game.allocationRequired&&game.skillRank(Skill::StrongCut)==1&&game.skillPoints==0,"confirmation trains exactly chosen skill and resumes gameplay");
  game.effects.clear();game.messageTime=0;V foe=game.player+V{1,0};game.enemies.push_back({100,0,foe,foe,500,500});game.enemies.back().windup=100;float mana=game.mana,damage=game.strongCutDamage();
  point(skillActionRect(0));leftClickGameplay({});

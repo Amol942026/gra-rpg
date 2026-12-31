@@ -5,16 +5,92 @@
 #undef main
 #include <iostream>
 int main(int argc,char** argv){
- if(argc!=3||std::string(argv[1])!="--no-audio")return 3;
+ if((argc!=3&&argc!=4)||std::string(argv[1])!="--no-audio"||(argc==4&&std::string(argv[3])!="--background-test"))return 3;
  fs::current_path(fs::absolute(argv[0]).parent_path());fs::path root=argv[2];if(fs::exists(root))return 4;fs::create_directories(root);
  SetTraceLogLevel(LOG_ERROR);SetConfigFlags(FLAG_WINDOW_HIDDEN|FLAG_WINDOW_ALWAYS_RUN);sync_present::useOpenGL();InitWindow(W,H,"Emberfall renderer equivalence --no-audio");if(!IsWindowReady()||!IsWindowHidden())return 5;
- audioSystem.init(false,false);makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();prepareCanvas(1);
+ audioSystem.init(false,false);makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();dialogue_portraits::load();prepareCanvas(1);
  int checks=0,failures=0,pairs=0,maxDifference=0;std::ofstream log(root/"checks.txt");
  auto check=[&](bool ok,const std::string& label){checks++;failures+=!ok;log<<(ok?"PASS ":"FAIL ")<<label<<'\n';log.flush();};
  auto difference=[](Image a,Image b){auto* p=LoadImageColors(a);auto* q=LoadImageColors(b);int count=0;for(int i=0;i<a.width*a.height;i++)count+=std::abs(int(p[i].r)-q[i].r)+std::abs(int(p[i].g)-q[i].g)+std::abs(int(p[i].b)-q[i].b)+std::abs(int(p[i].a)-q[i].a)>6;UnloadImageColors(p);UnloadImageColors(q);return count;};
  auto reset=[](){game=Game{};intro={};towerStory={};clearTransientUi();welcome=help=paused=false;mouse={0,0};game.messageTime=0;};
+ {
+  // A texture change must not turn a triangle mesh into quads. Bracket
+  // each actor with an untextured triangle and a rectangle in one batch,
+  // then compare against a draw with explicit barriers on either side.
+  reset();
+  RenderTexture2D target=LoadRenderTexture(360,340);
+  auto draw=[&](const Enemy& enemy,bool barriers){
+   actor_art::finishShadowFrame();
+   BeginTextureMode(target);
+   ClearBackground(BLANK);
+   auto triangle=[](float x){
+    rlBegin(RL_TRIANGLES);rlColor4ub(207,155,83,255);
+    rlVertex2f(x,12);rlVertex2f(x,33);rlVertex2f(x+22,33);
+    rlEnd();
+   };
+   triangle(8);
+   if(barriers)rlDrawRenderBatchActive();
+   // A translated view uses direct painting, without the intermediate
+   // antialias target that otherwise flushes the batch for each actor.
+   rlPushMatrix();
+   rlTranslatef(4,8,0);
+   actor_art::drawEnemy(enemy,176,232);
+   rlPopMatrix();
+   if(barriers)rlDrawRenderBatchActive();
+   triangle(320);
+   DrawRectangle(305,308,32,14,WHITE);
+   EndTextureMode();
+   return LoadImageFromTexture(target.texture);
+  };
+  auto& batch=sprite_stream::stream;
+  const unsigned originalVao=batch.vao;
+  for(bool fallback:{false,true}){
+   batch.vao=fallback?0:originalVao;
+   for(int type:{EmberDrakeType,SlagCrawlerType,MarshLeech,DuneJackalType,3})
+   for(int direction=0;direction<8;direction++){
+    Enemy e=game.makeEnemy(1220,type,{20,20});
+    e.animation.direction=Direction(direction);
+    e.animation.motionInitialized=true;
+    e.animation.phase=.31f;
+    if(type==SlagCrawlerType)e.flash=EnemyHitRecovery;
+    Image isolated=draw(e,true),joined=draw(e,false);
+    int body=0;
+    Color* px=LoadImageColors(isolated);
+    for(int y=40;y<300;y++)for(int x=50;x<310;x++)body+=px[y*isolated.width+x].a>128;
+    const int changed=difference(isolated,joined);
+    check(body>250&&changed==0,"triangle batch / type="+std::to_string(type)+" dir="+std::to_string(direction)+
+          " fallback="+std::to_string(fallback)+" changed="+std::to_string(changed)+" body="+std::to_string(body));
+    UnloadImageColors(px);UnloadImage(isolated);UnloadImage(joined);
+   }
+  }
+  batch.vao=originalVao;
+  actor_art::finishShadowFrame();
+  UnloadRenderTexture(target);
+ }
  check(terrain.depth.id==0&&desert_art::terrain.depth.id==0,"both static terrain textures omit unused depth attachments");
  check(render_targets::omittedDepthPixels>=std::uint64_t(TerrainCacheWidth)*TerrainCacheHeight*2,"large static maps avoid redundant depth storage");
+ {
+  const auto flat=[](const RenderTexture2D& target){
+   return target.id&&target.texture.id&&!target.depth.id;
+  };
+  auto allFlat=[&](const auto& items){return std::all_of(items.begin(),items.end(),flat);};
+  check(allFlat(propArt),"static scenery retains color and alpha without per-prop depth");
+  check(allFlat(towerFloorArt)&&allFlat(tower_stairs::art),"painted tower floors and stairs use flat targets");
+  bool furniture=true;
+  for(int id=0;id<tower_furniture::SpriteCount;++id){
+   const auto& sprite=tower_furniture::sprites[id].art;
+   if(id==tower_furniture::MerchantSprite)furniture&=sprite.id&&sprite.depth.id;
+   else furniture&=flat(sprite);
+   const auto& shadow=tower_furniture::groundShadows[id].art;
+   if(shadow.id)furniture&=flat(shadow);
+  }
+  check(furniture,"furniture shadows stay flat and the merchant keeps his depth attachment");
+  check(dialogue_portraits::hudPortrait.id&&dialogue_portraits::hudPortrait.mipmaps>1,"portrait comparisons use the actual Wanderer illustration");
+  check(skillIconArt.id&&skillIconArt.width==768&&skillIconArt.height==512&&skillIconArt.mipmaps>1&&
+        flat(inventory_icons::weaponAtlas)&&flat(inventory_icons::gearAtlas),
+        "finished equipment and ability sheets have no redundant depth buffer");
+  check(allFlat(sand_prison::mound),"both sand prison layers keep their alpha without depth storage");
+ }
  RenderTexture2D sample=LoadRenderTexture(480,480);int capacity=actor_art::creatureCapacity;unsigned shadowAllocations=shadow_geometry::allocations;
  // Span two full buffers and part of a third. Each quad covers a unique
  // pixel, so a dropped prefix, suffix or seam cannot be hidden by overlap.
@@ -31,13 +107,23 @@ int main(int argc,char** argv){
   BeginShaderMode(world_shadows::maskShader);world_shadows::beginMaskBlend();rlDisableBackfaceCulling();
   shadow_geometry::beginBatch(world_shadows::maskShader);
   shadow_geometry::raster(first);shadow_geometry::raster(rest);
-  check(buffer&&shadow_geometry::queued==39,"oversized shadow silhouette ends on a partial batch");
+  check(buffer&&shadow_geometry::queued==39*2,"oversized shadow silhouette ends on 39 complete quads");
+  // Submit both triangle layouts in the same batch. Their repeated
+  // corners must never leave holes or consume an extra triangle.
+  constexpr int capY=2*((total-1)/columns+2);
+  shadow_geometry::Polygons caps{
+   {Vector2{0,capY},{0,capY+1},{1,capY+1},{0,capY}},
+   {Vector2{0,capY},{1,capY+1},{1,capY},{1,capY}}
+  };
+  shadow_geometry::raster(caps);
+  check(shadow_geometry::queued==39*2+2,"two triangular caps consume two triangles");
   shadow_geometry::flushBatch();
   rlEnableBackfaceCulling();EndBlendMode();EndShaderMode();EndTextureMode();
   Image readback=LoadImageFromTexture(sample.texture);ImageFlipVertical(&readback);
   int errors=0;
   for(int y=0;y<readback.height;y++)for(int x=0;x<readback.width;x++){
    bool ink=x%2==0&&y%2==0&&x/2<columns&&(y/2)*columns+x/2<total;
+   if(x==0&&y==capY)ink=true;
    errors+=GetImageColor(readback,x,y).a!=(ink?255:0);
   }
   check(readback.data&&errors==0&&shadow_geometry::gpuMesh.vertices==buffer&&!shadow_geometry::queued,
@@ -96,6 +182,28 @@ int main(int argc,char** argv){
  }
  reset();game.enemies[0].pos=game.player+V{2,-2};world_shadows::prepare();Enemy& e=game.enemies[0];Vector2 at=screen(e.pos);int probes=0;
  for(int y=-100;y<25;y+=7)for(int x=-75;x<75;x+=7){Vector2 p{at.x+x,at.y+y};actor_art::pickingFromPreparedFrame=false;bool reference=actor_art::drawEnemy(e,at.x,at.y,BLANK,&p);actor_art::pickingFromPreparedFrame=true;bool cached=actor_art::drawEnemy(e,at.x,at.y,BLANK,&p);check(reference==cached,"prepared current-frame actor retains exact pointer geometry");probes++;}
+ {
+  // A tree can be inside the broad test while still missing every part
+  // of the player. Only the first genuine overlap should need a mask.
+  actor_art::Silhouette mask;
+  const auto hero=std::find_if(actor_art::frameRigs.begin(),actor_art::frameRigs.end(),[](const auto& entry){return entry.first==0;});
+  check(hero!=actor_art::frameRigs.end(),"a prepared player is available for prop coverage");
+  if(hero!=actor_art::frameRigs.end()){
+   const auto at=hero->second.anchor();
+   auto opacity=[&](Rectangle rect){
+    return occluderOpacity(rect,at,mask,[](float){return true;},[&](Vector2 point){return CheckCollisionPointRec(point,rect);});
+   };
+   check(opacity({at.x+120,at.y-80,6,40})==1.f&&!mask.ready,"a distant trunk skips the player mask");
+   check(opacity({at.x-128,at.y-156,256,204})<1.f&&mask.ready&&mask.count>12,"a real obstruction reveals the player");
+   bool inside=true;
+   for(int y=mask.top;y<=mask.bottom;y++)for(int x=mask.left;x<=mask.right;x++)if(mask.has(x,y)){
+    auto point=mask.point(x,y);
+    inside&=hero->second.overlapsArt({point.x,point.y,.1f,.1f});
+   }
+   check(inside,"every touched cell, including equipment, stays inside the projection bounds");
+   check(opacity({at.x-1,at.y-30,2,2})==1.f,"leaf-sized contacts preserve the normal opacity");
+  }
+ }
  actor_art::pickingFromPreparedFrame=false;actor_art::finishShadowFrame();
  prepareCanvas(1.2f);reset();game.activateField(WorldLocation::Desert);game.player=DesertOasis+V{0,-5};game.messageTime=0;
  nativeWorldRendering=true;renderScene();Image native=LoadImageFromTexture(canvas.texture);
@@ -140,5 +248,5 @@ int main(int argc,char** argv){
  check(IsWindowHidden(),"all renderer and cost tests kept their window hidden");
  check(!audioSystem.available&&audioSystem.playedEffects==0,"all tests remained silent");
  std::ofstream out(root/"summary.json");out<<"{\"status\":\""<<(failures?"FAIL":"PASS")<<"\",\"checks\":"<<checks<<",\"failures\":"<<failures<<",\"actor_pairs\":"<<pairs<<",\"max_changed_actor_pixels\":"<<maxDifference<<",\"equipment_variants\":"<<equipmentCount<<",\"pointer_probes\":"<<probes<<",\"audio_opened\":false}";
- std::cout<<"Renderer equivalence: "<<checks<<" checks, "<<failures<<" failures\n";CloseWindow();return failures?2:0;
+ std::cout<<"Renderer equivalence: "<<checks<<" checks, "<<failures<<" failures\n";hero_portrait::unload();dialogue_portraits::unload();unloadSkillArt();CloseWindow();return failures?2:0;
 }

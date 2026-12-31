@@ -4,9 +4,12 @@
 #include "story_context.hpp"
 #include <cstdint>
 #include <cstring>
+#include <cerrno>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
+#include <string_view>
 #include <iomanip>
 #include <locale>
 #include <ctime>
@@ -25,7 +28,8 @@
 namespace ember::saves {
 namespace fs=std::filesystem;
 constexpr size_t MaxBytes=4*1024*1024,MaxEntries=8192;
-constexpr int CurrentVersion=66;
+constexpr int CurrentVersion=67;
+constexpr int AllChestsVersion=46;
 struct Error:std::runtime_error {using std::runtime_error::runtime_error;};
 inline void require(bool ok){if(!ok)throw Error("Nieprawidłowy lub niezgodny zapis gry.");}
 struct Snapshot {Game game{};IntroSequence intro{};TowerSequence tower{};std::string date{};};
@@ -37,17 +41,26 @@ struct Archive {
  bool reading;std::string bytes;size_t at=0;int version;
  explicit Archive(bool read,std::string data={},int format=CurrentVersion):reading(read),bytes(std::move(data)),version(format){}
  void raw(void* data,size_t n){if(reading){require(n<=bytes.size()-at);std::memcpy(data,bytes.data()+at,n);at+=n;}else{require(bytes.size()+n<=MaxBytes);bytes.append(static_cast<char*>(data),n);}}
+ // The save layout is little-endian. Copy one scalar at a time without
+ // converting to individual bytes on the native Windows target.
+ template<class T>void littleEndian(T& v){
+  const uint16_t endian=1;
+  if(*reinterpret_cast<const unsigned char*>(&endian)==1){raw(&v,sizeof(v));return;}
+  auto* bytesOfValue=reinterpret_cast<unsigned char*>(&v);
+  unsigned char data[sizeof(v)]{};
+  if(!reading)std::reverse_copy(bytesOfValue,bytesOfValue+sizeof(v),data);
+  raw(data,sizeof(v));
+  if(reading)std::reverse_copy(data,data+sizeof(v),bytesOfValue);
+ }
  template<class T>void one(T& v){
-  if constexpr(std::is_same_v<T,bool>){unsigned char n=v?1:0;raw(&n,1);require(n<=1);v=n!=0;}
-  else if constexpr(std::is_enum_v<T>){int n=int(v);one(n);v=T(n);}
+  if constexpr(std::is_same_v<T,bool>){unsigned char n=!reading&&v?1:0;raw(&n,1);require(n<=1);v=n!=0;}
+  else if constexpr(std::is_enum_v<T>){int n=reading?0:int(v);one(n);v=T(n);}
   else if constexpr(std::is_integral_v<T>){
-   uint64_t n=uint64_t(v);unsigned char b[8]{};
-   if(!reading)for(int i=0;i<8;i++)b[i]=static_cast<unsigned char>(n>>(i*8));raw(b,8);
-   if(reading){n=0;for(int i=0;i<8;i++)n|=uint64_t(b[i])<<(i*8);v=T(n);require(uint64_t(v)==n);}
+   uint64_t n=reading?0:uint64_t(v);
+   littleEndian(n);
+   if(reading){v=T(n);require(uint64_t(v)==n);}
   }else if constexpr(std::is_floating_point_v<T>){
-   unsigned char b[sizeof(T)]{};uint64_t n=0;
-   if(!reading){std::memcpy(&n,&v,sizeof(T));for(size_t i=0;i<sizeof(T);i++)b[i]=static_cast<unsigned char>(n>>(i*8));}
-   raw(b,sizeof(T));if(reading){for(size_t i=0;i<sizeof(T);i++)n|=uint64_t(b[i])<<(i*8);std::memcpy(&v,&n,sizeof(T));}
+   littleEndian(v);
    require(std::isfinite(v)&&std::abs(v)<1.e10);
   }else visit(*this,v);
  }
@@ -187,7 +200,7 @@ inline void visit(Archive& a,TowerSequence& v){a(v.phase,v.line,v.age,v.time,v.r
  if(a.version>=34)a(v.offerMarsh,v.travelMarsh,v.missingMarshShard);}
 inline void visit(Archive& a,Game& v){
  // The chest array is a fixed prefix in the old formats. Missing entries retain their seeded defaults.
- const int chestCount=a.version>=46?TreasureCount:a.version>=37?RidgeVaultChest:a.version>=34?MarshFerryChestId:a.version>=9?6:4;
+ const int chestCount=a.version>=AllChestsVersion?TreasureCount:a.version>=37?RidgeVaultChest:a.version>=34?MarshFerryChestId:a.version>=9?6:4;
  for(int i=0;i<chestCount;i++)a(v.chests[i]);
  a(v.openedChest,v.rng,v.combatRng,v.player,v.facing,v.animation);
  if(a.reading&&a.version<49){
@@ -284,6 +297,9 @@ inline void visit(Archive& a,Game& v){
   require(std::abs(v.travelRemainder.x)<=.00002f&&std::abs(v.travelRemainder.y)<=.00002f);
   if(a.reading&&a.version<63&&!v.rolling())v.travelRemainder={};
  }else if(a.reading)v.travelRemainder={};
+ // Earlier saves have only the time left. Preserve their HUD scale and the actual lock.
+ if(a.version>=67)a(v.attackCooldownTotal);
+ else if(a.reading)v.attackCooldownTotal=std::max(SwingCooldown,v.attackCd);
  if(a.reading&&a.version<7){
   require(v.level>=1&&v.level<=100000&&v.xp>=0&&v.xp<std::int64_t(v.level)*80);
   v.xp=v.xp*experienceForLevel(v.level)/(std::int64_t(v.level)*80); // Keep legacy level and fractional progress.
@@ -394,6 +410,7 @@ inline void validate(const Snapshot& s){
   require(g.inMarsh()||(g.developerSession&&!g.inTower()));
   validatePos(g.marshRootsAnchor);
  }else require(length(g.marshRootsAnchor)==0);
+ require(g.attackCooldownTotal>0&&g.attackCooldownTotal<=60&&g.attackCd>=0&&g.attackCd<=g.attackCooldownTotal);
  require((g.learnedSpells&~AllSpells)==0&&(g.selectedSpell==Spell::None||g.knowsSpell(g.selectedSpell))&&g.spellCooldownTotal>=FireballCooldown&&g.spellCooldownTotal<=60);
  for(int i=int(Spell::FireRain);i<int(Spell::Count);i++){
   const auto spell=Spell(i);
@@ -469,7 +486,7 @@ inline void validate(const Snapshot& s){
  require(range(s.tower.phase,9)&&s.tower.fragments>=0&&s.tower.fragments<=5&&s.tower.line<s.tower.lineCount()&&s.tower.age>=0&&s.tower.time>=0);
  require(!(s.intro.active()&&s.tower.active())&&s.date.size()<=32);
 }
-inline uint64_t checksum(const std::string& data){uint64_t h=14695981039346656037ULL;for(unsigned char c:data){h^=c;h*=1099511628211ULL;}return h;}
+inline uint64_t checksum(std::string_view data){uint64_t h=14695981039346656037ULL;for(unsigned char c:data){h^=c;h*=1099511628211ULL;}return h;}
 inline std::string encode(Snapshot snapshot){
  // Death animation clocks are transient. Store the landing point in the
  // snapshot only, leaving the live animation and its sound cues intact.
@@ -479,8 +496,18 @@ inline std::string encode(Snapshot snapshot){
  Archive payload(false,{},version);payload(snapshot);
  Archive out(false);std::string magic="EMBERFALL-SAVE";size_t size=payload.bytes.size();uint64_t hash=checksum(payload.bytes);out(magic,version,size,hash);out.bytes+=payload.bytes;return out.bytes;
 }
-inline Snapshot decode(const std::string& bytes){
- require(bytes.size()<=MaxBytes);Archive in(true,bytes);std::string magic;int version=0;size_t size=0;uint64_t hash=0;in(magic,version,size,hash);require(magic=="EMBERFALL-SAVE"&&version>=1&&version<=CurrentVersion&&size==bytes.size()-in.at);std::string payload=bytes.substr(in.at);require(checksum(payload)==hash);Archive data(true,std::move(payload),version);Snapshot result;data(result);require(data.at==data.bytes.size());
+inline Snapshot decode(std::string bytes){
+ require(bytes.size()<=MaxBytes);
+ Archive data(true,std::move(bytes));
+ std::string magic;int version=0;size_t size=0;uint64_t hash=0;
+ data(magic,version,size,hash);
+ require(magic=="EMBERFALL-SAVE"&&version>=1&&version<=CurrentVersion&&size==data.bytes.size()-data.at);
+ require(checksum(std::string_view(data.bytes).substr(data.at))==hash);
+ data.version=version;
+ // Only legacy saves need seeded defaults for the missing chests. Building a
+ // whole new forest for every occupied menu slot otherwise just discards it.
+ Snapshot result{version<AllChestsVersion?Game{}:Game{Game::RestoreFromSave{}}};
+ data(result);require(data.at==data.bytes.size());
  if(version<15){require(range(result.game.selectedSpell,2));result.game.selectedSpell=Spell::None;}
  // Podczas TravelIn świat jest już po drugiej stronie bramy, a numer kwestii należy jeszcze do rozmowy przed podróżą.
  if(result.tower.active()&&result.tower.phase!=TowerPhase::TravelIn){
@@ -594,6 +621,11 @@ inline Snapshot decode(const std::string& bytes){
  auto& game=result.game;
  if(version<56)game.placeShrines(true);
  if(!game.inTower())repairFooting(game.player,[&](V p){return game.walkable(p);});
+ else if(game.towerFloor==0){
+  // Old saves could place the hero inside the outer stones of the hearth.
+  for(const auto& f:towerFurnishings(0))if(f.type==3&&hearthContact(f.pos,[&](V p,float r){return distance(game.player,p)<r;}))
+   repairFooting(game.player,[&](V p){return towerWalkable(p,0);});
+ }
  // Stairs and Miron moved between versions. The tower geometry
  // is available for every floor, even when this save starts in the wilds.
  for(auto& drop:game.ground)if(drop.location==WorldLocation::MageTower&&!drop.value.empty())
@@ -617,14 +649,71 @@ inline fs::path defaultRoot(){
 #endif
  throw Error("Nie można odnaleźć katalogu zapisów użytkownika.");
 }
+// Serialize the backup and the new game as one operation, even with two
+// windows open. The OS releases ownership if a previous instance exited.
+struct SaveGuard {
+#ifdef _WIN32
+ HANDLE mutex=CreateMutexW(nullptr,FALSE,L"Local\\Emberfall.SaveSlots");
+ SaveGuard(){
+  const auto status=mutex?WaitForSingleObject(mutex,500):WAIT_FAILED;
+  if(status==WAIT_OBJECT_0||status==WAIT_ABANDONED)return;
+  if(mutex)CloseHandle(mutex);
+  throw Error("Trwa inny zapis. Spróbuj ponownie.");
+ }
+ ~SaveGuard(){ReleaseMutex(mutex);CloseHandle(mutex);}
+ SaveGuard(const SaveGuard&)=delete;
+ SaveGuard& operator=(const SaveGuard&)=delete;
+#endif
+ void write(const fs::path& path,const std::string& bytes)const;
+};
 inline std::string readBytes(const fs::path& path){
- require(fs::is_regular_file(path)&&fs::file_size(path)<=MaxBytes);std::ifstream in(path,std::ios::binary);if(!in)throw Error("Nie można odczytać zapisu.");std::string bytes((std::istreambuf_iterator<char>(in)),{});if(in.bad())throw Error("Błąd odczytu zapisu.");return bytes;
+ // Hold the same short lock while opening and reading. A Windows file
+ // stream would otherwise keep a simultaneous rename from completing.
+ const SaveGuard guard{};
+ require(fs::is_regular_file(path));
+ const auto size=fs::file_size(path);require(size<=MaxBytes);
+ std::ifstream in(path,std::ios::binary);if(!in)throw Error("Nie można odczytać zapisu.");
+ // A slot can be replaced while the menu opens. Reject both shorter and
+ // longer files if the size changed between measuring and opening it.
+ std::string bytes(size,'\0');
+ if(!in.read(bytes.data(),std::streamsize(size))||in.peek()!=std::char_traits<char>::eof()||in.bad())
+  throw Error("Błąd odczytu zapisu.");
+ return bytes;
 }
 inline Snapshot read(const fs::path& path){return decode(readBytes(path));}
-inline void atomicWrite(const fs::path& path,const std::string& bytes){
- fs::path temp=path;temp+=L".tmp";
+inline void SaveGuard::write(const fs::path& path,const std::string& bytes)const{
+ // Reserve the staging name atomically. A second instance must never
+ // truncate, commit or clean up another writer's pending bytes.
+ require(bytes.size()<=MaxBytes);
+ fs::path temp;
+#ifdef _WIN32
+ HANDLE pending;
+#else
+ std::FILE* pending;
+#endif
+ for(unsigned i=0;;++i){
+  temp=path;temp+=L".tmp-"+std::to_wstring(i);
+#ifdef _WIN32
+  pending=CreateFileW(temp.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr);
+  if(pending!=INVALID_HANDLE_VALUE)break;
+  const bool occupied=GetLastError()==ERROR_FILE_EXISTS;
+#else
+  pending=std::fopen(temp.c_str(),"wbx");
+  if(pending)break;
+  const bool occupied=errno==EEXIST;
+#endif
+  if(!occupied||i>=127)throw Error("Nie można przygotować pliku zapisu.");
+ }
  try{
-  {std::ofstream out(temp,std::ios::binary|std::ios::trunc);if(!out)throw Error("Nie można utworzyć pliku zapisu.");out.write(bytes.data(),std::streamsize(bytes.size()));out.flush();if(!out)throw Error("Brak miejsca lub błąd zapisu.");out.close();if(!out)throw Error("Błąd zamykania pliku zapisu.");}
+#ifdef _WIN32
+  DWORD written=0;
+  bool ok=WriteFile(pending,bytes.data(),DWORD(bytes.size()),&written,nullptr);
+  ok=CloseHandle(pending)&&ok&&written==bytes.size();
+#else
+  const auto written=std::fwrite(bytes.data(),1,bytes.size(),pending);
+  const bool ok=std::fclose(pending)==0&&written==bytes.size();
+#endif
+  if(!ok)throw Error("Brak miejsca lub błąd zapisu.");
   require(readBytes(temp)==bytes);
 #ifdef _WIN32
   if(!MoveFileExW(temp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))throw Error("Nie można zatwierdzić zapisu. Poprzedni plik pozostał na dysku.");
@@ -633,6 +722,7 @@ inline void atomicWrite(const fs::path& path,const std::string& bytes){
 #endif
  }catch(...){std::error_code ignored;fs::remove(temp,ignored);throw;}
 }
+inline void atomicWrite(const fs::path& path,const std::string& bytes){SaveGuard{}.write(path,bytes);}
 struct Entry {bool exists=false,valid=false,backup=false;std::string date,location,error;int level=0;Difficulty difficulty=Difficulty::Normal;};
 struct Store {
  fs::path root;
@@ -648,10 +738,13 @@ struct Store {
  // Older releases could record the defeat screen. Keep the raw snapshot
  // readable, but don't offer it as a continuation or rotate it into .bak.
  struct Defeat:Error {Defeat():Error("Bohater poległ. Wybierz inny zapis."){}};
- Snapshot readSlot(const fs::path& file)const{
-  auto result=read(file);
+ void validateSlot(const Snapshot& result)const{
   require(result.game.developerSession==developer);
   if(result.game.dead())throw Defeat();
+ }
+ Snapshot readSlot(const fs::path& file)const{
+  auto result=read(file);
+  validateSlot(result);
   return result;
  }
  Snapshot load(int slot,bool* backup=nullptr)const{
@@ -690,10 +783,16 @@ struct Store {
   require(slot>=0&&slot<ManualSlots&&snapshot.game.developerSession==developer);
   if(snapshot.game.dead())throw Defeat();
   snapshot.date=now();std::string bytes=encode(std::move(snapshot));fs::create_directories(root);auto target=path(slot);
+  const SaveGuard guard{};
   // Only a validated previous save may replace the recovery copy.
-  bool oldValid=false;if(fs::exists(target)){try{readSlot(target);oldValid=true;}catch(const Error&){}}
-  if(oldValid){auto backup=target;backup+=L".bak";atomicWrite(backup,readBytes(target));}
-  atomicWrite(target,bytes);
+  if(fs::exists(target)){
+   std::string previous;
+   try{previous=readBytes(target);validateSlot(decode(previous));}
+   catch(const Error&){previous.clear();}
+   // Rotate the exact bytes that passed validation, without reopening the file.
+   if(!previous.empty()){auto backup=target;backup+=L".bak";guard.write(backup,previous);}
+  }
+  guard.write(target,bytes);
  }
 };
 }

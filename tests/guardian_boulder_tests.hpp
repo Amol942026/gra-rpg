@@ -6,6 +6,17 @@ Game guardianArena(){
  return g;
 }
 void guardianKnockbackTests(){
+ // A last turn of the hands changes the socket of the projectile, not
+ // the axis of a direct hit while the guardian is planted in recovery.
+ for(float offset:{-.25f,.25f}){
+  auto g=guardianArena();
+  g.enemies.front().boulderRecovery=.1f;
+  const V from={16,20+offset};
+  g.boulders.push_back({from,g.player,g.player,.2f,.2f,0,70,BoulderDamage,13});
+  g.updateBoulders(.02f,g.player);
+  check(g.knockedBack()&&g.heroKnockback.x>0&&std::abs(g.heroKnockback.y)<.00001f,
+        "a direct boulder hit pushes away from the stationary thrower");
+ }
  auto landing=[](V hero){Game g=guardianArena();g.enemies.clear();g.player=hero;g.boulders.push_back({{17,20},{20,20},{19.7f,20},.45f,.5f,25,70,BoulderDamage,13});return g;};
  for(int kind:{1,2,3})for(int hz:{20,31,60,144})for(float release:{.013f,.05f,.223f,.48f,.65f}){
   const V origin{20,20};
@@ -99,6 +110,23 @@ void guardianBoulderTests(){
  guardianKnockbackTests();
  auto clear=guardianArena();
  clear.shrines={};
+ // At the instant of release the visible hands can trail a sidestep.
+ // The target and range still agree across different animation clocks.
+ float flight=0;
+ for(float yaw:{.18f,.48f,.73f}){
+  auto g=clear;
+  auto& boss=g.enemies.front();
+  boss.animation.facingInitialized=true;
+  boss.animation.facingAngle=yaw;
+  boss.boulderWindup=.015f;
+  const auto grip=Game::boulderHand(boss,BoulderWindup/(BoulderWindup+BoulderRecovery));
+  g.update(.015f,{},false);
+  check(g.boulders.size()==1&&distance(g.boulders.front().origin,grip.ground)<.00001f,
+        "the boulder always starts at the animated grip");
+  if(flight==0)flight=g.boulders.front().duration;
+  check(std::abs(g.boulders.front().duration-flight)<.00001f,
+        "the position of the hands cannot shorten the dodge window");
+ }
  for(int hz:{20,30,60,144,240}){
   auto g=clear;
   auto& boss=g.enemies.front();

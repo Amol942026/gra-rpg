@@ -166,7 +166,7 @@ inline void paint(const Mesh& mesh,const Patch& texture,Texture2D art,int part,f
  const bool registered=registeredTurn()||painted_motion::ready();
  const float textureTag=(shadow?32.f:solid.a?16.f:0.f)+2.f*part;
  rlCheckRenderBatchLimit(int((RowCount-1)*(ColCount-1)*6));
- rlSetTexture(art.id);rlBegin(RL_TRIANGLES);rlSetTexture(art.id);
+ sprite_stream::beginTriangles(art.id);
  clothTriangles(mesh,[&](const Vertex& a,const Vertex& b,const Vertex& c){
   const bool flip=(cross(a.point,b.point,c.point)>0)!=shadow;
   for(const auto* vertex:{&a,flip?&c:&b,flip?&b:&c}){
@@ -181,7 +181,7 @@ inline void paint(const Mesh& mesh,const Patch& texture,Texture2D art,int part,f
   }
   return false;
  });
- rlEnd();rlSetTexture(0);
+ rlEnd();rlSetTexture(rlGetTextureIdDefault());
 }
 
 inline bool drawRobe(const Robe& mesh,const Pose& pose,float x,float y,float size,float folds,

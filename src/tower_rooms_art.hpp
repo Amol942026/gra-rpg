@@ -1,5 +1,6 @@
 #pragma once
 #include "tower_balcony_art.hpp"
+#include "dawn_paint.hpp"
 Color towerAccent(int floor){const Color colors[]={Gold,rgb(157,183,214),rgb(137,207,143),rgb(184,139,248),rgb(118,189,247)};return colors[std::clamp(floor,0,4)];}
 std::array<RenderTexture2D,TowerFloorCount> towerFloorArt{};
 Texture2D towerWall{};
@@ -83,16 +84,18 @@ void drawTowerGround(Vector2 c,int floor){
 }
 void makeTowerRoomArt(){
  tower_balcony::load();
+ dawn_finale::loadPaint();
  towerWall=LoadTexture("assets/sprites/tower-observatory-wall.png");
  if(towerWall.id)SetTextureFilter(towerWall,TEXTURE_FILTER_BILINEAR);
  for(int i=0;i<TowerFloorCount;i++){
-  towerFloorArt[i]=LoadRenderTexture(1024,600);BeginTextureMode(towerFloorArt[i]);
+  towerFloorArt[i]=render_targets::colorOnly(1024,600);BeginTextureMode(towerFloorArt[i]);
   ClearBackground(BLANK);drawTowerGround({512,300},i);EndTextureMode();
   SetTextureFilter(towerFloorArt[i].texture,TEXTURE_FILTER_BILINEAR);
  }
 }
 void unloadTowerRoomArt(){
  tower_balcony::unload();
+ dawn_finale::unloadPaint();
  if(towerWall.id)UnloadTexture(towerWall);
  towerWall={};
  for(auto& target:towerFloorArt)if(target.id)UnloadRenderTexture(target);

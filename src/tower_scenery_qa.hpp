@@ -29,30 +29,49 @@ inline bool runTowerSceneryQA(const char* review){
  };
 
  check(tower_balcony::effectsLoc>=0&&tower_balcony::riverLoc>=0&&
-       tower_balcony::effects.width==1024&&tower_balcony::valley.width==1050,
+       tower_balcony::effects.width==1024&&tower_balcony::effects.height==768&&tower_balcony::valley.width==1354&&
+       tower_balcony::kit.width==1254&&tower_balcony::stone.width==736,
        "the new sky plate and the painted effects are loaded by the real balcony draw path");
+ float lastWidth=0;
+ for(int k=0;k<=24;k++){
+  const auto reveal=tower_balcony::viewProgress(towerBalconyPoint(2.85f+.34f*k));
+  const auto box=tower_balcony::valleyWindow(reveal);
+  check(box.width>lastWidth&&box.x>=0&&box.y>=0&&box.x+box.width<=tower_balcony::valley.width+.01f&&
+        box.y+box.height<=tower_balcony::valley.height+.01f,"the rightward balcony walk continuously opens the valley");
+  lastWidth=box.width;
+ }
+ bool solid=true;
+ for(auto& object:towerFurnishings(0))if(object.type==3){
+  for(int n=0;n<=40;n++){
+   const V foot=object.pos+V{-1.36f,.035f}+V{2.39f,-.70f}*(n/40.f);
+   solid&=!towerWalkable(foot,0)&&!towerWalkable(foot+V{.28f,.95f}*.94f,0);
+  }
+ }
+ check(solid,"both posts and the full hearth front stay solid between contact samples");
  Image firstView=isolated([]{tower_balcony::panorama(.85f,false);});
  Image laterView=isolated([]{tower_balcony::panorama(3.42f,false);});
- int clouds=0,river=0,terrain=0,bridge=0;
+ int clouds=0,river=0,terrain=0,bridge=0,mist=0;
  if(firstView.data&&laterView.data){
   for(int y=12;y<H-9;y+=2)for(int x=5;x<WorldW-5;x+=2){
    const auto error=delta(pixel(firstView,x,y),pixel(laterView,x,y));
    if(y<130&&x>30)clouds+=error>11;
    if(y>=525&&x>407&&x<731)river+=error>6;
-   if((y>174&&y<480)||(y>493&&x<350))terrain+=error!=0;
-   if(x>512&&x<551&&std::abs(y-(663.f+.23f*(x-509)))<3.f)bridge+=error!=0;
+   if((y>174&&y<278)||(y>494&&x<310))terrain+=error!=0;
+   if(y>305&&y<446&&x>360&&x<651)mist+=error>5;
+   if(x>490&&x<530&&y>636&&y<645)bridge+=error!=0;
   }
  }
  for(auto frame:{firstView,laterView})if(frame.data)UnloadImage(frame);
  log<<"Changed cloud and water samples: "<<clouds<<", "<<river<<"; static terrain and bridge changes: "<<terrain<<", "<<bridge<<'\n';
+ check(mist>800,"the fog drifts below the ridgeline");
  check(clouds>2200&&terrain==0,"clouds cross the sky without moving the mountains or valley walls");
  check(river>450&&bridge==0,"downstream reflections flow around the bend and stop at the old bridge silhouette");
  Image currentMap=LoadImageFromTexture(tower_balcony::effects);
  if(currentMap.data){
-  const auto leftBend=pixel(currentMap,8+(569-350),164+(612-500));
-  const auto rightBend=pixel(currentMap,8+(575-350),164+(583-500));
-  const auto distance=pixel(currentMap,8+(571-350),164+(525-500));
-  const auto foreground=pixel(currentMap,8+(557-350),164+(818-500));
+  const auto leftBend=pixel(currentMap,8+(744-420),164+(751-608));
+  const auto rightBend=pixel(currentMap,8+(735-420),164+(715-608));
+  const auto distance=pixel(currentMap,8+(722-420),164+(665-608));
+  const auto foreground=pixel(currentMap,8+(710-420),164+(998-608));
   check(leftBend.a>100&&rightBend.a>100&&leftBend.b<110&&rightBend.b>135&&
         distance.a>100&&foreground.a>100&&distance.g<foreground.g,
         "the river flow field follows both bends with travel progressing toward the foreground");
@@ -83,6 +102,7 @@ inline bool runTowerSceneryQA(const char* review){
  };
  game=Game(12593);game.enterMageTower();game.messageTime=0;
  game.towerFloor=TowerBalconyFloor;game.player=towerBalconyPoint(10.7f,.18f);
+ game.time=2.3f;prepareLiveWorld();renderScene();saveTexture(canvas,(out/"taras.png").string());
  if(review&&*review)check(film("dolina-klatki",{0,0,1050,855},.85f,78,26.f),"export the animated valley from the actual balcony in all three moving layers");
 
  game.towerFloor=0;game.player={12,12};game.time=.32f;game.messageTime=0;
@@ -198,17 +218,17 @@ inline bool runTowerSceneryQA(const char* review){
   }
   const int chest=trader?changedRegion(neutral,inhale,210,337,295,382):changedRegion(neutral,inhale,115,147,189,194);
   const int face=trader?changedRegion(neutral,turn,230,282,281,331):changedRegion(neutral,turn,101,68,161,134);
-  const int handOrBoot=trader?changedRegion(neutral,gesture,225,391,274,420):changedRegion(neutral,gesture,72,379,102,404);
+  const int hand=trader?changedRegion(neutral,gesture,225,391,274,420):changedRegion(neutral,gesture,88,176,145,212);
   const int fixed=trader?changedRegion(neutral,gesture,179,456,319,565):
-                changedRegion(neutral,gesture,45,240,65,355)+changedRegion(neutral,gesture,150,382,179,402);
+                changedRegion(neutral,gesture,45,240,65,355)+changedRegion(neutral,gesture,70,379,179,405);
   const int seam=trader?changedRegion(neutral,loop,162,261,342,579):changedRegion(neutral,loop,0,0,256,416);
   log<<(trader?"Miron":"Eldrin")<<" changed chest, face, gesture, fixed props and loop pixels: "
-     <<chest<<", "<<face<<", "<<handOrBoot<<", "<<fixed<<", "<<seam<<'\n';
-  check(chest>100&&face>100&&handOrBoot>60,trader?
+     <<chest<<", "<<face<<", "<<hand<<", "<<fixed<<", "<<seam<<'\n';
+  check(chest>100&&face>100&&hand>60,trader?
         "Miron breathes, turns his head and lifts the coin hand in the runtime painting":
-        "Eldrin breathes, glances and lifts the toe of one boot in the runtime painting");
+        "Eldrin breathes, glances and gestures with his free hand");
   check(fixed==0&&seam==0,trader?"the counter remains planted and Miron's loop closes exactly":
-                                  "the staff and supporting boot stay planted and Eldrin's loop closes exactly");
+                                  "the staff and both boots stay planted and Eldrin's loop closes exactly");
   check(std::abs((samples-1)/period-36.f)<.001f,"both painted idle cycles play back at the authored 36 samples per second");
   const auto span=[&](int x,int y,bool horizontal){
    const auto col=std::find(rig.x,rig.x+rig.cols,x),row=std::find(rig.y,rig.y+rig.rows,y);
@@ -225,10 +245,12 @@ inline bool runTowerSceneryQA(const char* review){
   };
   const float glance=trader?span(252,301,true):span(139,77,true);
   const float breath=trader?span(252,354,false):span(139,171,false);
-  const float accent=trader?span(264,401,false):span(91,395,false);
-  log<<(trader?"Miron":"Eldrin")<<" gameplay travel in pixels (gaze, chest, coin or toe): "
+  const float accent=trader?span(264,401,false):span(121,197,false);
+  log<<(trader?"Miron":"Eldrin")<<" gameplay travel in pixels (gaze, chest, hand): "
      <<glance<<", "<<breath<<", "<<accent<<'\n';
-  check(glance>6&&breath>3.5f&&accent>6.f,"the features visibly travel several pixels at normal gameplay size");
+  if(trader)check(glance>6&&breath>3.5f&&accent>6.f,"Miron's features visibly travel several pixels at normal gameplay size");
+  else check(glance>.8f&&glance<2&&breath>.8f&&breath<2&&accent>.8f&&accent<2&&span(91,395,false)==0,
+             "Eldrin keeps small deliberate movements and grounded feet even in close-up");
   for(auto image:{neutral,inhale,turn,gesture,loop})if(image.data)UnloadImage(image);
  }
  const Vector2 testMage{430,320};

@@ -5,7 +5,7 @@
 namespace inventory_icons {
 inline void bakeGear(){
     if(gearAtlas.id)return;
-    gearAtlas=LoadRenderTexture(GearWidth,GearHeight);
+    gearAtlas=render_targets::colorOnly(GearWidth,GearHeight);
     if(!gearAtlas.id)return;
     const auto sample=LoadRenderTexture(Cell,Cell);
     if(!sample.id){UnloadRenderTexture(gearAtlas);gearAtlas={};return;}

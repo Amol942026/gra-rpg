@@ -60,7 +60,11 @@ bool updateGuardianThrow(Enemy& e,float dt,bool visible,float distanceToPlayer){
    e.boulderWindup=0;e.boulderRecovery=BoulderRecovery;e.boulderCd=BoulderCooldown;
    if(!dead()&&boulders.size()<MaxBoulders){
     auto socket=boulderHand(e,BoulderWindup/(BoulderWindup+BoulderRecovery));
-    float flight=std::max(BoulderMinFlight,distance(socket.ground,e.boulderTarget)/BoulderSpeed);
+    // Keep the stone in the animated grip. Time its flight from the
+    // reach of the extended arms along the aim line, so a last turn
+    // or hit reaction cannot change the dodge or recovery window.
+    constexpr float reach=guardian_motion::Release.rockForward*GuardianBodyScale*1.41421356f/80.f;
+    const float flight=std::max(BoulderMinFlight,(distanceToPlayer-reach)/BoulderSpeed);
     boulders.push_back({socket.ground,e.boulderTarget,socket.ground,0,flight,socket.height,socket.height,BoulderDamage,e.id});
     e.boulderThrows++;sound(Cue::GuardianThrow,e.pos);
    }
@@ -88,6 +92,7 @@ void updateBoulders(float dt,V playerBefore,bool wasRolling=false,float rollElap
   if(block<=1||next>=b.duration-.00001f){
    const bool blocked=block<=1;V impact=blocked?b.pos+delta*block:b.target;float impactTime=elapsed*(blocked?block:1);
    float amount=b.damage;V incoming=end-b.origin;bool dodged=wasRolling&&rollProtects(rollElapsed+impactTime);
+   const int owner=b.owner;
    boulders.erase(boulders.begin()+i);
    if(boulderImpacts.size()<MaxBoulderImpacts)boulderImpacts.push_back({impact});sound(Cue::GuardianCrash,impact);
    // Interpolate the actual hero movement at landing, independent of FPS.
@@ -103,6 +108,15 @@ void updateBoulders(float dt,V playerBefore,bool wasRolling=false,float rollElap
     if(dodged){sound(Cue::Dodge,player);effects.push_back({player,"UNIK",.65f,3});}
     else{
      V away=heroAtImpact-impact;
+     // On a direct hit use the planted thrower's axis. The animated
+     // hand may still be turning as the stone leaves it, which used
+     // to deflect an identical knockback differently in a long frame.
+     if(length(away)<.001f&&owner>=0){
+      for(const auto& e:enemies)if(e.id==owner&&e.type==StoneGuardianType&&e.boulderRecovery>0){
+       away=impact-e.pos;
+       break;
+      }
+     }
      if(length(away)<.001f)away=incoming;
      if(length(away)<.001f)away={1,0};
      if(combat)combat->interrupt(impactTime);

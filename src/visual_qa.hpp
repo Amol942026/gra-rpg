@@ -72,9 +72,18 @@ Image presentedImage(){
     if(auto* pixels=sync_present::readback(width,height))return {pixels,width,height,1,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
     return {rlReadScreenPixels(GetRenderWidth(),GetRenderHeight()),GetRenderWidth(),GetRenderHeight(),1,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
 }
-// Character sheets reuse a frozen native frame. Only active exploration
-// can use a smaller world buffer, never the UI, labels, or dialogue.
-struct PausedWorldCache {RenderTexture2D art{};bool ready=false,fallingBodies=false;float time=-1;V player{};WorldLocation location=WorldLocation::Forest;int floor=-1;unsigned builds=0;} pausedWorldCache;
+// A modal panel can reuse a stationary world. Keep its controls, labels
+// and the complete HUD live and at native resolution.
+struct PausedWorldCache {
+    RenderTexture2D art{};
+    bool ready=false,fallingBodies=false;
+    float time=-1;
+    V player{};
+    WorldLocation location=WorldLocation::Forest;
+    int floor=-1;
+    Slot hiddenPickup{};
+    unsigned builds=0;
+} pausedWorldCache;
 void invalidatePausedWorld(){pausedWorldCache.ready=false;}
 void unloadPausedWorld(){if(pausedWorldCache.art.id)UnloadRenderTexture(pausedWorldCache.art);pausedWorldCache={};}
 void prepareLiveWorld(const RenderTexture2D* background=nullptr){
@@ -93,7 +102,9 @@ void prepareLiveWorld(const RenderTexture2D* background=nullptr){
   BeginTextureMode(*background);ClearBackground(worldClearColor());
   BeginMode2D({{0,0},{0,0},0,renderScale});
   native_world::beginOpaqueFrame();clip(0,0,WorldW,WorldH);
+  forest_cliff::view.target=background;
   drawWorldBackground(true);
+  forest_cliff::view.target=nullptr;
   EndScissorMode();native_world::finishOpaqueBackground();EndMode2D();EndTextureMode();
   native_world::submitLayer();
  }
@@ -107,6 +118,7 @@ Camera2D panelCamera(){
     return {{offset.x*renderScale,offset.y*renderScale},{0,0},0,renderScale};
 }
 void renderScene() {
+    PlayClock::View view(playClock,game);
     lastWorldScale=0;
     if(!welcome)hero_portrait::prepare();
     if(welcome){
@@ -125,13 +137,15 @@ void renderScene() {
         drawIntroChamber();drawGameMenu();drawDeveloperUi();if(paused)native_world::finishOpaqueBackground();EndMode2D();EndTextureMode();actor_art::finishShadowFrame();performance.end(RenderStage::Hud,true);return;
     }
     if(towerStory.chamber()){
-        world_shadows::prepare(true);
+        if(!towerStory.credits())world_shadows::prepare(true);
         PanelPointer pointer(mouse);
         BeginTextureMode(canvas);ClearBackground(Ink);BeginMode2D(panelCamera());
         if(paused)native_world::beginOpaqueFrame();
         drawTowerChamber();drawGameMenu();drawDeveloperUi();if(paused)native_world::finishOpaqueBackground();EndMode2D();EndTextureMode();actor_art::finishShadowFrame();performance.end(RenderStage::Hud,true);return;
     }
-    const bool freeze=(statsOpen||skillsOpen)&&!intro.active()&&!towerStory.active();
+    const bool freeze=(statsOpen||skillsOpen||spellBookOpen||paused||help||audioOpen||
+                       weaponWheelOpen||quickPickerSlot>=0||towerPanelOpen||developerMenuOpen)&&
+                      !intro.active()&&!towerStory.active();
     const float nativeScale=renderScale;
     const int referenceWidth=freeze||nativeWorldRendering||intro.active()||towerStory.active()?0:
         graphicsQuality.worldWidth(nativeScale,graphicsQuality.scaleStep);
@@ -159,8 +173,17 @@ void renderScene() {
     }
     const bool earlyBackground=!freeze&&backdrop_visibility::enabled;
     if(freeze)hovered={};
-    const bool fallingBodies=freeze&&game.allocationRequired&&std::any_of(game.enemies.begin(),game.enemies.end(),[](const Enemy& e){return e.dying();});
-    bool refresh=!pausedWorldCache.ready||fallingBodies||pausedWorldCache.fallingBodies||pausedWorldCache.time!=game.time||distance(pausedWorldCache.player,game.player)>0||pausedWorldCache.location!=game.location||pausedWorldCache.floor!=game.towerFloor;
+    // Falls advance during mandatory allocation, but ESC and sound settings
+    // suspend the allocation itself. Rebuild once more on the landing frame.
+    const bool fallingBodies=freeze&&!paused&&!audioOpen&&game.allocationRequired&&
+        std::any_of(game.enemies.begin(),game.enemies.end(),[](const Enemy& e){return e.dying();});
+    // A pickup dragged into the wheel is absent from drawWorld until release,
+    // including failed drops and focus loss. Inventory drags only affect the HUD.
+    const Slot hidden=(dragging.place==Place::Ground||dragging.place==Place::Forage)?dragging:Slot{};
+    const auto& cached=pausedWorldCache;
+    bool refresh=!cached.ready||fallingBodies||cached.fallingBodies||cached.time!=game.time||
+                 distance(cached.player,game.player)>0||cached.location!=game.location||cached.floor!=game.towerFloor||
+                 cached.hiddenPickup.place!=hidden.place||cached.hiddenPickup.index!=hidden.index;
     if(freeze){
         if(!pausedWorldCache.art.id||pausedWorldCache.art.texture.width!=canvas.texture.width||pausedWorldCache.art.texture.height!=canvas.texture.height){
             if(pausedWorldCache.art.id)UnloadRenderTexture(pausedWorldCache.art);
@@ -170,6 +193,7 @@ void renderScene() {
             prepareLiveWorld();
             BeginTextureMode(pausedWorldCache.art);ClearBackground(Ink);BeginMode2D({{0,0},{0,0},0,renderScale});
             native_world::beginOpaqueFrame();drawWorld();native_world::finishOpaqueBackground();actor_art::finishShadowFrame();EndMode2D();EndTextureMode();
+            pausedWorldCache.hiddenPickup=hidden;
             pausedWorldCache.ready=true;pausedWorldCache.fallingBodies=fallingBodies;pausedWorldCache.time=game.time;pausedWorldCache.player=game.player;pausedWorldCache.location=game.location;pausedWorldCache.floor=game.towerFloor;pausedWorldCache.builds++;
         }
     }else{invalidatePausedWorld();prepareLiveWorld(earlyBackground?&(separateWorld?worldCanvas:canvas):nullptr);}
@@ -186,6 +210,7 @@ void renderScene() {
     BeginMode2D(camera);
     if(freeze){
         DrawTexturePro(pausedWorldCache.art.texture,{0,0,float(pausedWorldCache.art.texture.width),-float(pausedWorldCache.art.texture.height)},{0,0,canvas.texture.width/renderScale,canvas.texture.height/renderScale},{0,0},0,WHITE);
+        if(paused)native_world::beginOpaqueFrame();
     }else if(separateWorld){
         rlSetBlendFactors(RL_ONE,RL_ZERO,RL_FUNC_ADD);BeginBlendMode(BLEND_CUSTOM);
         const float usedHeight=WorldH*worldScale;

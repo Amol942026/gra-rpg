@@ -13,6 +13,23 @@ void combatTimingTests(){
   auto& e=g.enemies.back();e.windup=impact;e.attack=1;e.abilityCd=2;return e;
  };
  auto near=[](float a,float b){return std::abs(a-b)<.001f;};
+ // At the end of a jackal bite an arrow or an ice shard can arrive
+ // on the same instant. One rounded coordinate must not reverse the
+ // outcome. A genuinely later shot still leaves time for the bite.
+ for(int parts:{1,3,7})for(bool bow:{false,true})for(bool lateShot:{false,true}){
+  auto g=enemyAbilityArena(DuneJackalType,1.04f);g.shrines={};
+  auto& jackal=g.enemies.front();
+  jackal.windup=.02f;jackal.attack=1;jackal.hp=1;
+  const float arrival=.02f+(lateShot?.0001f:.0000006f);
+  const float radius=jackal.radius()+(bow?.09f:.18f);
+  const V origin=jackal.pos+V{radius+11*arrival,0};
+  if(bow)g.arrows.push_back({origin,{-11,0},5,30});
+  else g.fireballs.push_back({origin,{-11,0},5,30,false,Spell::IceShard});
+  const float hp=g.hp;
+  for(int n=0;n<parts;n++)g.update(.02f/parts,{},false);
+  check(jackal.alive==lateShot&&(g.hp<hp)==lateShot,
+        "only a projectile at the contact boundary prevents the bite");
+ }
  // A sprint changes pace, and a chest can stop the last part of the
  // stride. An unrelated arrow elsewhere must not alter any of these hits.
  for(bool arrow:{false,true})for(bool wall:{false,true})for(bool inside:{false,true}){
@@ -267,6 +284,262 @@ void combatTimingTests(){
    }
   }
  };
+ // A ranged hit outside sight range ends the patrol at contact. Only
+ // the rest of the interval is available for chasing the shooter.
+ for(bool arrow:{false,true})for(int parts:{1,3,12}){
+  auto g=enemyAbilityArena(EmberDrakeType,7.2f);g.shrines={};
+  auto& e=g.enemies.front();
+  const V start=e.pos;
+  e.patrolWait=1;
+  const V from=start+V{e.radius()+(arrow?.09f:.18f)+11*early,0};
+  if(arrow)g.arrows.push_back({from,{-11,0},5,8});
+  else g.fireballs.push_back({from,{-11,0},5,8,false,Spell::IceShard});
+  for(int n=0;n<parts;n++)g.update(.05f/parts,{},false);
+  check(e.behavior==EnemyBehavior::Chase&&near(g.surfaceDistance(start,e.pos),enemySpeed(e.type)*(.05f-early)),
+        "only the remaining patrol time goes to pursuit after an unseen shot");
+ }
+ // An oblique roll on the caldera slope ends at the lower charge
+ // threshold. The two bank rolls close a pursuit lane before melee range.
+ for(const auto& trial:std::array<std::tuple<int,float,int>,3>{{
+     {CinderhornType,2.775f,1191},{PeatToad,4.251f,2700},{PeatToad,4.69f,2792}}}){
+  const auto [type,gap,angle]=trial;
+  const float a=angle*(AnimationPi/1800.f);
+  V finalPos{};float finalWind=0;
+  for(int hz:{240,20,27,32,60,144,0}){
+   auto g=enemyAbilityArena(type,gap);g.shrines={};
+   auto& e=g.enemies.front();
+   g.player=e.pos+V{std::cos(a),std::sin(a)}*gap;
+   g.update(1.f/60,{},false);
+   const V dir=normalized(g.player-e.pos);
+   CombatTimeline clock{g,hz};
+   clock.advance(.5);
+   check(g.startRoll({-dir.y,dir.x}),"begin the sideways roll across the pursuit path");
+   clock.advance(1.75);
+   if(hz==240){finalPos=e.pos;finalWind=e.windup;}
+   check(distance(finalPos,e.pos)<.002f&&near(finalWind,e.windup)&&g.enemyPositionClear(e.pos,e.radius())&&
+         (type!=CinderhornType||e.boarRush>0),
+         "a roll across a hill or bank preserves the pursuer's course and takeoff time");
+  }
+ }
+ // Fix the starting positions, terrain and initial alert for every clock.
+ auto angledDuel=[](int type,float gap,int angle){
+  auto g=enemyAbilityArena(type,gap);g.shrines={};
+  auto& e=g.enemies.front();
+  g.attributes[int(Attribute::Vitality)]=150;g.hp=g.maxHp();g.level=32;
+  e=g.makeEnemy(8000,type,e.pos);
+  const float a=angle*(AnimationPi/1800.f);
+  g.player=e.pos+V{std::cos(a),std::sin(a)}*gap;
+  g.update(1.f/60,{},false);
+  return g;
+ };
+ // A sidestep crosses the junction of the circular causeway and the
+ // lake, or grazes a rift. The leech must keep room for its entire
+ // bite when leaving the last turn, even after several reversals.
+ for(const auto& trial:std::array<std::tuple<int,float,int>,5>{{
+     {MarshLeech,2.347f,3462},{MarshLeech,2.377f,3465},{MarshLeech,2.387f,3462},
+     {MarshLeech,2.364f,3451},{ObsidianSentinelType,5.482f,70}}}){
+  const auto [type,gap,angle]=trial;
+  const bool bite=type==MarshLeech;
+  float hp=0,enemyHp=0;
+  V rollEnd{};
+  for(int hz:{240,20,27,32,60,144,0}){
+   auto g=angledDuel(type,gap,angle);
+   auto& e=g.enemies.front();
+   g.skillRanks.fill(1);
+   g.equipment[0]=item(bite?Kind::FlintDagger:Kind::Axe);g.equipment[2]={};
+   g.attributes[int(Attribute::Mana)]=50;g.mana=g.maxMana();
+   const V dir=normalized(g.player-e.pos),side={-dir.y,dir.x};
+   CombatTimeline clock{g,hz};
+   for(int n=0;n<40&&e.alive;n++){
+    if(n%7==2)g.startRoll((n/7)%2?side*-1.f:side);
+    if(n%2==0){
+     const V aim=e.pos-g.player;
+     if(!g.useMeleeSkill(g.skillForSlot(0),aim))g.attack(aim);
+    }
+    clock.advance(.25*(n+1));
+    if(n==3){
+     if(hz==240)rollEnd=g.player;
+     check(distance(g.player,rollEnd)<.0006f&&g.walkable(g.player),
+           "a roll comes off the bank at the same point in short and long frames");
+    }
+   }
+   if(hz==240){hp=g.hp;enemyHp=e.hp;}
+   check(g.hp<g.maxHp()&&e.hp<e.maxHp&&near(hp,g.hp)&&near(enemyHp,e.hp)&&(!bite||!e.alive),
+         "a grazing roll cannot grant or cancel a hit when pursuit turns at the shoreline");
+  }
+ }
+ // Moving off the causeway during recovery draws the wisp away
+ // from the water. A long update must not give it the whole frame
+ // for a detour and change which charged axe swing connects.
+ {
+  float hp=0,enemyHp=0;
+  V finalPos{};
+  for(int hz:{240,20,27,32,60,144,0}){
+   auto g=angledDuel(MarshLight,5.592f,2877);
+   auto& e=g.enemies.front();
+   g.equipment[0]=item(Kind::Axe);g.equipment[2]={};
+   const V dir=normalized(e.pos-g.player);
+   CombatTimeline clock{g,hz};
+   int held=0;
+   for(int n=0;n<36;n++){
+    const V aim=e.pos-g.player;
+    if(!g.holdingMelee()){
+     if(g.beginMeleeHold(aim))held=n;
+    }else if(n-held>=3)g.releaseMeleeHold(aim);
+    else g.aimMelee(aim);
+    const int phase=n%6;
+    clock.advance(.25*(n+1),phase<2?dir:phase==3||phase==4?dir*-1.f:V{},phase==3);
+   }
+   if(hz==240){hp=g.hp;enemyHp=e.hp;finalPos=e.pos;}
+   check(e.hp<e.maxHp&&g.hp<g.maxHp()&&near(g.hp,hp)&&near(e.hp,enemyHp)&&distance(e.pos,finalPos)<.003f,
+         "a retreat past the shore starts the wisp's detour at the same instant");
+  }
+ }
+ // Even a very short chord across a pointed lip must interrupt sight
+ // in either direction. A parallel ray just outside is still clear.
+ {
+  auto g=enemyAbilityArena(AshWraithType);g.shrines={};
+  const V tip=caldera_rifts::outlines[1].points.front();
+  for(float offset:{-.00002f,.00002f}){
+   const V a=tip+V{-1.11f,offset},b=tip+V{.83f,offset};
+   check(g.clearEnemySegment(a,b,0)==(offset<0)&&g.clearEnemySegment(b,a,0)==(offset<0),
+         "a sight ray grazing a narrow caldera rift agrees in both directions");
+  }
+ }
+ // The hero rolls out of sight. A hit from behind the lip redirects a
+ // search as soon as the arrow arrives. On the marsh bank the searcher
+ // is too wide to stand with its centre on the hero's last position.
+ for(const auto& trial:std::array<std::tuple<int,float,int>,3>{{
+     {LavaSalamanderType,6.279f,70},{AshWraithType,6.505f,3572},{MarshLight,4.426f,2786}}}){
+  const auto [type,gap,angle]=trial;
+  const bool marsh=type==MarshLight;
+  V position{};
+  float hp=0,enemyHp=0;
+  for(int hz:{240,20,27,32,60,144,0}){
+   auto g=angledDuel(type,gap,angle);
+   auto& e=g.enemies.front();
+   g.equipment[0]=item(Kind::Bow);g.equipment[2]={};
+   for(auto& it:g.bag)it={};
+   g.bag[0]=item(AmmoTypes[0].kind,0,50);g.selectAmmo(AmmoTypes[0].kind);
+   const V dir=normalized(g.player-e.pos),side={-dir.y,dir.x};
+   CombatTimeline clock{g,hz};
+   // Follow the wraith past its last turn to the first exchange of hits.
+   const int quarters=marsh?8:type==AshWraithType?44:36;
+   for(int n=0;n<quarters;n++){
+    if(n%7==2)g.startRoll((n/7)%2?side*-1.f:side);
+    if(!marsh&&g.beginBow(e.pos-g.player,&e))g.releaseBow(true);
+    clock.advance(.25*(n+1));
+   }
+   if(hz==240){position=e.pos;hp=g.hp;enemyHp=e.hp;}
+   check(distance(position,e.pos)<.002f&&near(hp,g.hp)&&near(enemyHp,e.hp)&&
+         (marsh?e.behavior==EnemyBehavior::Chase&&!e.detour.unreachable:e.hp<e.maxHp&&g.hp<g.maxHp()),
+         "pursuit of the last sighting follows the same bank and resolves the same hits");
+  }
+ }
+ // Subpixel differences where the target reappears must not shift
+ // the whole search grid and put a shortcut across the tip of a rift.
+ {
+  auto g=enemyAbilityArena(LavaSalamanderType);g.shrines={};
+  auto& e=g.enemies.front();
+  V first{};
+  for(int n:{0,1}){
+   e=g.makeEnemy(8000,LavaSalamanderType,n?V{65.11393f,40.81829f}:V{65.11391f,40.81834f});
+   g.player=n?V{66.90381f,42.65987f}:V{66.90394f,42.65995f};
+   g.rememberPursuitTarget(e,g.player);
+   std::vector<V> turns;
+   const bool found=g.planPursuitRoute(e,g.player,g.normalAttackRange(e)-.001f,turns);
+   check(found&&!turns.empty()&&g.clearEnemySegment(e.pos,turns.back(),e.radius()),
+         "a salamander starts its detour on safe ground");
+   if(!turns.empty()){
+    if(n==0)first=turns.back();
+    else check(distance(first,turns.back())<.001f,"a grazing rift shortcut has a stable first turn");
+   }
+  }
+ }
+ // Strafe against the curved lava bank, where alternating X and Y
+ // corrections used to steer the hero in two different directions.
+ {
+  V end{};
+  for(int hz:{240,20,27,32,60,144,0}){
+   auto g=angledDuel(EmberDrakeType,6.537f,1711);
+   const auto& e=g.enemies.front();
+   const V to=normalized(e.pos-g.player);
+   CombatTimeline clock{g,hz};
+   clock.advance(.75,{-to.y,to.x});
+   if(hz==240)end=g.player;
+   check(distance(end,g.player)<.0006f&&g.walkable(g.player),
+         "an oblique stride follows the tangent to the lava bank");
+  }
+ }
+ // A grazing pass is outside detection for the entire patrol. Using
+ // the old patrol feet and the new player position can fake an entry.
+ {
+  for(int hz:{20,27,32,60,144,240,0}){
+   auto g=angledDuel(AshWraithType,6.617f,921);
+   auto& e=g.enemies.front();
+   const V dir=normalized(g.player-e.pos);
+   CombatTimeline clock{g,hz};
+   clock.advance(.25,{dir.y,-dir.x});
+   clock.advance(.375,{dir.y,-dir.x});
+   check(e.behavior==EnemyBehavior::Patrol&&!g.canSeePlayer(e),
+         "a grazing sidestep does not redirect an unaware patrol");
+  }
+ }
+ // The toad is still recovering as the hero moves along the shore.
+ // A step closer would be wet, but the near edge is already in reach.
+ {
+  V end{};
+  for(int hz:{240,20,27,32,60,144,0}){
+   auto g=enemyAbilityArena(PeatToad);g.shrines={};
+   auto& e=g.enemies.front();
+   g.player={114.60515f,22.85191f};
+   e=g.makeEnemy(8000,PeatToad,{114.21918f,24.28765f});
+   g.rememberPursuitTarget(e,g.player);e.attack=.22f;
+   CombatTimeline clock{g,hz};
+   clock.advance(.05,{.144356f,-.989526f});
+   clock.advance(.3);
+   if(hz==240)end=e.pos;
+   check(distance(e.pos,end)<.002f&&e.windup>0&&g.enemyPositionClear(e.pos,e.radius()),
+         "a short recovery at the bank cannot send a toad around the pool");
+  }
+ }
+ // One attacker's timing must survive the other hovering on a
+ // rounded coordinate, or standing between the hero and a pursuer.
+ auto flanked=[](int a,int b,float gap,int direction,bool shield){
+  auto g=enemyAbilityArena(a,0);
+  g.shrines={};g.ridgeLight={true,true,true};
+  g.equipment[2]={};g.attributes[int(Attribute::Vitality)]=150;g.hp=g.maxHp();g.level=32;
+  const float angle=direction*(AnimationPi/1800.f);
+  const V offset=V{std::cos(angle),std::sin(angle)}*gap;
+  g.enemies={g.makeEnemy(8000,a,g.player+offset),g.makeEnemy(8001,b,g.player-offset)};
+  g.update(1.f/60,{},false);
+  if(shield){g.equipment[2]=item(Kind::Shield);g.holdShield(g.enemies[0].pos-g.player);}
+  return g;
+ };
+ for(int hz:{20,27,32,60,144,240,0}){
+  auto g=flanked(CopperOwl,ShardHedgehog,2.394f,850,false);
+  CombatTimeline clock{g,hz};
+  clock.advance(1.);
+  check(g.hp<g.maxHp()&&g.enemies[1].strike>0,
+        "the owl holding its cruise gap cannot postpone a hedgehog hit by a frame");
+ }
+ // A boulder can push the hero into the other attacker. The guardian
+ // has room to walk around it, regardless of which creature moves first.
+ for(bool guardianFirst:{false,true}){
+  float hp=0;
+  for(int hz:{240,20,32,60,144}){
+   auto g=guardianFirst?flanked(StoneGuardianType,6,3.354f,52,true):
+                        flanked(0,StoneGuardianType,3.636f,1113,true);
+   CombatTimeline clock{g,hz};
+   clock.advance(18.);
+   const auto& guardian=g.enemies[guardianFirst?0:1];
+   const auto& other=g.enemies[guardianFirst?1:0];
+   if(hz==240)hp=g.hp;
+   check(guardian.boulderThrows>0&&distance(guardian.pos,g.player)<enemyInfo(guardian.type).attackReach&&
+         distance(guardian.pos,other.pos)>=guardian.radius()+other.radius()-.0001f&&near(g.hp,hp),
+         "the guardian steps around the front attacker after a knockback without stalling");
+  }
+ }
  // A sidestep reveals the target before the projectile clears the last
  // edge of a trunk. The shield goes up 12 ms before or after impact.
  auto besideCover=[](unsigned seed,int type,V from,V to,V strafe,bool run,float contact,float cd=0,bool hidden=false,bool boots=false){
@@ -565,6 +838,43 @@ void combatTimingTests(){
    check((g.hp<initial.hp)==row.hit,"the same retreat has the same result at contact");
    if(hz==240)reference=attacker.pos;
    else check(distance(attacker.pos,reference)<.003f,"short strides cannot accumulate extra distance along cover");
+  }
+ }
+ // Legal grazing paths from the desert and the caldera. Compare two
+ // tangencies just inside / outside the radius and two contacts at the
+ // very end of flight. Rounding the fractional displacement used to flip
+ // these hits with the tick rate, even with no obstacle on the path.
+ struct GrazingShot {bool fire,hit;V origin,velocity,hero,walk;};
+ for(const auto& row:{
+    GrazingShot{false,false,{44.15293503f,128.8369751f},{3.528156996f,-4.853051186f},{45.17592621f,126.7155762f},{}},
+    GrazingShot{false,true,{64.64538574f,62.10082626f},{-4.398848534f,4.080457211f},{62.28294373f,64.86515045f},{}},
+    GrazingShot{true,false,{51.73802185f,31.79673004f},{-6.430412769f,3.860024214f},{45.83878708f,31.58516121f},{-.4344458282f,3.775083542f}},
+    GrazingShot{true,true,{44.77894211f,50.90436554f},{-.8667632341f,7.449746609f},{43.98923874f,54.730793f},{-.01520603243f,3.799969673f}}}){
+  Game arena(711499u+(row.fire?511u:0u));
+  arena.activateField(row.fire?WorldLocation::Volcano:WorldLocation::Desert);
+  arena.player=row.hero;
+  int owner=-1;
+  for(const auto& e:arena.enemies)if(e.type==(row.fire?FireImpType:10)){owner=e.id;break;}
+  check(owner>=0,"grazing shot has a real owner");
+  if(row.fire)arena.cinders.push_back({row.origin,row.velocity,7,28,owner});
+  else arena.venomGlobs.push_back({row.origin,row.velocity,7,28,owner});
+  for(int rate:{20,24,30,60,90,144,240}){
+   Game g=arena;
+   FlightRemainder travel;
+   int hits=0;
+   const float dt=1.f/rate;
+   for(int f=0;f<rate*2&&(!g.cinders.empty()||!g.venomGlobs.empty());++f){
+    V before=g.player;
+    auto step=g.beginCombatStep();
+    step.travelFrom=travel.offset;
+    travel.translate(g.player,row.walk,dt);
+    step.travelTo=travel.offset;
+    if(row.fire)g.updateVolcanoAttacks(dt,before,false,0,&step);
+    else g.updateVenomGlobs(dt,before,false,0,&step);
+    for(const auto& hit:step.contacts){++hits;g.applyEnemyHit(&step,hit);}
+   }
+   check(hits==int(row.hit)&&(g.hp<arena.hp)==row.hit&&g.cinders.empty()&&g.venomGlobs.empty(),
+         "a grazing projectile resolves exactly once on the same side of the hit radius");
   }
  }
  // A real imp bolt crosses a northbound sprint in the Caldera.
@@ -1078,6 +1388,253 @@ void combatTimingTests(){
   clock.advance(info.cooldown+meleeWindup(type)+.001);
   check(foe.strike>0&&(g.hp<hp)==(margin<0),
         "a retreat just beyond the second blow is safe regardless of frame time");
+ }
+ // The first eruption frees Varkhor's feet on the same tick as the
+ // central impact, even when the windup rounds just past the warning.
+ {
+  auto start=enemyAbilityArena(VolcanoBossType,4.f);
+  start.shrines={};
+  start.startEruption(start.enemies.front());
+  for(int hz:{20,27,32,60,144,240,0}){
+   auto g=start;
+   auto& boss=g.enemies.front();
+   const V from=boss.pos;
+   CombatTimeline clock{g,hz};
+   clock.advance(VarkhorFirstFissure);
+   check(g.hp<start.hp&&boss.eruptionWindup==0&&distance(boss.pos,from)<.0001f,
+         "the first fissure ends the full eruption windup");
+   clock.advance(VarkhorFirstFissure+.049);
+   check(std::abs(g.surfaceDistance(from,boss.pos)-enemySpeed(boss.type)*.049f)<.0003f,
+         "the boss uses the entire first stride after the eruption");
+  }
+ }
+ // Both endpoints of the dodge are outside the treant's reach, but
+ // the middle of its arc crosses the edge of the windup circle.
+ for(int hz:{20,24,32,60,144,240,0}){
+  auto g=base;g.player={34.253f,30.087f};
+  g.enemies={g.makeEnemy(65,7,{33,30})};
+  auto& tree=g.enemies.front();
+  check(g.startRoll({0,1}),"start a grazing dodge past a treant");
+  CombatTimeline{g,hz}.advance(.05);
+  check(tree.windup>0&&distance(tree.pos,g.player)>g.normalAttackRange(tree),
+        "a brief pass through reach starts the same windup even between frames");
+ }
+ // Stop at the same planar gap on the slope west of the saddle. The
+ // chase speed is measured along the ground, including the last step.
+ {
+  V stop{};
+  for(int hz:{240,20,27,32,60,144,0}){
+   auto g=base;
+   g.enemies={g.makeEnemy(66,1,g.player-V{1.35f,0})};
+   auto& wolf=g.enemies.front();wolf.attack=.1;
+   check(g.startRoll({-1,0}),"dodge towards a wolf on a slope");
+   CombatTimeline{g,hz}.advance(.05);
+   if(hz==240)stop=wolf.pos;
+   check(distance(wolf.pos,stop)<.00008f&&wolf.patrolBlocked==0,
+         "the last pursuit stride accounts for a slope only once");
+  }
+ }
+ // At this join the hero is within reach across a sliver of water.
+ // An extra recovery step must not turn into a sideways detour.
+ {
+  V stop{};
+  for(int hz:{240,20,27,32,60,144,0}){
+   auto g=enemyAbilityArena(PeatToad,2.4f);g.shrines={};
+   g.player={115.6683f,25.36432f};
+   auto& toad=g.enemies.front();
+   toad.pos={114.28422f,24.92986f};toad.attack=.73f;
+   const V start=toad.pos;
+   CombatTimeline clock{g,hz};
+   clock.advance(.4);
+   if(hz==240)stop=toad.pos;
+   check(distance(toad.pos,stop)<.0001f&&distance(start,toad.pos)>.01f&&
+         !g.groundStepBlocked(start,toad.pos,toad.radius())&&toad.patrolBlocked==0,
+         "a recovering toad keeps its footing at the end of the causeway");
+   clock.advance(1.3);
+   check(g.hp<g.maxHp(),"the bank does not prevent an attack in reach");
+  }
+ }
+ // A return along the narrow bank can put a pursuer inside its
+ // holding distance before it gets to the last turn of a detour.
+ // Leave the bank and come back twice more, through the next blow.
+ for(int type:{PeatToad,MarshLeech}){
+  auto base=enemyAbilityArena(type,2.4f);
+  base.shrines={};
+  base.enemies={base.makeEnemy(8000,type,marsh::Guardian)};
+  base.attributes[int(Attribute::Vitality)]=150;
+  base.hp=base.maxHp();
+  base.update(1.f/60,{},false);
+  float health=0,cooldown=0;V at{};
+  for(int hz:{240,20,27,32,60,100,144,0}){
+   auto g=base;
+   CombatTimeline trial{g,hz};
+   for(int q=0;q<33;++q){
+    const int phase=q%8;
+    const V move{0,phase<3?-1.f:phase==3?0.f:phase<7?1.f:0.f};
+    trial.advance(std::min(8.2,.25*(q+1)),move);
+   }
+   const auto& enemy=g.enemies.front();
+   if(hz==240){health=g.hp;cooldown=enemy.attack;at=enemy.pos;}
+   check(health<base.hp&&g.hp==health&&std::abs(enemy.attack-cooldown)<.005f&&
+         distance(at,enemy.pos)<.01f&&g.enemyPositionClear(enemy.pos,enemy.radius()),
+         "the same attack lands after turning along a narrow bank");
+  }
+ }
+ // A trunk can clear the bite ray yet stop the body's last step.
+ // Walk around it before winding up, on either side of the leech.
+ for(int side:{-1,1})for(int hz:{20,29,60,120,240}){
+  auto g=enemyAbilityArena(MarshLeech,1.15f);
+  g.shrines={};
+  auto& leech=g.enemies.front();
+  const float touch=leech.radius()+propRadius(1);
+  const V trunk=leech.pos+V{.1f,side*(touch+.00025f)};
+  g.props={{trunk,1,1}};
+  const V to=leech.pos+g.biteApproach(leech.pos,g.player);
+  check(g.canSeePlayer(leech)&&g.clearEnemySegment(leech.pos,to,leech.radius())&&
+        !g.clearStrikeLane(leech,leech.pos,g.player),"a grazing bite must allow for body separation");
+  const float hp=g.hp;
+  bool clear=true;
+  for(int i=0;i<2*hz&&g.hp==hp;++i){
+   g.update(1.f/hz,{},false);
+   clear&=distance(leech.pos,trunk)>=touch-.0001f;
+  }
+  check(clear&&g.hp<hp,"the leech steps around the trunk instead of biting it repeatedly");
+ }
+ // A roll on the far bank closes the leech's approach well before
+ // its attack range. Preserve the same detour and final approach.
+ {
+  V turn{};float windup=0;
+  for(int hz:{240,20,27,32,60,144,0}){
+   auto g=enemyAbilityArena(MarshLeech,4.7f);g.shrines={};
+   auto& leech=g.enemies.front();g.player=leech.pos+V{0,-4.7f};
+   g.update(1.f/60,{},false);
+   CombatTimeline clock{g,hz};
+   clock.advance(.5);
+   check(g.startRoll({1,0}),"dodge on the other side of a pool");
+   clock.advance(1.75);
+   if(hz==240)turn=leech.pos;
+   check(distance(leech.pos,turn)<.001f&&!leech.detour.unreachable&&g.walkable(g.player),
+         "the leech picks the same route when the roll closes the direct approach");
+   clock.advance(2.2);
+   if(hz==240)windup=leech.windup;
+   check(windup>0&&std::abs(leech.windup-windup)<.002f,
+         "no part of the pursuit step is lost at the last waypoint");
+   clock.advance(3.2);
+   check(g.hp<g.maxHp(),"the leech reaches the rolling hero beyond the bank");
+  }
+ }
+ // The hero starts inside the horn clearance and steps away on a hill.
+ // Use surface speed only for the remaining part of the last lunge.
+ {
+  V stop{};
+  for(int hz:{240,20,27,32,60,144,0}){
+   auto g=enemyAbilityArena(CinderhornType,1.3f);g.shrines={};
+   auto& ram=g.enemies.front();
+   g.player={59.42844f,38.77f};ram.pos={58.74f,39.248f};
+   ram.windup=.14f;ram.attack=1.37f;
+   CombatTimeline{g,hz}.advance(.14,{1,0});
+   if(hz==240)stop=ram.pos;
+   check(distance(ram.pos,stop)<.0006f&&ram.pos.x>58.81f&&g.hp<g.maxHp(),
+         "a receding target leaves the same ground for the cinderhorn lunge");
+  }
+ }
+ // The hero rolls through the attacker's reach. In one direction the
+ // lunge stops at first contact, in the other it only starts on exit.
+ for(int hz:{20,27,60,144,240,0})for(bool retreat:{false,true}){
+  auto g=base;g.player={34.5f,30};
+  const int type=retreat?DuneJackalType:MarshLeech;
+  const auto lunge=meleeLunge(type);
+  const float reach=enemyInfo(type).radius+HeroBodyRadius+lunge.clearance;
+  const float pace=retreat?-RollSpeed:lunge.speed+RollSpeed;
+  const float dir=retreat?1.f:-1.f;
+  constexpr float contact=.0123f;
+  const V mouth=g.player-V{reach+pace*contact,0};
+  g.enemies={g.makeEnemy(65,type,mouth)};
+  auto& attacker=g.enemies.front();
+  attacker.windup=lunge.duration;attacker.attack=1;
+  check(g.startRoll({dir,0}),"roll across a lunge during the last part of the bite");
+  CombatTimeline{g,hz}.advance(.05);
+  const float chase=lunge.speed*(retreat?.05f-contact:contact);
+  check(std::abs(distance(attacker.pos,mouth)-chase)<.00015f,
+        "pouncing on a rolling target uses only the time outside contact range");
+ }
+ // A sideways roll starts while the salamander is waiting at the
+ // exact holding distance. The second dodge reverses on the same hill.
+ {
+  auto start=base;
+  start.location=start.fieldLocation=WorldLocation::Volcano;
+  const V origin={60,40},away=normalized(V{-1,-1});
+  start.player=origin+away*1.23f;
+  start.enemies={start.makeEnemy(65,LavaSalamanderType,origin)};
+  start.update(1.f/60,{},false);
+  V reference{};
+  for(int hz:{240,20,32,60,144}){
+   auto g=start;
+   CombatTimeline clock{g,hz};
+   clock.advance(.75);
+   check(g.startRoll({away.y,-away.x}),"dodge across a slope");
+   clock.advance(.85);
+   if(hz==240)reference=g.enemies.front().pos;
+   check(distance(reference,g.enemies.front().pos)<.001f,
+         "a sideways roll near the waiting distance gives no extra chase speed");
+   clock.advance(2.25);
+   check(g.startRoll({-away.y,away.x}),"reverse the dodge on the same slope");
+   clock.advance(3.);
+   check(g.hp==start.hp-3*g.enemies.front().damage(),
+         "the same three salamander bites connect at the edge of reach");
+  }
+ }
+ // On the flat saddle between the two forest hills. The cooldown of
+ // the previous punch doesn't prevent a throw as the target rolls away.
+ for(int hz:{20,24,32,60,144,240,0}){
+  auto g=base;g.player={34.5f,30};
+  constexpr float gap=2.35f;
+  const V start=g.player-V{gap,0};
+  g.enemies={g.makeEnemy(23,StoneGuardianType,start)};
+  auto& boss=g.enemies.front();boss.attack=.4;boss.boulderCd=0;
+  check(g.startRoll({1,0}),"roll across the guardian's minimum throw range");
+  CombatTimeline{g,hz}.advance(.05);
+  const float pace=enemySpeed(boss.type);
+  const float at=(BoulderMinRange-gap)/(RollSpeed-pace);
+  check(std::abs(distance(boss.pos,start)-pace*at)<.00015f&&
+        std::abs(boss.boulderWindup-(BoulderWindup-.05f+at))<.00005f,
+        "the guardian begins lifting his rock at the actual crossing during punch recovery");
+ }
+ // The wolf has finished its bite and can follow, but waits at its
+ // preferred spacing. Cross that boundary in the middle of a dodge.
+ for(int hz:{20,24,32,60,144,240,0})for(float gap:{1.012f,1.025f,1.35f}){
+  auto g=base;g.player={34.5f,30};
+  const bool away=gap<1.05f;
+  const V start=g.player-V{gap,0};
+  g.enemies={g.makeEnemy(22,1,start)};
+  auto& wolf=g.enemies.front();wolf.attack=.05;
+  check(g.startRoll({away?1.f:-1.f,0}),"roll across the recovering wolf's holding distance");
+  CombatTimeline{g,hz}.advance(.05);
+  const float chasing=away?.05f-(1.05f-gap)/RollSpeed:(gap-1.05f)/(RollSpeed+enemySpeed(1));
+  check(std::abs(distance(wolf.pos,start)-enemySpeed(1)*chasing)<.00015f,
+        "pursuit only advances for the fraction outside the holding distance");
+  check((wolf.windup>0)==(!away||gap<1.02f),
+        "a roll beyond bite range before recovery prevents the next windup");
+ }
+ // At this slope the skeleton's second strike narrowly precedes the
+ // killing axe blow. Rounding the length of each stride can reverse them.
+ for(int hz:{20,32,60,144,240,360}){
+  auto g=enemyAbilityArena(2,5.75f);g.shrines={};
+  g.level=32;g.skillRanks.fill(1);
+  g.equipment[0]=item(Kind::Axe);g.equipment[2]={};
+  g.update(1.f/60,{},false);
+  auto& skeleton=g.enemies.front();
+  int hits=0;
+  for(int n=0;n<9&&skeleton.alive;n++){
+   const V aim=skeleton.pos-g.player;
+   check(g.useMeleeSkill(Skill::Cleave,aim)||g.attack(aim),"swing at the approaching skeleton");
+   for(int f=0;f<hz/2&&skeleton.alive;f++){
+    const float hp=g.hp;
+    g.update(1.f/hz,{},false);
+    if(g.hp<hp)++hits;
+   }
+  }
+  check(!skeleton.alive&&hits==2,"a downhill approach preserves the order of the last two hits");
  }
  // At the map edge a roll cannot carry the hero out of reach. The sixth
  // bite must still hit inside the same guard or dodge window as the first.

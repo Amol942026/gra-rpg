@@ -5,11 +5,11 @@
 #include <limits>
 
 namespace ember {
-// Temporary broad phase for a single simulation step. Insert expanded bounds
+// Broad phase for static scenery or a moving crowd. Insert expanded bounds
 // in reverse index order so a point query preserves the solver's exact order.
 template<int WorldSize>
 class CollisionGrid {
- static constexpr int Width=6, Side=(WorldSize+Width-1)/Width;
+ static constexpr int Width=4, Side=(WorldSize+Width-1)/Width;
  struct Link {int index,next;};
  std::array<int,Side*Side> head;
  std::vector<Link> links;

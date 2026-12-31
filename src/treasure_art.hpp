@@ -2,7 +2,7 @@
 #include "interaction_motion.hpp"
 #include "sprite_outline.hpp"
 // Reusable hover outline. Do not spread opacity across atlas cell boundaries.
-inline Texture2D atlasOutline(const unsigned char* alpha,int Width,int Height,int CellW,int CellH,int Radius,bool compact=false){
+inline Texture2D atlasOutline(const unsigned char* alpha,int Width,int Height,int CellW,int CellH,int Radius){
  Image border=GenImageColor(Width,Height,BLANK);
  auto* edge=static_cast<Color*>(border.data);
  constexpr int Opaque=96;
@@ -11,8 +11,7 @@ inline Texture2D atlasOutline(const unsigned char* alpha,int Width,int Height,in
   sprite_outline::paint(edge+start,Width,CellW,CellH,{Radius,Opaque+1,Opaque+1},
                         [&](int i){return alpha[start+i];});
  }
- if(compact)ImageFormat(&border,PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA);
- Texture2D outline=LoadTextureFromImage(border);UnloadImage(border);
+ Texture2D outline=sprite_outline::uploadMask(border);UnloadImage(border);
  SetTextureFilter(outline,TEXTURE_FILTER_BILINEAR);
  return outline;
 }
@@ -67,7 +66,7 @@ inline void make(){
  for(int i=0;i<SheetWidth*SheetHeight;i++)hingeAlpha[i]=static_cast<const Color*>(sheet.data)[i].a;
  hinges=LoadTextureFromImage(sheet);UnloadImage(sheet);
  SetTextureFilter(hinges,TEXTURE_FILTER_BILINEAR);
- hingeOutline=atlasOutline(hingeAlpha.data(),SheetWidth,SheetHeight,Tile,Tile,2,true);
+ hingeOutline=atlasOutline(hingeAlpha.data(),SheetWidth,SheetHeight,Tile,Tile,2);
 }
 // Latch at 0, hinge at ~120 ms, contact at 720 ms. Only the base changes
 // when taking the last item. The moving silhouette also drives picking and shadows.
@@ -89,7 +88,9 @@ template<class Emit> inline void layers(const TreasureChest& chest,Emit emit){
 }
 inline bool contains(const TreasureChest& chest,Vector2 p,Vector2 point){
  if(!atlas.id)return false;
- Rectangle r=bounds(chest,p);if(!CheckCollisionPointRec(point,r))return false;
+ const auto r=bounds(chest,p);
+ point=caldera_tree_fit::Foundation(chest.pos,p,r,23).unproject(point);
+ if(!CheckCollisionPointRec(point,r))return false;
  bool hit=false;
  layers(chest,[&](Texture2D tex,Texture2D,const unsigned char* mask,Rectangle src){
   const int x=int((point.x-r.x)*src.width/r.width),y=int((point.y-r.y)*src.height/r.height);
@@ -97,18 +98,23 @@ inline bool contains(const TreasureChest& chest,Vector2 p,Vector2 point){
  });
  return hit;
 }
-inline void drawScaled(const TreasureChest& chest,Vector2 p,float scale,Color highlight=BLANK){
+inline void drawScaled(const TreasureChest& chest,Vector2 p,float scale,Color highlight=BLANK,const caldera_tree_fit::Foundation* base=nullptr){
  if(!atlas.id)return;
  const auto dst=bounds(chest,p,scale);
+ const auto paint=[&](Texture2D tex,Rectangle r,Color color){
+  if(base)base->paint(tex,r,color);
+  else DrawTexturePro(tex,r,dst,{},0,color);
+ };
  if(highlight.a)layers(chest,[&](Texture2D,Texture2D edge,const unsigned char*,Rectangle src){
-  if(edge.id)DrawTexturePro(edge,src,dst,{},0,highlight);
+  if(edge.id)paint(edge,src,highlight);
  });
  layers(chest,[&](Texture2D tex,Texture2D,const unsigned char*,Rectangle src){
-  DrawTexturePro(tex,src,dst,{},0,WHITE);
+  paint(tex,src,WHITE);
  });
 }
 inline void draw(const TreasureChest& chest,Vector2 p,Color highlight=BLANK){
- drawScaled(chest,p,1,highlight);
+ const caldera_tree_fit::Foundation base(chest.pos,p,bounds(chest,p),23);
+ drawScaled(chest,p,1,highlight,&base);
  if(chest.lidTimeLeft<=0||frame(chest)!=1)return;
  const float elapsed=ChestOpenTime-chest.lidTimeLeft;
  const float light=interaction_motion::sample(interaction_motion::Shine,elapsed);

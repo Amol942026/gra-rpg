@@ -1,0 +1,65 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\sprites\\serce-oprawa-20261227-0407\\manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\serce-switu-scena",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\serce-switu-scena\\observatory.png",
+      "sha256": "046f7884e7020139bda3f281eea46e9a76a5fca5f530582a9fe414b1b38a4e6d",
+      "bytes": 2961588,
+      "role": "foreground"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\serce-switu-scena\\valley.png",
+      "sha256": "bc130a303f8dea7ebc9d2ba63b7e0b709cd6fd35b33da702a351b6f34a614f25",
+      "bytes": 3770084,
+      "role": "panorama"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\serce-switu-scena\\heart.png",
+      "sha256": "4e63bc6be8dc26f6ba9320b59f211603cfe2de32ce5f803d3244a3641299d80b",
+      "bytes": 240860,
+      "role": "fragments-uv"
+    }
+  ],
+  "provenance": {
+    "author": "Emberfall • oryginalna oprawa finału Serce Świtu",
+    "generation": "Wbudowane image_gen, własne ujęcia i opis. Dolina z warstwą lokalnego ComfyUI RealESRGAN_x2plus i kompozycją w Kricie 5.3.4.1.",
+    "references": [
+      "widok/11-462.png",
+      "widok/14-902.png"
+    ],
+    "sources": {
+      "observatory": {
+        "origin": "dd0e5d78f0534e9132499dc53daee280a1cb2ab08ee8054d693d08afda6447a5",
+        "master": "4969c3e764e4c03355346ea675b3c431e396ad2f639a01aef62bab822c96a84b",
+        "size": [
+          1839,
+          855
+        ],
+        "RGBA8": 6289380
+      },
+      "valley": {
+        "origin": "1aa428e5db6d8677cf2038b8f48f9d896d81dd02fa0bf2b219a76d838fbc34e6",
+        "master": "cb96c7193005dcdf1162dc5d9f06ddff8361a238095f2463d6fe8b49569fa363",
+        "size": [
+          1817,
+          866
+        ],
+        "RGBA8": 6294088
+      },
+      "heart": {
+        "origin": "36f9866a4cddff180853d0b4dcff9d2356b6eac53a3065a2925016b77a26ec8e",
+        "master": "7462b62acc0f2539660e7e9ce5684a329d0cc020724397864fa1bca5d7fa9ce3",
+        "size": [
+          352,
+          528
+        ],
+        "RGBA8": 743424
+      }
+    },
+    "pack": "Krita RGBA8 / sRGB, osobne tekstury do 2048 px. Animacja z istniejącego projektu Blender Serce-Switu.blend."
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

@@ -10,6 +10,10 @@ Garda zatrzymuje ciosy, pociski i ataki specjalne zwykłych przeciwników ze wsz
 
 Każde zablokowane trafienie zużywa jeden punkt wytrzymałości. Tarcza pospolita wytrzymuje **10** trafień, rzadka **20**, bardzo rzadka **30**, a niezwykle rzadka **40**. Ostatnie trafienie zostaje zablokowane i tarcza pęka. Najedź na tarczę w plecaku lub na jej polu w wyposażeniu, aby sprawdzić, ile bloków pozostało.
 
+## Minimapa
+
+Najedź na minimapę i obróć kółko myszy, by wybrać skalę **1×, 2× lub 3×**. Przytrzymaj **LPM** i przeciągnij mapę w dowolną stronę. Po puszczeniu przycisku możesz obejrzeć wybrany obszar. Gdy ruszysz bohaterem lub obrócisz kółko, widok znów podąży za postacią. Działa to w pięciu krainach i w Wieży Eldrina. W trybie DEV dwukrotne kliknięcie znacznika lokacji przenosi do niej postać.
+
 ## Grafika i płynność
 
 Domyślnie gra korzysta z najwyższej jakości **Ultra** i pełnej rozdzielczości świata (100%). Dynamiczna rozdzielczość jest wyłączona. Własne ustawienia wybierzesz w **Opcje → Grafika** w menu głównym lub po naciśnięciu **Esc**. Gra zapamięta je przy kolejnych uruchomieniach.
@@ -25,6 +29,10 @@ Możesz też wybrać stałą jakość **Niską**, **Średnią**, **Wysoką** alb
 Po zdobyciu czwartego odłamka porozmawiaj z Eldrinem w wieży. Szlak prowadzi od Zasypanego Schroniska przez Schody Astronomów i Most nad Chmurami do obserwatorium. Przy zwierciadle użyj **E**. Na Tarasie Zwierciadeł **E** kieruje wiązkę na bramę, a **Shift+E** na boczny Skarbiec Kartografów. Oba przejścia można otworzyć podczas jednej wyprawy.
 
 Cień na śniegu i świst skrzydeł zapowiadają nalot Miedzianej Sowy. Gdy dostrzeżesz krąg na śniegu, wyjdź poza niego, zanim Sowa spadnie na ciebie szponami. Możesz też zwabić ją w promień ostatniego zwierciadła. Gdy Sowa osiądzie przy kopule, podnieś piąty odłamek. Po ostatnim spojrzeniu w dolinę wrócisz do Eldrina. W menu deweloperskim zakładka **Grań Zaćmienia** prowadzi bezpośrednio do siedmiu miejsc na szlaku.
+
+Po zebraniu wszystkich pięciu części Serca Świtu automatycznie rozpocznie się finał w wieży. **Enter**, **Spacja** lub **LPM** odsłaniają całą kwestię, a kolejne naciśnięcie przechodzi do następnej. Możesz też wybrać **Pomiń scenę**.
+
+Po rozmowie z Eldrinem zobaczysz napisy końcowe i usłyszysz utwór „Droga do domu”. Po 42 sekundach gra wróci do menu głównego. Możesz też nacisnąć **Spację** lub kliknąć **Pomiń napisy**. Gra zachowuje ostatnią ukończoną wyprawę osobno od trzech ręcznych zapisów. Wybierz **Wczytaj grę → Po finale · Wieża Eldrina**, aby wrócić do swojej postaci i ponownie odwiedzać krainy przez bramy Eldrina.
 
 09.11.2026: po pokonaniu Kamiennego Strażnika Eldrin prowadzi płatne lekcje
 magii w wieży. Kula ognia kosztuje 600 złota, Sopel lodu 1500, a Kulisty
@@ -102,7 +110,10 @@ Po pokonaniu Żywej Wydmy porozmawiaj z Eldrinem i wybierz podróż do kaldery.
 Nadal można wracać na pustynię. Nowy poziom ma rzeki animowanej lawy,
 bazaltowe przejścia, 6 nowych gatunków (po 5 osobników), bossa
 **Varkhora, Serce Kaldery**, dwie skrzynie i osobne jednorazowe kapliczki
-many/HP. Varkhor ostrzega przed erupcjami; chochliki i upiory rzucają pociski.
+many/HP. Chochliki i upiory rzucają pociski. Varkhor najpierw uderza w środek
+oznaczonego obszaru, a po 0,23 s wybuchają boczne szczeliny. Pełny przewrót
+ze środka pozwala wylądować poza ich zasięgiem. Po wybuchach masz czas na ponowne
+użycie uniku przed ciosem pięścią. Na trudnym poziomie to okno jest najkrótsze.
 Trzeci fragment Serca Świtu uruchamia powrót do wieży. Format zapisu v9
 zachowuje wszystkie trzy światy i czyta v1–v8. Źródła Krita/Synfig i testy:
 [art/volcano/README.md](art/volcano/README.md).
@@ -171,7 +182,7 @@ Oprawa wykorzystuje leśne ruiny, stare złoto i turkusowe światło Serca Świt
 
 ### Poprawka czarnego ekranu na Windows 11
 
-Domyślnie gra używa prezentacji DXGI z V-sync; przed jej użyciem sprawdza rzeczywisty piksel przesłany z OpenGL do docelowego bufora. Niektóre sterowniki Intel UHD przyjmują wywołania współdzielenia GPU, lecz zwracają czarny obraz. Gdy kontrola wykryje tę sytuację, gra automatycznie przechodzi na OpenGL z V-sync. Sprawdzenie jest powtarzane po zmianie rozmiaru bufora; nie wymaga zmiany ustawień Windows ani urządzenia audio.
+Gra rysuje w OpenGL. Przed przekazaniem gotowego obrazu do DXGI z V-sync sprawdza w buforze docelowym dwa kolejne kolory. Część sterowników Intel UHD zwracała czarną lub poprzednią klatkę. Jeśli test to wykryje, gra ponawia próbę po zakończeniu zapisu przez GPU. Dodatkowe oczekiwanie zostaje włączone tylko wtedy, gdy jest potrzebne i obie próbki są już poprawne. W razie dalszego błędu gra wyświetla obraz bezpośrednio przez OpenGL z V-sync. Sprawdzenie powtarza się po zmianie rozmiaru bufora.
 
 Uruchamiaj grę zwykłym `Uruchom.bat`. Opcjonalne `Uruchom.bat --opengl` wymusza OpenGL, a `--windowed` zaczyna w oknie. Launcher przekazuje parametry do gry. Etapy uruchamiania i używany sterownik są zapisywane w `dist/emberfall-startup.log` (w paczce ZIP: obok EXE). Log jest odświeżany przy każdym starcie. Cichy test `--startup-smoke --no-audio --background-test` sprawdza normalny start menu głównego i zapisuje `startup-smoke.txt` oraz `screenshots/emberfall-startup.png`. Parametr `--no-audio` nie zapisuje ustawień dźwięku.
 
@@ -217,7 +228,7 @@ Każdy przedmiot pokazuje **Wartość: ... złota**, czyli cenę sprzedaży jedn
 
 **Miron czeka na trzecim piętrze wieży, w pracowni alchemicznej.** Podejdź do jego stoiska i użyj **E, LPM lub PPM**. W oknie handlu po lewej wybierz towar do kupienia, a po prawej przedmiot z plecaka lub noszonego ekwipunku do sprzedaży. Ustaw liczbę przyciskami **− / +**, użyj **MAX** dla całego stosu lub maksymalnego zakupu, następnie kliknij **KUP / SPRZEDAJ**. Strony oferty przełączają **WSTECZ / DALEJ**. **X albo ENTER** zamyka okno; **ESC** otwiera menu pauzy; podczas handlu wyprawa jest zatrzymana.
 
-Oferta obejmuje mikstury HP i many, strzały, ulepszone miecze, łuki, zbroje, hełmy, tarcze i buty, płaszcz tropiciela oraz amulet. Miron skupuje wszystkie zwykłe przedmioty, w tym łuski kobry i pozostałe materiały bestii. Cena kupna wynosi dwukrotność wartości sprzedaży, więc handel nie pozwala mnożyć złota. Zakup trafia do plecaka i łączy pasujące stosy do 99 sztuk. Przy braku złota, miejsca albo nieprawidłowym stanie postaci transakcja niczego nie zabiera. Sprzedaż monety zamienia ją na złoto w sakiewce bez dodatkowego zysku. **Serce Świtu ma wartość 0 i jest chronione przed sprzedażą**.
+Po każdej ukończonej krainie Miron sprowadza mocniejszy i rzadszy sprzęt. Im wyższy poziom trudności, tym lepsza oferta na danym etapie wyprawy. Na pierwszej stronie zawsze znajdziesz obie mikstury i miejsce na zapas strzał. W trybie deweloperskim w plecaku jest także kompletne Serce Świtu. Możesz nadal zebrać pięć odłamków i rozegrać finał. Miron skupuje wszystkie zwykłe przedmioty, w tym łuski kobry i pozostałe materiały bestii. Cena kupna wynosi dwukrotność wartości sprzedaży, więc handel nie pozwala mnożyć złota. Zakup trafia do plecaka i łączy pasujące stosy do 99 sztuk. Przy braku złota, miejsca albo nieprawidłowym stanie postaci transakcja niczego nie zabiera. Sprzedaż monety zamienia ją na złoto w sakiewce bez dodatkowego zysku. **Serce Świtu ma wartość 0 i jest chronione przed sprzedażą**.
 
 ZIP pozostaje kompilacją dla gracza bez trybu developerskiego. Postęp i złoto można teraz zapisać w trzech slotach z menu Escape.
 
@@ -337,6 +348,8 @@ Cichy test `--combat-qa --no-audio` sprawdza oba etapy awansu, naukę Leczenia, 
 
 ## Wersja 0.29 — tryb deweloperski i szybki start w lokacji
 
+W sesji **DEV** podejdź do Eldrina na pierwszym piętrze wieży i użyj **E** lub **PPM**, żeby obejrzeć finałową rozmowę, odnowienie Pieczęci Popiołu i napisy końcowe. Po pokazie wrócisz do menu głównego. Pokaz nie nadpisuje epilogu kampanii.
+
 Naciśnij **F3** albo kliknij **Tryb deweloperski** w menu głównym. Wybór działa także podczas prologu, scenki powrotu, pauzy, rozdawania punktów i po śmierci. Punkty startowe są w czterech zakładkach: Wielka Knieja, Morze Piasków, Kaldera Popiołu i Wieża Eldrina. Zaznacz miejsce, następnie wybierz:
 
 - **NOWA SESJA TESTOWA** — resetuje wyprawę, postać i przeciwników, pomija prolog i uruchamia wybraną lokację. ENTER robi to samo.
@@ -391,6 +404,7 @@ Cichy test `--tower-floors-qa --no-audio` zapisuje pięć pomieszczeń, księgę
 Każdy zdobyty poziom daje **5 punktów statystyk oraz 1 punkt umiejętności**. Po zatwierdzeniu statystyk automatycznie otwiera się okno umiejętności. Gra pozostaje zatrzymana do rozdania i zatwierdzenia wszystkich punktów. Kliknij kartę lub przycisk +, a przyciskiem - popraw wybór. Pierwszy punkt odblokowuje umiejętność; kolejne zwiększają jej rangę. Awans o kilka poziomów jednocześnie zachowuje wszystkie należne punkty.
 
 - **Mocne cięcie — Z po przypisaniu.** Działa wyłącznie z mieczem i kosztuje **10 many**. Ranga 1 zadaje **150% obrażeń zwykłego ataku**. Każda kolejna dodaje 10 punktów procentowych tego mnożnika. Trafia przeciwników przed bohaterem w zasięgu miecza i uwzględnia obronę fizyczną. Ma dłuższy zamach z pomarańczową smugą i odnowienie **1,2 s**. Łuk, topór i sztylet blokują tę umiejętność.
+- Pod **Z** topór ma **Rozłupanie** (165% ataku w szerokim łuku, 14 many, odnowienie 1,6 s), włócznia **Przebicie** (160% ataku w linii, 14 many, 1,6 s), a sztylet **Podwójne pchnięcie** (dwa trafienia po 90% ataku w jeden cel, 12 many, 1,25 s). Każda kolejna ranga dodaje 10 punktów procentowych do całego ruchu. Przy sztylecie każde z dwóch trafień zyskuje po 5 punktów procentowych.
 - **Przeszywająca strzała — X po przypisaniu.** Działa wyłącznie z łukiem. X przygotowuje następny strzał; następnie **przytrzymaj i puść LPM**, tak jak przy zwykłym strzale. Skuteczne wypuszczenie kosztuje **20 many i 1 strzałę**. Ranga 1 trafia do **3 kolejnych przeciwników**, każda kolejna zwiększa limit o 1. **Obrażenia, zasięg i prędkość są takie same jak dla zwykłej strzały przy tym samym naciągu.** Każdy cel otrzymuje obrażenia tylko raz. Przeszkody i granice mapy nadal zatrzymują pocisk. Ma błękitną cięciwę, smugę, celownik i pierścienie trafień oraz odnowienie **1,5 s**. Ponowne X wyłącza przygotowanie bez kosztu.
 
 **U** lub przycisk **UMIEJĘTNOŚCI** na prawym HUD otwiera podgląd rang. Nieznane umiejętności i umiejętności niewłaściwe dla broni są przygaszone. Najechanie na kafelek wyjaśnia sterowanie, koszt i blokadę. LPM otwiera wybór przypisania w danej kategorii. Menu, zmiana broni, unik i anulowanie strzału nie pobierają kosztu przygotowanej strzały. Koszt jest sprawdzany ponownie przed wypuszczeniem. Oba ataki są fizyczne; zabójstwa zachowują dotychczasowy łup, doświadczenie, awans i fabułę. Walka pozostaje zablokowana w wieży Eldrina.
@@ -443,7 +457,9 @@ Na początku masz **20 zwykłych strzał**. W każdej krainie z przeciwników i 
 
 Strzały tego samego rodzaju łączą się w stosy do 99 sztuk. Każdy strzał zużywa jedną sztukę. Po wyczerpaniu wybranego rodzaju bohater sięga po zwykłe strzały, a jeśli ich zabraknie, po najsłabsze z dostępnych. Brak amunicji blokuje strzał. Użycie menu, zmiana broni, unik, utrata aktywności okna oraz puszczenie LPM nad HUD przerywają celowanie bez zużycia strzały. Kliknięcia ekwipunku zachowują przeciąganie i nie rozpoczynają strzału.
 
-Naciąg rośnie do maksimum przez **1,4 s**. Zasięg wynosi **2–12 pól**, prędkość strzały **12–20 pól/s**, a bazowe obrażenia początkowego łuku **22–34**, przed obroną przeciwnika i dodatkami z Siły lub biżuterii. Początkowy miecz zadaje 14. Strzała trafia pierwszy napotkany żywy cel; drzewa, inne przeszkody i krawędź mapy ją zatrzymują. Nie przebija celów i nie zadaje obrażeń obszarowych. Trafienie jest fizyczne i uwzględnia obronę. Zabójstwa zachowują ciała z łupem, doświadczenie i pauzę przy awansie. Odnowienie strzału wynosi 0,38 s.
+Naciąg rośnie do maksimum przez **1,4 s** po założeniu strzały. Zwykły strzał ma zasięg bazowy **2–12 pól**, prędkość **12–20 pól/s** i odnowienie 0,38 s. Początkowy łuk ma **22–34** bazowych obrażeń przed uwzględnieniem siły, biżuterii, amunicji i obrony celu. Strzała trafia pierwszy napotkany żywy cel. Drzewa, pozostałe przeszkody i krawędź mapy zatrzymują pocisk.
+
+**Mocny strzał** jest gotowy po 0,52 s naciągania. Jego mnożnik rośnie płynnie od **145% do 190%** przy pełnym naciągu. Działa także na premię amunicji. Pocisk leci z prędkością 24 pól/s, sięga o 15% dalej i wymaga 0,62 s odnowienia. Przeszywająca strzała zachowuje parametry zwykłego strzału.
 
 Bohater ma łuk w rękach oraz kołczan na plecach, z widocznymi strzałami dopóki ma amunicję. Ręce i cięciwa animują naciąg we wszystkich ośmiu kierunkach. Łuk zajmuje obie ręce w grafice. Miecz zachowuje jeden obszarowy zamach na kliknięcie LPM.
 
@@ -593,7 +609,9 @@ Bohater wysuwa rękę i prowadzi miecz szerokim cięciem przed sobą. Ostrze prz
 
 ## Sterowanie i inspekcja z wersji 0.6
 
-Atak bronią wykonuje się **kliknięciem LPM na mapie**. Każdy zamach wymaga nowego kliknięcia; przytrzymanie przycisku i kliknięcie ikony miecza nie powtarzają ataku. Nadal obowiązuje odnowienie broni (0,46 s) oraz blokada ataku podczas przewrotu. Czar przypisany do C wybiera się w księdze pod K.
+**Kliknięcie LPM na mapie** wykonuje jeden atak. Miecz, topór i sztylet są ponownie gotowe po 0,46 s, a włócznia po 0,52 s. Podczas przewrotu atak jest zablokowany. Czar pod C wybierasz w księdze pod K.
+
+**Przytrzymaj LPM przez co najmniej 0,52 s i puść**, aby wykonać mocny atak bez wydawania many. Przed uwzględnieniem obrony miecz zadaje 200% ataku, topór 250%, a sztylet dwa razy po 140%. Włócznia zadaje 250% pierwszemu celowi i 155% drugiemu w linii. Obrona każdego celu działa osobno przy każdym trafieniu.
 
 Sekcja **POD KURSOREM** na dole prawego HUD pokazuje nazwę, rodzaj, aktualne/maksymalne HP, pasek zdrowia, atak, obronę, szybkość i zasięg trafienia wskazanego przeciwnika. Dla drzewa, skały, krzewu lub kolumny pokazuje nazwę i rodzaj; dla łupu także ilość i rzadkość. Dane znikają po odsunięciu kursora lub śmierci celu. Plecak zachowuje 25 pól, a wyposażenie 6 miejsc.
 
@@ -729,7 +747,7 @@ Start-Process .\dist\Emberfall.exe -ArgumentList '--start','tower-3','--dev-smok
 
 Pierwsza komenda renderuje 180 klatek i zapisuje zrzut. Druga wykonuje 13 sprawdzeń interakcji, używając tych samych funkcji wskazywania, rozpoczynania i kończenia przeciągania co mysz; raport zapisuje do `dist/interaction-test-v29.txt`. Nie jest to automatyzacja urządzenia wejściowego systemu Windows. Benchmark uruchamia 900 klatek z ruchem kamery, walką, unikami, podświetlaniem i wiatrem, a `--windowed --large` wybiera okno 1920 × 1080. Raporty mają nazwy `benchmark-v29.txt`, `benchmark-v29-large.txt` i `benchmark-v29-fullscreen.txt`. `--visual-qa` eksportuje arkusze animacji oraz podglądy interfejsu w trzech skalach do `dist/qa-v02`. `--hover-qa` wykonuje 24 sprawdzenia wskazywania i eksportuje podglądy do `dist/qa-v04`. `--roll-qa` zapisuje arkusz przewrotów (8 kierunków × 12 klatek) w `assets/generated/v04/hero-roll.png` obok EXE oraz podglądy w `dist/qa-v04`. Testy w `tests/roll_tests.hpp` sprawdzają szybkość, kierunki uniku, kolizje, ochronę, odnowienie i niezależność od FPS.
 
-Gra synchronizuje klatki z monitorem, celując w 60 FPS na ekranie 60 Hz; osiągana płynność zależy od komputera i obciążenia systemu. Logika korzysta z rzeczywistego czasu między klatkami. Podłoże i podstawowe grafiki dekoracji są renderowane do tekstur przy starcie, a korony drzew są deformowane podczas rysowania każdej klatki. Ciemna woda wokół lasu ma szybko płynące fale o różnych wysokościach, cienkie refleksy i krótkie grzbiety wygasające przy brzegu. Zagęszczone fale unoszą się nad taflą jako animowane profile 2D. Zawijające się grzbiety mają cienkie włókna piany, a po ich zboczach spływają smugi wody. Warstwy wody są pomijane w głębi lądu.
+Gra synchronizuje klatki z monitorem, celując w 60 FPS na ekranie 60 Hz; osiągana płynność zależy od komputera i obciążenia systemu. W pięciu krainach ruch i walka korzystają z kroków co 1/120 sekundy. Liczba kroków zależy od czasu między klatkami, z limitem 50 ms po długim przestoju. Pomiędzy krokami gra wygładza ruch postaci i pocisków. Kursor wskazuje sylwetkę z ostatnio narysowanej klatki. Podłoże i podstawowe grafiki dekoracji są renderowane do tekstur przy starcie, a korony drzew są deformowane podczas rysowania każdej klatki. Ciemna woda wokół lasu ma szybko płynące fale o różnych wysokościach, cienkie refleksy i krótkie grzbiety wygasające przy brzegu. Zagęszczone fale unoszą się nad taflą jako animowane profile 2D. Zawijające się grzbiety mają cienkie włókna piany, a po ich zboczach spływają smugi wody. Warstwy wody są pomijane w głębi lądu.
 
 W wersji 0.25 aktualne raporty wydajności i ekwipunku mają przyrostek `v25`. Eksporty `--hover-qa` i `--roll-qa` pozostają w `dist/qa-v04`. `--audio-qa` sprawdza rzeczywisty mikser, wszystkie efekty, granicę pętli muzycznej, wyciszanie, utratę aktywności okna, sumowanie efektów i zapis ustawień; raporty oraz podglądy panelu i nowych przycisków HUD zapisuje w `dist/qa-v09`. Nie zmienia ustawień gracza. Wariant `--no-audio` sprawdza działanie z pominiętym urządzeniem audio. `audio/create_audio.py` odtwarza zasoby z syntezy przy użyciu NumPy i SoundFile; nie jest uruchamiany przy starcie ani kompilacji gry.
 
@@ -838,7 +856,9 @@ plus/minus; punkty są stosowane dopiero po zatwierdzeniu.
 
 Miron ma wspólny zapas 20 strzał. Zakupy pojedyncze, dwuklik i MAX zużywają
 tę samą partię. Sprzedaż strzał, ponowne otwarcie sklepu ani zapis i odczyt
-nie odnawiają zapasu. Pokonanie Żywej Wydmy jednorazowo przywraca zapas do 20.
+nie odnawiają zapasu. Po pokonaniu Żywej Wydmy, Varkhora i Dzwonnika Topieli
+Miron dostaje po jednej dostawie. Każda uzupełnia zapas do 20 zwykłych strzał.
+Jeśli wykupisz całą partię, w sklepie zobaczysz, kiedy dotrze następna.
 
 Awans wymaga `100 × poziom + 2 × poziom × (poziom − 1)` PD. Pierwsze progi:
 100, 204, 312, 424, 540 PD. Nagrody za bestie pozostają takie same. Starsze

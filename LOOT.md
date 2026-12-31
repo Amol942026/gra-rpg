@@ -1,5 +1,11 @@
 # Łup z przeciwników — Emberfall
 
+## Oferta Mirona
+
+Po odzyskaniu odłamka z kolejnej krainy Miron wymienia część towaru na mocniejszy i rzadszy sprzęt. Na wyższym poziomie trudności oferuje lepszy wybór przy tym samym postępie. Licznik nad ofertą pokazuje ukończone krainy i poziom trudności wyprawy. Powrót do wieży lub wczytanie tej samej gry zachowuje ofertę i zapas strzał.
+
+Mikstury zdrowia, mikstury many i zwykłe strzały zawsze mają swoje miejsca na pierwszej stronie. Sprzęt regionalny nadal można zdobyć wyłącznie w jego krainie.
+
 ## Trofea i ceny skupu u Mirona
 
 Za każdego pokonanego przeciwnika, również bossa, dostajesz **jedno trofeum ze 100% szansą**. Zabierz je z ciała do plecaka. Trofea służą wyłącznie do sprzedaży. Ich cena zależy od siły gatunku i jest taka sama na każdym poziomie trudności.
@@ -222,8 +228,7 @@ W tabelach podano bazową premię bez ulepszeń. Broń, pierścienie i amulety p
 
 ## Dziesięć dodatkowych broni
 
-Każda z tych broni może pojawić się w jednej z trzech podstawowych przegród skrzyń w lesie, na pustyni, w Kalderze i na Mokradłach. Gra losuje pospolity sprzęt w 75% przypadków i rzadki w 25%, a następnie wybiera przedmiot z odpowiedniej puli. Miron sprzedaje wszystkie dziesięć
-broni na trzeciej i czwartej stronie oferty. Istniejące zapisy zachowują
+Każda z tych broni może pojawić się w jednej z trzech podstawowych przegród skrzyń w lesie, na pustyni, w Kalderze i na Mokradłach. Gra losuje pospolity sprzęt w 75% przypadków i rzadki w 25%, a następnie wybiera przedmiot z odpowiedniej puli. Na trzeciej i czwartej stronie oferty Mirona część tych broni z czasem ustępuje miejsca lepszym. Ceny w tabeli dotyczą broni dostępnych w danej dostawie. Istniejące zapisy zachowują
 zawartość wcześniej wylosowanych skrzyń i ciał. Żywi przeciwnicy używają
 nowych tabel po pokonaniu.
 

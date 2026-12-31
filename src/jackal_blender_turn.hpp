@@ -7,7 +7,7 @@ inline constexpr int GridW=26,GridH=30,MapW=Facings*GridW,MapH=Walk*GridH;
 inline Texture2D fields{};
 inline Shader shader{};
 inline std::vector<Color> vectors;
-struct Uniforms{int other,flow,tiles,grid,amount,outline;};
+struct Uniforms{int other,flow,tiles,windows,grid,amount,outline;};
 inline Uniforms uniforms{};
 
 inline constexpr const char* Fragment=R"GLSL(#version 330
@@ -15,6 +15,7 @@ in vec2 fragTexCoord;
 in vec4 fragColor;
 uniform sampler2D texture0, otherPage, flowMap;
 uniform vec4 tiles;
+uniform vec4 windows[2];
 uniform vec2 grid;
 uniform float amount;
 uniform int outlineOnly;
@@ -25,8 +26,8 @@ vec4 displacements(vec2 p){
  vec2 q=clamp(p*samples/cell,vec2(.5),samples-.5);
  return (texture(flowMap,(grid+q)/vec2(textureSize(flowMap,0)))*255.-128.)*.125;
 }
-vec4 cel(sampler2D page,vec2 origin,vec2 p){
- if(any(lessThan(p,vec2(0.)))||any(greaterThanEqual(p,cell)))return vec4(0.);
+vec4 cel(sampler2D page,vec2 origin,vec2 p,vec4 limits){
+ if(any(lessThan(p,limits.xy))||any(greaterThanEqual(p,limits.zw)))return vec4(0.);
  return texture(page,(origin+p)/vec2(textureSize(page,0)));
 }
 void main(){
@@ -34,7 +35,7 @@ void main(){
  vec4 d=displacements(p);
  vec2 left=p-amount*displacements(p-amount*d.xy).xy;
  vec2 right=p-(1.-amount)*displacements(p-(1.-amount)*d.zw).zw;
- vec4 a=cel(texture0,tiles.xy,left),b=cel(otherPage,tiles.zw,right);
+ vec4 a=cel(texture0,tiles.xy,left,windows[0]),b=cel(otherPage,tiles.zw,right,windows[1]);
  float wa=(1.-amount)*a.a,wb=amount*b.a,alpha=wa+wb;
  if(alpha<=0.)discard;
  vec3 rgb=outlineOnly==1?fragColor.rgb:fragColor.rgb*(a.rgb*wa+b.rgb*wb)/alpha;
@@ -62,7 +63,7 @@ inline void load(){
  shader=LoadShaderFromMemory(nullptr,Fragment);
  if(!shader.id||shader.id==rlGetShaderIdDefault()){shader={};unload();return;}
  uniforms={GetShaderLocation(shader,"otherPage"),GetShaderLocation(shader,"flowMap"),
-           GetShaderLocation(shader,"tiles"),GetShaderLocation(shader,"grid"),
+           GetShaderLocation(shader,"tiles"),GetShaderLocation(shader,"windows[0]"),GetShaderLocation(shader,"grid"),
            GetShaderLocation(shader,"amount"),GetShaderLocation(shader,"outlineOnly")};
 }
 
@@ -101,13 +102,15 @@ inline float cover(Blend blend,Vector2 p){
 }
 
 inline void draw(Blend blend,Rectangle dest,Color outline,float opacity){
- const auto a=tile(blend.first),b=tile(blend.second);
+ const auto a=region(blend.first).full(),b=region(blend.second).full();
+ const Vector4 windows[]{region(blend.first).window(),region(blend.second).window()};
  const auto& base=pages[blend.first.facing/PerPage];
  const auto& next=pages[blend.second.facing/PerPage];
  const Vector4 tiles{a.x,a.y,b.x,b.y};
  const Vector2 grid{float(blend.first.facing*GridW),float(blend.first.index*GridH)};
  BeginShaderMode(shader);
  SetShaderValue(shader,uniforms.tiles,&tiles,SHADER_UNIFORM_VEC4);
+ SetShaderValueV(shader,uniforms.windows,windows,SHADER_UNIFORM_VEC4,2);
  SetShaderValue(shader,uniforms.grid,&grid,SHADER_UNIFORM_VEC2);
  SetShaderValue(shader,uniforms.amount,&blend.amount,SHADER_UNIFORM_FLOAT);
  const auto bindTextures=[&]{

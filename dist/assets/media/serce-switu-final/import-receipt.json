@@ -1,0 +1,48 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\audio\\serce-muzyka-20261227-0345\\manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\serce-switu-final",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\serce-switu-final\\lamp.ogg",
+      "sha256": "d4dccf0cd5f63137f4d342fcd77502bdc262f5b7c1e8e9ce9ff75287c1485898",
+      "bytes": 876035,
+      "role": "music"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\serce-switu-final\\shards.wav",
+      "sha256": "1a6c27fdb3f61cf118734971a4ba613f9a78f12069d2c5bafd7a749561fa03ac",
+      "bytes": 814228,
+      "role": "shard-assembly"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\serce-switu-final\\seal.wav",
+      "sha256": "ecd5e05ff057943286b439aab498bd75fcf16d7a9a6b1ca1b102db21b9df4b52",
+      "bytes": 1253908,
+      "role": "ash-seal"
+    }
+  ],
+  "provenance": {
+    "score": "Światło w oknie • autorska kompozycja do Emberfall. Csound 6.18.1, Audacity 3.7.9.",
+    "effects": "Własna synteza i oryginalne próbki Stable Audio 3.0 Small SFX z ComfyUI, interakcje-1797165469566, FFmpeg i Audacity.",
+    "loop": false,
+    "sampleRate": 48000,
+    "sources": {
+      "partytura.py": "7c6565d44d0755ead7a61e06f3e9b3289c45a1f50abba8538e57b6d109bc4f71",
+      "lamp.csd": "13244effd3803c6c2ca394e760ec4e758fcc20ccaaa9f86ead8ff479d1c122f4",
+      "seal.csd": "26f7e9da5681b2645154715576db64df229497c5fe25f6e421f4c07db311e552",
+      "shards.csd": "18a32e953d4f2531a9849e5ced29c7e645ce4798efb64b8f6f1bcaa5ce640084",
+      "layers.json": "70c4a209a8c70e175ccb01f426117e95047a3f4fdfef521364e9e5cac62926b2",
+      "comfy.json": "6e0e0a6218bbaa8d1623215b51d7e0409b02ac8677aafa4b7d98b30545b79c20",
+      "air.flac": "24fbf98e6af6bce3764d7b6102330763c4622cfbb1f6157d8074682f920c9c3d",
+      "chime.flac": "a9d85009fa316d3d52afc013b8f5d077c4dadd39ced09849895f2cc3b431e099",
+      "glass.flac": "eb9d0e383ce0753dcb49f8a720850f4680741f2994d49c8f7a1dc4aa6019d6b7",
+      "heal.flac": "35270c09c255407cab12263863d9e397c95239aea3b66f1bd17fab51e0e3b3ee",
+      "magic.flac": "782fc31b40e53237f7b9c693f7d223a525256c4366f0d0fad4eb59692253725f",
+      "mana.flac": "6500385a962434ccc4eb299b34634f3253740c8f4b5892a81ab5be4075dfbaad",
+      "rift.flac": "3230f245efbae3a76bfd660c4a1e9278ff30285a52406ceec6a8e0958efed4a7"
+    }
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

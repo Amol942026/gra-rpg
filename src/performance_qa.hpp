@@ -197,6 +197,51 @@ bool runPerformanceQA(){
         check(typography.atlasCount()==prepared,"first use of combat, hover and menu text does not load font atlases mid-frame");
     }
     towerStory={};quickPickerSlot=-1;
+    // The modal UI must stay responsive without submitting a fresh world.
+    // Releasing the panel resumes rendering even before the next game tick.
+    game=Game{};welcome=statsOpen=skillsOpen=paused=help=spellBookOpen=audioOpen=false;
+    for(bool* panel:{&paused,&spellBookOpen,&audioOpen,&help,&weaponWheelOpen,&developerMenuOpen}){
+        const auto count=pausedWorldCache.builds;
+        *panel=true;renderScene();mouse={500,316};renderScene();
+        check(pausedWorldCache.ready&&pausedWorldCache.builds==count+1&&hovered.kind==HoverKind::None,
+              "a suspended field is rendered once while the pointer moves over the panel");
+        invalidatePausedWorld();renderScene();
+        check(pausedWorldCache.builds==count+2,"an invalidated panel background is replaced even at the same game time");
+        *panel=false;renderScene();
+        check(!pausedWorldCache.ready,"the first live frame releases the frozen world");
+    }
+    auto count=pausedWorldCache.builds;
+    quickPickerSlot=0;renderScene();quickPickerSlot=1;renderScene();
+    check(pausedWorldCache.ready&&pausedWorldCache.builds==count+1,"switching shortcut slots reuses the suspended scene");
+    quickPickerSlot=-1;renderScene();
+    game.addGround(item(Kind::Sword),game.player+V{-1,1});
+    game.forage.push_back({931,item(Kind::Mushroom),game.player+V{1,1}});
+    for(Slot pickup:{Slot{Place::Ground,game.ground.back().id},Slot{Place::Forage,game.forage.back().id}}){
+        beginDrag(pickup);openWeaponWheel(true);renderScene();
+        count=pausedWorldCache.builds;
+        renderScene();
+        check(dragging.place==pickup.place&&pausedWorldCache.builds==count,"a held world pickup stays hidden during a drag");
+        mouse=wheelCenter();mouse.y-=140;
+        finishDrag();renderScene();renderScene();
+        const auto* original=game.get(pickup);
+        check(original&&!original->empty()&&dragging.place==Place::None&&pausedWorldCache.builds==count+1,
+              "an unsupported wheel drop restores the pickup on release without advancing time");
+        closeWeaponWheel();renderScene();
+    }
+    openWeaponWheel();renderScene();count=pausedWorldCache.builds;
+    const auto hand=equipRect(0);
+    mouse={hand.x+hand.width*.5f,hand.y+hand.height*.5f};
+    beginDrag({Place::Bag,4});finishDrag();renderScene();renderScene();
+    check(game.equipment[0].kind==Kind::Bow&&pausedWorldCache.builds==count+1,"changing equipped weapons in the wheel refreshes the hero once");
+    closeWeaponWheel();renderScene();
+    game.enterMageTower();game.towerFloor=MerchantFloor;game.player=MerchantPosition+V{-1,0};
+    count=pausedWorldCache.builds;
+    check(nearestTowerInteraction()&&towerPanelOpen,"open Miron at the counter");
+    renderScene();renderScene();
+    check(pausedWorldCache.ready&&pausedWorldCache.builds==count+1,"the shop can reuse the tower view");
+    selectMerchantSale({Place::Equip,0});executeMerchantTrade(1);renderScene();
+    check(game.equipment[0].empty()&&pausedWorldCache.builds==count+2,"trading equipped gear refreshes the tower view");
+    closeTowerPanel();
     game=Game{};welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=false;mouse={0,0};dragging={};refreshDisplayLayout();renderScene();
     BeginDrawing();ClearBackground(BLACK);presentCanvas();Image screenshot=presentedImage();ExportImage(screenshot,"qa-v18/optimized-fullscreen.png");UnloadImage(screenshot);EndDrawing();finishFramePacing();
     report<<"Checks: "<<checks<<"; failures: "<<failures<<'\n';return failures==0;

@@ -11,6 +11,13 @@ inline constexpr int TowerBalconyFloor=TowerFloorCount-1;
 // paintings. The collision inset leaves space for the stone balustrade.
 inline V towerBalconyLocal(V p){return {(p.x-p.y)*.7071067812f,(p.x+p.y-24)*.7071067812f};}
 inline V towerBalconyPoint(float outward,float across=0){return {12+(outward+across)*.7071067812f,12+(across-outward)*.7071067812f};}
+// The same four lamp bases as in tower_balcony_art. The clearance
+// includes the hero's feet, also on the room side of the entrance.
+inline constexpr float TowerPostRadius=.64f;
+inline constexpr float TowerPostX=249.f,TowerPostY=62.f;
+inline V towerBalconyPost(int end,int side){
+ return towerBalconyPoint(6.1f+end*TowerPostX/56.5685425f,side*TowerPostY/28.2842712f);
+}
 inline bool towerBalconyDeck(V p,float inset=0){V q=towerBalconyLocal(p);return q.x>=6.1f&&q.x<=11.12f-inset&&std::abs(q.y)<=2.12f-inset&&q.x+std::abs(q.y)<=12.6f-1.414214f*inset;}
 inline constexpr int TowerStairSteps=14;
 inline constexpr float TowerStairWidth=1.7f,TowerStairRun=2.6f,TowerStairRise=8.5f;
@@ -62,11 +69,28 @@ inline bool towerGroundClear(V p,int floor,float inset=0){
  if((floor<TowerFloorCount-1&&towerStairBlocked(p,1,inset))||(floor>0&&towerStairBlocked(p,-1,inset)))return false;
  return true;
 }
+// The painted stone plinth runs from (-77,-18) to (+61,+23) in screen
+// pixels. Its middle line is oblique to both grid axes. Overlapping discs
+// give the walk, roll and point queries the same rounded, solid footprint.
+template<class Visit> inline bool hearthContact(V center,Visit visit){
+ // Keep at least .94 units of clearance even halfway between samples.
+ // At a pitch of .208 the minimum clearance is sqrt(.95^2 - .104^2).
+ for(int i=0;i<=12;++i){
+  const float t=i/12.f;
+  if(visit(center+V{-1.36f+2.39f*t,.035f-.70f*t},.95f))return true;
+ }
+ return false;
+}
 // Tower radii already specify the minimum distance to the hero's centre.
 // The point query and a moving hero must use exactly the same footprints.
 template<class Visit> inline bool anyTowerContact(int floor,Visit visit){
  if(floor==0&&visit(MagePosition,.7f))return true;
- for(const auto& furniture:towerFurnishings(floor))if(visit(furniture.pos,furniture.radius))return true;
+ if(floor==TowerBalconyFloor)for(int end:{0,1})for(int side:{-1,1})
+  if(visit(towerBalconyPost(end,side),TowerPostRadius))return true;
+ for(const auto& furniture:towerFurnishings(floor)){
+  if(visit(furniture.pos,furniture.radius))return true;
+  if(furniture.type==3&&hearthContact(furniture.pos,visit))return true;
+ }
  return false;
 }
 inline bool towerWalkable(V p,int floor=0){

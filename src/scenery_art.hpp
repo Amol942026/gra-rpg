@@ -16,6 +16,20 @@ inline float propArtSize(const Prop& prop){
 // Middle of the load-bearing footprint in the 180 x 230 logical cell.
 inline float propFootRow(int type){
  switch(type){
+ // Centre of the painted base, leaving its front lip below the contact
+ // row. The open arch carries its weight on two flanking piers.
+ case 1:return 199.f;
+ case 3:return 197.f;
+ case 6:return 204.f;
+ case 9:return 196.f;
+ case 10:return 201.f;
+ case ForestDecorationStart:return 193.f;
+ case ForestDecorationStart+2:return 199.f;
+ case ForestDecorationStart+3:return 197.f;
+ case DesertDecorationStart:return 201.f;
+ case DesertDecorationStart+1:return 196.f;
+ case DesertDecorationStart+3:return 188.f;
+ case DesertDecorationStart+4:return 193.f;
  case RidgeRefuge:return ridge::RefugeFoot;
  case RidgeJuniper:return 195.f;
  case RidgeMeridian:return 197.5f;

@@ -46,7 +46,8 @@ void castAdvanced(Spell spell,V aim){
   sound(spell==Spell::StoneSkin?Cue::StoneSkinCast:Cue::FuryCast,player);
  }
 }
-void damageSpellArea(Spell spell,V center,float amount,bool critical,Cue contact,ImpactTime when={}){
+void damageSpellArea(Spell spell,V center,float amount,bool critical,Cue contact,ImpactTime when={},
+                     const Enemy* struck=nullptr){
  // One accent per burst, panned towards the nearest creature that actually lost HP.
  const float radius=spellDefinition(spell).radius;
  float nearest=-1;
@@ -60,7 +61,10 @@ void damageSpellArea(Spell spell,V center,float amount,bool critical,Cue contact
   // can still reach the ground on the far side of the same obstacle.
   if(projectileSpell(spell)&&solidContact(center,position-center,0.f)<=1)continue;
   const float before=enemy.hp;
-  hit(enemy,amount,DamageType::Magic,critical,position-center,HitSource::Ordinary,Kind::None,when);
+  // Only the creature actually struck saw the projectile approach.
+  // Splash damage and rain do not reveal a caster behind cover.
+  hit(enemy,amount,DamageType::Magic,critical,position-center,HitSource::Ordinary,Kind::None,when,
+      &enemy==struck?&center:nullptr);
   if(enemy.hp<before&&(nearest<0||d<nearest)){nearest=d;target=position;}
  }
  if(nearest>=0)sound(contact,target);

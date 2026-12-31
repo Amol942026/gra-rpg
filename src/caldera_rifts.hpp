@@ -76,13 +76,82 @@ inline const auto outlines=[]{
  }
  return result;
 }();
+// Accelerate the common case of a step far from a fissure. Each cell
+// retains all lips whose expanded bounds meet it. The exact polygon
+// still decides contact, including the walkable gaps within a fork.
+struct LipIndex {
+ static constexpr float Reach=2.f;
+ static constexpr int None=-1,Many=-2;
+ static_assert(sites.size()<128);
+ std::array<signed char,MapSize*MapSize> cell{};
+ LipIndex(){
+  cell.fill(None);
+  for(int id=0;id<int(outlines.size());++id){
+   const auto& o=outlines[id];
+   const int x0=std::max(0,int(o.lo.x-Reach)-1),x1=std::min(MapSize-1,int(o.hi.x+Reach)+1);
+   const int y0=std::max(0,int(o.lo.y-Reach)-1),y1=std::min(MapSize-1,int(o.hi.y+Reach)+1);
+   for(int y=y0;y<=y1;++y)for(int x=x0;x<=x1;++x){
+    auto& hit=cell[y*MapSize+x];
+    hit=hit==None?id:Many;
+   }
+  }
+ }
+};
+inline int nearLip(V p,float reach){
+ if(!(reach<=LipIndex::Reach&&p.x>=0&&p.y>=0&&p.x<MapSize&&p.y<MapSize))return LipIndex::Many;
+ static const LipIndex grid;
+ return grid.cell[int(p.y)*MapSize+int(p.x)];
+}
 inline bool possible(V from,V to,float r){
  V lo{std::min(from.x,to.x),std::min(from.y,to.y)},hi{std::max(from.x,to.x),std::max(from.y,to.y)};
+ const int id=nearLip(from,r+std::max(hi.x-lo.x,hi.y-lo.y));
+ if(id==LipIndex::None)return false;
+ if(id>=0)return outlines[id].overlaps(lo,hi,r);
  for(const auto& outline:outlines)if(outline.overlaps(lo,hi,r))return true;
  return false;
 }
 inline bool blocked(V p,float radius=0){
+ const int id=nearLip(p,radius);
+ if(id==LipIndex::None)return false;
+ if(id>=0)return outlines[id].blocks(p,radius);
  for(const auto& outline:outlines)if(outline.blocks(p,radius))return true;
  return false;
+}
+// A sight line has zero width. At a sharp tip its intersection can
+// be shorter than the smallest step of a footprint sweep. Test the
+// actual polygon edges so the same ray stays clear as it shortens.
+inline bool crossesLip(V from,V to){
+ const V lo{std::min(from.x,to.x),std::min(from.y,to.y)},hi{std::max(from.x,to.x),std::max(from.y,to.y)};
+ const auto side=[](V a,V b,V p){
+  return (double(b.x)-a.x)*(double(p.y)-a.y)-(double(b.y)-a.y)*(double(p.x)-a.x);
+ };
+ for(const auto& shape:outlines)if(shape.overlaps(lo,hi,0)){
+  V a=shape.points.back();
+  for(V b:shape.points){
+   if(std::max(a.x,b.x)>=lo.x&&std::min(a.x,b.x)<=hi.x&&
+      std::max(a.y,b.y)>=lo.y&&std::min(a.y,b.y)<=hi.y&&
+      side(from,to,a)*side(from,to,b)<=0&&side(a,b,from)*side(a,b,to)<=0)return true;
+   a=b;
+  }
+ }
+ return false;
+}
+// Use the nearest edge of the actual outline, including the round
+// contact made by a foot grazing the tip of a fork.
+inline V lipNormal(V p,float limit){
+ V nearest{};
+ for(const auto& shape:outlines)if(shape.overlaps(p,p,limit)){
+  V a=shape.points.back();
+  for(V b:shape.points){
+   const V line=b-a,offset=p-a;
+   const float span=line.x*line.x+line.y*line.y;
+   const float t=span>0?std::clamp((offset.x*line.x+offset.y*line.y)/span,0.f,1.f):0.f;
+   const V delta=offset-line*t;
+   const float gap=length(delta);
+   if(gap<=limit){limit=gap;nearest=delta;}
+   a=b;
+  }
+ }
+ return normalized(nearest);
 }
 }

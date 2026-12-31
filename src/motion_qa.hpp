@@ -42,6 +42,9 @@ bool runMotionQA(bool expectedFullscreen){
         return mean<nominal*1.12&&p95<nominal*1.5;
     };
     const bool cadence=measure(true);
+#if defined(_WIN32)
+    check(sync_present::lastSyncInterval()==swapInterval,"the diagnostic retains the configured swap interval on either backend");
+#endif
     report<<"Final backend="<<pacingName()<<"; interval="<<sync_present::lastSyncInterval()
           <<"; accepted presents="<<sync_present::presentCount()<<"; occluded="<<sync_present::occludedCount()<<'\n';
     if(hidden){

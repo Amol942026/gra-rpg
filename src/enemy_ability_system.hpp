@@ -48,7 +48,7 @@ bool approachEnemyAbility(Enemy& e,float dt,V& velocity)const{
  velocity=advance>.001f?chaseVelocity(e,at-e.pos,std::min(enemySpeed(e.type),advance/dt),dt,true):V{};
  return true;
 }
-bool startEnemyAbility(Enemy& e,V target,float range,bool bound){
+bool startEnemyAbility(Enemy& e,V target,float range,bool bound,StrideStart* pending=nullptr){
  // The last step of a cooldown can round to either side of the trigger radius.
  const auto inRange=[&](const EnemyAbilityProfile& p){return range>=p.minRange-ImpactEdge&&range<=p.maxRange+ImpactEdge;};
  const bool roots=e.type==BellKeeper&&e.keeperRootsCd<=ContactEpsilon&&!bound&&
@@ -59,6 +59,9 @@ bool startEnemyAbility(Enemy& e,V target,float range,bool bound){
  // Start only from a viable firing position. Once committed, keep the old
  // aim so the player can still step between patches or take cover.
  if(!roots&&!canAimEnemyAbility(e,e.pos,target))return false;
+ // A projectile already in flight may kill this caster before recovery
+ // finishes. Reserve the stance, but commit only after the impact.
+ if(pending){pending->aimAfterMove=true;return true;}
  e.abilityDirection=aim;
  e.keeperRootsCasting=roots;
  if(roots){e.keeperRootsTarget=target;e.keeperRootsCd=MarshRoots.cooldown;}
@@ -66,7 +69,7 @@ bool startEnemyAbility(Enemy& e,V target,float range,bool bound){
  e.abilityAge=e.abilityAgeCarry=0;e.abilityMask=0;e.abilityCasts++;e.behavior=EnemyBehavior::Chase;e.patrolGoalActive=false;e.patrolBlocked=0;e.recoil={};
  faceEnemyAbility(e);return true;
 }
-struct AbilityOpening {V hero;bool recovering,bound,canChase;};
+struct AbilityOpening {V hero;bool recovering,bound,canChase,waitForShots=false;};
 bool prepareEnemyAbility(Enemy& e,float dt,bool visible,float range,AbilityOpening opening,StrideStart& stride){
  if(!enemyAbilityAvailable(e))return false;
  const auto tick=[&](){
@@ -100,7 +103,7 @@ bool prepareEnemyAbility(Enemy& e,float dt,bool visible,float range,AbilityOpeni
   stride.aimAfterMove=ready();
   return false;
  }
- if(!startEnemyAbility(e,player,range,heroImmobilized()))return false;
+ if(!startEnemyAbility(e,player,range,heroImmobilized(),opening.waitForShots?&stride:nullptr))return false;
  stride.committedAtEnd=true;
  return true;
 }

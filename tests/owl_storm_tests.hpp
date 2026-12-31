@@ -189,6 +189,66 @@ void owlContactTests(){
  owlArrowRecoveryTests();
  owlRimTests();
  using ridge::Flight;
+ // Start or ease off a sprint shortly before the whistle. A long
+ // frame must not make the owl use the average pace since that frame began.
+ for(bool sprint:{false,true})for(int hz:{20,27,60,144,240}){
+  auto g=emptyArena();g.player={87,74};g.chests={};g.shrines={};
+  g.enemies={g.makeEnemy(56,CopperOwl,g.player+V{4,0})};
+  auto& bird=g.enemies.front();
+  constexpr float delay=.157f;
+  bird.behavior=EnemyBehavior::Chase;bird.owlFlight=Flight::Above;
+  bird.owlClock=ridge::OwlWhistleTime-delay;bird.owlTarget=g.player;
+  g.animation.runBlend=sprint?0.f:.5f;
+  const float pace=g.animation.sprintStep(sprint,delay).end;
+  const float lead=WalkSpeed*(1+(RunMultiplier-1)*pace)*(ridge::High-ridge::OwlWhistleTime+ridge::Dive);
+  for(double elapsed=0;elapsed<delay-1e-7;){
+   const float dt=float(std::min(1./hz,delay-elapsed));
+   g.update(dt,{1,0},false,sprint);elapsed+=dt;
+  }
+  check(bird.owlWhistled&&distance(bird.owlTarget,g.travelEnd(g.player,{lead,0}))<.0002f,
+        "owl intercepts at the exact sprint pace on the whistle");
+ }
+ // Immediately after a direct hit, the owl can start the next ascent
+ // at the exact centre of the orbit. Its departure must be reproducible.
+ {
+  V reference{};
+  for(int hz:{240,20,27,59,90,144}){
+   auto g=emptyArena();g.player={87,74};g.chests={};g.shrines={};
+   g.enemies={g.makeEnemy(56,CopperOwl,g.player)};
+   auto& bird=g.enemies.front();
+   bird.behavior=EnemyBehavior::Chase;bird.owlFlight=Flight::Rise;
+   bird.owlFrom=bird.owlTarget=g.player;
+   for(double elapsed=0;elapsed<.6-1e-7;){
+    const float dt=float(std::min(1./hz,.6-elapsed));
+    g.update(dt,{},false);elapsed+=dt;
+   }
+   if(hz==240)reference=bird.pos;
+   check(bird.owlFlight==Flight::Rise&&distance(bird.pos,g.player)>2.f&&distance(reference,bird.pos)<.004f,
+         "lifting from a direct hit takes the same bank at every frame rate");
+  }
+ }
+ // The next lift can start slightly off centre while the hero is
+ // passing under the owl. The hero stops shortly after takeoff.
+ for(int bearing:{175,235}){
+  V reference{};
+  const float a=bearing*AnimationPi/180.f;
+  const V move{std::cos(a),std::sin(a)};
+  for(int hz:{144,20,27,32,60,240}){
+   auto g=emptyArena();g.player={87,74};g.chests={};g.shrines={};
+   g.enemies={g.makeEnemy(56,CopperOwl,g.player+move*.02588f)};
+   auto& bird=g.enemies.front();
+   bird.behavior=EnemyBehavior::Chase;bird.owlFlight=Flight::Rise;
+   bird.owlFrom=bird.pos;bird.owlTarget=g.player;
+   for(double elapsed=0;elapsed<.6-1e-7;){
+    const bool walking=elapsed<.285-1e-7;
+    const float dt=float(std::min(1./hz,(walking?.285:.6)-elapsed));
+    g.update(dt,walking?move:V{},false);elapsed+=dt;
+   }
+   if(hz==144)reference=bird.pos;
+   check(bird.owlFlight==Flight::Rise&&distance(reference,bird.pos)<.004f,
+         "running under a rising owl cannot reverse its flight in a shorter frame");
+  }
+ }
  // Keep the hero running in one direction from take-off through impact.
  // Boots put the runner just beyond the talons at the whistle's lead cap.
  for(bool boots:{false,true}){
@@ -467,7 +527,36 @@ void owlBeamTests(){
  }
 }
 
+void owlHeadingTests(){
+ using ridge::Flight;
+ Game arena(12593);
+ check(arena.activateField(WorldLocation::Ridge),"set up the owl heading test on the ridge");
+ arena.ridgeLight={true,true,true};
+ arena.enemies={arena.makeEnemy(1220,CopperOwl,ridge::Roost)};
+ for(int hz:{20,30,60,144})for(int i=0;i<8;i++){
+  Game g=arena;
+  const float a=i*AnimationPi/4;
+  const V ray{std::cos(a),std::sin(a)};
+  auto& owl=g.enemies.front();
+  owl.owlCooldown=0;owl.owlStormCd=10;
+  g.player=owl.pos+ray*3.4f;
+  owl.animation.faceAim(-ray.x,-ray.y,true);
+  int samples=0;bool aligned=true,landed=false;
+  for(int n=0;n<3*hz;++n){
+   g.update(1.f/hz,{},false);
+   if(owl.owlFlight==Flight::Dive||Game::owlStriking(owl)){
+    const V d=normalized(owl.owlTarget-owl.owlFrom);
+    const auto f=actorFacing(owl.animation.facingAngle);
+    aligned&=(f.x*(d.x-d.y)+f.y*(d.x+d.y))*.70710678f>.9999f;
+    if(owl.owlFlight==Flight::Watch){landed=true;break;}
+    if(++samples==2)g.player=owl.owlFrom-d*.5f;
+   }
+  }
+  check(aligned&&samples>2&&landed,"the owl faces the locked dive from takeoff to impact even when the hero slips behind it");
+ }
+}
 void owlStormTests(){
+ owlHeadingTests();
  owlContactTests();
  owlBeamTests();
  using ridge::Flight;

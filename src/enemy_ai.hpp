@@ -6,9 +6,11 @@
 struct RouteObstacles {
  static constexpr float MaxAxis=1.001f;
  CollisionGrid<MapSize> grid;
+ SiteCells sites;
+ float reach;
  std::vector<const Prop*> items;
  RouteObstacles(const Game& g,float radius,const std::vector<const Prop*>* nearby=nullptr)
-     :grid(int(nearby?nearby->size():g.props.size())*3){
+     :grid(int(nearby?nearby->size():g.props.size())*3),sites(g.contactSites(radius+MaxAxis+.01f)),reach(radius){
   if(nearby)items=*nearby;
   else{items.reserve(g.props.size());for(const auto& prop:g.props)items.push_back(&prop);}
   for(int i=int(items.size())-1;i>=0;--i){
@@ -33,10 +35,14 @@ bool clearEnemyTerrain(V from,V to,float padding)const{
 bool clearEnemySegment(V from,V to,float padding,const std::vector<const Prop*>* nearby=nullptr,
                        const RouteObstacles* obstacles=nullptr)const{
  V delta=to-from;
- if(shrineContact(from,delta,padding)<=1)return false;
+ const bool local=obstacles&&padding<=obstacles->reach&&
+                  std::abs(delta.x)<=RouteObstacles::MaxAxis&&std::abs(delta.y)<=RouteObstacles::MaxAxis;
  if(!clearEnemyTerrain(from,to,padding))return false;
- if(hasFountains())for(V f:fountains())if(segmentCircle(from,delta,f,FountainRadius+padding)<=1)return false;
- for(const auto& c:chests)if(c.location==location&&segmentCircle(from,delta,c.pos,ChestRadius+padding)<=1)return false;
+ if(!local||obstacles->sites.contains(from)){
+  if(shrineContact(from,delta,padding)<=1)return false;
+  if(hasFountains())for(V f:fountains())if(segmentCircle(from,delta,f,FountainRadius+padding)<=1)return false;
+  for(const auto& c:chests)if(c.location==location&&segmentCircle(from,delta,c.pos,ChestRadius+padding)<=1)return false;
+ }
  const V middle=from+delta*.5f;
  const V half{std::abs(delta.x)*.5f+padding+.001f,std::abs(delta.y)*.5f+padding+.001f};
  auto blocks=[&](const Prop& p){
@@ -45,14 +51,23 @@ bool clearEnemySegment(V from,V to,float padding,const std::vector<const Prop*>*
   if(std::abs(middle.x-p.pos.x)>half.x+r||std::abs(middle.y-p.pos.y)>half.y+r)return false;
   return anyPropContact(p,[&](V center,float r){return segmentCircle(from,delta,center,r+padding)<=1;});
  };
- if(obstacles&&std::abs(delta.x)<=RouteObstacles::MaxAxis&&std::abs(delta.y)<=RouteObstacles::MaxAxis)
+ if(local)
   return !obstacles->any(from,blocks);
  if(nearby){for(const auto* p:*nearby)if(blocks(*p))return false;}
- else for(const auto& p:props)if(blocks(p))return false;
+ else{
+  auto list=sceneryIndex.candidates(middle,std::max(half.x,half.y));
+  for(int i=list.next(0);i<int(props.size());i=list.next(i+1))if(blocks(props[i]))return false;
+ }
  return true;
 }
+// A moving patrol and the hero can graze the detection circle without
+// crossing it. Do not start a whole chase on coordinate rounding alone.
+static float sightRadius(const Enemy& e){
+ const bool patrolling=e.type!=CopperOwl&&e.patrolGoalActive&&e.behavior!=EnemyBehavior::Chase;
+ return patrolling?EnemySightRange-ImpactEdge:EnemySightRange;
+}
 bool canSeePlayer(const Enemy& e,V at)const{
- return e.alive&&!dead()&&distance(e.pos,at)<EnemySightRange&&clearEnemySegment(e.pos,at,0);
+ return e.alive&&!dead()&&distance(e.pos,at)<sightRadius(e)&&clearEnemySegment(e.pos,at,0);
 }
 bool canSeePlayer(const Enemy& e)const{return canSeePlayer(e,player);}
 bool usesCinders(const Enemy& e)const{
@@ -60,13 +75,18 @@ bool usesCinders(const Enemy& e)const{
 }
 // Sight can graze an obstacle. A blow needs the same clearance as the hero's
 // strike, and a projectile needs room for its whole radius.
-bool clearStrikeLane(const Enemy& e,V from,V target)const{
+bool clearStrikeLane(const Enemy& e,V from,V target,float lungeMargin=0)const{
  if(usesCinders(e))return clearIncomingRay(from,target,CinderSpeed,CinderRadius);
  if(solidContact(target,from-target,MeleeCoverPadding)<=1)return false;
  // Check the approach when choosing a strike position, including the
  // final waypoint of a detour. A clear ray can still clip a broad body.
- return e.type!=MarshLeech||distance(from,target)<marsh_leech::BiteContact||
-        clearEnemySegment(from,from+biteApproach(from,target),e.radius());
+ if(e.type!=MarshLeech||distance(from,target)<marsh_leech::BiteContact)return true;
+ // The leech has to slide its whole body forward before biting.
+ // Check the same separation from trunks as the lunge, otherwise it
+ // can keep attempting a bite from a tangent it can never leave.
+ const V approach=biteApproach(from,target);
+ return clearEnemyTerrain(from,from+approach,e.radius()+lungeMargin)&&
+        footprintContact(from,approach,e.radius()+std::max(lungeMargin,EnemySeparation),true).fraction>1;
 }
 static void faceEnemyTowards(Enemy& e,V aim){
  if(length(aim)<=.05f)return;
@@ -78,12 +98,17 @@ bool enemyPositionClear(V p,float radius,float clearance=.003f,const RouteObstac
  if(hasFountains())for(V f:fountains())if(distance(p,f)<FountainRadius+radius)return false;
  for(const auto& c:chests)if(c.location==location&&distance(p,c.pos)<ChestRadius+radius+clearance)return false;
  if(obstacles)return !obstacles->any(p,[&](const Prop& prop){return propBlocks(prop,p,radius+clearance);});
- for(const auto& prop:props)if((prop.type!=RidgeRefuge||!inRidge())&&propBlocks(prop,p,radius+clearance))return false;
+ auto list=sceneryIndex.candidates(p,radius+clearance);
+ for(int i=list.next(0);i<int(props.size());i=list.next(i+1)){
+  const auto& prop=props[i];
+  if((prop.type!=RidgeRefuge||!inRidge())&&propBlocks(prop,p,radius+clearance))return false;
+ }
  return true;
 }
 // Check the active field when it becomes playable. An old patrol anchor can
 // now be inside a chest even if its owner is currently on the other side.
 void ensureEnemyFooting(){
+ SceneryIndex::Scope field(sceneryIndex,props,!inTower());
  if(inTower())return;
  ensureShrineLanes();
  // A new chest, fountain or ravine may cover a previously legal drop.
@@ -169,6 +194,8 @@ V yieldAtBend(const Enemy& e,const Enemy& leader,V normal,V slide,float step)con
  }
  return slide;
 }
+static constexpr float EnemySeparation=.002f;
+static constexpr float BypassLookahead=.75f;
 V chaseVelocity(Enemy& enemy,V aim,float speed,float dt,bool visible)const{
  const float remaining=length(aim);
  if(remaining<=.00001f)return {};
@@ -181,21 +208,34 @@ V chaseVelocity(Enemy& enemy,V aim,float speed,float dt,bool visible)const{
   const float edge=ridge::bridge(enemy.pos);
   if(edge<=railExit&&ridge::bridge(enemy.patrolGoal)>edge)return forward*speed;
  }
- float nearest=remaining,offset=0;
+ const bool lane=onBridgeLane(enemy);
+ // At a bend there may be no room for the tangent. Keep the queue
+ // clearance and let the follower yield on the open side of the bank.
+ const bool narrow=lane||!enemyPositionClear(enemy.pos,enemy.radius()+.35f,0.f);
+ const bool direct=visible&&enemy.detour.turns.empty()&&!narrow;
+ // Ignore neighbours already beyond the target and its contact margin.
+ float nearest=remaining+(direct?.35f:0.f),offset=0;
  const Enemy* blocker=nullptr;
  bool contact=false;
  for(const auto& other:enemies){
   if(!other.alive||other.id==enemy.id||other.owlOverhead())continue;
   const V delta=other.pos-enemy.pos;
   const float clearance=enemy.radius()+other.radius();
-  if(outsideCircleBounds(delta,clearance+.75f))continue;
+  if(outsideCircleBounds(delta,clearance+BypassLookahead))continue;
   if(other.behavior==EnemyBehavior::Chase&&!outsideCircleBounds(delta,clearance+.25f))contact=true;
   const float ahead=ridge::dot(delta,forward),lateral=ridge::dot(delta,side);
-  if(ahead<=.02f||ahead>=nearest||std::abs(lateral)>=clearance*.88f)continue;
+  if(direct){
+   // A knockback can put the hero partly inside the front rank.
+   // Check the near edge of a neighbour, even if its centre is past
+   // the hero. Only steer if we will touch it before reaching our gap.
+   const float span=clearance+.003f;
+   const float chord=span*span-lateral*lateral;
+   if(ahead<=.0001f||ahead>=nearest||chord<=0||
+      ahead-std::sqrt(chord)>remaining-pursuitSpacing(enemy))continue;
+  }else if(ahead<=.02f||ahead>=nearest||std::abs(lateral)>=clearance*.88f)continue;
   nearest=ahead;offset=lateral;blocker=&other;
  }
  V direction=forward;
- const bool lane=onBridgeLane(enemy);
  if(blocker&&!lane){
   // Pass on the open side instead of pushing the first attacker into the hero.
   float sign=std::abs(offset)>.035f?(offset>0?-1.f:1.f):(hash(enemy.id,blocker->id)&1?1.f:-1.f);
@@ -211,7 +251,16 @@ V chaseVelocity(Enemy& enemy,V aim,float speed,float dt,bool visible)const{
     sign=lateral<0?-1.f:1.f;
   }
   for(float turn:{sign,-sign}){
-   const V bypass=normalized(forward*.46f+side*turn);
+   V bypass;
+   if(direct){
+    // Aim along the tangent to the two footprints. The correction
+    // fades as the direct line opens, instead of snapping sideways.
+    const V toward=blocker->pos-enemy.pos;
+    const float span=enemy.radius()+blocker->radius()+.003f;
+    const float sine=std::min(1.f,span/length(toward));
+    const V axis=normalized(toward);
+    bypass=axis*std::sqrt(std::max(0.f,1.f-sine*sine))+V{-axis.y,axis.x}*(turn*sine);
+   }else bypass=normalized(forward*.46f+side*turn);
    if(enemyPositionClear(enemy.pos+bypass*.20f,enemy.radius())){direction=bypass;break;}
   }
  }
@@ -287,7 +336,9 @@ V chaseVelocity(Enemy& enemy,V aim,float speed,float dt,bool visible)const{
   const V normal=gap*(1.f/d);
   if(ridge::dot(normal,forward)>.1f)queued=true;
   const float into=ridge::dot(move,normal);
-  const float room=std::max(0.f,d-clearance-.015f);
+  // The last waypoint beside another attacker must remain reachable.
+  // Keep the extra queue space only at narrow passages.
+  const float room=std::max(0.f,d-clearance-(narrow?.015f:EnemySeparation));
   if(into<=room)continue;
   move=singleFile?move*(room/into):move-normal*(into-room);
   if(competing&&room==0)move=yieldAtBend(enemy,other,normal,move,speed*dt);
@@ -388,7 +439,10 @@ bool homeWaypoint(const Enemy& e,V& goal,std::vector<V>* pending=nullptr)const{
  constexpr int Cells=MapSize*MapSize;
  const RouteObstacles obstacles(*this,radius);
  auto clearStep=[&](V a,V b){return clearEnemySegment(a,b,radius,nullptr,&obstacles);};
- std::array<int,Cells> parents,queue;parents.fill(-2);
+ // One entry is a cell index or a negative sentinel. Leave stack
+ // space for the refined path search when this coarse grid has no exit.
+ static_assert(Cells-1<=std::numeric_limits<std::int16_t>::max());
+ std::array<std::int16_t,Cells> parents,queue;parents.fill(-2);
  std::array<signed char,Cells> usable;usable.fill(-1);
  auto position=[](int cell){return V{float(cell%MapSize),float(cell/MapSize)};};
  auto clear=[&](int cell){if(usable[cell]<0)usable[cell]=enemyPositionClear(position(cell),radius,.003f,&obstacles);return usable[cell]!=0;};

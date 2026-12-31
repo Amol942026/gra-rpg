@@ -336,7 +336,7 @@ inline void chamber(float t){
     rlSetMatrixModelview(panel);
 }
 
-constexpr float TextSize=34,CaptionWidth=946,RowHeight=44;
+constexpr float TextSize=20.4f*1.1f,CaptionWidth=946,RowHeight=30;
 inline void subtitles(){
     const auto& cue=towerStory.current();
     const Color accent=cue.mage?rgb(216,188,253):rgb(255,215,143);
@@ -344,7 +344,7 @@ inline void subtitles(){
     const auto speaker=cue.mage?dialogue_portraits::Speaker::Eldrin:dialogue_portraits::Speaker::Wanderer;
     dialogue_portraits::draw(speaker,portrait,accent,
         dialogue_portraits::pose(cue.text,towerStory.age,towerStory.textComplete()));
-    DrawRectangleLinesEx({135,638,172,172},1,Fade(accent,.46f));
+    uiFrameBorder({135,638,172,172},1,Fade(accent,.46f));
     for(int dx:{-1,1})for(int dy:{-1,1}){
         const float x=221+86*dx,y=724+86*dy;
         diamond(x,y,3,4,accent);
@@ -359,7 +359,8 @@ inline void subtitles(){
     line(notch+12,664,1285,664,Fade(accent,.31f));
     std::istringstream visible(towerStory.visibleText());
     std::string row;
-    float y=697;
+    // Reserve both rows from the beginning so revealing a line never shifts the first one.
+    float y=711;
     while(std::getline(visible,row)){
         txt(row,left,y,TextSize,rgb(251,243,222));
         y+=RowHeight;

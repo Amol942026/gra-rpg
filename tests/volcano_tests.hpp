@@ -77,12 +77,40 @@ void volcanoTests(){
         "Varkhor can mark the western approach");
   check(field.fissures.size()==3,"all three warnings fit around the obstruction");
   for(size_t i=0;i<field.fissures.size();++i){
-   check(field.walkable(field.fissures[i].pos),"each warning is on playable terrain");
-   for(size_t j=0;j<i;++j)check(distance(field.fissures[i].pos,field.fissures[j].pos)>2.59f,"no repeated warning on the central tile");
+   const V at=field.fissures[i].pos;
+   check(field.walkable(at)&&field.clearEnemySegment(field.player,at,0),"warnings stay on the hero's side of cover");
+   for(size_t j=0;j<i;++j)check(distance(at,field.fissures[j].pos)>2*VarkhorFissureReach,"warning circles cannot overlap");
   }
   for(int i=0;i<26;++i)field.updateVolcanoAttacks(.05f,field.player,false,0);
   check(std::abs(field.hp-(field.maxHp()-field.incomingDamage(boss.damage()*1.15f,DamageType::Magic)))<.001f,
         "standing in the center only receives the central hit");
+ }
+ {
+  const Game arena=volcanoArena();
+  double previous=10;
+  for(auto mode:{Difficulty::Easy,Difficulty::Normal,Difficulty::Hard}){
+   auto field=arena;
+   field.difficulty=mode;
+   auto& boss=field.enemies.front();
+   field.startEruption(boss);
+   check(field.fissures.size()==3,"eruption has a centre and two flanks in the open");
+   const double recovery=boss.attack+meleeWindup(boss.type)-field.fissures.front().delay;
+   check(recovery>RollCooldown&&recovery<previous,"the next punch allows a fresh roll with less grace on harder settings");
+   previous=recovery;
+   field.enemies.clear(); // Isolate the three impacts from subsequent melee attacks.
+   for(int hz:{20,30,60,120})for(float side:{-1.f,1.f}){
+    auto dodge=field;
+    float travelled=0;
+    for(int frame=0;frame<hz*2;++frame){
+     if(frame==hz*4/5)check(dodge.startRoll({0,side}),"roll just before the central plume");
+     const V before=dodge.player;
+     dodge.update(1.f/hz,{},false);
+     travelled+=dodge.surfaceDistance(before,dodge.player);
+    }
+    check(dodge.hp==dodge.maxHp()&&std::abs(travelled-RollSpeed*RollDuration)<.002f,
+          "a full sideways roll out of the centre lands short of the flank");
+   }
+  }
  }
  for(int type:{SlagCrawlerType,FireImpType,AshWraithType,ObsidianSentinelType,EmberDrakeType}){
   Enemy patroller{2099,type,{12,50},{12,50},100,100};

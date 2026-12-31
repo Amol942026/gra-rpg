@@ -3,6 +3,39 @@
 #include "../src/main.cpp"
 #undef main
 #include <iostream>
+// A straight north-south line can cross a lava channel, a fissure or
+// a shrine. Find a passable transect using terrain and clearance only,
+// independently of the movement routine under test. Some hilltops
+// merge into a higher adjacent ridge.
+struct SlopePath {
+ V from{},axis{};
+ float span=0;
+ float progress(V p)const{const V d=p-from;return d.x*axis.x+d.y*axis.y;}
+};
+static SlopePath hillCrossing(const Game& game,terrain_height::Hill h){
+ const float crest=game.elevation(h.center);
+ const auto legal=[&](V p){return game.walkable(p)&&game.enemyPositionClear(p,enemyInfo(0).radius,.055f);};
+ for(int lane=0;lane<=32;++lane)for(int i=0;i<32;++i){
+  const float shift=((lane+1)/2)*(lane%2?-.125f:.125f);
+  const float angle=i*AnimationPi/32;
+  const V axis{std::sin(angle),std::cos(angle)};
+  const V through=h.center+V{axis.y,-axis.x}*shift;
+  if(!legal(through)||game.elevation(through)<crest*.955f)continue;
+  const float edge=1.f/length({axis.x/h.radius.x,axis.y/h.radius.y})+1.f;
+  auto reach=[&](float sign){
+   float farthest=0;
+   for(int n=1;n*.05f<=edge+.15f;n++){
+    const V p=through+axis*(n*.05f*sign);
+    if(!legal(p))break;
+    if(game.elevation(p)<game.elevation(through)-.18f)farthest=n*.05f;
+   }
+   return farthest;
+  };
+  const float lo=reach(-1),hi=reach(1);
+  if(lo>0&&hi>0)return {through-axis*lo,axis,lo+hi};
+ }
+ return {};
+}
 int main(int argc,char** argv){
  if(argc!=4||std::string(argv[1])!="--no-audio"||std::string(argv[3])!="--background-test")return 3;
  fs::current_path(fs::absolute(argv[0]).parent_path());fs::path root=argv[2];if(fs::exists(root))return 4;fs::create_directories(root);
@@ -12,7 +45,7 @@ int main(int argc,char** argv){
  check(IsWindowHidden()&&!audioSystem.available,"all elevation diagnostics remain hidden and silent");
  check(IsShaderValid(terrain_surface::lighting),"slope lighting shader is supported by the actual graphics driver");
  check(volcano_art::roadBakeValid,"continuous road union was baked using a valid native shader and mask");
- Image cachedGround=LoadImageFromTexture(volcano_art::terrain.texture);bool opaque=true;
+ Image cachedGround=terrain_surface::flatImage(volcano_art::terrain.texture);bool opaque=true;
  for(float y=2;y<MapWalkMax;y+=.5f)for(float x=2;x<MapWalkMax;x+=.5f){Vector2 p=volcano_art::projected({x,y});opaque&=GetImageColor(cachedGround,int(p.x*TerrainBakeScale),cachedGround.height-1-int(p.y*TerrainBakeScale)).a==255;}
  check(opaque,"feathered roads and ash preserve opaque land without holes revealing the distant backdrop");UnloadImage(cachedGround);
  for(const auto& road:VolcanoRoads)for(V junction:road)check(volcano_roads::coverage(junction)>.99f,"every authored junction and endpoint has continuous opaque road coverage");
@@ -61,13 +94,25 @@ int main(int argc,char** argv){
    // Real movement uses the same ground profile. Isolate ramps from scenery
    // for a deterministic ascent/descent, then restore the actual realm below.
    auto props=std::move(game.props);auto enemies=std::move(game.enemies);game.props.clear();game.enemies.clear();
-   game.player={h.center.x,std::max(MapWalkMin+.2f,h.center.y-h.radius.y-1)};float peak=0,travelError=0,rise=0,descent=0;
-   float end=std::min(MapWalkMax-.2f,h.center.y+h.radius.y+1);
-   for(int step=0;step<1200&&game.player.y<end;step++){V before=game.player;game.move({0,.03f});float travelled=game.surfaceDistance(before,game.player),change=game.elevation(game.player)-game.elevation(before);rise+=std::max(0.f,change);descent+=std::max(0.f,-change);peak=std::max(peak,game.elevation(game.player));travelError=std::max(travelError,std::abs(travelled-.03f));}
-   check(peak>crest*.95f&&rise>.15f&&descent>.15f&&game.player.y>=end,"hero walks up and down the actual dense terrain across each hill");
+   const auto path=hillCrossing(game,h);
+   check(path.span>0,"clear transect climbs and descends near the summit");
+   game.player=path.from;game.travelRemainder={};
+   float peak=0,travelError=0,rise=0,descent=0;
+   for(int step=0;step<1200&&path.progress(game.player)<path.span;++step){
+    const V before=game.player;game.move(path.axis*.03f);
+    const float change=game.elevation(game.player)-game.elevation(before);
+    rise+=std::max(0.f,change);descent+=std::max(0.f,-change);
+    peak=std::max(peak,game.elevation(game.player));
+    travelError=std::max(travelError,std::abs(game.surfaceDistance(before,game.player)-.03f));
+   }
+   check(peak>crest*.95f&&rise>.15f&&descent>.15f&&path.progress(game.player)>=path.span,"hero walks up and down the actual dense terrain across each hill");
    check(travelError<.001f,"movement follows three-dimensional ground distance rather than flat XY speed");
-   game.player=h.center+V{20,0};float hp=enemyInfo(0).health;V from=h.center-V{0,h.radius.y+1};game.enemies.push_back({8000,0,from,from,hp,hp});float enemyPeak=0;
-   for(int step=0;step<650&&game.enemies[0].pos.y<h.center.y+h.radius.y+1;step++){game.moveEnemies(.02f,{{0,4}});enemyPeak=std::max(enemyPeak,game.elevation(game.enemies[0].pos));}
+   game.player=h.center+V{20,0};float hp=enemyInfo(0).health;
+   game.enemies.push_back({8000,0,path.from,path.from,hp,hp});float enemyPeak=0;
+   for(int step=0;step<650&&path.progress(game.enemies[0].pos)<path.span;++step){
+    game.moveEnemies(.02f,{path.axis*4.f});
+    enemyPeak=std::max(enemyPeak,game.elevation(game.enemies[0].pos));
+   }
    check(enemyPeak>crest*.95f,"enemy movement climbs the same actual ground height as the hero");
    game.props=std::move(props);game.enemies=std::move(enemies);game.player=h.center;game.messageTime=0;
    shot(std::string(name)+"-hill-"+std::to_string(hill));
@@ -96,7 +141,7 @@ int main(int argc,char** argv){
  reset(WorldLocation::Volcano);int junction=0;
  for(V p:std::array<V,6>{{{16,54},{38,43},{17,23},{39,58},{61,42},{lavaCenter(0,48),48}}}){game.player=p;shot("volcano-junction-"+std::to_string(junction++));}
  game.player={16,54};RenderTexture2D groundProbe=LoadRenderTexture(WorldW,H);Vector2 origin=screenFlat({0,0});
- BeginTextureMode(groundProbe);ClearBackground(BLANK);DrawTexturePro(volcano_art::terrain.texture,{0,0,float(TerrainCacheWidth),-float(TerrainCacheHeight)},{origin.x-TerrainOriginX,origin.y-90,float(TerrainWidth),float(TerrainHeight)},{0,0},0,WHITE);EndTextureMode();saveTexture(groundProbe,(root/"road-flat-cache.png").string().c_str());
+ BeginTextureMode(groundProbe);ClearBackground(BLANK);terrain_surface::flatMap(volcano_art::terrain.texture,{origin.x-TerrainOriginX,origin.y-90,float(TerrainWidth),float(TerrainHeight)});EndTextureMode();saveTexture(groundProbe,(root/"road-flat-cache.png").string().c_str());
  BeginTextureMode(groundProbe);ClearBackground(BLANK);terrain_surface::draw(volcano_art::terrain.texture);EndTextureMode();saveTexture(groundProbe,(root/"road-raised-ground.png").string().c_str());
  auto& vertices=terrain_surface::surfaces[int(WorldLocation::Volcano)].vertices;std::vector<Color> colors;for(auto& v:vertices){colors.push_back(v.light);v.light={196,196,196,255};}
  BeginTextureMode(groundProbe);ClearBackground(BLANK);terrain_surface::draw(volcano_art::terrain.texture);EndTextureMode();saveTexture(groundProbe,(root/"road-unlit-ground.png").string().c_str());

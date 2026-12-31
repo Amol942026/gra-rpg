@@ -5,7 +5,8 @@ void rarityLootTests(){
  for(int k=1;k<ItemKindCount;k++){
   Kind kind=static_cast<Kind>(k);Item value=item(kind);
   check(!itemName(value).empty()&&std::string(rarityName(itemRarity(value))).size()>0,"every item has a readable name and one of the four rarity labels");
-  if(gearSlot(kind)<0)check(supplyDropChance(kind)==(kind==Kind::DawnShard||isTrophy(kind)?100:expected[int(itemRarity(value))]),"trophies and story drops are certain while supplies retain their rates");
+  if(kind==Kind::DawnHeart)check(supplyDropChance(kind)==0,"a complete DEV heart is excluded from all drops");
+  else if(gearSlot(kind)<0)check(supplyDropChance(kind)==(kind==Kind::DawnShard||isTrophy(kind)?100:expected[int(itemRarity(value))]),"trophies and story drops are certain while supplies retain their rates");
   check(itemRarity(item(kind,3))==itemRarity(value),"equipment upgrade tier cannot change rarity");
   rarityCounts[int(itemRarity(value))]++;
  }
@@ -40,6 +41,7 @@ void rarityLootTests(){
   }
  }
  for(bool available:slots)check(available,"new loot covers all six equipment slots");
+ check(!reachable[int(Kind::DawnHeart)],"no species can award a complete heart");
  for(int count:rarityCounts)check(count>0,"the item catalogue contains every rarity");
  std::mt19937 rng(90210);bool coinsMissing=false,trophyOnly=false;
  for(int n=0;n<3000;n++){

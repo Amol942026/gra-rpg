@@ -1,0 +1,21 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\emberfall-hud-miron-20261230-2321\\unik.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\unik-wedrowca",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\unik-wedrowca\\unik.png",
+      "sha256": "7252d0565bf4643340332dd26bb003a5cc594a0726248b273f46ac6341091a63",
+      "bytes": 151511,
+      "role": "HUD · unik"
+    }
+  ],
+  "provenance": {
+    "illustration": "OpenAI GPT Image, autorska ilustracja do Emberfall",
+    "edit": "Krita 5.3.4.1, Lanczos3, RGBA 256 x 256",
+    "original_sha256": "3c425f60d1711ca2aeb5b45ca569306725b55f906e319e0825dfb49639ba81a8",
+    "kra_sha256": "e079c4bd0c3351d54f78042bc4741f3e43b7fcf0ff7ee95203e0cd5d437779f5"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

@@ -1,4 +1,5 @@
 #pragma once
+#include "tower_chamber_pose.hpp"
 namespace world_shadows {
 inline Shader maskShader{},softShader{},footprintShader{};
 inline RenderTexture2D mask{},softMask{};
@@ -17,7 +18,12 @@ in vec2 fragTexCoord;
 in vec4 fragColor;
 uniform sampler2D texture0;
 out vec4 finalColor;
-void main(){if(texture(texture0,fragTexCoord).a<0.62)discard;finalColor=vec4(fragColor.a);}
+void main(){
+ // Preserve subpixel coverage when a filtered edge crosses a shadow texel.
+ float a=texture(texture0,fragTexCoord).a;
+ if(a<=.38)discard;
+ finalColor=vec4(fragColor.a*smoothstep(.38,.86,a));
+}
 )GLSL";
  const char* softCode=R"GLSL(#version 330
 in vec2 fragTexCoord;
@@ -117,7 +123,12 @@ inline void prop(const Prop& value){
   marshSprite(marsh_footprints::Portal,volcano_art::gateFrame(),{0,0,360,460},{0,0,180,230},base,value.size);return;
  }
  if(value.type==13&&volcano_art::gateFrame().id){sprite(volcano_art::gateFrame(),{base.x-90*value.size,base.y-208*value.size,180*value.size,230*value.size},base,false);return;}
- if(caldera_tree_fit::supports(value.type)){
+ if(value.type==ForestDecorationStart){
+  supportedSprite(caldera_tree_fit::logProfile,texture,{0,float(texture.height),float(texture.width),-float(texture.height)},
+                  {0,0,180,230},base,propArtSize(value),propFootRow(value.type));
+  return;
+ }
+ if(caldera_tree_fit::supports(value.type)&&ridge_art::supportIndex(value.type)<0){
   const bool atlas=volcanoSceneryProp(value.type);
   if(atlas)texture=volcano_art::propTexture(value);
   caldera_tree_fit::strips(caldera_tree_fit::mount(value,base),atlas,true,
@@ -376,19 +387,27 @@ inline void marshActorShadow(const Enemy& enemy,Vector2 base){
  }
 }
 inline Rectangle paintedGroundFootprint(const Enemy& e){
- if(e.type==DuneJackalType)return {-28,-7,56,13};
- if(e.type==GlassReaperType){
-  const float offset=float(e.deathScreenSide())*9.f;
-  return {offset-38.f,-17,76,20};
- }
  if(e.type==CinderhornType)return regional_enemy_art::cinderhornFootprint(e);
  if(e.type==SporekinType)return regional_enemy_art::sporekinFootprint(e);
  return {};
 }
 inline bool paintedCorpseShadow(const Enemy& e,Vector2 p){
+ const float progress=e.deathProgress(),weight=e.corpseGrounded()?1.f:enemy_death::restingBlend(e.type,progress);
+ if(newDesertEnemy(e.type)){
+  // The reaper can land diagonally with a detached sickle, and the jackal
+  // can fall end-on. A fixed ellipse leaves a gap beneath either pose.
+  if(weight<1){
+   billboard(p.y,[&]{regionalCorpse(e,p.x,p.y,BLANK,nullptr,true,1-weight);});
+   BeginShaderMode(maskShader);
+  }
+  if(weight>0){
+   regionalCorpse(e,p.x+1,p.y+2,BLANK,nullptr,true,weight);
+   BeginShaderMode(maskShader);
+  }
+  return true;
+ }
  const auto base=paintedGroundFootprint(e);
  if(base.width<=0)return false;
- const float progress=e.deathProgress(),weight=e.corpseGrounded()?1.f:enemy_death::restingBlend(e.type,progress);
  if(weight<1){
   billboard(p.y,[&]{regionalCorpse(e,p.x,p.y,BLANK,nullptr,true,enemy_death::ease(2*(1-weight)));});
  }
@@ -396,6 +415,21 @@ inline bool paintedCorpseShadow(const Enemy& e,Vector2 p){
  return true;
 }
 inline void calderaCorpseShadow(const Enemy& e,Vector2 p){
+ if(e.type==ObsidianSentinelType){
+  // The receiving mesh already samples height at every point. Stamp the
+  // actual loose plates into that flat mask, leaving gaps between them.
+  const float phase=e.corpseGrounded()?1.f:std::min(e.deathProgress()/enemy_death::groundContact(e.type),1.f);
+  const float landed=enemy_death::window(phase,.55f,.94f);
+  if(landed<1){
+   volcano_actors::death(e,p.x,p.y,e.deathProgress(),BLANK,nullptr,true,1-landed);
+   BeginShaderMode(maskShader);
+  }
+  if(landed>0){
+   sentinel_death_art::fragmentsAt(e,p.x+landed,p.y+1.6f*landed,phase,BLANK,nullptr,true,landed,nullptr,true);
+   BeginShaderMode(maskShader);
+  }
+  return;
+ }
  const auto base=volcano_actors::groundFootprint(e);
  const float weight=base.width<=0?0.f:e.corpseGrounded()?1.f:enemy_death::restingBlend(e.type,e.deathProgress());
  if(weight<1){
@@ -438,11 +472,15 @@ inline void prepare(bool chamber=false){
  if(chamber){
   float time=intro.chamber()?intro.time:towerStory.time;
   float charge=intro.chamber()?(intro.phase==IntroPhase::Charging?storyEase(intro.age/IntroSequence::ChargeTime):intro.phase==IntroPhase::Departing?1:0):0;
-  AnimationState pose;pose.direction=Direction::E;pose.idleTime=time;actor_art::shadowElevation=charge*24;player({510,532-charge*24},2.5f,&pose);actor_art::shadowElevation=0;
+  const ChamberCast cast(time);
+  actor_art::shadowElevation=charge*24;player({cast.hero.x,cast.hero.y-charge*24},cast.heroSize,&cast.pose);actor_art::shadowElevation=0;
   if(intro.chamber()){billboard(505,[&]{intro_art::mage(930,505,2.7f,time,charge);});++visibleCasters;}
-  else mage({930,505},2.7f,time,charge);
-  for(float x:{242.f,1200.f})billboard(511,[&]{intro_art::pillar(x,181,330);});
-  billboard(490,[&]{intro_art::candle(329,490,time);});billboard(494,[&]{intro_art::candle(1118,494,time+2);});
+  else mage(cast.mage,cast.mageSize,time,charge);
+  // The finale's masonry and lights already cast shadows on the painted floor.
+  if(intro.chamber()||!towerStory.finale()){
+   for(float x:{242.f,1200.f})billboard(511,[&]{intro_art::pillar(x,181,330);});
+   billboard(490,[&]{intro_art::candle(329,490,time);});billboard(494,[&]{intro_art::candle(1118,494,time+2);});
+  }
  }else if(game.inTower()){
   player(screen(game.player));
   const auto& furnishings=towerFurnishings(game.towerFloor);
@@ -480,7 +518,9 @@ inline void prepare(bool chamber=false){
   actor_art::creaturePreparation.begin();
   for(const auto& e:game.enemies){
    if(!view.actor(e))continue;
-   Vector2 p=e.alive?livingEnemyScreen(e):corpseDrawPoint(e,screen(e.pos));
+   const auto feet=e.alive?livingEnemyScreen(e):screen(e.pos);
+   Vector2 p=e.alive?feet:corpseDrawPoint(e,feet);
+   const ground_support::Plane::Scope ridgeFit(!e.alive&&game.inRidge()?CorpseSupport(e,feet).plane:ground_support::Plane{});
    const bool simple=graphicsQuality.detail().contactShadows&&e.alive&&!enemyBoss(e.type);
    if(simple){
     if(!near(p,210))continue;

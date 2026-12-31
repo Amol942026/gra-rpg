@@ -27,7 +27,7 @@ int main(int argc,char** argv){
   size_t perSide=volcano_art::abyssFaces.size()/4;const auto& a=volcano_art::abyssFaces[(side+1)*perSide-1];const auto& b=volcano_art::abyssFaces[((side+1)%4)*perSide];
   check(distance(a.corners[3],b.corners[0])<.001f&&distance(a.corners[2],b.corners[1])<.001f&&a.depth[2]==b.depth[1],"cliff corner is sealed at both the surface and the bottom of the abyss");
  }
- Image surface=LoadImageFromTexture(volcano_art::terrain.texture);
+ Image surface=terrain_surface::flatImage(volcano_art::terrain.texture);
  for(V probe:std::array<V,4>{{{-2,MapSize*.5f},{MapSize+2.f,MapSize*.5f},{MapSize*.5f,-2},{MapSize*.5f,MapSize+2.f}}}){
   Vector2 at=volcano_art::projected(probe);Color outside=GetImageColor(surface,int(at.x*TerrainBakeScale),surface.height-1-int(at.y*TerrainBakeScale));
   check(outside.a==0,"land ends at all four cliffs: transparent exterior reveals the abyss panorama");
@@ -90,6 +90,7 @@ int main(int argc,char** argv){
   for(int y=0;y<230&&!hit;y+=3)for(int x=0;x<180&&!hit;x+=3)hit=propContains(p,{at.x+x-90,at.y+y-208});
   check(hit&&!propContains(p,{at.x+100,at.y-100}),"variant picking follows actual opaque pixels and rejects empty surroundings");
  }
+ volcano_actors::loadBaseSheets(true);
  RenderTexture2D sheet=LoadRenderTexture(1280,2048);
  for(int type=VolcanoFirstType;type<=VolcanoBossType;type++){
   const auto& atlas=volcano_actors::atlases[type-VolcanoFirstType];check(atlas.art.id&&atlas.silhouette.id&&atlas.alpha.size()==size_t(atlas.art.width)*atlas.art.height,"actual Krita cutouts and picking masks loaded / "+std::to_string(type));

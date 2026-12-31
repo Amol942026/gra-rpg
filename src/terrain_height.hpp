@@ -104,12 +104,12 @@ inline float height(WorldLocation realm,V p){
 inline float pixels(WorldLocation realm,V p){return height(realm,p)*PixelsPerUnit;}
 inline V gradient(WorldLocation realm,V p){constexpr float e=.025f;return {(height(realm,p+V{e,0})-height(realm,p-V{e,0}))/(2*e),(height(realm,p+V{0,e})-height(realm,p-V{0,e}))/(2*e)};}
 inline float surfaceDistance(WorldLocation realm,V a,V b){float d=height(realm,b)-height(realm,a);V v=b-a;return std::sqrt(v.x*v.x+v.y*v.y+d*d);}
-inline V step(WorldLocation realm,V from,V delta){float flat=length(delta);if(flat<.000001f)return delta;float rise=height(realm,from+delta)-height(realm,from);return delta*(flat/std::sqrt(flat*flat+rise*rise));}
-// Measure the slope over the actual XY samples of a player stride.
+inline V crestStep(WorldLocation realm,V from,V delta){float flat=length(delta);if(flat<.000001f)return delta;float rise=height(realm,from+delta)-height(realm,from);return delta*(flat/std::sqrt(flat*flat+rise*rise));}
+// Use the same sampled slope for pursuit, contact prediction and player movement.
 // At the far map edge a short step can round to a different distance.
 // On a steep grade remeasure at the shortened end of the stride.
-inline V gradeStep(WorldLocation realm,V from,V delta){
- if(realm==WorldLocation::Swamp||realm==WorldLocation::MageTower)return delta;
+inline V step(WorldLocation realm,V from,V delta){
+ if((delta.x==0&&delta.y==0)||realm==WorldLocation::Swamp||realm==WorldLocation::MageTower)return delta;
  // Halfway between the two lava channels, the nearer bank changes.
  // A stride crossing that crest climbs and descends within one step.
  constexpr float middle=(LavaChannels[0].center+LavaChannels[1].center)*.5f;
@@ -123,7 +123,7 @@ inline V gradeStep(WorldLocation realm,V from,V delta){
    const float used=surfaceDistance(realm,from,crest);
    if(used>=span&&used>0)return front*(span/used);
    const V rest=delta*(1-used/span);
-   return front+step(realm,crest,rest);
+   return front+crestStep(realm,crest,rest);
   }
  }
  const float h=height(realm,from);
@@ -145,9 +145,9 @@ inline V playerStep(WorldLocation realm,V from,V delta){
   const int count=std::min(6,int(std::ceil(length(delta)/.028f)));
   const V part=delta*(1.f/count);
   V offset{};
-  for(int i=0;i<count;i++)offset=offset+gradeStep(realm,from+offset,part);
+  for(int i=0;i<count;i++)offset=offset+step(realm,from+offset,part);
   return offset;
  }
- return gradeStep(realm,from,delta);
+ return step(realm,from,delta);
 }
 }

@@ -29,28 +29,37 @@ inline bool runMarshDucksQA(const char* review){
  check(intact==Species*Views,"every painted view and in-between has a body and a clear gutter");
  int speciesCount[Species]={},outside=0,backwards=0;
  bool facings[32]={};float leastGap=100,shallowest=-100;
- for(int i=0;i<int(std::size(Lanes));++i){
-  for(int j=0;j<Lanes[i].count;++j)++speciesCount[sample(i,j,0).species];
+ int offshore=0;
+ for(int i=0;i<LaneCount;++i){
+  if(i>=LakeCount)offshore+=route(i).count;
+  for(int j=0;j<route(i).count;++j)++speciesCount[sample(i,j,0).species];
   for(int step=0;step<360;++step){
    const float t=step*circuitPeriod(i)/360.f;
-   for(int j=0;j<Lanes[i].count;++j){
+   for(int j=0;j<route(i).count;++j){
     const auto b=sample(i,j,t);int f=view(b.facing);
     facings[b.facing.x<0?(32-f)%32:f]=true;
     constexpr float inv=.70710678f;
     const V direction{(b.facing.x+b.facing.y)*inv,(b.facing.y-b.facing.x)*inv},side{-direction.y,direction.x};
-    shallowest=std::max(shallowest,marsh::shore(b.position));
-    for(float wing:{-.28f,.28f})outside+=!marsh::deep(b.position-direction*.62f+side*wing);
+    auto margin=[&](V p){
+     return i<LakeCount?marsh::shore(p):std::min({p.x,p.y,FarBank-p.x,FarBank-p.y});
+    };
+    shallowest=std::max(shallowest,margin(b.position));
+    for(float wing:{-.28f,.28f}){
+     const V wake=b.position-direction*.62f+side*wing;
+     outside+=i<LakeCount?!marsh::deep(wake):margin(wake)>=-.55f;
+    }
     const V travel=normalized(sample(i,j,t+.055f).position-b.position);
     backwards+=travel.x*direction.x+travel.y*direction.y<.96f;
     for(int k=0;k<j;++k)leastGap=std::min(leastGap,distance(b.position,sample(i,k,t).position));
    }
   }
  }
+ check(offshore==18,"twelve offshore lanes carry eighteen ducks along the four marsh edges");
  log<<"Ducks per species: "<<speciesCount[0]<<", "<<speciesCount[1]<<", "<<speciesCount[2]
     <<"; lakes: "<<std::size(Lanes)<<"; shallowest shore distance: "<<shallowest<<"; minimum flock separation: "<<leastGap
     <<"; misaligned travel samples: "<<backwards<<"; bearings: "<<std::count(std::begin(facings),std::end(facings),true)<<'\n';
  check(*std::min_element(speciesCount,speciesCount+Species)>0&&shallowest<-1.5f&&outside==0,
-       "all birds and their wakes stay in open water through complete circuits of every lake");
+       "all birds and their wakes stay in open water through complete circuits of every lake and the outer rim");
  check(leastGap>.70f&&backwards==0&&std::count(std::begin(facings),std::end(facings),true)==32,
        "flock mates stay apart, face their direction of travel and use all 32 bearings");
  const Game saved=game;const float oldScale=renderScale;

@@ -94,12 +94,27 @@ inline constexpr std::array<StoryLine,2> RidgeOwlTalk={{
     {true,"Gdy przyzywa wicher, sięgniesz jej tylko z łuku. A kiedy zanurkuje, zwab ją w promień zwierciadła przy kopule."}
 }};
 
-inline constexpr std::array<StoryLine,4> RidgeReturnDialogue={{
-    {false,"Cień opuścił Sowę. Rozłożyła skrzydło, a pod nim leżał ostatni odłamek. Wiesz, co jeszcze widziałem z grani? Światło w twoim oknie."},
-    {true,"Dałem ci słowo. A ty dotrzymałeś swojego. Połóż odłamki na runach, tak jak układają się ich odbicia."},
-    {false,"Teraz już słyszę. Wszystkie brzmią jak jeden głos. Eldrinie, spójrz na dolinę! Te czerwone szczeliny… gasną."},
-    {true,"Serce Świtu jest całe. Pieczęć Popiołu znów oddziela nas od Otchłani. A lampy jeszcze nie gaśmy. Może ktoś szuka drogi do domu."}
+inline constexpr std::array<StoryLine,10> RidgeReturnDialogue={{
+    {false,"Eldrinie! Widziałem twoją lampę aż z Grani.\nSowa jest wolna. Mam ostatni odłamek."},
+    {true,"Dałem ci słowo. Połóż odłamki na runach,\ntam, gdzie widzisz ich odbicia. I posłuchaj."},
+    {false,"Pięć głosów… A teraz słyszę tylko bicie serca."},
+    {true,"Spójrz przez okno, Wędrowcze.\nWidzisz jeszcze te czerwone rysy nad doliną?"},
+    {false,"Właśnie zgasła ostatnia. A tam, pod lasem…\nTo moja wieś! W naszym oknie pali się światło."},
+    {true,"Uratowałeś naszą krainę, Wędrowcze.\nPieczęć Popiołu znów jest cała."},
+    {false,"A jeśli demony wrócą?"},
+    {true,"Dzięki Sercu Świtu odeprzemy siły zła,\nchoćby ruszyła na nas cała Otchłań."},
+    {false,"To co, Eldrinie? Zgasić lampę?"},
+    {true,"Zostawmy ją jeszcze. Może ktoś szuka drogi do domu."}
 }};
+namespace dawn_finale {
+    // Numbered dialogue beats also identify the shot after loading a save.
+    constexpr size_t Join=2,Window=3,Village=4,Return=5;
+    constexpr float Contact=2.3f;
+    constexpr float SealStart=1.06f,SealStep=.65f,SealDuration=1.38f;
+    constexpr float SealClosed=SealStart+2*SealStep+SealDuration;
+    constexpr int CreditCards=7;
+    constexpr float CardTime=6.f,CreditsTime=CreditCards*CardTime;
+}
 inline constexpr std::array<StoryLine,2> RidgeCompletedTalk={{
     {false,"Słyszysz, Eldrinie? Wilki wyją. Daleko, w głębi Kniei. Wreszcie wróciły do siebie."},
     {true,"Dawno nie słyszałem równie dobrej nowiny. Usiądź, jeśli masz chwilę. A jeśli już cię nosi, bramy wciąż są otwarte."}
@@ -189,7 +204,10 @@ struct TowerSequence {
     bool chooseDesert(){if(phase!=TowerPhase::Choice||!offerDesert)return false;travelVolcano=false;enter(TowerPhase::TravelOut);return true;}
     bool takeDesertArrival(){bool value=desertArrivalPending;desertArrivalPending=false;return value;}
     bool active()const{return phase!=TowerPhase::Finished;}
-    bool chamber()const{return returning&&(phase==TowerPhase::Opening||phase==TowerPhase::Dialogue||phase==TowerPhase::Closing);}
+    // Reveal is already saved with its own clock. Only the fifth return
+    // reveals the credits instead of the playable tower.
+    bool credits()const{return finale()&&phase==TowerPhase::Reveal;}
+    bool chamber()const{return returning&&(phase==TowerPhase::Opening||phase==TowerPhase::Dialogue||phase==TowerPhase::Closing||credits());}
     StoryDialogueView dialogue()const{
         // Numer ostatniego strażnika nie zawsze odpowiada liczbie zebranych odłamków.
         if(returning){
@@ -224,7 +242,12 @@ struct TowerSequence {
     }
     size_t lineCount()const{return dialogue().size;}
     const StoryLine& current()const{return dialogue().lines[line];}
-    float readingTime()const{return std::max(5.f,story_speech::duration(current().text)+2.8f);}
+    bool finale()const{return returning&&fragments==5;}
+    float readingTime()const{
+        const float speech=story_speech::duration(current().text);
+        if(finale())return std::max(3.2f,speech+2.35f);
+        return std::max(5.f,speech+2.8f);
+    }
     bool textComplete()const{return revealed||age>=story_speech::duration(current().text);}
     std::string visibleText()const{return revealed?current().text:story_speech::visible(current().text,age);}
     void nextLine(){if(line+1<lineCount()){line++;enter(TowerPhase::Dialogue);}else enter(returning?TowerPhase::Closing:(offerDesert||offerVolcano||offerMarsh||offerRidge)?TowerPhase::Choice:TowerPhase::Finished);}
@@ -233,8 +256,18 @@ struct TowerSequence {
         if(phase!=TowerPhase::Dialogue||age<.15f)return;
         if(!textComplete())revealed=true;else nextLine();
     }
-    void skip(){if(phase==TowerPhase::Opening||phase==TowerPhase::Dialogue||phase==TowerPhase::Choice)enter(returning?TowerPhase::Closing:TowerPhase::Finished);}
-    float summitLookTime()const{return returning&&fragments==5?2.45f:0.f;}
+    void completeReturn(){enter(TowerPhase::Finished);completionPending=true;}
+    void skip(){
+        if(credits()){
+            if(age>=.65f)completeReturn();
+            return;
+        }
+        if(phase!=TowerPhase::Opening&&phase!=TowerPhase::Dialogue&&phase!=TowerPhase::Choice)return;
+        // Skipping the conversation and skipping the credits are separate actions.
+        if(finale())enter(TowerPhase::Reveal);
+        else enter(returning?TowerPhase::Closing:TowerPhase::Finished);
+    }
+    float summitLookTime()const{return finale()?2.45f:0.f;}
     void update(float dt){
         if(!active()||!std::isfinite(dt)||dt<=0)return;
         age+=std::min(dt,.1f);time+=std::min(dt,.1f);
@@ -244,7 +277,7 @@ struct TowerSequence {
         else if(phase==TowerPhase::TravelOut&&age>=FadeTime){enter(TowerPhase::TravelIn);desertArrivalPending=true;}
         else if(phase==TowerPhase::TravelIn&&age>=1.2f)enter(TowerPhase::Finished);
         else if(phase==TowerPhase::Closing&&age>=ClosingTime)enter(TowerPhase::Reveal);
-        else if(phase==TowerPhase::Reveal&&age>=RevealTime){enter(TowerPhase::Finished);completionPending=true;}
+        else if(phase==TowerPhase::Reveal&&age>=(credits()?dawn_finale::CreditsTime:RevealTime))completeReturn();
     }
     bool takeArrival(){bool value=arrivalPending;arrivalPending=false;return value;}
     bool takeCompletion(){bool value=completionPending;completionPending=false;return value;}
@@ -254,6 +287,7 @@ struct TowerSequence {
         if(phase==TowerPhase::FadeOut)return storyEase(std::max(0.f,age-summitLookTime())/FadeTime);
         if(phase==TowerPhase::Opening)return 1-storyEase(age/.8f);
         if(phase==TowerPhase::Closing)return storyEase(age/ClosingTime);
+        if(credits())return std::max(1-storyEase(age/1.1f),storyEase((age-dawn_finale::CreditsTime+1.4f)/1.4f));
         if(phase==TowerPhase::Reveal)return 1-storyEase(age/RevealTime);
         return 0;
     }

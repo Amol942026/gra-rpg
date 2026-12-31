@@ -9,7 +9,23 @@ constexpr unsigned TorsoParts=(1u<<0)|(1u<<3);
 constexpr Rectangle PileArea{-112,-51,224,76};
 inline Texture2D ash{},edge{},airborneAsh{};
 inline Shader dissolve{};
-inline int phaseLocation=-1;
+inline int phaseLocation=-1,viewLocation=-1,torsoLocation=-1;
+inline int coverageLocation=-1;
+inline float coverageBias=0;
+inline void bindTorso(Vector4 view){
+ if(torsoLocation>=0)SetShaderValue(dissolve,torsoLocation,&view,SHADER_UNIFORM_VEC4);
+}
+inline bool beginArmor(const AnimationState& state,const float* wear){
+ if(phaseLocation<0)return false;
+ const auto facing=actorFacing(state.facingInitialized?state.facingAngle:int(state.direction)*PI/4);
+ const Vector2 view{facing.x,facing.y};
+ constexpr float pristine[6]={};
+ BeginShaderMode(dissolve);
+ SetShaderValue(dissolve,viewLocation,&view,SHADER_UNIFORM_VEC2);
+ SetShaderValue(dissolve,coverageLocation,&coverageBias,SHADER_UNIFORM_FLOAT);
+ SetShaderValueV(dissolve,phaseLocation,wear?wear:pristine,SHADER_UNIFORM_FLOAT,6);
+ return true;
+}
 inline std::vector<unsigned char> pileAlpha;
 
 inline void init(){
@@ -45,6 +61,61 @@ in vec2 fragTexCoord;
 in vec4 fragColor;
 uniform sampler2D texture0;
 uniform float phase[6];
+uniform vec2 facing;
+uniform float edgeBias;
+// The slit, brass brow and glowing eyes wrap around a single helmet.
+// Keep its painted outer silhouette for the shadow and pointer mask.
+vec3 visor(vec2 local,vec3 base){
+ float q=clamp((local.x-.5)/.303,-.999,.999);
+ float z=sqrt(1.-q*q);
+ float front=q*facing.x+z*facing.y;
+ float view=q*facing.y-z*facing.x;
+ float u=.5+.284*view;
+ vec4 steel=texture(texture0,(vec2(1.,3.)+vec2(u,local.y))/vec2(3.,6.));
+ vec2 backUV=vec2(.48+q*.17,.32+local.y*.50);
+ vec3 rear=texture(texture0,(vec2(0.,1.)+backUV)/vec2(3.,6.)).rgb;
+ rear*=vec3(.79,.8,.83)*(.75+.25*z);
+ float cheek=smoothstep(.24,.57,local.y);
+ vec3 face=mix(rear,steel.rgb,smoothstep(.12,.95,steel.a));
+ float eye=length(vec2((abs(view)-.33)*5.,(local.y-.57+.032*abs(view))*44.));
+ face+=vec3(.95,.33,.045)*exp(-eye*eye)*smoothstep(.12,.45,front);
+ vec3 plate=mix(rear,face,smoothstep(-.13,.14,front));
+ return mix(base,plate,cheek);
+}
+// Transport the plate detail around its curved face while retaining the
+// painted silhouette. The jewel and buckle use the same material coordinates.
+uniform vec4 shoulderView; // forward axis, breastplate centre, radius
+vec3 plateSurface(vec2 local,vec2 cell,vec3 base,vec2 dx,vec2 dy){
+ bool chest=cell.y==3.;
+ bool cap=cell.x==0.;
+ float u=chest?shoulderView.z:cap?.492:cell.x==1.?.47:.51;
+ float r=chest?mix(shoulderView.w,.262,smoothstep(.43,.64,local.y)):
+         cap?.326:cell.x==1.?.197:.172;
+ vec2 dir=shoulderView.xy;
+ if(cell.y==5.)dir.x=-dir.x;
+ float q=clamp((local.x-u)/r,-.999,.999);
+ float z=sqrt(1.-q*q);
+ float front=q*dir.x+z*dir.y;
+ float around=q*dir.y-z*dir.x;
+ vec2 grid=vec2(3.,6.);
+ if(chest){
+  base=textureGrad(texture0,fragTexCoord+vec2(2./3.,0.),dx,dy).rgb;
+  if(front<=0.)cell.x=2.;
+ }
+ vec2 uv=(cell+vec2(u+r*around,local.y))/grid;
+ vec4 detail=textureGrad(texture0,uv,dx,dy);
+ // The lateral faces have their own tangent. Sampling the last column
+ // of the frontal art at grazing angles would draw long horizontal stripes.
+ float lateral=-front*sign(around);
+ vec2 sideUV=chest ? vec2(.48+.213*lateral,.11+.75*local.y)+vec2(0.,1.)
+                   : cell+vec2(u+.78*r*lateral+.028*sign(around),local.y);
+ vec4 sidePanel=textureGrad(texture0,sideUV/grid,dx,dy);
+ float flank=1.-smoothstep(.48,.75,abs(front));
+ vec3 plate=mix(base,detail.rgb,smoothstep(.22,.96,detail.a));
+ plate=mix(plate,sidePanel.rgb,flank*smoothstep(.26,.9,sidePanel.a));
+ float rear=smoothstep(-.15,.45,-front);
+ return mix(base,plate,smoothstep(.07,.34,z))*(1.-.13*rear)*(.88+.12*z);
+}
 out vec4 finalColor;
 vec2 stoneSeed(vec2 p){
  vec3 v=fract(vec3(p.x,p.y,p.x)*vec3(.1031,.1030,.0973));
@@ -69,11 +140,26 @@ vec2 fractures(vec2 p){
  return vec2(plate,second-closest);
 }
 void main(){
- vec4 paint=texture(texture0,fragTexCoord)*fragColor;
- vec2 part=fragTexCoord*vec2(8.0,6.0);
+ vec4 pigment=texture(texture0,fragTexCoord);
+ // Supersampling changes the automatically selected mip. Keep opacity
+ // at the final pixel footprint, but sample bevels and runes at full detail.
+ if(edgeBias>0.0){
+  vec4 edge=texture(texture0,fragTexCoord,edgeBias);
+  pigment.rgb=mix(edge.rgb,pigment.rgb,smoothstep(.02,.38,pigment.a));
+  pigment.a=edge.a;
+ }
+ vec4 paint=pigment*fragColor;
+ vec2 dx=dFdx(fragTexCoord),dy=dFdy(fragTexCoord);
+ bool rig=textureSize(texture0,0).x==768;
+ vec2 part=fragTexCoord*vec2(rig?3.0:8.0,6.0);
  vec2 local=fract(part);
  int partIndex=clamp(int(part.y),0,5);
+ if(rig&&partIndex==3&&int(part.x)==1&&paint.a>.004)
+  paint.rgb=visor(local,pigment.rgb)*fragColor.rgb;
+ if(rig&&paint.a>.004&&(partIndex>3||(partIndex==3&&int(part.x)==0)))
+  paint.rgb=plateSurface(local,floor(part),pigment.rgb,dx,dy)*fragColor.rgb;
  float wear=phase[partIndex];
+ if(wear<=0.){finalColor=paint;return;}
  vec2 warp=0.31*sin(local.yx*vec2(59.0,72.0)+sin(local*27.0));
  vec2 stone=fractures(mat2(.96,.27,-.27,.96)*(local*vec2(25.0,30.0)+warp)+floor(part)*vec2(5.0,11.0));
  float grain=stoneSeed(floor(part*139.0)).y;
@@ -83,10 +169,15 @@ void main(){
  bool torso=partIndex==0||partIndex==3;
  if(torso){
   // The chest caves in around the ember, then the outside plates crumble.
-  float coreDistance=length((local-vec2(.50,partIndex==0?.67:.58))*vec2(1.25,1.0));
+  // The new close-cropped breastplate and cape occupy almost a full cell.
+  // Measure wear in body units so overlapping plates shed during the cloud.
+  vec2 radial=rig?(local-vec2(.50,.50))*vec2(.80,.62):
+                  (local-vec2(.50,partIndex==0?.67:.58))*vec2(1.25,1.);
+  float coreDistance=length(radial);
   resistance=.43*stone.x+.10*grain+.55*smoothstep(.06,.37,coreDistance);
  }
  float threshold=mix(-0.10,1.18,wear);
+ if(torso&&rig)threshold+=.11*sin(3.141593*wear);
  float rim=resistance-threshold;
  float fractureFront=(1.0-smoothstep(.035,.16,abs(rim)))*smoothstep(0.0,.14,wear);
  float seam=(1.0-smoothstep(.018,.095,stone.y))*fractureFront;
@@ -105,6 +196,9 @@ void main(){
 )GLSL";
  dissolve=LoadShaderFromMemory(nullptr,fragment);
  phaseLocation=GetShaderLocation(dissolve,"phase[0]");
+ viewLocation=GetShaderLocation(dissolve,"facing");
+ coverageLocation=GetShaderLocation(dissolve,"edgeBias");
+ torsoLocation=GetShaderLocation(dissolve,"shoulderView");
 }
 
 inline void unload(){
@@ -112,7 +206,7 @@ inline void unload(){
  if(edge.id)UnloadTexture(edge);
  if(airborneAsh.id)UnloadTexture(airborneAsh);
  if(phaseLocation>=0)UnloadShader(dissolve);
- ash={};edge={};airborneAsh={};dissolve={};phaseLocation=-1;pileAlpha.clear();
+ ash={};edge={};airborneAsh={};dissolve={};phaseLocation=viewLocation=torsoLocation=coverageLocation=-1;pileAlpha.clear();
 }
 
 inline varkhor_ash_motion::Key sample(float phase){
@@ -162,7 +256,7 @@ inline bool cutout(const Enemy& e,float x,float y,const varkhor_ash_motion::Key&
  constexpr std::array descent{32.f,13.f,15.f,33.f,23.f,25.f};
  constexpr std::array fan{0.f,-10.f,10.f,-2.f,-14.f,14.f};
  constexpr std::array rotation{9.f,-18.f,21.f,8.f,-23.f,26.f};
- const bool useShader=phaseLocation>=0&&motion.dissolve>0&&!shadow&&!probe;
+ const bool useShader=phaseLocation>=0&&!shadow&&!probe;
  const float flank=side(e);
  std::array<float,6> wear{};
  volcano_actors::BrokenParts parts{};
@@ -173,15 +267,13 @@ inline bool cutout(const Enemy& e,float x,float y,const varkhor_ash_motion::Key&
   const float release=enemy_death::window(wear[p],.02f,.84f);
   const float releaseWeight=torso?.50f:.26f;
   const float drop=descent[p]*((1-releaseWeight)*motion.sink+releaseWeight*release);
-  const float visibility=useShader?float(wear[p]<1.f):1.f-wear[p];
+  const bool cutByWear=useShader||(phaseLocation>=0&&probe&&volcano_actors::basalt::art.id);
+  const float visibility=cutByWear?float(wear[p]<1.f):1.f-wear[p];
   parts[p]={{flank*4.f*motion.sink+fan[p]*release,drop},
             flank*5.f*motion.sink+rotation[p]*release,
-            (partMask&part)!=0?visibility:0.f};
+            (partMask&part)!=0?visibility:0.f,phaseLocation>=0?wear[p]:0.f};
  }
- if(useShader){
-  BeginShaderMode(dissolve);
-  SetShaderValueV(dissolve,phaseLocation,wear.data(),SHADER_UNIFORM_FLOAT,int(wear.size()));
- }
+ if(useShader)beginArmor(e.deathMotion,wear.data());
  const bool picked=volcano_actors::draw(e.type,x,y,1,e.deathMotion,e.deathAction,outline,probe,shadow,false,
                                        false,e.deathSpecial,nullptr,0,opacity,0,&parts,volcano_actors::punchTarget(e));
  if(useShader)EndShaderMode();

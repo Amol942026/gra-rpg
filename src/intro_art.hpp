@@ -80,16 +80,7 @@ void observatoryObjects(float time){
     for(int i=0;i<4;i++)line(1070+i*5,547-i*1.5f,1075+i*5,549-i*1.5f,rgb(103,80,66),.8f);
     ellipse(1062,548,3,5,rgb(223,196,149));ellipse(1103,543,3,5,rgb(223,196,149));
 }
-void observatory(float time,bool decorations=true){
-    DrawRectangleGradientV(-int(std::ceil(panelOrigin().x)),-int(std::ceil(panelOrigin().y)),viewWidth()+1,WorldH+1,rgb(10,13,29),rgb(28,23,43));
-    // Deep arched opening, hazy nebulae and fine stars behind the stonework.
-    ellipse(720,320,448,248,rgb(22,24,46));
-    glow(613,237,222,141,rgb(84,60,125,58));glow(848,252,243,159,rgb(44,72,111,58));
-    for(int i=0;i<115;i++){
-        float px=325+(i*137)%785,py=135+(i*53)%225,alpha=.2f+.18f*std::sin(time*.8f+i);
-        if(i%15==0)star(px,py,3,Fade(rgb(210,200,236),alpha+.15f));
-        else DrawCircleV({px,py},i%7?.8f:1.5f,Fade(rgb(186,181,223),alpha));
-    }
+void observatoryArch(){
     arc(720,355,459,266,PI,2*PI,rgb(57,52,77),22);
     arc(720,355,449,254,PI,2*PI,rgb(110,91,127),2);
     arc(720,355,471,278,PI,2*PI,rgb(25,26,43),5);
@@ -98,13 +89,8 @@ void observatory(float time,bool decorations=true){
         line(720+std::cos(a)*451,355+std::sin(a)*255,720+std::cos(a)*468,355+std::sin(a)*273,rgb(34,33,54),2);
         if(i%2==0)star(720+std::cos(a)*459,355+std::sin(a)*263,2,Fade(Gold,.35f));
     }
-    for(int i=0;i<3;i++){
-        float x=475+i*235,y=170+i%2*27;
-        glow(x+13,y+36,25,68,rgb(191,50,86,26));
-        stroke({x,y},{x+26,y+15},{x-9,y+49},{x+20,y+74},3,rgb(153,58,86,160));
-        stroke({x,y},{x+26,y+15},{x-9,y+49},{x+20,y+74},.8f,rgb(242,115,133,155));
-        line(x+10,y+35,x-8,y+43,rgb(142,55,80,135),1);
-    }
+}
+void observatoryDais(float time,bool decorations){
     // Rounded stone dais, inset rings, radial joints, worn chips and runes.
     ellipse(720,487,560,159,rgb(16,18,32));ellipse(720,474,555,156,rgb(52,46,65));
     arc(720,474,550,154,0,PI,rgb(91,76,103),2);
@@ -134,6 +120,26 @@ void observatory(float time,bool decorations=true){
         float px=320+(i*163)%790,py=220+std::fmod(i*31+time*(4+i%3),310.f);
         DrawCircleV({px,py},i%3?1:1.5f,Fade(rgb(201,170,225),.13f+.1f*std::sin(time+i)));
     }
+}
+void observatory(float time,bool decorations=true){
+    DrawRectangleGradientV(-int(std::ceil(panelOrigin().x)),-int(std::ceil(panelOrigin().y)),viewWidth()+1,WorldH+1,rgb(10,13,29),rgb(28,23,43));
+    // Deep arched opening, hazy nebulae and fine stars behind the stonework.
+    ellipse(720,320,448,248,rgb(22,24,46));
+    glow(613,237,222,141,rgb(84,60,125,58));glow(848,252,243,159,rgb(44,72,111,58));
+    for(int i=0;i<115;i++){
+        float px=325+(i*137)%785,py=135+(i*53)%225,alpha=.2f+.18f*std::sin(time*.8f+i);
+        if(i%15==0)star(px,py,3,Fade(rgb(210,200,236),alpha+.15f));
+        else DrawCircleV({px,py},i%7?.8f:1.5f,Fade(rgb(186,181,223),alpha));
+    }
+    observatoryArch();
+    for(int i=0;i<3;i++){
+        float x=475+i*235,y=170+i%2*27;
+        glow(x+13,y+36,25,68,rgb(191,50,86,26));
+        stroke({x,y},{x+26,y+15},{x-9,y+49},{x+20,y+74},3,rgb(153,58,86,160));
+        stroke({x,y},{x+26,y+15},{x-9,y+49},{x+20,y+74},.8f,rgb(242,115,133,155));
+        line(x+10,y+35,x-8,y+43,rgb(142,55,80,135),1);
+    }
+    observatoryDais(time,decorations);
 }
 void mage(float x,float y,float size,float time,float casting){
     float breath=std::sin(time*2)*.55f,lift=casting*13;

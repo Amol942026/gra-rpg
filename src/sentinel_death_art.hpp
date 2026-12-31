@@ -4,6 +4,10 @@
 namespace sentinel_death_art {
 constexpr int Species=4;
 constexpr float Tile=128.f;
+// The plates tip over as they land. Shorten both the travel and the final
+// projection so the pieces stay separate without changing the standing pose.
+constexpr float Spread=SentinelArtScale*.75f;
+constexpr float RestScale=.80f;
 struct Fragment {
  int part;
  std::array<Vector2,4> cut;
@@ -71,8 +75,9 @@ inline std::array<PartPose,6> startingPose(const Enemy& e,TurnView view){
  return parts;
 }
 
-struct Pose {Vector2 center;float radians,scaleX,scaleY;};
-inline Pose place(const Fragment& piece,const PartPose& source,float phase,float side,float shieldFacing){
+struct Pose {Vector2 center;float radians,scaleX,scaleY;ground_support::Plane ground{};};
+inline Pose place(const Fragment& piece,const PartPose& source,float phase,float side,float shieldFacing,
+                  const ground_support::Landing* floor=nullptr){
  const auto key=sample((phase-piece.delay)/(.95f-piece.delay));
  const float scale=volcano_actors::bodyScale(Species);
  const float start=source.angle*DEG2RAD;
@@ -89,9 +94,14 @@ inline Pose place(const Fragment& piece,const PartPose& source,float phase,float
   landing.x+=13.f*shieldFacing;
   landing.y+=(landing.y<0?9.f:-6.f)*shieldFacing;
  }
- return {{blend(from.x,landing.x*side,key.travel),blend(from.y,landing.y,key.travel)-piece.hop*key.lift},
-         blend(start,piece.turn*side*DEG2RAD,key.spin),scale*blend(source.scaleX,1,key.flatten),
-         scale*blend(source.scaleY,thickness,key.flatten)};
+ // Each plate follows a different track. Sample the floor below its path,
+ // excluding both the height of the standing armour and the bounce.
+ const Vector2 at{landing.x*side*Spread*key.travel,landing.y*Spread*key.travel};
+ const auto ground=floor?floor->tangent(at,{},key.travel,12.f,.82f):ground_support::Plane{};
+ return {{blend(from.x,landing.x*side*Spread,key.travel),
+          blend(from.y,landing.y*Spread,key.travel)-piece.hop*key.lift*SentinelArtScale},
+         blend(start,piece.turn*side*DEG2RAD,key.spin),scale*blend(source.scaleX,RestScale,key.flatten),
+          scale*blend(source.scaleY,thickness*RestScale,key.flatten),ground};
 }
 
 inline bool inCut(Vector2 local,const std::array<Vector2,4>& cut){
@@ -103,7 +113,7 @@ inline bool inCut(Vector2 local,const std::array<Vector2,4>& cut){
 }
 
 inline bool probeFragment(const volcano_actors::Atlas& atlas,const Fragment& piece,Pose pose,int direction,Vector2 point,const TurnRig* rig){
- const auto offset=rotate({point.x-pose.center.x,point.y-pose.center.y},-pose.radians);
+ const auto offset=rotate(pose.ground.inverse({point.x-pose.center.x,point.y-pose.center.y}),-pose.radians);
  Vector2 local{piece.origin.x+offset.x/pose.scaleX,piece.origin.y+offset.y/pose.scaleY};
  if(!inCut(local,piece.cut))return false;
  if(rig){
@@ -128,13 +138,13 @@ inline void paintFragment(const Fragment& piece,Pose pose,Vector2 anchor,int dir
    if(p.x>0 && p.x<Tile)p.x-=(bounded-p.y)*11.f/Tile;
    p={std::clamp(p.x,0.f,Tile),bounded};
   }
-  const auto rotated=rotate({(p.x-piece.origin.x)*pose.scaleX,(p.y-piece.origin.y)*pose.scaleY},pose.radians);
+  const auto rotated=pose.ground.map(rotate({(p.x-piece.origin.x)*pose.scaleX,(p.y-piece.origin.y)*pose.scaleY},pose.radians));
   points[i]={rotated.x+anchor.x+pose.center.x,rotated.y+anchor.y+pose.center.y};
   if(rig)uv[i]={2048.f*(piece.part+1)+mode+p.x-64,p.y-115};
   else uv[i]={(direction+p.x/Tile)/8.f,(piece.part+p.y/Tile)/6.f};
  }
  rlCheckRenderBatchLimit(6);
- rlBegin(RL_TRIANGLES);rlSetTexture(rig?rig->art.pages[0].color.id:texture.id);
+ sprite_stream::beginTriangles(rig?rig->art.pages[0].color.id:texture.id);
  rlColor4ub(tint.r,tint.g,tint.b,tint.a);
  for(int i:{0,1,2,0,2,3}){
   rlTexCoord2f(uv[i].x,uv[i].y);
@@ -143,12 +153,14 @@ inline void paintFragment(const Fragment& piece,Pose pose,Vector2 anchor,int dir
  rlEnd();
 }
 
-inline void paintChip(Vector2 base,float radius,float radians,Color outline,bool shadow,float opacity,int index){
+inline bool chipAt(Vector2 base,float radius,float radians,Color outline,bool shadow,float opacity,int index,const Vector2* probe){
  const auto vertex=[&](float x,float y){
   const auto p=rotate({x*radius,y*radius},radians);
   return Vector2{base.x+p.x,base.y+p.y};
  };
  const auto top=vertex(-.18f,-.94f),left=vertex(-1,.18f),bottom=vertex(.57f,.67f),right=vertex(.82f,-.23f),crest=vertex(.17f,-.18f);
+ if(probe)return opacity>=.4f&&(CheckCollisionPointTriangle(*probe,top,left,bottom)||
+                                  CheckCollisionPointTriangle(*probe,bottom,right,top));
  if(outline.a&&!shadow){
   DrawTriangle(vertex(-.18f,-1.35f),vertex(-1.30f,.18f),vertex(.70f,.98f),outline);
   DrawTriangle(vertex(.70f,.98f),vertex(1.15f,-.25f),vertex(-.18f,-1.35f),outline);
@@ -164,11 +176,13 @@ inline void paintChip(Vector2 base,float radius,float radians,Color outline,bool
  DrawTriangle(left,bottom,crest,pigment(rgb(34,31,43)));
  DrawTriangle(bottom,right,crest,pigment(bronze?rgb(105,77,51):rgb(72,71,88)));
  DrawTriangle(right,top,crest,lit);
+ return false;
 }
 
-inline Rectangle footprint(const Enemy&){return {-67,-33,134,64};}
+inline Rectangle footprint(const Enemy&){return {-67*Spread,-33*Spread,134*Spread,64*Spread};}
 
-inline bool draw(const Enemy& e,float x,float y,float phase,Color outline,const Vector2* probe,bool shadow,float opacity){
+inline bool fragmentsAt(const Enemy& e,float x,float y,float phase,Color outline,const Vector2* probe,bool shadow,float opacity,
+                        const ground_support::Landing* floor,bool contact=false){
  using namespace volcano_actors;
  const auto* art=turn_art::forType(e.type);
  const int key=int(e.animation.direction);
@@ -191,16 +205,29 @@ inline bool draw(const Enemy& e,float x,float y,float phase,Color outline,const 
  const float west=view.base==4?1-view.t:view.nextBase()==4?view.t:0.f;
  const float shieldFacing=west*west*(3-2*west);
  for(std::size_t i=0;i<fragments.size();i++)
-  poses[i]=place(fragments[i],source[fragments[i].part],phase,side,shieldFacing);
+  poses[i]=place(fragments[i],source[fragments[i].part],phase,side,shieldFacing,floor);
+ const auto scatterChips=[&]{
+  const auto scatter=sample((phase-.10f)/.78f);
+  const float visibility=enemy_death::window(phase,.10f,.36f)*opacity;
+  if(visibility>0)for(std::size_t i=0;i<chips.size();i++){
+   const auto& chip=chips[i];
+   Vector2 at{x+side*blend(chip.origin.x*SentinelArtScale,chip.landing.x*Spread,scatter.travel),
+                    y+blend(chip.origin.y*SentinelArtScale,chip.landing.y*Spread,scatter.travel)-chip.hop*scatter.lift*SentinelArtScale};
+   if(floor)at.y+=scatter.travel*floor->lift(side*chip.landing.x*Spread*scatter.travel,chip.landing.y*Spread*scatter.travel);
+   const Color edge=outline.a?Fade(outline,visibility*outline.a/255.f):BLANK;
+   if(chipAt(at,chip.radius*SentinelArtScale,side*chip.angle*DEG2RAD*scatter.spin,edge,shadow,visibility,int(i),probe))return true;
+  }
+  return false;
+ };
  if(probe){
   const Vector2 local{probe->x-x,probe->y-y};
   for(std::size_t i=0;i<fragments.size();i++)
    if(probeFragment(atlas,fragments[i],poses[i],direction,local,rig))return true;
-  return false;
+  return scatterChips();
  }
 
  rlPushMatrix();
- if(shadow){
+ if(shadow&&!contact){
   const float shear[]={1,0,0,0,-shadow_math::LightX,-shadow_math::LightY,0,0,0,0,1,0,
                        shadow_math::LightX*y,(1+shadow_math::LightY)*y,0,1};
   rlMultMatrixf(shear);
@@ -212,7 +239,7 @@ inline bool draw(const Enemy& e,float x,float y,float phase,Color outline,const 
  std::array<int,fragments.size()> order{};int index=0;
  for(int p:layers)for(size_t i=0;i<fragments.size();++i)if(fragments[i].part==p)order[index++]=int(i);
  const float fracture=enemy_death::window(phase,.10f,.65f)*.92f;
- if(rig)rig->begin(atlas.relief,shadow?0.f:fracture);
+ if(rig)rig->begin(atlas.relief,shadow?0.f:fracture,true);
  if(outline.a&&!shadow)
   for(const auto delta:{Vector2{-1.4f,0},Vector2{1.4f,0},Vector2{0,-1.4f},Vector2{0,1.4f}})
    for(int i:order)paintFragment(fragments[i],poses[i],{x+delta.x,y+delta.y},direction,atlas.silhouette,outline,rig,512.f);
@@ -221,18 +248,13 @@ inline bool draw(const Enemy& e,float x,float y,float phase,Color outline,const 
   const Color paint=Fade(WHITE,opacity);
   paintFragment(fragments[i],poses[i],{x,y},direction,shadow?atlas.silhouette:atlas.art,paint,rig,shadow?1024.f:0.f);
  }
- rlSetTexture(0);
+ rlSetTexture(rlGetTextureIdDefault());
  if(rig||relit)EndShaderMode();
- const auto scatter=sample((phase-.10f)/.78f);
- const float visibility=enemy_death::window(phase,.10f,.36f)*opacity;
- if(visibility>0)for(std::size_t i=0;i<chips.size();i++){
-  const auto& chip=chips[i];
-  const Vector2 at{x+side*blend(chip.origin.x,chip.landing.x,scatter.travel),
-                   y+blend(chip.origin.y,chip.landing.y,scatter.travel)-chip.hop*scatter.lift};
-  const Color edge=outline.a?Fade(outline,visibility*outline.a/255.f):BLANK;
-  paintChip(at,chip.radius,side*chip.angle*DEG2RAD*scatter.spin,edge,shadow,visibility,int(i));
- }
+ scatterChips();
  rlPopMatrix();
  return false;
+}
+inline bool draw(const Enemy& e,float x,float y,float phase,Color outline,const Vector2* probe,bool shadow,float opacity){
+ return fragmentsAt(e,x,y,phase,outline,probe,shadow,opacity,nullptr);
 }
 }

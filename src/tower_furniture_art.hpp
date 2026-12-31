@@ -193,10 +193,15 @@ void overlay(int id,float x,float y){
 struct Sprite {RenderTexture2D art{};Texture2D outline{};std::vector<unsigned char> mask;int w=0,h=0,opaqueTop=0;float ox=0,oy=0;bool animated=false;};
 std::array<Sprite,SpriteCount> sprites{};
 std::array<shadow_geometry::Sprite,SpriteCount> groundShadows;
+Texture2D relics{};
 void make(){
  tower_hearth::load();
+ relics=LoadTexture("assets/media/iskry-kniei/relikty.png");
+ if(relics.id){GenTextureMipmaps(&relics);SetTextureFilter(relics,TEXTURE_FILTER_TRILINEAR);}
  for(int id=0;id<SpriteCount;id++){
-  auto& s=sprites[id];bool small=id>=Orb&&id!=MerchantSprite;s.w=small?192:512;s.h=small?256:640;s.ox=small?48:128;s.oy=small?80:270;s.art=LoadRenderTexture(s.w,s.h);
+  auto& s=sprites[id];bool small=id>=Orb&&id!=MerchantSprite;s.w=small?192:512;s.h=small?256:640;s.ox=small?48:128;s.oy=small?80:270;
+  // Miron uses the character renderer. Furniture is painted in layer order.
+  s.art=id==MerchantSprite?LoadRenderTexture(s.w,s.h):render_targets::colorOnly(s.w,s.h);
   shadow_geometry::Polygons shadow;
   BeginTextureMode(s.art);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,2});
   if(id==MerchantSprite){auto m=merchant_art::make(s.ox,s.oy);shadow=m.shadows();m.draw();}
@@ -217,10 +222,10 @@ void make(){
   s.opaqueTop=top;
   UnloadImageColors(pixels);UnloadImage(source);Image border=GenImageColor(s.w,s.h,BLANK);auto* out=static_cast<Color*>(border.data);
   sprite_outline::paint(out,s.w,s.w,s.h,sprite_outline::Tower,[&](int n){return s.mask[n];});
-  s.outline=LoadTextureFromImage(border);SetTextureFilter(s.outline,TEXTURE_FILTER_BILINEAR);UnloadImage(border);
+  s.outline=sprite_outline::uploadMask(border);SetTextureFilter(s.outline,TEXTURE_FILTER_BILINEAR);UnloadImage(border);
  }
 }
-void unload(){for(auto& s:groundShadows)shadow_geometry::unload(s);for(auto& s:sprites){if(s.art.id)UnloadRenderTexture(s.art);if(s.outline.id)UnloadTexture(s.outline);s={};}tower_hearth::unload();miron_idle::unload();}
+void unload(){if(relics.id)UnloadTexture(relics);relics={};for(auto& s:groundShadows)shadow_geometry::unload(s);for(auto& s:sprites){if(s.art.id)UnloadRenderTexture(s.art);if(s.outline.id)UnloadTexture(s.outline);s={};}tower_hearth::unload();miron_idle::unload();}
 struct Part {int id;Vector2 shift{};float scale=1;Color tint=WHITE;float angle=0;};
 struct Parts {
  std::array<Part,8> values{};int count=0;

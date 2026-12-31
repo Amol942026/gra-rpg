@@ -24,17 +24,24 @@ inline bool runActorEdgeQA(const fs::path& output){
   a.moveBlend=1;a.phase=phase;a.idleTime=phase*2;
  };
  double energy[2]{};
- for(int type=0;type<EnemyTypeCount+3;type++){
+ // At a smaller display scale this rig uses a 4x sample grid, at larger
+ // scales a 2x grid. Both must smooth the moving outline without cropping.
+ constexpr float armorScales[]={.8f,4.f/3,1.5f};
+ constexpr int standard=EnemyTypeCount+3;
+ for(int group=0;group<standard+int(std::size(armorScales));group++){
+  const int extra=group-standard;
+  const int type=extra<0?group:VolcanoBossType;
   const char* name=type<EnemyTypeCount?enemyInfo(type).name:
                    type==EnemyTypeCount?"Eldrin":type==EnemyTypeCount+1?"Miron":"Prologue";
   double jumps[2]{},maxDrift=0;
   bool intact=true;
   int differences=0;
   std::vector<unsigned char> last[2];
-  for(int pose=0;pose<16;pose++){
+  if(extra>=0)log<<"Varkhor edge scale "<<armorScales[extra]<<'\n';
+  for(int pose=0;pose<(extra<0?16:5);pose++){
    const bool slide=pose<=4;
-   const int facing=slide?1:(pose-5)%8;
-   const float zoom=pose==13?1.5f:pose==14?2.4f:1.f;
+   const int facing=extra>=0?(3+2*extra):slide?1:(pose-5)%8;
+   const float zoom=extra>=0?armorScales[extra]:pose==13?1.5f:pose==14?2.4f:1.f;
    const float clock=slide?.8f:pose*.43f;
    const float x=(263.25f+(slide?.25f*pose:0.f))/zoom,y=376.625f/zoom;
    const Color outline=pose==11?Gold:BLANK;
@@ -107,6 +114,48 @@ inline bool runActorEdgeQA(const fs::path& output){
  actor_art::edgeCoverage=coverage;
  log<<"All squared step ratio "<<energy[1]/std::max(1.,energy[0])<<'\n';
  check(energy[1]<energy[0],"lower edge variation across subpixel motion");
+ // Translating the camera by whole pixels must only clip the image. Compare
+ // both visible halves to the same pose rendered fully inside the viewport.
+ const auto crossing=LoadRenderTexture(768,768);
+ auto stableEdge=[&](int type,float zoom){
+  if(!crossing.id)return false;
+  Enemy e{FirstSummonedEnemyId+type,type,{16,14},{16,14},100,100};
+  walk(e,5.f*PI/4+.13f,.35f);
+  auto capture=[&](float shift){
+   BeginTextureMode(crossing);ClearBackground(BLANK);
+   BeginMode2D({{shift,0},{0,0},0,zoom});
+   native_world::beginOpaqueFrame();
+   actor_art::drawEnemy(e,384.25f/zoom,555.375f/zoom,Gold);
+   native_world::finishOpaqueBackground();EndMode2D();EndTextureMode();
+   return LoadImageFromTexture(crossing.texture);
+  };
+  auto full=capture(0);
+  bool ok=full.data&&full.format==PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+  for(int dx:{-384,384}){
+   if(!ok)break;
+   auto part=capture(float(dx));
+   int visible=0,changed=0;
+   if(part.data&&part.format==full.format){
+    const auto* src=static_cast<const Color*>(full.data);
+    const auto* dst=static_cast<const Color*>(part.data);
+    for(int y=0;y<768;y++)for(int x=std::max(0,-dx);x<std::min(768,768-dx);x++){
+     const int n=768*y+x;
+     const auto a=src[n],b=dst[n+dx];
+     visible+=a.a>32;
+     changed+=std::max({std::abs(a.a-b.a),std::abs(a.r-b.r),std::abs(a.g-b.g),std::abs(a.b-b.b)})>6;
+    }
+   }
+   if(part.data)UnloadImage(part);
+   log<<"Camera edge "<<type<<" zoom "<<zoom<<" shift "<<dx<<" visible "<<visible<<" changed "<<changed<<'\n';
+   ok=visible>100&&changed<=std::max(12,visible/1000);
+  }
+  if(full.data)UnloadImage(full);
+  return ok;
+ };
+ check(stableEdge(EmberDrakeType,4.f/3),"drake keeps edge detail as it crosses the viewport");
+ check(stableEdge(FireImpType,1.5f),"imp keeps its outline as it crosses the viewport");
+ check(stableEdge(VolcanoBossType,2.f),"Varkhor keeps the same coverage on high DPI displays");
+ if(crossing.id)UnloadRenderTexture(crossing);
  // Eight live enemies in one game scene. Alternate order to distribute the
  // terrain-cache work fairly, and wait on the GPU before stopping the timer.
  constexpr int types[]={6,2,1,3,4,5,7,0};

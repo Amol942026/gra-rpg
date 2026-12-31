@@ -96,7 +96,22 @@ bool runTradeQA(){
        "stock page change clears the hidden purchase before confirmation");
  point(merchantOfferRect(5));clickTowerPanel();check(merchantOffer==11&&merchantSelectedItem().kind==Kind::BanditBow,"second page selects its actual better bow");
  mouse={0,0};shot("merchant-equipment");
+ game.collectedFragments=4;game.difficulty=Difficulty::Hard;game.gold=5000;
+ const Item premium=merchantSelectedItem();
+ check(premium.kind==Kind::GroveBow&&itemRarity(premium)==Rarity::ExtremelyRare,"late hard-mode shop selects the improved bow on the same page");
+ money=game.goldBalance();point(merchantTradeRect());clickTowerPanel();
+ check(game.bagCount(premium.kind)==1&&game.goldBalance()==money-itemBuyPrice(premium),
+       "the refreshed equipment row delivers exactly the displayed item and price");
+ game.collectedFragments=0;game.difficulty=Difficulty::Normal;
 
+ for(int tier=2;tier<=6;++tier){
+  const Item shard=item(Kind::DawnShard,tier);
+  const auto details=itemTooltipText(shard,{Place::Bag,10});
+  check(merchantItemName(shard)==details.name&&details.stat.find(std::to_string(tier-1)+" z 5")!=std::string::npos,
+        "the shop shows the fragment number once and never as an item upgrade");
+ }
+ const Item upgraded=item(Kind::Sword,2);
+ check(merchantItemName(upgraded)==itemName(upgraded)+" +2","the shop retains the tier of upgraded equipment");
  game.bag[10]=item(Kind::DawnShard,3);point(merchantBagRect(10));clickTowerPanel();money=game.goldBalance();point(merchantTradeRect());clickTowerPanel();
  check(game.bag[10].kind==Kind::DawnShard&&game.goldBalance()==money&&selectedMerchantStatus()==TradeResult::Protected,"quest protection applies through the real sell HUD");
  mouse={0,0};shot("merchant-protected-fragment");
@@ -113,7 +128,7 @@ bool runTradeQA(){
  check(game.goldBalance()==money&&selectedMerchantStatus()==TradeResult::NoSpace,"full bag rejects UI purchase without consuming currency");
  mouse={0,0};shot("merchant-full-bag");
  for(int i=0;i<3;i++){
-  const auto offer=merchantOfferItem(i);const int cost=itemBuyPrice(offer);
+  const auto offer=game.merchantOfferItem(i);const int cost=itemBuyPrice(offer);
   reset();nearestTowerInteraction();game.gold=5000;
   std::fill(game.bag.begin(),game.bag.end(),item(Kind::Helmet));
   game.bag[5]=item(offer.kind,offer.tier,96);game.bag[7]=item(offer.kind,offer.tier,98);
@@ -151,19 +166,19 @@ bool runTradeQA(){
  check(merchantQuantity==2&&selectedMerchantStatus()==TradeResult::Success,"MAX sale respects remaining gold capacity");
  point(merchantTradeRect());clickTowerPanel();
  check(game.goldBalance()==GoldLimit&&game.bag[5].count==6,"MAX sale preserves the unsold remainder");
- reset();game.developerSession=true;game.bag.resize(BagSize*2);game.bag[6]=item(Kind::Mushroom,0,4);bagPage=0;
+ reset();game.developerSession=true;game.bag.resize(BagSize*2);game.bag[6]=item(Kind::Mushroom,0,4);bagScroll={};
  nearestTowerInteraction();
  point(merchantBagRect(6));clickTowerPanel();point(merchantMaxRect());clickTowerPanel();
  point(merchantPageRect(true));clickTowerPanel();
  check(merchantQuantity==4&&!merchantBuying&&merchantSale.index==6,"stock paging preserves a visible sale");
  point(merchantPageRect(false));clickTowerPanel();point(merchantOfferRect(1));clickTowerPanel();
- point(merchantPlusRect());clickTowerPanel();point(merchantBagPageRect(true));clickTowerPanel();
- check(bagPage==1&&merchantBuying&&merchantQuantity==2&&merchantSelectedItem().kind==Kind::Mana,
+ point(merchantPlusRect());clickTowerPanel();point(merchantBagRect(0));merchantBagPointer(-5,false,false,false);
+ check(bagIndex(0)==BagSize&&merchantBuying&&merchantQuantity==2&&merchantSelectedItem().kind==Kind::Mana,
        "a previous sale cannot reset a visible purchase when browsing the backpack");
  point(merchantPageRect(false));clickTowerPanel();
  check(merchantPage==0&&merchantOffer==1&&merchantQuantity==2,"an inactive page button keeps the current purchase");
  money=game.goldBalance();int manaBefore=game.bagCount(Kind::Mana);point(merchantTradeRect());clickTowerPanel();
- check(game.bagCount(Kind::Mana)==manaBefore+2&&game.goldBalance()==money-2*itemBuyPrice(item(Kind::Mana)),"confirmed purchase matches visible quantity across bag pages");
- bagPage=0;
+ check(game.bagCount(Kind::Mana)==manaBefore+2&&game.goldBalance()==money-2*itemBuyPrice(item(Kind::Mana)),"confirmed purchase matches visible quantity after scrolling");
+ bagScroll={};
  reset();report<<"Checks: "<<checks<<"; failures: "<<failures<<'\n';return failures==0;
 }

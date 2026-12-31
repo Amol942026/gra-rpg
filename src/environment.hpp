@@ -137,11 +137,13 @@ void drawPropTexture(const Prop& prop,Texture2D texture,bool upright,Color tint,
     const int step=graphicsQuality.detail().plantStep;
     const auto bend=[&](int y){return tree_wind::cached?wind.bends[y/5]:treeBend(prop,float(y),game.time);};
     plant_filter::Batch single;
-    const int slot=upright?-1:(group?*group:single).add(base,size,texture,step,bend);
+    const auto roots=plant_filter::Roots::at(prop,size,texture.width/180);
+    const int slot=(group?*group:single).add(base,size,texture,step,bend,roots,upright);
     rlSetTexture(texture.id);rlBegin(RL_QUADS);rlColor4ub(tint.r,tint.g,tint.b,tint.a);
     for(int y=0;y<230;y+=step){
         const int end=std::min(y+step,230);
-        const auto band=prop_coverage::profiles[prop.type].strip(y,end,texture.id);
+        const int pad=(slot>=0&&end>176&&(roots.left||roots.right))?12:0;
+        const auto band=prop_coverage::profiles[prop.type].strip(std::max(0,y-pad),std::min(230,end+pad),texture.id);
         if(band.empty())continue;
         float top=base.y+(y-208)*size,bottom=base.y+(end-208)*size;
         float left0=base.x+(-90+bend(y))*size;

@@ -1,0 +1,29 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\audio\\emberfall-napisy-20261227-0514\\manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\napisy-koncowe",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\napisy-koncowe\\home.ogg",
+      "sha256": "c3db886c4cf4f8e7454e902f4ad93456418cf44c51ce051b7d1e9f007c483b8c",
+      "bytes": 701519,
+      "role": "music"
+    }
+  ],
+  "provenance": {
+    "title": "Droga do domu",
+    "composition": "Oryginalna kompozycja na napisy do gry Emberfall. Synteza własna w Csound 6.18.1, montaż w Audacity 3.7.9. Bez zewnętrznych sampli.",
+    "bpm": 80,
+    "sampleRate": 48000,
+    "loop": false,
+    "sources": {
+      "partytura.py": "03b817949803f53ee13430666b956420b8308129b45ec0ba8738074602cf1473",
+      "score.json": "3f83d830b34814fccd98486b903c55b21b21946ad3fa43ee633df313e53b04e9",
+      "home.csd": "b9be771878540bc82f7a5640680bf8ef776839cc70db19c753183d317a2ab3c2",
+      "home-recipe.json": "0ea74047c8397b75dd42d9cbb8f7fe3f4b33f9d54ccb35b621f4089988f27c6e",
+      "home.wav": "e03e2e29323b35c38b930e945782fa4449e50c626ee7cfa4d2caea5f51bce3dd"
+    }
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

@@ -205,11 +205,11 @@ void drawSpellBook(){
         const float x=card.x+card.width/2,y=card.y;
         const Color accent=spell_art::tint(spell);
         panel(card,inside(card)||selected?Card:Panel);
-        DrawRectangleLinesEx(card,selected?2:1,selected?Green:Line);
+        uiFrameBorder(card,selected?2:1,selected?Green:Line);
         if(!spellLessonOpen){
             const Rectangle key{card.x+14,y+14,28,26};
             rect(key.x,key.y,key.width,key.height,Ink);
-            DrawRectangleLinesEx(key,1,selected?Green:Line);
+            uiFrameBorder(key,1,selected?Green:Line);
             center(TextFormat("%d",i+1),key.x+14,key.y+5,15,selected?Green:known?Gold:Muted);
         }
         spell_art::icon(spell,x,y+44,1.26f,known||spellLessonOpen?1:.5f);
@@ -226,7 +226,7 @@ void drawSpellBook(){
         }
         center(TextFormat("Mana %d     ·     Odnowienie %s s",int(def.mana),statValueText(def.cooldown).c_str()),x,y+173,15,Blue);
         bool enabled=known||(spellLessonOpen&&game.spellLessonStatus(spell)==LearnSpellResult::Success);
-        panel(button,enabled&&inside(button)?Card:Ink);DrawRectangleLinesEx(button,1,enabled?Gold:Line);
+        panel(button,enabled&&inside(button)?Card:Ink);uiFrameBorder(button,1,enabled?Gold:Line);
         const char* action=known?(selected?"WYBRANO":"WYBIERZ"):(spellLessonOpen?"NAUCZ SIĘ":"U ELDRINA");
         if(!known)action=TextFormat("%s  —  %d ZŁ",action,def.price);
         else if(game.spellRemaining(spell)>0)action=TextFormat("%s  ·  GOTOWE ZA %d s",action,int(std::ceil(game.spellRemaining(spell))));

@@ -23,6 +23,8 @@ struct StrideStart {
  bool aimAfterMove=false;
  bool checkArrival=false;
  bool sightAfterMove=false;
+ bool stopAtBank=false;
+ bool reachedBank=false;
 };
 struct TargetStep {
  float duration=0;
@@ -74,8 +76,18 @@ static V closingStride(V target,V travel,float dt,float active,float speed,float
  const float limit=speed*(active/slices);
  for(int i=slices-1;i>=0;i--){
   const V to=target-advance*float(i)-stride;
-  const float amount=std::clamp(length(to)-reach,0.f,limit);
-  if(amount>0)stride=stride+normalized(to-advance*.5f)*amount;
+  const V from=to-advance,axis=normalized(to-advance*.5f);
+  const float gap=length(to)-reach;
+  float amount=std::clamp(gap,0.f,limit);
+  if(gap<limit&&length(from)>reach&&ridge::dot(advance,axis)<0){
+   // A roll towards the attacker closes the gap partway through this
+   // slice. Stop at contact, not at the hero's later position.
+   amount=limit*std::min(1.f,shotContact(from,advance-axis*limit,reach,false));
+  }else if(gap>0&&length(from)<reach){
+   // On exit only the part after the boundary is available for pursuit.
+   amount=std::min(amount,limit*shotContact(to,advance*-1.f,reach,false));
+  }
+  if(amount>0)stride=stride+axis*amount;
  }
  return stride;
 }
@@ -86,27 +98,36 @@ V lungeVelocity(const Enemy& e,V hero,float dt,V travel={})const{
  const float active=std::min(e.windup,lunge.duration)-std::max(0.f,e.windup-dt);
  if(active<=0||dt<=0)return {};
  const float reach=e.radius()+HeroBodyRadius+lunge.clearance;
- const V stride=closingStride(hero-e.pos,travel,dt,active,lunge.speed,reach);
+ // A lunge consumes surface distance, while the separation between
+ // bodies is horizontal. Solve contact with the projected budget.
+ const float budget=lunge.speed*active;
+ const V forward=normalized(hero-e.pos-travel*.5f);
+ const float flat=length(terrain_height::step(location,e.pos,forward*budget));
+ const V stride=closingStride(hero-e.pos,travel,dt,active,flat/active,reach);
  const float wanted=length(stride);
  if(wanted<=0)return {};
  // A post or trunk may block only the last part of the lunge. Sweep
  // a long enough ray even when the remaining step is nearly zero.
  // Leave the same contact margin as constrainEnemy so the body solver
  // cannot slide the attacker farther at higher update rates.
- const V axis=normalized(stride);
+ const V axis=stride*(1.f/wanted);
  const float ray=std::max(.1f,wanted);
- const auto hit=footprintContact(e.pos,axis*ray,e.radius()+.002f,true);
+ const auto hit=footprintContact(e.pos,axis*ray,e.radius()+EnemySeparation,true);
  const float allowed=hit.fraction<=1?std::clamp(ray*hit.fraction-.00002f,0.f,wanted):wanted;
  if(allowed<=0)return {};
  const V step=axis*allowed;
- if(clearEnemySegment(e.pos,e.pos+step,e.radius()))return step*(1.f/dt);
+ const auto velocity=[&](V delta){
+  const float needed=surfaceDistance(e.pos,e.pos+delta);
+  return axis*(std::min(budget,needed)/dt);
+ };
+ if(clearEnemySegment(e.pos,e.pos+step,e.radius()))return velocity(step);
  // Water and broken ground can still interrupt the step.
  float a=0,b=allowed;
  while(b-a>.00002f){
   const float t=(a+b)*.5f;
   if(clearEnemySegment(e.pos,e.pos+axis*t,e.radius()))a=t;else b=t;
  }
- return axis*(a/dt);
+ return velocity(axis*a);
 }
 // Attacks that can interrupt a dash use its committed trajectory. For
 // walking targets, use the actual stride resolved by terrain and bodies.
@@ -135,12 +156,14 @@ V targetAt(const Enemy& e,ImpactTime when)const{
  const auto& targets=when.step->targets;
  return targetStart(e,targets)+attackTravel(e,when.elapsed,targets);
 }
+// Contact uses the projectile itself, not the radius of the explosion.
+static constexpr float ArrowContactRadius=.09f, SpellContactRadius=.18f;
 bool shotsNearEnemy(const Enemy& e,float dt)const{
  const auto nearby=[&](const auto& shot,float radius){
   const float reach=std::min(shot.remaining,length(shot.velocity)*dt);
   return !outsideCircleBounds(e.pos-shot.pos,reach+radius+e.radius()+1.f);
  };
- for(const auto& a:arrows)if(nearby(a,.09f))return true;
+ for(const auto& a:arrows)if(nearby(a,ArrowContactRadius))return true;
  for(const auto& b:fireballs)if(nearby(b,spellDefinition(b.spell).radius))return true;
  return false;
 }
@@ -202,6 +225,22 @@ struct ShotStep {
  bool last;
 };
 template<class Shot>
+float playerShotContact(const Shot& shot,const ShotStep& path,const Enemy& enemy,V from,V stride,float radius,float padding)const{
+ const V carry=shot.flight.offset;
+ const float hit=shotContact(from,shot.velocity,radius,path.last,carry,path.seconds,stride);
+ if(hit<=1||path.last||!path.targets.starts||enemy.strike<=0||path.speed<=0)return hit;
+ // A lunging attacker can finish one coordinate rounding unit short
+ // of the shot on the very step its blow lands. Resolve a tie like
+ // other contacts, without borrowing travel through cover or past range.
+ const V end=from+(carry+path.delta-stride);
+ if(outsideCircleBounds(end,radius+ImpactEdge)||length(end)>radius+ImpactEdge)return hit;
+ const double span=std::min(path.seconds+ContactEpsilon,(double(shot.remaining)+shot.flight.range)/path.speed);
+ if(span<=path.seconds)return hit;
+ const float t=shotContact(from,shot.velocity,radius,false,carry,span,stride);
+ if(t<=1&&projectileObstruction(shot.pos,shot.velocity,padding,true,carry,span*t)>1)return 1;
+ return hit;
+}
+template<class Shot>
 static ShotStep shotStep(const Shot& shot,float dt,TargetStep targets){
  const float travel=projectileTravel(shot.remaining,shot.velocity,dt);
  const bool last=travel>=shot.remaining;
@@ -220,31 +259,37 @@ struct IncomingFlight {
 template<class Shot>
 IncomingFlight incomingFlight(const Shot& shot,V heroBefore,float dt,float padding,const CombatStep* step)const{
  const float speed=length(shot.velocity);
- const float lifetime=speed>0?shot.remaining/speed:0;
- const float span=std::min(dt,lifetime);
- const V heroTravel=(player-heroBefore)*(span/dt);
- const float obstacle=shotObstruction(shot.pos,shot.velocity,padding,span>=lifetime,shot.flight.offset,span);
+ // Both projectiles already carry the rounding loss from prior frames.
+ // Keep it through the relative sweep, including the last fraction of range.
+ const double lifetime=speed>0?(double(shot.remaining)+shot.flight.range)/speed:0;
+ const double seconds=std::min(double(dt),lifetime);
+ const double part=seconds/dt;
+ const float span=float(seconds);
+ const V heroTravel=(player-heroBefore)*float(part);
+ const float obstacle=shotObstruction(shot.pos,shot.velocity,padding,seconds>=lifetime,shot.flight.offset,seconds);
  IncomingFlight path{span,speed,obstacle,2,heroTravel};
  if(dead())return path;
- // Subtract the coordinates before adding the fractional displacements.
- // This keeps the relative motion accurate even near the far map edge.
  const V begin=step?step->travelFrom:V{},end=step?step->travelTo:V{};
- const V from=shot.pos-heroBefore+(shot.flight.offset-begin);
- const V relative=shot.velocity*span-(heroTravel+(end-begin)*(span/dt));
- if(outsideCircleBounds(from,.42f+std::abs(relative.x)+std::abs(relative.y)))return path;
+ const V delta=player-heroBefore;
+ const double x=double(shot.pos.x)-heroBefore.x+double(shot.flight.offset.x)-begin.x;
+ const double y=double(shot.pos.y)-heroBefore.y+double(shot.flight.offset.y)-begin.y;
+ const double dx=shot.velocity.x*seconds-(double(delta.x)+end.x-begin.x)*part;
+ const double dy=shot.velocity.y*seconds-(double(delta.y)+end.y-begin.y)*part;
+ constexpr double radius=.42f;
+ if(std::abs(x)>radius+std::abs(dx)+.0001||std::abs(y)>radius+std::abs(dy)+.0001)return path;
  // The usual terrain sweep discards tiny segments. This one can be
  // arbitrarily short at a combat boundary. Use the stable entry root.
- const double c=double(from.x)*from.x+double(from.y)*from.y-double(.42f)*.42f;
+ const double c=x*x+y*y-radius*radius;
  if(c<=0){path.contact=0;return path;}
- const double b=double(from.x)*relative.x+double(from.y)*relative.y;
+ const double b=x*dx+y*dy;
  if(b>=0)return path;
- const double a=double(relative.x)*relative.x+double(relative.y)*relative.y;
+ const double a=dx*dx+dy*dy;
  const double disc=b*b-a*c;
  if(disc<0)return path;
  const double hit=c/(std::sqrt(disc)-b);
  if(hit<=1)path.contact=float(hit);
- else if(span>0&&obstacle>1&&hit*span<=std::min(lifetime,span+ContactEpsilon)&&
-         shotObstruction(shot.pos,shot.velocity,padding,true,shot.flight.offset,span*float(hit))>1){
+ else if(seconds>0&&obstacle>1&&hit*seconds<=std::min(lifetime,seconds+ContactEpsilon)&&
+         shotObstruction(shot.pos,shot.velocity,padding,true,shot.flight.offset,seconds*hit)>1){
   // Round a simultaneous arrival to the step boundary only when the
   // projectile has the range and the last fraction is free of cover.
   path.contact=1;
@@ -292,6 +337,43 @@ void aimAfterStride(Enemy& e,float dt){
 float normalAttackRange(const Enemy& e)const{
  return usesCinders(e)?4.5f:largeMeleeBoss(e.type)?LargeBossWindupRange:enemyInfo(e.type).attackReach;
 }
+float pursuitSpacing(const Enemy& e)const{
+ return usesCinders(e)?3.5f:largeMeleeBoss(e.type)?1.7f:enemyInfo(e.type).attackReach-.2f;
+}
+// Integrate a turn towards a moving target (RK4). The chord can be
+// shorter than a straight stride. Normalizing the result would give
+// the pursuer extra reach on a sideways dodge in a long frame.
+V pursuitCourse(V at,V gap,V travel,float stride)const{
+ if(travel.x==0&&travel.y==0)return normalized(gap);
+ // On a slope each bearing has its own horizontal speed. Steering
+ // with the full surface speed until the end of the turn made a roll
+ // past a charging beast cross its minimum range only in short frames.
+ const bool sloped=stride>.0001f&&elevation(at)!=0;
+ float vertical=0;
+ const auto along=[&](V offset,V target,float weight){
+  const V axis=normalized(target-offset);
+  if(!sloped)return axis;
+  const V p=at+offset;
+  constexpr float half=.025f;
+  const float grade=(elevation(p+axis*half)-elevation(p-axis*half))/(2*half);
+  const float scale=1.f/std::sqrt(1+grade*grade);
+  vertical+=weight*scale*grade;
+  return axis*scale;
+ };
+ V mid=gap+travel*.5f;
+ if(sloped&&length(travel)>.001f){
+  const V start=at+gap;
+  mid=gap+terrain_height::step(location,start,normalized(travel)*(.5f*surfaceDistance(start,start+travel)));
+ }
+ const V a=along({},gap,1);
+ const V b=along(a*(stride*.5f),mid,2);
+ const V c=along(b*(stride*.5f),mid,2);
+ const V d=along(c*stride,gap+travel,1);
+ const V chord=(a+(b+c)*2.f+d)*(1.f/6);
+ if(!sloped)return chord;
+ // Return the surface pace. moveEnemies applies the grade once.
+ return normalized(chord)*std::min(1.f,std::sqrt(ridge::dot(chord,chord)+vertical*vertical/36));
+}
 static float rushRange(const Enemy& e){
  const auto& rush=chargeProfile(e.type);
  return std::min(EnemySightRange,rush.speed*rush.duration+e.radius());
@@ -311,10 +393,30 @@ float approachTime(const Enemy& e,float end,Motion&& heroTravel)const{
  if(outsideCircleBounds(gap,EnemySightRange+closing*end))return end;
  const float d=length(gap);
  if(d>EnemySightRange+closing*end)return end;
- // Recovery blocks new attacks, but not the sight clock of a
- // special ability. Only the sight boundary matters in that case.
+ // During recovery a pursuer waits inside its preferred gap. A roll can
+ // cross that gap in either direction. Giving the pursuer the whole frame
+ // on exit (or no time on entry) shifts the next attack by a full stride.
  const bool cooling=e.attack>ContactEpsilon||e.plantedAttack();
- if(cooling&&d+topSpeed*end<EnemySightRange)return end;
+ // The guardian can pick up a rock during the cooldown of his punch.
+ const bool throwReady=e.type==StoneGuardianType&&!e.plantedAttack()&&e.boulderCd<=ContactEpsilon;
+ if(cooling&&d+topSpeed*end<EnemySightRange&&(!throwReady||d+topSpeed*end<BoulderMinRange-ImpactEdge)){
+  if(e.plantedAttack())return end;
+  const float reach=normalAttackRange(e);
+  const float hold=inMarsh()&&d>reach+ImpactEdge?reach-ImpactEdge:pursuitSpacing(e);
+  if(std::abs(d-hold)>closing*end||std::abs(d-hold)<=ImpactEdge)return end;
+  const bool waiting=d<hold;
+  const auto crossed=[&](float t){
+   const V motion=heroTravel(t);
+   if(waiting)return length(gap+motion)>=hold;
+   const float stride=enemySpeed(e.type)*t;
+   // A pursuer on the last leg of a detour can meet a returning
+   // hero before it reaches the planned waypoint.
+   const V step=e.detour.turns.empty()?pursuitCourse(e.pos,gap,motion,stride)*stride:detourStride(e,t);
+   return length(gap+motion-terrain_height::step(location,e.pos,step))<=hold;
+  };
+  if(!crossed(end)||!clearStrikeLane(e,e.pos,player)||!canSeePlayer(e))return end;
+  return bracketTurn(end,crossed).second;
+ }
  float inner=normalAttackRange(e),outer=std::numeric_limits<float>::max();
  auto threshold=[&](float minimum,float maximum){
   if(d<minimum)outer=std::min(outer,minimum);
@@ -337,9 +439,10 @@ float approachTime(const Enemy& e,float end,Motion&& heroTravel)const{
    threshold(MarshRoots.minRange,MarshRoots.maxRange);
  }
  // Until the hero comes into sight there is no chase stride.
- const bool firstSight=d>=EnemySightRange;
+ const float sight=sightRadius(e);
+ const bool firstSight=d>=sight;
  if(firstSight){
-  inner=EnemySightRange;
+  inner=sight;
   // A new patrol can enter sight on its very first step. Let it pick
   // a real goal before predicting the crossing, also after a pause.
   if(!onPatrol&&!searching&&!e.plantedAttack()&&e.patrolWait<end&&end>.0002f)
@@ -354,7 +457,7 @@ float approachTime(const Enemy& e,float end,Motion&& heroTravel)const{
     end=std::min(end,std::max(.0002f,terrain_height::surfaceDistance(location,e.pos,stop)/pace));
    }
   }
- }else if(searching||cooling)outer=cooling?EnemySightRange:std::min(outer,EnemySightRange);
+ }else if(searching||cooling)outer=cooling&&!throwReady?EnemySightRange:std::min(outer,EnemySightRange);
  const float speed=firstSight||e.plantedAttack()?0.f:enemySpeed(e.type);
  if(d<inner||std::min(d-inner,outer-d)>(speed+closing)*end)return end;
  // An alerted enemy can cross the sight boundary while travelling
@@ -362,7 +465,7 @@ float approachTime(const Enemy& e,float end,Motion&& heroTravel)const{
  V patrol{};
  if(firstSight&&!e.plantedAttack()){
   if(onPatrol)patrol=patrolCourse(e,end);
-  else if(searching&&distance(e.pos,e.patrolGoal)>.28f)
+  else if(searching&&distance(e.pos,e.patrolGoal)>searchGap(e)+.03f)
    patrol=normalized(e.patrolGoal-e.pos)*enemySpeed(e.type);
  }
  auto separation=[&](float t){
@@ -371,12 +474,24 @@ float approachTime(const Enemy& e,float end,Motion&& heroTravel)const{
   // When the hero steps past the sight radius the pursuit still
   // advances towards the last sighting, not the new destination.
   const V heading=searching&&length(gap+motion)>=EnemySightRange?
-    normalized(e.patrolGoal-e.pos):normalized(gap+motion*.5f-normalized(gap)*(speed*t*.5f));
+    normalized(e.patrolGoal-e.pos):pursuitCourse(e.pos,gap,motion,speed*t);
   const V step=heading*(speed*t);
   const V next=e.pos+terrain_height::step(location,e.pos,step);
   return distance(next,player+motion);
  };
- const float last=separation(end);
+ float last=separation(end);
+ // A fast roll can enter and leave the attack circle between two
+ // samples. Locate the turning point of the gap, then bracket the
+ // first crossing on the inward part of that stride.
+ if(d>inner&&last>inner&&last<outer&&end>4*ContactEpsilon){
+  const float middle=separation(end*.5f);
+  const float curvature=(d-middle)+(last-middle);
+  if(2*curvature>std::abs(d-last)){
+   const float turn=end*(.5f+.25f*(d-last)/curvature);
+   const float nearest=separation(turn);
+   if(nearest<inner){end=turn;last=nearest;}
+  }
+ }
  if(last>inner&&last<outer){
   // Rounded footsteps and the enemy's substeps can put the actual
   // pair just over the sight limit even if the estimate stops short.
@@ -389,7 +504,9 @@ float approachTime(const Enemy& e,float end,Motion&& heroTravel)const{
   return end;
  }
  const float range=last<=inner?inner:outer;
- if(!clearEnemySegment(e.pos,player,0))return end;
+ // A patroller and the hero can enter sight range in the same step
+ // in which the hero emerges from cover. Preserve the patrol part.
+ if(!firstSight&&!clearEnemySegment(e.pos,player,0))return end;
  // Bracket and refine the crossing, including a change of sprint speed.
  float a=0,b=end,da=d-range,db=last-range;
  for(int k=0;k<5&&b-a>ContactEpsilon&&std::abs(db)>.00001f;k++){
@@ -402,14 +519,15 @@ float approachTime(const Enemy& e,float end,Motion&& heroTravel)const{
  // At first sight the prior part of the frame still belongs to the
  // patrol. End it just outside the radius, then cross the threshold in
  // a short step so neither the pursuit nor its cooldowns run early.
- if(range==EnemySightRange&&b>12*ContactEpsilon){
+ if(range==sight&&b>12*ContactEpsilon){
   const float before=b-8*ContactEpsilon;
-  if((separation(before)>=EnemySightRange)==firstSight)return before;
+  if((separation(before)>=sight)==firstSight)return before;
  }
  return std::min(end,b+4*ContactEpsilon);
 }
 V detourStride(const Enemy& e,float dt)const{
- const V leg=e.detour.turns.back()-e.pos;
+ const auto& turns=e.detour.turns;
+ const V leg=(onLastLeg(e)?turns.front():turns.back())-e.pos;
  const float d=length(leg),budget=enemySpeed(e.type)*dt;
  return d>budget?leg*(budget/d):leg;
 }
@@ -486,12 +604,54 @@ float coverTime(const Enemy& e,float end,Motion&& heroTravel)const{
  if(!e.plantedAttack()){
   if(e.behavior==EnemyBehavior::Chase&&!e.detour.turns.empty()){
    step=detourStride(e,end);
+  }else if(e.behavior==EnemyBehavior::Chase&&e.patrolGoalActive&&e.patrolWait>0&&
+           !e.detour.unreachable&&!canSeePlayer(e)){
+   // When the hero hides, stop at the edge of attack range before
+   // investigating the last sighting. One extra step along that ray
+   // can put the pursuer against the wrong side of a fork in the path.
+   const V leg=e.patrolGoal-e.pos;
+   const float d=length(leg),speed=enemySpeed(e.type),reach=normalAttackRange(e);
+   const float limit=d>reach?reach:searchGap(e)+.03f;
+   if(d>limit&&d<limit+speed*end){
+    const V goal=e.pos+leg*((d-limit)/d);
+    end=std::min(end,surfaceDistance(e.pos,goal)/speed+3*ContactEpsilon);
+    motion=heroTravel(end,true);
+   }
+   if(d>limit)step=leg*(speed*end/d);
   }else if(e.patrolGoalActive&&e.behavior!=EnemyBehavior::Chase)step=patrolCourse(e,end)*end;
  }
  const bool walking=step.x!=0||step.y!=0;
  if(!moving&&!walking)return end;
+ // A moving target may have left the last waypoint out of reach.
+ // Spend only the time it takes to get there, so the next approach
+ // can start straight away instead of losing the rest of the frame.
+ if(walking&&e.behavior==EnemyBehavior::Chase&&onLastLeg(e)&&distance(e.pos,e.detour.turns.front())>=.00005f){
+  const V goal=e.detour.turns.front();
+  const float speed=enemySpeed(e.type);
+  if(distance(e.pos,goal)<speed*end){
+   end=std::min(end,surfaceDistance(e.pos,goal)/speed);
+   motion=heroTravel(end,true);
+   step=detourStride(e,end);
+  }
+  // The bite line can open partway along the final leg even with
+  // the hero standing still. Turn there, not at the next frame.
+  if(distance(e.pos,goal)<speed*(.18f+end)&&distance(goal,player+motion)>normalAttackRange(e)&&
+     canSeePlayer(e)){
+   auto direct=[&](float t){
+    const V at=e.pos+terrain_height::step(location,e.pos,detourStride(e,t));
+    const V target=player+heroTravel(t,true),to=target-at;
+    const V approach=pursuitApproach(e,at,to,length(to),normalAttackRange(e)-.001f,true);
+    return canLeaveLastTurn(e,at,target,approach);
+   };
+   if(!direct(0)&&direct(end)){
+    end=std::min(end,bracketTurn(end,direct).second+3*ContactEpsilon);
+    motion=heroTravel(end,true);
+    step=detourStride(e,end);
+   }
+  }
+ }
  // A turn is taken only after the next leg clears the obstacle.
- if(walking&&e.behavior==EnemyBehavior::Chase&&e.detour.turns.size()>1&&!onBridgeLane(e)){
+ if(walking&&e.behavior==EnemyBehavior::Chase&&e.detour.turns.size()>1&&!onLastLeg(e)&&!onBridgeLane(e)){
   auto rounded=[&](float t){
    const V at=e.pos+terrain_height::step(location,e.pos,detourStride(e,t));
    return canRoundTurn(e,at)||reachedTurn(e,at);
@@ -533,11 +693,34 @@ float coverTime(const Enemy& e,float end,Motion&& heroTravel)const{
   const float reach=std::max(length(motion),enemySpeed(e.type)*end);
   if(!bridge&&clearEnemySegment(e.pos,player,width+reach+.001f))return end;
   const float stop=normalAttackRange(e)-.001f;
+  if(inMarsh()&&e.attack>0){
+   // On a bend the end of the chase chord can land in the water.
+   // Finish the dry part using the bearing at contact, before a
+   // sidestep on the bank or a fresh route changes that bearing.
+   const V gap=player-e.pos;
+   const float d=length(gap);
+   if(d>pursuitSpacing(e)&&d<normalAttackRange(e)){
+    const auto wet=[&](float t){
+     const float stride=enemySpeed(e.type)*t;
+     const V delta=pursuitCourse(e.pos,gap,heroTravel(t,true),stride)*stride;
+     return groundStepBlocked(e.pos,e.pos+delta,e.radius());
+    };
+    if(wet(end)&&!wet(6*ContactEpsilon)){
+     const float edge=bracketTurn(end,wet).first;
+     if(edge>6*ContactEpsilon)return edge-3*ContactEpsilon;
+    }
+   }
+  }
   auto direct=[&](V target){
    const V delta=target-e.pos;
    const float d=length(delta);
-   if(d<=stop)return true;
-   const V approach=pursuitApproach(e,delta,d,stop,true);
+   if(d<normalAttackRange(e))return clearStrikeLane(e,e.pos,target);
+   const V approach=pursuitApproach(e,e.pos,delta,d,stop,true);
+    // At a bend a recovering attacker can hold the dry bank until
+    // even the near edge of the hero is out of reach. Split at that
+    // instant so the new route only consumes the rest of the stride.
+    if(inMarsh()&&canReachHeroEdge(e)&&e.attack>0&&d<blockedMeleeLimit(e.type)&&
+       groundStepBlocked(e.pos,approach,e.radius()))return clearStrikeLane(e,e.pos,target);
    return clearEnemySegment(e.pos,approach,e.radius())&&clearStrikeLane(e,approach,target);
   };
   const bool open=direct(player);
@@ -547,7 +730,10 @@ float coverTime(const Enemy& e,float end,Motion&& heroTravel)const{
   }
   if(open!=direct(player+motion)){
    const auto [a,b]=bracketTurn(end,[&](float t){return open!=direct(player+heroTravel(t,true));});
-   return a>6*ContactEpsilon?a-3*ContactEpsilon:std::min(end,b+3*ContactEpsilon);
+   // The tip of a rift can hide the hero before it blocks the
+   // approach. Still check visibility over the shortened stride.
+   end=a>6*ContactEpsilon?a-3*ContactEpsilon:std::min(end,b+3*ContactEpsilon);
+   motion=heroTravel(end,true);
   }
  }
  // Most approaches have no cover nearby. A ray padded by the
@@ -610,10 +796,14 @@ float owlWatchTime(const Enemy& owl,float end,Motion&& heroTravel)const{
  const float reach=storm?ridge::OwlSight:owl.owlCooldown>0?OwlCruiseGap:ridge::OwlStrikeRange;
  const bool recovering=owl.owlWhistled&&owl.owlCooldown>ridge::OwlCooldown-ridge::OwlRecovery+.00001f;
  const bool moving=visible&&!recovering&&owl.flash<=0;
- const bool closing=moving&&range>reach;
+ // A rounded hover position can lie a few millionths beyond the
+ // cruise gap. Repeating that crossing consumes the prediction
+ // budget and delays attacks from other creatures in the same step.
+ const bool cruising=!storm&&owl.owlCooldown>0;
+ const bool closing=moving&&range>reach+(cruising?ContactEpsilon:0.f);
  // An owl loitering inside its preferred gap stays still until a
  // retreating hero crosses that gap. A shot may arrive before then.
- const bool opening=moving&&!storm&&owl.owlCooldown>0&&range<reach-ContactEpsilon;
+ const bool opening=moving&&cruising&&range<reach-ContactEpsilon;
  auto crossed=[&](float t){
   const V at=player+heroTravel(t,true);
   const V pos=owl.pos+velocity*t;
@@ -632,7 +822,13 @@ float owlWatchTime(const Enemy& owl,float end,Motion&& heroTravel)const{
 bool nearStrikeLane(const Enemy& e)const{
  // Include a bend just outside melee range. A short detour around a
  // root can briefly take the attacker out of reach, then back in.
- return !outsideCircleBounds(player-e.pos,normalAttackRange(e)+1.5f);
+ // A sidestep on the far bank can close the path around a pool well
+ // before melee range. The leech needs its full bite lane in DEV too.
+ const V gap=player-e.pos;
+ if(!outsideCircleBounds(gap,normalAttackRange(e)+1.5f))return true;
+ if(outsideCircleBounds(gap,EnemySightRange))return false;
+ return inMarsh()||e.type==MarshLeech||
+        (inVolcano()&&caldera_rifts::possible(player,e.pos,e.radius()+.5f));
 }
 bool crossingFireLane(const Enemy& e,V input)const{
  const bool chasing=e.behavior==EnemyBehavior::Chase;
@@ -641,7 +837,12 @@ bool crossingFireLane(const Enemy& e,V input)const{
  const bool bolt=usesCinders(e);
  const bool special=enemyAbilityAvailable(e);
  const bool close=!bolt&&distance(e.pos,player)<normalAttackRange(e)+.45f;
- if(!bolt&&!special&&!close)return false;
+ // A turn around an obstacle can also open a full-body charge lane.
+ // Resolve the launch on that turn, before the next long stride.
+ const bool charge=chargingSpecies(e.type)&&!e.chargeBusy()&&e.attack<=ContactEpsilon&&
+                   e.boarChargeCd<=ContactEpsilon&&chasing&&!e.detour.turns.empty()&&
+                   distance(e.pos,player)>=chargeProfile(e.type).minRange-.5f;
+ if(!bolt&&!special&&!close&&!charge)return false;
  if(e.detour.unreachable&&input.x==0&&input.y==0&&!rolling()&&!knockedBack())return false;
  // The detour can go out of sight and turn back into range. A long
  // stride at any bend shifts the last firing position on that route.
@@ -686,21 +887,29 @@ float combatWindow(float remaining,V input,bool running,int& approaches)const{
                       rain.waveDamage>0||!boulders.empty();
  bool rushing=false,storm=false,wave=false,owlChase=false;
  for(const auto& f:fissures)if(!f.struck)cut(f.delay-f.age);
+ const bool travelling=input.x!=0||input.y!=0||rolling()||knockedBack();
+ // All pursuers predict the same hero stride until the next event
+ // shortens this interval. Keep both contact positions so a change
+ // of target does not repeat the slide along a bank or a bridge rail.
+ float lastSpan=-1;
+ V groundDelta{},fullDelta{};
  auto heroTravel=[&](float span,bool feet=false){
+  if(!travelling)return V{};
   if(knockedBack())return knockbackEnd(span)-player;
-  V motion{};
-  if(!heroImmobilized()){
+  if(heroImmobilized())return V{};
+  if(span!=lastSpan){
+   V motion{};
    if(rolling())motion=rollDirection*(RollSpeed*span);
    else if(length(input)>.001f)motion=normalized(input)*walkDistance(span,span,canSprintNow(),running);
    if(length(motion)>0){
     V tail=travelRemainder;
-    motion=travelEnd(player,motion,terrain_height::Travel::Surface,&tail)-player;
-    if(!feet)motion=motion+(tail-travelRemainder);
-   }
+    groundDelta=travelEnd(player,motion,terrain_height::Travel::Surface,&tail)-player;
+    fullDelta=groundDelta+(tail-travelRemainder);
+   }else groundDelta=fullDelta=motion;
+   lastSpan=span;
   }
-  return motion;
+  return feet?groundDelta:fullDelta;
  };
- const bool travelling=input.x!=0||input.y!=0||rolling()||knockedBack();
  if(!inTower())for(const auto& e:enemies)if(e.alive){
   // Cooldowns advance only while the enemy sees the hero. Finish that
   // interval before starting the windup, even in a long render frame.
@@ -726,6 +935,7 @@ float combatWindow(float remaining,V input,bool running,int& approaches)const{
   // Finish tracking at release. The remainder of the frame belongs
   // to the flight, even when the player is only walking past the throw.
   if(e.boulderWindup>0)cut(e.boulderWindup);
+  cut(e.eruptionWindup);
   // A creature can begin a close-range attack the moment it regains
   // its footing, including when a rush stopped partway through a frame.
   cut(e.boulderRecovery);cut(e.boarRecovery);
@@ -785,9 +995,42 @@ float combatWindow(float remaining,V input,bool running,int& approaches)const{
   if(inRidge()&&end>1.f/480&&(!arrows.empty()||!fireballs.empty())&&
      ridge::nearLanding(e.pos,enemySpeed(e.type)*end)&&shotsNearEnemy(e,end))
    cut(1.f/480);
+  // A hit from cover redirects a patrol or a search for the last
+  // sighting. End the old stride on impact. The actual sweep still
+  // handles walls and misses.
+  if(end>ContactEpsilon&&e.type!=CopperOwl&&
+     (!arrows.empty()||!fireballs.empty())&&shotsNearEnemy(e,end)&&!canSeePlayer(e)){
+   const bool searching=e.behavior==EnemyBehavior::Chase;
+   // The next search leg may not have been planned yet.
+   if(searching&&e.detour.turns.empty()&&!e.plantedAttack())cut(1.f/480);
+   const auto alert=[&](const auto& shot,float padding){
+    const auto path=shotStep(shot,end,{});
+    V stride{};
+    if(path.span>0&&e.patrolGoalActive&&!e.plantedAttack()&&!e.chargeBusy()){
+     if(!searching)stride=terrain_height::step(location,e.pos,patrolCourse(e,path.span)*path.span);
+     else if(!e.detour.turns.empty())stride=terrain_height::step(location,e.pos,detourStride(e,path.span));
+    }
+    const float t=shotContact(shot.pos-e.pos,shot.velocity,e.radius()+padding,path.last,
+                              shot.flight.offset,path.seconds,stride);
+    if(t>0&&t<=1)cut(t*path.span+2*ContactEpsilon);
+   };
+   for(const auto& shot:arrows)alert(shot,ArrowContactRadius);
+   for(const auto& shot:fireballs)alert(shot,SpellContactRadius);
+  }
   // Sight may open before the attack itself clears a trunk. The last
   // sidestep matters even if it happens during the attacker's recovery.
   if(end>1.f/480&&crossingFireLane(e,input))cut(1.f/480);
+  // Two approaching bodies can cross the avoidance threshold within
+  // one long frame, especially when one of them is charging. Limit
+  // only the time during which they can steer around one another.
+  constexpr float crowdStep=1.f/240;
+  if(end>crowdStep&&e.behavior==EnemyBehavior::Chase&&!e.owlOverhead()&&!e.plantedAttack()){
+   for(const auto& other:enemies)if(other.alive&&other.id!=e.id&&!other.owlOverhead()){
+    const float speed=other.boarRush>0?chargeProfile(other.type).speed:enemySpeed(other.type);
+    const float near=e.radius()+other.radius()+BypassLookahead+end*(enemySpeed(e.type)+speed);
+    if(!outsideCircleBounds(other.pos-e.pos,near)){cut(crowdStep);break;}
+   }
+  }
   // A sprint changes the pursuit angle next to a prop. Close to the
   // sight limit the hero can also leave the old position behind before
   // the enemy takes its own stride. Refine only those two crossings.
@@ -879,7 +1122,11 @@ float combatWindow(float remaining,V input,bool running,int& approaches)const{
    }
    // A narrow gap can separate a melee target from the attacker even
    // inside the attack radius. Preserve the final hidden part of the step.
-   const bool nearby=!e.plantedAttack()&&nearStrikeLane(e);
+   // The attack plants the feet, not the last sighting. A target
+   // dodging behind cover during recovery still leaves a pursuit goal.
+   const bool watching=e.behavior==EnemyBehavior::Chase&&
+       (rolling()||knockedBack()||input.x!=0||input.y!=0);
+   const bool nearby=(!e.plantedAttack()||watching)&&nearStrikeLane(e);
    if(!nearby&&(e.attack>ContactEpsilon||e.plantedAttack())&&e.type!=DesertBossType&&
       e.type!=StoneGuardianType&&e.type!=VolcanoBossType&&!chargingSpecies(e.type)&&
       enemyAbility(e.type)==EnemyAbility::None)continue;

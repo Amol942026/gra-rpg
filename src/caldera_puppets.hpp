@@ -418,14 +418,18 @@ inline Sprite spriteFor(const Artwork& body,int tile){
 
 inline bool opaque(Sprite sprite,const Piece& piece,Vector2 point){
  const auto local=rotate(sub(point,piece.center),-piece.angle);
- float u=.5f+.5f*local.x/piece.half.x;
- const float v=.5f+.5f*local.y/piece.half.y;
- if(u<0||u>=1||v<0||v>=1)return false;
- if(piece.mirror)u=1-u;
- const auto rect=sprite.source;
- const int x=int(rect.x)+std::min(int(rect.width)-1,int(u*rect.width));
- const int y=int(rect.y)+std::min(int(rect.height)-1,int(v*rect.height));
- return sprite.art.alpha[y*sprite.art.texture.width+x]>=100;
+ if(std::abs(local.x)>piece.half.x+.4f||std::abs(local.y)>piece.half.y+.4f)return false;
+ const auto covered=[&](float dx,float dy){
+  float u=.5f+.5f*(local.x+dx)/piece.half.x;
+  const float v=.5f+.5f*(local.y+dy)/piece.half.y;
+  if(u<0||u>=1||v<0||v>=1)return false;
+  if(piece.mirror)u=1-u;
+  const auto rect=sprite.source;
+  const int x=int(rect.x)+std::min(int(rect.width)-1,int(u*rect.width));
+  const int y=int(rect.y)+std::min(int(rect.height)-1,int(v*rect.height));
+  return sprite.art.alpha[y*sprite.art.texture.width+x]>=100;
+ };
+ return covered(0,0)||covered(-.36f,0)||covered(.36f,0)||covered(0,-.36f)||covered(0,.36f);
 }
 
 inline void drawPiece(Sprite sprite,const Piece& piece,Vector2 anchor,float size,bool shadow,Color color){

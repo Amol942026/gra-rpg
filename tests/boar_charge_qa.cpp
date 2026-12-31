@@ -44,7 +44,7 @@ int main(int argc,char** argv){
  setup({1,0});game.update(.05f,{},false);renderScene();mouse=screen(game.enemies[0].pos);mouse.y-=22;hovered=pickWorld(mouse);
  check(hovered.kind==HoverKind::Enemy&&hovered.index==91,"real body picking selects the boar for inspection");
  const auto info=inspectWorld(hovered);
- check(info.source==HoverKind::None&&info.detail.empty()&&info.secondary.empty(),"boar hover leaves the sidebar clear");
+ check(info.source==HoverKind::Enemy&&!info.detail.empty()&&info.secondary.find("Szarża")!=std::string::npos,"boar inspection identifies the charge");
  capture("inspection");
  check(hovered.kind==HoverKind::Enemy&&hovered.index==91,"rendering preserves the actual boar inspection target");
  const Vector2 centerPoint=screen(game.enemies[0].pos);

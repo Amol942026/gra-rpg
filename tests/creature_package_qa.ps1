@@ -20,7 +20,7 @@ $startup=Get-Content -LiteralPath (Join-Path $gameRoot 'startup-smoke.txt') -Raw
 foreach($expected in @('Build edition: player','Frames: 180','Audio device opened: no','Developer mode: 0')){if(!$startup.Contains($expected)){throw "Missing startup evidence: $expected"}}
 Copy-Item -LiteralPath 'dist\creature_qa.exe' -Destination (Join-Path $gameRoot 'creature_qa.exe')
 New-Item -ItemType Directory -Path (Join-Path $gameRoot 'qa-creatures\before') -Force | Out-Null
-Copy-Item -LiteralPath 'dist\qa-creatures\before\hero' -Destination (Join-Path $gameRoot 'qa-creatures\before') -Recurse
+Copy-Item -LiteralPath 'tests\fixtures\hero-appearance' -Destination (Join-Path $gameRoot 'qa-creatures\before\hero') -Recurse
 $renderer=Start-Process -FilePath (Join-Path $gameRoot 'creature_qa.exe') -ArgumentList '--no-audio','qa-creatures\runtime' -WindowStyle Hidden -Wait -PassThru
 if($renderer.ExitCode -ne 0){throw 'Extracted player creature QA failed'}
 $py='C:\Users\Amadeusz\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe'

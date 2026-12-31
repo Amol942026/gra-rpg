@@ -1,4 +1,5 @@
 #pragma once
+#include "terrain_masks.hpp"
 #include "generated/marsh_mist_data.hpp"
 #include "generated/marsh_water_data.hpp"
 #include "marsh_actor_art.hpp"
@@ -155,20 +156,18 @@ inline void prop(int design,int w,int h){
  const auto& atlas=design>=FirstLandmark?landmarks:design>=FirstWorksite?worksites:scenery;
  DrawTexturePro(atlas,SceneryCells[design],{0,0,float(w),float(h)},{},0,WHITE);
 }
-inline void prepareFloor(){
+inline terrain_masks::Pixels buildMasks(){
  constexpr int n=512;
- Image field=GenImageColor(n,n,BLACK),map=GenImageColor(180,112,BLANK);
+ terrain_masks::Pixels result(n);
  for(int y=0;y<n;y++)for(int x=0;x<n;x++){
   V p{(x+.5f)*MapSize/n,(y+.5f)*MapSize/n};
   float shore=marsh::shore(p),road=marsh::road(p);
   Color mask=rgb(int(255*std::clamp(.5f+shore*.125f,0.f,1.f)),int(255*std::clamp(1-road/3.f,0.f,1.f)),0);
-  ImageDrawPixel(&field,x,y,mask);
-  if(p.x>=1&&p.y>=1&&p.x<MapSize-1&&p.y<MapSize-1)
-   ImageDrawPixel(&map,int(90+(p.x-p.y)*78/(MapSize-2)),int(6+(p.x+p.y-2)*48/(MapSize-2)),shore<-.55f?rgb(32,66,62):road<1.7f?rgb(143,126,83):rgb(74,83,57));
+  result.field[y*n+x]=mask;
  }
  // Pack the slope of the shoreline into the spare channels of the terrain map.
  // Averaging across two texels keeps the wash moving with the bank between tiles.
- auto* mask=static_cast<Color*>(field.data);
+ auto* mask=result.field.data();
  constexpr float gradientScale=8.f*n/(255.f*MapSize);
  const auto packSlope=[](float slope){
   return static_cast<unsigned char>(std::lround(255.f*std::clamp(.5f+.25f*slope,0.f,1.f)));
@@ -180,8 +179,17 @@ inline void prepareFloor(){
   at.b=packSlope((int(mask[y*n+right].r)-mask[y*n+left].r)*gradientScale/(right-left));
   at.a=packSlope((int(mask[bottom*n+x].r)-mask[top*n+x].r)*gradientScale/(bottom-top));
  }
- mistBanks=loadLakeMist(field);
- land=LoadTextureFromImage(field);mini=LoadTextureFromImage(map);UnloadImage(field);UnloadImage(map);
+ return result;
+}
+inline void prepareFloor(std::future<terrain_masks::Pixels>& work){
+ auto pixels=work.get();
+ mistBanks=loadLakeMist(pixels.ground());
+ land=LoadTextureFromImage(pixels.ground());
+ mini=terrain_masks::Field.bake([&](V p){
+  const Color mask=pixels.at(p);
+  const float shore=(mask.r/255.f-.5f)*8,road=(1-mask.g/255.f)*3;
+  return shore<-.55f?rgb(32,66,62):road<1.7f?rgb(143,126,83):rgb(74,83,57);
+ });
  SetTextureFilter(land,TEXTURE_FILTER_BILINEAR);SetTextureWrap(land,TEXTURE_WRAP_CLAMP);
  if(FileExists("assets/media/mokradla-runo/torf-runo.png"))
   peat=LoadTexture("assets/media/mokradla-runo/torf-runo.png");
@@ -280,7 +288,7 @@ inline void ground(bool withMist=true,bool withRelief=true,bool useCache=false){
  if(!floorReady){
   const float sx=40.f*(MapSize-2)/78.f,sy=20.f*(MapSize-2)/48.f;
   DrawTexturePro(mini,{0,0,float(mini.width),float(mini.height)},
-   {origin.x-90*sx,origin.y+40-6*sy,mini.width*sx,mini.height*sy},{},0,WHITE);
+   {origin.x-90*sx,origin.y+40-6*sy,180*sx,112*sy},{},0,WHITE);
   return;
  }
  SetShaderValue(floorShader,originLoc,&origin,SHADER_UNIFORM_VEC2);

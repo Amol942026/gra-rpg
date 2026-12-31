@@ -8,9 +8,18 @@ inline constexpr std::array<V,FountainCount> Fountains={{{103,38},{31,58}}};
 inline bool nearFountain(V p,float padding=0){for(V f:Fountains)if(distance(p,f)<FountainRadius+padding)return true;return false;}
 struct Route{V a,b;};
 inline constexpr Route Routes[]={{Arrival,Ferry},{Ferry,Village},{Village,{92,52}},{{92,52},Guardian},{Ferry,Reedbed},{Reedbed,Isle},{Isle,Guardian},{Village,Mill},{Mill,Peat},{Peat,Arrival}};
-inline float road(V p){
+inline float road(V p,V* inward=nullptr){
  float best=10000;
- for(auto road:Routes){V d=road.b-road.a,v=p-road.a;float t=std::clamp((v.x*d.x+v.y*d.y)/(d.x*d.x+d.y*d.y),0.f,1.f);V off=v-d*t;best=std::min(best,off.x*off.x+off.y*off.y);}
+ for(auto road:Routes){
+  V d=road.b-road.a,v=p-road.a;
+  float t=std::clamp((v.x*d.x+v.y*d.y)/(d.x*d.x+d.y*d.y),0.f,1.f);
+  V off=v-d*t;
+  float squared=off.x*off.x+off.y*off.y;
+  if(squared<best){
+   best=squared;
+   if(inward)*inward=off*-1.f;
+  }
+ }
  return std::sqrt(best);
 }
 struct Pool{V center,extent;};
@@ -38,14 +47,41 @@ inline bool belongsToLanding(V pos,float size,const BoatLanding& site){
  return std::abs(size-site.size)<.001f&&distance(pos,site.pos)<=BoatSearchRadius;
 }
 // Signed shore distance in tiles. The raised causeways cut dry passages across the meres.
-inline float naturalShore(V p){
+inline float poolShore(V p,V* slope=nullptr){
  float best=20;
+ if(slope)*slope={};
  for(const auto& pool:Pools){const V d=p-pool.center;if(std::abs(d.x)>pool.extent.x+6||std::abs(d.y)>pool.extent.y+6)continue;
-  float x=d.x/pool.extent.x,y=d.y/pool.extent.y;
-  best=std::min(best,(std::sqrt(x*x+y*y)-1)*std::min(pool.extent.x,pool.extent.y));}
+  const float x=d.x/pool.extent.x,y=d.y/pool.extent.y;
+  const float norm=std::sqrt(x*x+y*y),scale=std::min(pool.extent.x,pool.extent.y);
+  const float gap=(norm-1)*scale;
+  if(gap>=best)continue;
+  best=gap;
+  if(slope&&norm>0)*slope=V{x/pool.extent.x,y/pool.extent.y}*(scale/norm);
+ }
  if(best>6)return best;
- best+=.60f*std::sin(p.x*.56f+p.y*.19f)+.42f*std::sin(p.y*.72f);
- return std::max(best,2.25f-road(p));
+ if(slope){
+  const float wave=.60f*std::cos(p.x*.56f+p.y*.19f);
+  *slope=*slope+V{wave*.56f,wave*.19f+.42f*.72f*std::cos(p.y*.72f)};
+ }
+ return best+.60f*std::sin(p.x*.56f+p.y*.19f)+.42f*std::sin(p.y*.72f);
+}
+inline constexpr float CausewayRadius=2.25f;
+inline float naturalShore(V p){
+ const float bank=poolShore(p);
+ return bank>6?bank:std::max(bank,CausewayRadius-road(p));
+}
+inline bool nearCausewayJoin(V p,float span,float radius){
+ const float edge=radius-.55f;
+ return std::abs(poolShore(p)-edge)<1.7f*span+.0005f&&
+        std::abs(CausewayRadius-road(p)-edge)<span+.0005f;
+}
+inline float causewayShore(V p,V& gradient,bool& onRoad){
+ V roadAxis{};
+ const float water=poolShore(p,&gradient);
+ const float path=CausewayRadius-road(p,&roadAxis);
+ onRoad=path>water;
+ if(onRoad)gradient=roadAxis;
+ return std::max(path,water);
 }
 inline float shore(V p){
  float best=naturalShore(p);
@@ -63,14 +99,42 @@ inline float shore(V p){
  }
  return best;
 }
-inline bool deep(V p,float radius=0){return shore(p)<-.55f+radius;}
+// Lower bound on the shore over a whole tile. For each ellipse take the
+// closest point in the tile, allowing both bank waves their full height.
+// A path is at most half a tile diagonal farther away than at the center.
+// The two raised banks only increase the clearance. Close to the shoreline
+// the exact contour still decides the result, even for very short sweeps.
+struct DryTiles {
+ std::array<float,MapSize*MapSize> clearance{};
+ DryTiles(){
+  for(int y=0;y<MapSize;++y)for(int x=0;x<MapSize;++x){
+   const V center{x+.5f,y+.5f};
+   float bank=6;
+   for(const auto& pool:Pools){
+    const V d=center-pool.center;
+    const float dx=std::max(0.f,std::abs(d.x)-.5f)/pool.extent.x;
+    const float dy=std::max(0.f,std::abs(d.y)-.5f)/pool.extent.y;
+    bank=std::min(bank,(std::sqrt(dx*dx+dy*dy)-1)*std::min(pool.extent.x,pool.extent.y));
+   }
+   clearance[y*MapSize+x]=std::max(bank-(.60f+.42f),CausewayRadius-road(center)-.708f)+.549f;
+  }
+ }
+};
+inline bool dryTile(V p,float radius){
+ if(!(p.x>=0&&p.y>=0&&p.x<MapSize&&p.y<MapSize))return false;
+ static const DryTiles tiles;
+ return radius<=tiles.clearance[int(p.y)*MapSize+int(p.x)];
+}
+inline bool deep(V p,float radius=0){return !dryTile(p,radius)&&shore(p)<-.55f+radius;}
 // The dry causeway and the natural bank can meet at a very sharp angle.
 // Advance by a safe fraction of the clearance instead of stepping over a
 // thin tongue of water that later stops the walker's physical substep.
 inline bool crossesWater(V from,V to,float radius){
  // Use identical samples for both directions at grazing contacts.
  if(from.x>to.x||(from.x==to.x&&from.y>to.y))std::swap(from,to);
- if(deep(to,radius))return true;
+ if(dryTile(to,radius)){
+  if(from.x>=0&&from.y>=0&&from.x<MapSize&&from.y<MapSize&&int(from.x)==int(to.x)&&int(from.y)==int(to.y))return false;
+ }else if(shore(to)<-.55f+radius)return true;
  const V delta=to-from;
  const float span=length(delta);
  if(span==0)return false;

@@ -7,10 +7,91 @@ inline constexpr int Facings=48,Walk=24,Attack=15,Fall=12,Frames=Walk+1+Attack+2
 inline constexpr int Columns=16,Rows=16,PerPage=Columns*Rows/Frames;
 inline constexpr int SheetWidth=Columns*(Width+Pad),SheetHeight=Rows*(Height+Pad);
 static_assert(Facings%PerPage==0);
+struct Region {
+ Rectangle source{};
+ Vector2 inset{};
+ // The turn shader still works in the original 104 x 120 coordinates.
+ Rectangle full()const{return {source.x-inset.x,source.y-inset.y,Width,Height};}
+ Vector4 window()const{return {inset.x,inset.y,inset.x+source.width,inset.y+source.height};}
+ Rectangle onScreen(Rectangle full,float scale)const{
+  return {full.x+inset.x*scale,full.y+inset.y*scale,source.width*scale,source.height*scale};
+ }
+};
 struct Page {
  Texture2D texture{};
- std::vector<unsigned char> alpha;
+ CoverageMask alpha;
+ std::array<Region,Rows*Columns> frames{};
 };
+
+inline Rectangle logicalTile(int n){
+ return {float((n%Columns)*(Width+Pad)+1),float((n/Columns)*(Height+Pad)+1),Width,Height};
+}
+
+// Keep the logical tiles and anchors for posing and cursor tests. Trim only
+// the GPU copy. An extra pixel inside the source and a one-pixel gutter on
+// each side retain the original bilinear footprint even at a frame boundary.
+inline Region occupied(const Color* frame){
+ int x0=Width,y0=Height,x1=0,y1=0;
+ for(int y=0;y<Height;++y){
+  const auto* line=frame+y*SheetWidth;
+  int x=0;
+  while(x<Width&&!line[x].a)++x;
+  if(x==Width)continue;
+  int last=Width-1;
+  while(!line[last].a)--last;
+  x0=std::min(x0,x);y0=std::min(y0,y);
+  x1=std::max(x1,last+1);y1=y+1;
+ }
+ if(x1==0)x0=y0=0;
+ x0=std::max(0,x0-1);y0=std::max(0,y0-1);
+ x1=std::min(Width,x1+1);y1=std::min(Height,y1+1);
+ return {{0,0,float(x1-x0),float(y1-y0)},{float(x0),float(y0)}};
+}
+
+inline Texture2D upload(Page& page,Image image){
+ static_assert(Pad==2);
+ const auto* rgba=static_cast<const Color*>(image.data);
+ const auto frame=[&](int n){
+  auto tile=logicalTile(n);
+  return rgba+int(tile.y)*SheetWidth+int(tile.x);
+ };
+ const auto original=[&]{
+  for(int n=0;n<Rows*Columns;++n)page.frames[n]={logicalTile(n),{}};
+  return LoadTextureFromImage(image);
+ };
+ std::array<int,Rows*Columns> order;
+ for(int n=0;n<Rows*Columns;++n){
+  order[n]=n;
+  page.frames[n]=occupied(frame(n));
+ }
+ // Tallest first, so that short falling and resting poses can share a row.
+ std::sort(order.begin(),order.end(),[&](int a,int b){
+  return page.frames[a].source.height>page.frames[b].source.height;
+ });
+ int x=0,y=0,w=0,h=0;
+ for(int n:order){
+  auto& r=page.frames[n].source;
+  if(x+int(r.width)+Pad>SheetWidth){x=0;y=h;}
+  r.x=float(x+1);r.y=float(y+1);
+  x+=int(r.width)+Pad;
+  w=std::max(w,x);h=std::max(h,y+int(r.height)+Pad);
+ }
+ if(h>SheetHeight||w*h==SheetWidth*SheetHeight)return original();
+ auto* pixels=static_cast<Color*>(MemAlloc(w*h*sizeof(Color)));
+ if(!pixels)return original();
+ std::fill_n(pixels,w*h,BLANK);
+ for(int n=0;n<Rows*Columns;++n){
+  const auto& ref=page.frames[n];
+  const auto tile=ref.source;
+  auto* dst=pixels+(int(tile.y)-1)*w+int(tile.x)-1;
+  const auto* src=frame(n)+(int(ref.inset.y)-1)*SheetWidth+int(ref.inset.x)-1;
+  for(int i=0;i<int(tile.height)+Pad;++i)
+   std::copy_n(src+i*SheetWidth,int(tile.width)+Pad,dst+i*w);
+ }
+ auto result=LoadTextureFromImage({pixels,w,h,1,image.format});
+ MemFree(pixels);
+ return result;
+}
 inline std::array<Page,Facings/PerPage> pages{};
 inline Shader silhouette{};
 namespace turn { inline void load();inline void unload(); }
@@ -27,23 +108,28 @@ inline void unload(){
  silhouette={};
 }
 
-inline void load(){
+inline void load(void (*compile)()){
  if(ready())return;
- for(int i=0;i<int(pages.size());++i){
-  char path[96];
+ startup_images::Batch batch;
+ auto name=[](char (&path)[96],int i){
   std::snprintf(path,sizeof(path),"assets/desert/jackal-blender/jackal-%02d.png",i);
+ };
+ char path[96];
+ for(int i=0;i<int(pages.size());++i){name(path,i);if(!batch.queue(path))break;}
+ batch.during(compile);
+ for(int i=0;i<int(pages.size());++i){
+  name(path,i);
   if(!FileExists(path)){unload();return;}
-  Image image=LoadImage(path);
+  Image image=batch.take(path);
   if(!image.data||image.width!=SheetWidth||image.height!=SheetHeight){
    if(image.data)UnloadImage(image);
    unload();return;
   }
   ImageFormat(&image,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
   auto& page=pages[i];
-  page.texture=LoadTextureFromImage(image);
+  page.texture=upload(page,image);
   const auto* pixels=static_cast<const Color*>(image.data);
-  page.alpha.resize(SheetWidth*SheetHeight);
-  std::transform(pixels,pixels+page.alpha.size(),page.alpha.begin(),[](Color pixel){return pixel.a;});
+  page.alpha.load(pixels,SheetWidth,SheetHeight);
   UnloadImage(image);
   if(!page.texture.id){unload();return;}
   SetTextureFilter(page.texture,TEXTURE_FILTER_BILINEAR);
@@ -83,20 +169,23 @@ inline Frame select(const Enemy& enemy,float fall){
  return {facing,int(std::lround(cycle*Walk))%Walk};
 }
 
+inline const Region& region(Frame f){
+ return pages[f.facing/PerPage].frames[(f.facing%PerPage)*Frames+f.index];
+}
 inline Rectangle tile(Frame f){
  const int cell=(f.facing%PerPage)*Frames+f.index;
- return {float((cell%Columns)*(Width+Pad)+1),float((cell/Columns)*(Height+Pad)+1),Width,Height};
+ return logicalTile(cell);
 }
 
 inline float coverage(const Page& page,Rectangle source,float x,float y){
  if(x<0||x>=Width||y<0||y>=Height)return 0;
  x+=source.x-.5f;y+=source.y-.5f;
  const int left=int(x),top=int(y);
- const auto i=top*SheetWidth+left;
  const float u=x-left,v=y-top;
  const auto& a=page.alpha;
- const float high=a[i]+(a[i+1]-a[i])*u;
- const float low=a[i+SheetWidth]+(a[i+SheetWidth+1]-a[i+SheetWidth])*u;
+ const int tl=a.at(left,top),bl=a.at(left,top+1);
+ const float high=tl+(a.at(left+1,top)-tl)*u;
+ const float low=bl+(a.at(left+1,top+1)-bl)*u;
  return high+(low-high)*v;
 }
 
@@ -119,14 +208,16 @@ inline bool draw(const Enemy& enemy,float x,float y,Color outline,const Vector2*
   }
  }
  if(probe)return opacity>=.43f&&coverage(page,source,(probe->x-dest.x)/scale,(probe->y-dest.y)/scale)>=105;
+ const auto& ref=region(frame);
+ const Rectangle cropped=ref.onScreen(dest,scale);
  if(outline.a&&!shadow&&silhouette.id&&silhouette.id!=rlGetShaderIdDefault()){
   Color color=outline;color.a=static_cast<unsigned char>(outline.a*opacity);
   BeginShaderMode(silhouette);
   for(Vector2 offset:{Vector2{-1.3f,0},Vector2{1.3f,0},Vector2{0,-1.3f},Vector2{0,1.3f}})
-   DrawTexturePro(page.texture,source,{dest.x+offset.x,dest.y+offset.y,dest.width,dest.height},{},0,color);
+   DrawTexturePro(page.texture,ref.source,{cropped.x+offset.x,cropped.y+offset.y,cropped.width,cropped.height},{},0,color);
   EndShaderMode();
  }
- DrawTexturePro(page.texture,source,dest,{},0,Fade(WHITE,opacity));
+ DrawTexturePro(page.texture,ref.source,cropped,{},0,Fade(WHITE,opacity));
  return false;
 }
 }

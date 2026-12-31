@@ -1,0 +1,29 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\animations\\emberfall-ruch-kniei-20261231-0333\\ruch2\\media.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\obrot-zarodnika",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\obrot-zarodnika\\zarodnik.png",
+      "sha256": "c62bfbbe7694f7f2c8c7e8e56012be612eb1e15570f0bbeaff16af1420f6f86f",
+      "bytes": 7219488,
+      "role": "sporekin-turn-and-parts"
+    }
+  ],
+  "provenance": {
+    "art": "Oryginalny Zarodnik z projektu Emberfall. GPT Image, ComfyUI i warstwy z Krity",
+    "sources": {
+      "part0.png": "4735f06d8d086005aecab8a62f4ac28373fda88fbfa35007bb3139fe0441b644",
+      "part1.png": "19fe0d9ff681ea377efbbac2b13884c4486b38fe81cdbf70e50fc68dc2e9faeb",
+      "part2.png": "8fc24844fb83e81f2a50052f0ef8e6410cdaffdf3cebb83ca07e07218b675e39",
+      "part3.png": "d22d1c5e0e68ab7913bbc1ef4667a9ce55a0fd6aa0dbe691fdfb96addbce1cb5",
+      "part4.png": "ae7606bde2299db99205d5d08fb97904b0654c81dbaf699a0f07e804775400e8",
+      "part5.png": "fe35929df8afcae79b2b303a71faffd850c630a858c15ad83a9132b081242f4d"
+    },
+    "animation": "Blender 5.3 MCP / tools/media/sporekin_turn.py / 192 kierunki + 3 części",
+    "blend": "C:\\AI2D\\animations\\emberfall-ruch-kniei-20261231-0333\\ruch2\\Zarodnik.blend",
+    "rgba8": 16257024
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

@@ -1,6 +1,7 @@
 #include "../src/save_game.hpp"
 #include "../src/developer_mode.hpp"
 #include <iostream>
+#include <future>
 using namespace ember;
 namespace fs=std::filesystem;
 int checks=0;
@@ -129,6 +130,18 @@ void dialogueSaveTests(){
  g.owlFreed=true;resume(RidgeShardPendingTalk);
  g.collectedFragments=5;resume(RidgeCompletedTalk);
  check(std::string(towerChronicleText(1,g)).find("Sowa")!=std::string::npos,"the completed chronicle records the last guardian");
+
+ // Older endings could also be saved during the short reveal after the ritual.
+ talk.beginReturn(5);talk.enter(TowerPhase::Reveal);talk.age=.3f;talk.time=52;
+ auto restored=saves::decode(saves::encode(expedition)).tower;
+ restored.skip();
+ check(restored.credits()&&restored.age==talk.age&&!restored.takeCompletion(),"the first instant of the credits survives loading and a stray click");
+ talk.age=dawn_finale::CreditsTime-.08f;talk.time=52+talk.age;
+ restored=saves::decode(saves::encode(expedition)).tower;
+ restored.update(.04f);
+ check(restored.credits()&&!restored.takeCompletion(),"resuming the last card preserves the remaining fade");
+ restored.update(.05f);
+ check(!restored.active()&&restored.takeCompletion()&&!restored.takeCompletion(),"a resumed ending completes exactly once");
 }
 
 void groundLifetimeTests(){
@@ -258,9 +271,8 @@ void fieldInteractionSaveTests(){
        "old obelisk clears the chest and avoids a saved hero at the new location");
 }
 
-int main(int argc,char** argv){
- if(argc<2||std::string(argv[1])!="--no-audio")return 3;
- try{
+// Keep the later snapshots off the stack while running campaign tests.
+void campaignSaveTests(const fs::path& root){
   groundLifetimeTests();
   changedLootFootprints();
   dialogueSaveTests();
@@ -286,6 +298,21 @@ int main(int argc,char** argv){
    for(auto kind:EnemyTrophies)check(g.bagCount(kind)==1,"initial DEV trophy catalogue is complete");
    check(developerStart(g,13,false),"move the DEV character to another realm");
    auto devLoad=saves::decode(saves::encode(trophyRun));
+   check(devLoad.game.bagCount(Kind::DawnHeart)==1,"transfer and reload keep a single complete DEV heart");
+   const int progress=devLoad.game.dawnFragments();
+   for(auto& v:devLoad.game.bag)if(v.kind==Kind::DawnHeart)v={};
+   refreshDeveloperLoadout(devLoad.game);refreshDeveloperLoadout(devLoad.game);
+   check(devLoad.game.bagCount(Kind::DawnHeart)==1&&devLoad.game.dawnFragments()==progress,
+         "older DEV bags gain the heart once without collecting any quest fragments");
+   for(auto difficulty:{Difficulty::Easy,Difficulty::Normal,Difficulty::Hard}){
+    g.difficulty=difficulty;g.merchantArrows=8;
+    const auto restored=saves::decode(saves::encode(trophyRun)).game;
+    check(restored.merchantArrows==8,"shop refresh retains the purchased arrow stock");
+    for(int i=0;i<int(MerchantOffers.size());++i){
+     auto a=g.merchantOfferItem(i),b=restored.merchantOfferItem(i);
+     check(a.kind==b.kind&&a.tier==b.tier,"Miron quotes the same goods after save and reload");
+    }
+   }
    for(auto kind:EnemyTrophies)check(devLoad.game.bagCount(kind)==1,"DEV travel and reload keep every trophy exactly once");
    saves::Snapshot ordinary;
    ordinary.game.bag[14]=item(Kind::OwlFeather,0,17);
@@ -306,7 +333,6 @@ int main(int argc,char** argv){
    check(oldBody&&std::all_of(oldBody->loot.begin(),oldBody->loot.end(),[](Item drop){return drop.empty();}),
          "loading a previously empty corpse does not add a new trophy");
   }
-  fs::path root=argc>2?fs::path(argv[2]):fs::path("dist")/("qa-save-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
   for(int mode=0;mode<3;++mode){
    saves::Snapshot scene;auto& g=scene.game;
    g.activateField(WorldLocation::Desert);
@@ -449,6 +475,37 @@ int main(int argc,char** argv){
   check(!fs::exists(root),"fresh isolated test directory");fs::create_directories(root);
   boarSaveTests();
   volcanoSaveTests();
+}
+
+static void overlappingSaveTests(const fs::path& root,const saves::Snapshot& source){
+ saves::Store store(root/"overlapping");
+ auto base=source;base.game.gold=21;store.save(0,base);
+ const auto file=store.path(0);
+ auto pending=file;pending+=L".tmp";
+ auto occupied=file;occupied+=L".tmp-0";
+ auto backup=file;backup+=L".bak";
+ saves::atomicWrite(pending,"earlier process");
+ saves::atomicWrite(occupied,"reserved name");
+#ifdef _WIN32
+ // Two windows may reach the same slot while either is refreshing its menu.
+ auto a=base,b=base;a.game.gold=71;b.game.gold=90;
+ std::promise<void> start;auto ready=start.get_future().share();
+ auto other=std::async(std::launch::async,[&]{ready.wait();store.save(0,b);});
+ start.set_value();store.save(0,a);
+ const auto inspected=store.inspect(0);
+ other.get();
+ const auto now=store.load(0).game.gold;
+ const auto prior=store.readSlot(backup).game.gold;
+ check(inspected.valid&&!inspected.backup,"menu can read a slot while two writes are pending");
+ check((now==71&&prior==90)||(now==90&&prior==71),"latest save and its immediate predecessor survive concurrent writes");
+#else
+ store.save(0,base);
+#endif
+ check(saves::readBytes(pending)=="earlier process"&&saves::readBytes(occupied)=="reserved name",
+       "commit never replaces or removes an existing scratch file");
+}
+
+void snapshotSaveTests(const fs::path& root){
   for(bool reverse:{false,true}){
    saves::Snapshot stepping;auto& g=stepping.game;
    g.player={20,20};g.props.clear();g.enemies.clear();g.forage.clear();
@@ -654,6 +711,19 @@ int main(int argc,char** argv){
   powerBow.game.bowReleaseTime=.20f;powerBow.game.arrows.push_back({{15,15},{24,0},7,32,false,1,{},false,true});
   auto savedPower=saves::decode(saves::encode(powerBow)).game;
   check(savedPower.arrows[0].power&&savedPower.activePowerVisual()==PowerStyle::Bow,"saved power arrow keeps its trail and bow recoil");
+  {
+   saves::Snapshot active;auto& actor=active.game;
+   actor.beginAttackCooldown(powerAttack(PowerStyle::Spear).cooldown);
+   actor.attackCd*=.75f;
+   actor.equipment[0]=item(Kind::Bow);
+   const auto restored=saves::decode(saves::encode(active)).game;
+   check(std::abs(restored.attackCooldownFraction()-.75f)<.00001f&&restored.attackCd==actor.attackCd,
+         "a weapon switch and reload preserve the original attack bar and remaining lock");
+   const auto old=saves::decode(envelope(active,66)).game;
+   check(old.attackCd==actor.attackCd&&old.attackCooldownFraction()==1,"legacy attack timers neither overflow nor lose time");
+   actor.attackCooldownTotal=0;
+   rejects([&]{saves::decode(envelope(active,saves::CurrentVersion));},"refuse an invalid attack recovery scale");
+  }
   for(auto style:{PowerStyle::Sword,PowerStyle::Axe}){
    saves::Snapshot snapshot;
    const auto& attack=powerAttack(style);
@@ -1312,12 +1382,21 @@ int main(int argc,char** argv){
    check(saves::readBytes(bak)==playing&&recovery.load(1,&fallback).game.gold==236&&!fallback,
          "a defeat screen never replaces the recovery copy");
   }
+  overlappingSaveTests(root,s);
   const auto manualBefore=saves::readBytes(store.path(0));
   const int legacySlot=saves::Store::LegacySaveSlot;
   saves::atomicWrite(store.path(legacySlot),envelope(s,23));
   rejects([&]{store.save(legacySlot,s);},"legacy checkpoint can no longer be written");
   check(store.inspect(legacySlot).valid&&saves::readBytes(store.path(0))==manualBefore,"old checkpoints remain readable without changing any manual slot");
   fs::path blocked=root/"file-instead-of-directory";{std::ofstream out(blocked);out<<"keep";}saves::Store blockedStore(blocked);rejects([&]{blockedStore.save(0,s);},"filesystem failure surfaced");check(saves::readBytes(blocked)=="keep","unrelated file preserved");
+}
+
+int main(int argc,char** argv){
+ if(argc<2||std::string(argv[1])!="--no-audio")return 3;
+ try{
+  const fs::path root=argc>2?fs::path(argv[2]):fs::path("dist")/("qa-save-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+  campaignSaveTests(root);
+  snapshotSaveTests(root);
   std::ofstream report(root/"report.txt");report<<"PASS: "<<checks<<" persistence checks\nAudio device opened: no\n";std::cout<<"PASS: "<<checks<<" persistence checks; "<<root.string()<<'\n';return 0;
  }catch(const std::exception& e){std::cerr<<"FAIL after "<<checks<<" checks: "<<e.what()<<'\n';return 2;}
 }

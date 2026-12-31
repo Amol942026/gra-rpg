@@ -1,14 +1,20 @@
 #pragma once
+#include "ember_motion.hpp"
 namespace volcano_actors {inline Vector2 impReleasePoint(const Enemy& owner);inline Vector2 impMuzzleAtHeading(float angle);}
 namespace wraith_death_art {inline Vector2 releaseAtHeading(float angle);}
 namespace tower_balcony {extern Texture2D valley;}
+namespace intro_art {void glow(float,float,float,float,Color);}
 namespace volcano_art {
+inline Texture2D eruptionFlame{};
+inline Shader eruptionShader{};
+inline int eruptionLoc=-1;
 inline Texture2D tiles{},scenery{},sceneryEdge{},sky{},lava{},minimap{},macro{},road{},bank{},bridge{},steam{},channelWall{};inline RenderTexture2D terrain{};
 inline Shader bridgeBlend{},lavaMaterial{};
-inline int lavaClock=-1;
+inline int lavaClock=-1,lavaRock=-1;
 inline Texture2D extraScenery{},extraSceneryEdge{};inline std::vector<unsigned char> extraSceneryAlpha;
 inline Texture2D abyssCliff{},abyssDistance{};
 inline std::vector<unsigned char> sceneryAlpha;
+inline constexpr int SceneryWidth=4*360,SceneryHeight=4*460;
 inline Texture2D portalFrame{},portalLoop{},portalOutline{},desertPortalFrame{},desertPortalOutline{},portalAperture{},desertPortalAperture{};
 inline Shader portalClip{};
 inline int portalClock=-1,portalOpening=-1,portalLight=-1,portalValley=-1,portalEye=-1;
@@ -78,8 +84,67 @@ inline void initBridgeBlend(){
 in vec2 fragTexCoord;
 uniform sampler2D texture0;
 out vec4 finalColor;
+// Coordinates lie on the exposed vertical face of the span, in logical
+// pixels. Radial joints follow the arch instead of stretching deck stones.
+vec4 archFace(vec2 uv){
+ float x=(uv.x-.5)*192.;
+ float y=(uv.y-2.)*38.;
+ float a=abs(x);
+ float border=96.-a-(x<0.?.45:.74)*y;
+ float aa=clamp(.54*fwidth(y),.42,1.3);
+ vec2 p=vec2(x,(y-38.)*2.08);
+ float radius=length(p);
+ float angle=atan(p.x,-p.y);
+ float grain=texture(texture0,vec2(x,y)/119.+.33).r;
+ float chip=clamp((grain-.26)*7.,-.8,.8);
+ float inner=49.+.52*chip;
+ // A darker second curve reads as the recessed vault behind the stones.
+ float deep=length(p-vec2(12.,-7.))-49.;
+ float shell=smoothstep(-aa,aa,radius-inner);
+ float coverage=max(shell,smoothstep(-aa,aa,deep))*smoothstep(-aa,aa+2.,border+chip);
+ if(coverage<.005)discard;
+ float crown=1.-smoothstep(.10,.12,abs(angle));
+ float outer=66.+crown*5.+chip;
+ float wedge=angle*(13./3.14159265)+.5;
+ float block=floor(wedge);
+ vec2 grainUV=vec2(angle*.54+block*.19,radius*.012+block*.42);
+ float seam=min(min(fract(wedge),1.-fract(wedge))*13.,min(outer-radius,radius-inner));
+ vec3 cut=texture(texture0,grainUV).rgb*vec3(1.,.96,.97);
+ cut*=.89+.10*cos(block*7.7)+.21*crown;
+ cut+=vec3(.11,.091,.072)*smoothstep(.6,1.4,seam)*(1.-smoothstep(1.4,2.7,seam));
+ cut*=.42+.58*smoothstep(.03,1.32,seam);
+ vec3 backing=texture(texture0,vec2(x/126.,y/74.)+.21).rgb*vec3(.61,.60,.69);
+ vec3 stone=mix(backing,cut,1.-smoothstep(outer-aa,outer+aa,radius));
+ // The springers sit on projecting plinths. The left foot is seen against
+ // the far bank and needs a wider return than the one on the near lip.
+ float stepIn=1.-smoothstep(22.,24.,y);
+ float edge=46.+stepIn*3.-smoothstep(33.,35.,y)*3.;
+ float pier=smoothstep(edge-aa,edge+aa,a)*smoothstep(19.5,21.,y);
+ float course=mod(y-20.,7.);
+ float front=1.-smoothstep(60.,62.,a);
+ vec3 blockFace=texture(texture0,vec2(x/95.+.35,y/78.)).rgb;
+ blockFace*=.64+.24*front+.10*stepIn;
+ blockFace*=.5+.5*smoothstep(0.,1.4,course);
+ blockFace+=vec3(.092,.077,.055)*(1.-smoothstep(.0,1.3,abs(course-1.6)));
+ blockFace+=vec3(.115,.062,.025)*(1.-smoothstep(0.,2.2,a-edge));
+ stone=mix(stone,blockFace,pier);
+ shell=max(pier,shell);
+ coverage=max(coverage,pier*smoothstep(-aa,aa+2.,border+chip));
+ // Long coping slabs, a small overhang, then the reflected light of the river.
+ vec3 cap=texture(texture0,vec2(x/158.,y/58.)+.36).rgb;
+ cap*=.62+.31*smoothstep(0.,2.,y);
+ cap+=vec3(.16,.131,.082)*(1.-smoothstep(.25,1.9,y));
+ float ledge=4.+chip*.42;
+ stone=mix(stone*(.43+.57*smoothstep(ledge,ledge+3.,y)),cap,1.-smoothstep(ledge-aa,ledge+aa,y));
+ float glow=smoothstep(8.,40.,y);
+ vec3 soffit=vec3(.055,.032,.035)+vec3(.105,.029,.009)*(1.-smoothstep(0.,15.,deep));
+ stone=mix(soffit,stone,shell);
+ stone+=vec3(.166,.044,.008)*(glow*glow+.32*(1.-smoothstep(0.,4.,abs(radius-inner))));
+ return vec4(stone,coverage);
+}
 void main(){
  vec2 uv=fragTexCoord;
+ if(uv.y>1.5){finalColor=archFace(uv);return;}
  float end=abs(uv.x-1.0);
  float side=abs(uv.y*2.0-1.0);
  float grit=.045*sin(uv.y*24.0+uv.x*17.0)+.028*sin(uv.y*61.0-uv.x*47.0);
@@ -99,7 +164,43 @@ in vec4 fragColor;
 out vec4 finalColor;
 uniform sampler2D texture0;
 uniform float age;
+uniform sampler2D rock;
 void main(){
+ // The far wall ends at u=0. The near lip is drawn over the spray with
+ // u=2 at the dry edge and u=1 a quarter of the channel into the flow.
+ float u=fragTexCoord.x;
+ float river=fragTexCoord.y;
+ bool front=u>1.;
+ // Match the wall at t=1, and continue the cracks onto the riverbed.
+ float t=front?(2.-u)*.5:1.+u+max(u,0.);
+ float aa=clamp(.65*fwidth(t),.004,.024);
+ vec3 basalt=vec3(0.);
+ float edge=1.;
+ if(front||u<.16){
+  // World-locked broken stone. Only the contour has a pixel of antialiasing.
+  float along=river*2.+(front?.41:0.);
+  float ridge=texture(texture0,vec2(along*.094,.14)).r;
+  float relief=texture(texture0,vec2(along*.207,t*.097)).r;
+  float grit=texture(texture0,vec2(along*.36,t*.195+.43)).r;
+  float chip=clamp(.26*ridge+.114*relief+.074*grit,.035,.23);
+  float cut=t-clamp(.178-chip*.84,.034,.132);
+  float coverage=smoothstep(-aa,aa,cut);
+  float shore=t-(front?.215:1.)-chip*.8;
+  edge=smoothstep(-.026,.066,shore);
+  float lip=1.-smoothstep(.004,.061,cut);
+  vec2 rockUV=vec2(along*.57+.032*relief-.054*ridge,clamp(t+.13*grit-.035*relief,.01,.99));
+  vec3 stone=texture(rock,rockUV).rgb;
+  basalt=mix(vec3(.12,.10,.12),stone,.8)*(.61+1.05*relief+.65*grit);
+  basalt*=1.-.27*smoothstep(.028,.073,cut);
+  basalt+=vec3(.11,.092,.074)*lip*(.48+relief);
+  basalt+=vec3(.048,.040,.034)*smoothstep(.30,.74,grit);
+  float warm=smoothstep(front?-.13:-.50,.01,shore);
+  basalt+=vec3(.172,.033,.002)*warm*(.36+1.3*grit+.78*relief);
+  if(front||u<0.){
+   finalColor=vec4(basalt,coverage*fragColor.a*(front?1.-edge:1.));
+   return;
+  }
+ }
  vec2 p=fragTexCoord;
  float crossFlow=sin(p.y*1.83-age*.54+sin(p.x*6.3)*.48);
  float mid=1.-smoothstep(.22,.53,abs(p.x-.5));
@@ -113,16 +214,21 @@ void main(){
  color*=.66+.34*mid;
  color+=vec3(.11,.033,.006)*heat*pulse;
  color=mix(color,vec3(.13,.063,.044),(1.-mid)*.21);
- finalColor=vec4(color,fragColor.a);
+ color+=vec3(.10,.024,.002)*heat*(1.-edge)*pulse;
+ // End the molten layer inside the opaque portion of the foreground lip.
+ finalColor=vec4(mix(basalt,color,edge),smoothstep(.082,.096,1.-u)*fragColor.a);
 }
 )GLSL");
- if(IsShaderValid(lavaMaterial)&&lavaMaterial.id!=rlGetShaderIdDefault())
+ if(IsShaderValid(lavaMaterial)&&lavaMaterial.id!=rlGetShaderIdDefault()){
   lavaClock=GetShaderLocation(lavaMaterial,"age");
+  lavaRock=GetShaderLocation(lavaMaterial,"rock");
+ }
 }
 inline bool beginLava(){
  if(lavaClock<0)return false;
  BeginShaderMode(lavaMaterial);
  SetShaderValue(lavaMaterial,lavaClock,&game.time,SHADER_UNIFORM_FLOAT);
+ SetShaderValueTexture(lavaMaterial,lavaRock,channelWall);
  return true;
 }
 inline void canyonFace(const CanyonFace& face){std::array<Vector2,4> p;for(int i=0;i<4;i++){p[i]=projected(face.corners[i]);p[i].y+=face.depth[i];}textured(channelWall,p,face.from,0,face.to,1);}
@@ -148,7 +254,8 @@ inline bool propMask(const Prop& p,Vector2 cell){
  if(x<0||x>=360||y<0||y>=460)return false;
  const Rectangle s=source(p);
  const auto& alpha=variant(p)>=4?extraSceneryAlpha:sceneryAlpha;
- return alpha[(int(s.y)+y)*scenery.width+int(s.x)+x]>=160;
+ const size_t index=size_t(int(s.y)+y)*SceneryWidth+int(s.x)+x;
+ return index<alpha.size()&&alpha[index]>=160;
 }
 inline bool propContains(const Prop& p,Vector2 point){
  return propMask(p,caldera_tree_fit::mount(p,screen(p.pos)).local(point));
@@ -208,10 +315,46 @@ inline void drawFaults(){
  };
  draw(smallPatches,cracks);draw(widePatches,chasms);
 }
+// Measure inward from the irregular alpha contour of each ledge once on load.
+// Dark shafts and hot seams stay legible even where the rim narrows to a point.
+inline Texture2D faultMaterial(const char* path,bool chasm){
+ Image im=LoadImage(path);
+ if(!im.data)return {};
+ ImageFormat(&im,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+ auto* px=static_cast<Color*>(im.data);
+ const int w=im.width,h=im.height;
+ std::vector<unsigned char> dist(w*h,180);
+ for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+  const int i=y*w+x;
+  if(px[i].a<68||!x||!y||x==w-1||y==h-1)dist[i]=0;
+  else dist[i]=static_cast<unsigned char>(std::min({180,dist[i-1]+3,dist[i-w]+3,
+                                                    dist[i-w-1]+4,dist[i-w+1]+4}));
+ }
+ for(int y=h-2;y>0;y--)for(int x=w-2;x>0;x--){
+  const int i=y*w+x;
+  dist[i]=static_cast<unsigned char>(std::min({int(dist[i]),dist[i+1]+3,dist[i+w]+3,
+                                              dist[i+w+1]+4,dist[i+w-1]+4}));
+  Color& c=px[i];
+  if(!c.a)continue;
+  const float d=dist[i]/(chasm?105.f:56.f);
+  const float t=std::min(1.f,d);
+  const float inner=t*t*(3-2*t);
+  const float pit=std::clamp((48.f-c.g)/28.f,0.f,1.f);
+  const float ember=std::clamp((c.r-c.g-38.f)/52.f,0.f,1.f);
+  const float retain=std::max(pit,ember)*std::min(1.f,d*4);
+  const float weight=std::max(inner,retain);
+  c.a=static_cast<unsigned char>(c.a*(.035f+.965f*weight));
+  c.r=static_cast<unsigned char>(c.r*(.81f+.19f*weight));
+  c.g=static_cast<unsigned char>(c.g*(.88f+.12f*weight));
+  c.b=static_cast<unsigned char>(c.b*(.94f+.06f*weight));
+ }
+ auto tex=LoadTextureFromImage(im);UnloadImage(im);
+ return tex;
+}
 inline void prepareFaults(){
  faults.clear();smallPatches.clear();widePatches.clear();
- cracks=LoadTexture("assets/media/kaldera-pekniecia/faults.png");
- chasms=LoadTexture("assets/media/kaldera-rozpadliny/rifts.png");
+ cracks=faultMaterial("assets/media/kaldera-pekniecia/faults.png",false);
+ chasms=faultMaterial("assets/media/kaldera-rozpadliny/rifts.png",true);
  for(auto tex:{cracks,chasms})if(tex.id)SetTextureFilter(tex,TEXTURE_FILTER_BILINEAR);
  for(auto site:caldera_rifts::sites)
   widePatches.push_back(makePatch(site.center,384*site.scale,256*site.scale,0,site.shape,true,site.mirror));
@@ -276,6 +419,13 @@ inline void drawAbyssFaces(Texture2D texture,const std::vector<CanyonFace>& face
 }
 #include "volcano_road_art.hpp"
 inline void make(){
+ eruptionFlame=LoadTexture("assets/media/iskry-kniei/plomien.png");
+ if(eruptionFlame.id){
+  GenTextureMipmaps(&eruptionFlame);SetTextureFilter(eruptionFlame,TEXTURE_FILTER_TRILINEAR);
+  eruptionShader=LoadShader(nullptr,"assets/shaders/wybuch-varkhora.fs");
+  if(IsShaderValid(eruptionShader)&&eruptionShader.id!=rlGetShaderIdDefault())
+   eruptionLoc=GetShaderLocation(eruptionShader,"eruption");
+ }
  if(terrain.id)return;
  portalFrame=LoadTexture("assets/volcano/portal-frame.png");portalOutline=LoadTexture("assets/volcano/portal-outline.png");
  desertPortalFrame=LoadTexture("assets/sprites/desert-portal-frame.png");desertPortalOutline=LoadTexture("assets/sprites/desert-portal-outline.png");
@@ -303,14 +453,39 @@ inline void make(){
  loadPortalMask("assets/volcano/portal-mask.png",portalMask);
  loadPortalMask("assets/media/niebo-grani/trafienie.png",ridgePortalMask);
  loadPortalMask("assets/sprites/desert-portal-mask.png",desertPortalMask);
- tiles=LoadTexture("assets/volcano/ground.png");scenery=LoadTexture("assets/volcano/scenery.png");sceneryEdge=LoadTexture("assets/volcano/scenery-edge.png");sky=LoadTexture("assets/volcano/sky.png");macro=LoadTexture("assets/volcano/macro.png");road=LoadTexture("assets/volcano/road.png");bank=LoadTexture("assets/volcano/bank.png");bridge=LoadTexture("assets/volcano/bridge.png");steam=LoadTexture("assets/volcano/steam-flow.png");
+ // Picking and rendering must see the same page. Decode it once and
+ // retain only alpha on the CPU after submitting the colour texture.
+ auto loadScenery=[](const char* path,std::vector<unsigned char>& alpha)->Texture2D{
+  alpha.clear();
+  Image sheet=LoadImage(path);
+  if(!sheet.data)return {};
+  if(sheet.width!=SceneryWidth||sheet.height!=SceneryHeight){UnloadImage(sheet);return {};}
+  ImageFormat(&sheet,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  const Texture2D texture=LoadTextureFromImage(sheet);
+  if(texture.id){
+   const auto* pixels=static_cast<const Color*>(sheet.data);
+   alpha.resize(sheet.width*sheet.height);
+   for(size_t i=0;i<alpha.size();++i)alpha[i]=pixels[i].a;
+  }
+  UnloadImage(sheet);
+  return texture;
+ };
+ tiles=terrain_paint::load("caldera-ground.png",true);
+ solidBasalt=tiles.id!=0;
+ if(!solidBasalt)tiles=LoadTexture("assets/volcano/ground.png");
+ scenery=loadScenery("assets/volcano/scenery.png",sceneryAlpha);
+ sceneryEdge=LoadTexture("assets/volcano/scenery-edge.png");
+ sky=LoadTexture("assets/volcano/sky.png");
+ macro=solidBasalt?Texture2D{}:LoadTexture("assets/volcano/macro.png");
+ road=terrain_paint::load("caldera-path.png",true);
+ if(!road.id)road=LoadTexture("assets/volcano/road.png");
+ bank=LoadTexture("assets/volcano/bank.png");
+ bridge=LoadTexture("assets/volcano/bridge.png");
+ steam=LoadTexture("assets/volcano/steam-flow.png");
  channelWall=LoadTexture("assets/volcano/channel-wall.png");SetTextureFilter(channelWall,TEXTURE_FILTER_BILINEAR);SetTextureWrap(channelWall,TEXTURE_WRAP_REPEAT);
- extraScenery=LoadTexture("assets/volcano/scenery-extra.png");extraSceneryEdge=LoadTexture("assets/volcano/scenery-extra-edge.png");SetTextureFilter(extraScenery,TEXTURE_FILTER_BILINEAR);SetTextureFilter(extraSceneryEdge,TEXTURE_FILTER_BILINEAR);
- const Texture2D basaltPaint=terrain_paint::load("caldera-ground.png",true);
- solidBasalt=basaltPaint.id!=0;
- const Texture2D trackPaint=terrain_paint::load("caldera-path.png",true);
- if(basaltPaint.id){UnloadTexture(tiles);tiles=basaltPaint;}
- if(trackPaint.id){UnloadTexture(road);road=trackPaint;}
+ extraScenery=loadScenery("assets/volcano/scenery-extra.png",extraSceneryAlpha);
+ extraSceneryEdge=LoadTexture("assets/volcano/scenery-extra-edge.png");
+ SetTextureFilter(extraScenery,TEXTURE_FILTER_BILINEAR);SetTextureFilter(extraSceneryEdge,TEXTURE_FILTER_BILINEAR);
  abyssCliff=terrain_paint::load("caldera-cliff.png");abyssDistance=terrain_paint::load("caldera-distance.png");
  if(!abyssCliff.id)abyssCliff=LoadTexture("assets/volcano/abyss-cliff.png");
  if(!abyssDistance.id)abyssDistance=LoadTexture("assets/volcano/abyss-distance.png");
@@ -325,8 +500,6 @@ inline void make(){
  for(Texture2D t:{tiles,scenery,sceneryEdge,sky,macro,road,bank,bridge,steam})if(t.id)SetTextureFilter(t,TEXTURE_FILTER_BILINEAR);
  for(Texture2D t:{tiles,road,bank,bridge})SetTextureWrap(t,TEXTURE_WRAP_REPEAT);
  initBridgeBlend();
- Image mask=LoadImage("assets/volcano/scenery.png");Color* pixels=LoadImageColors(mask);sceneryAlpha.resize(mask.width*mask.height);for(size_t i=0;i<sceneryAlpha.size();i++)sceneryAlpha[i]=pixels[i].a;UnloadImageColors(pixels);UnloadImage(mask);
- mask=LoadImage("assets/volcano/scenery-extra.png");pixels=LoadImageColors(mask);extraSceneryAlpha.resize(mask.width*mask.height);for(size_t i=0;i<extraSceneryAlpha.size();i++)extraSceneryAlpha[i]=pixels[i].a;UnloadImageColors(pixels);UnloadImage(mask);
  prepareFaults();
  terrain=render_targets::colorOnly(TerrainCacheWidth,TerrainCacheHeight);BeginTextureMode(terrain);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,TerrainBakeScale});
  // Feathered road/dust layers must preserve opaque basalt underneath. The
@@ -337,17 +510,28 @@ inline void make(){
  // the panorama and the deep faces underneath, instead of continuing the land.
  std::array<V,4> land={V{BoundaryLow,BoundaryLow},V{BoundaryLow,BoundaryHigh},V{BoundaryHigh,BoundaryHigh},V{BoundaryHigh,BoundaryLow}};
  groundQuad(tiles,land,BoundaryLow/5,BoundaryLow/5,BoundaryHigh/5,BoundaryHigh/5);
- if(!basaltPaint.id)groundQuad(macro,land);
+ if(!solidBasalt)groundQuad(macro,land);
  bakeRoad();
  lavaStrips.reserve(VolcanoRiverSegments*2);canyonFronts.reserve(VolcanoRiverSegments*2);
  for(int river=0;river<2;river++)for(int segment=0;segment<VolcanoRiverSegments;segment++){
   float y=std::max(BoundaryLow,VolcanoRiverStart+segment*.5f),z=std::min(BoundaryHigh,VolcanoRiverStart+(segment+1)*.5f);if(z<=y)continue;
   V a{lavaCenter(river,y),y},b{lavaCenter(river,z),z};
-  groundQuad(bank,{{a+V{-3.5f,0},a+V{3.5f,0},b+V{3.5f,0},b+V{-3.5f,0}}},y/4,0,z/4,1);
-  std::array<V,4> strip={{a+V{-1.6f,0},b+V{-1.6f,0},b+V{1.6f,0},a+V{1.6f,0}}};
-  std::array<Vector2,4> floor;for(int i=0;i<4;i++){floor[i]=projected(strip[i]);floor[i].y+=VolcanoRiverDepth;}textured(lava,floor,0,y/4,1,z/4);lavaStrips.push_back({strip,y/4,z/4});
-  CanyonFace far{{{a+V{-2.3f,0},a+V{-1.6f,0},b+V{-1.6f,0},b+V{-2.3f,0}}},{{0,VolcanoRiverDepth,VolcanoRiverDepth,0}},y/2,z/2};canyonFace(far);
-  canyonFronts.push_back({{{a+V{2.3f,0},a+V{1.6f,0},b+V{1.6f,0},b+V{2.3f,0}}},{{0,VolcanoRiverDepth,VolcanoRiverDepth,0}},y/2,z/2});
+  if(lavaClock<0)groundQuad(bank,{{a+V{-3.5f,0},a+V{3.5f,0},b+V{3.5f,0},b+V{-3.5f,0}}},y/4,0,z/4,1);
+  const V half{LavaHalfWidth,0};
+  std::array<V,4> strip={{a-half,b-half,b+half,a+half}};
+  lavaStrips.push_back({strip,y/4,z/4});
+  CanyonFace far{{{a+V{-2.3f,0},strip[0],strip[1],b+V{-2.3f,0}}},{{0,VolcanoRiverDepth,VolcanoRiverDepth,0}},y/2,z/2};
+  if(lavaClock<0){
+   canyonFace(far);
+   canyonFronts.push_back({{{a+V{2.3f,0},strip[3],strip[2],b+V{2.3f,0}}},{{0,VolcanoRiverDepth,VolcanoRiverDepth,0}},y/2,z/2});
+  }else{
+   // A vertical front face projects edge-on at some bends and reverses
+   // winding at others. Seat the exposed shelf on the outer quarter of the
+   // floor, sharing the same vertices and longitudinal UVs as the current.
+   const V inset{LavaHalfWidth*.5f,0};
+   constexpr float h=VolcanoRiverDepth;
+   canyonFronts.push_back({{{strip[3],strip[3]-inset,strip[2]-inset,strip[2]}},{{h,h,h,h}},y/2,z/2});
+  }
  }
  // The boss's ritual arena uses the same prepainted basalt, with a clear centre.
  Vector2 centre{float(TerrainOriginX+(VolcanoBossHome.x-VolcanoBossHome.y)*40),float(90+(VolcanoBossHome.x+VolcanoBossHome.y)*20)};
@@ -355,14 +539,12 @@ inline void make(){
  for(int n=0;n<12;n++){float a=n*PI/6;diamond(centre.x+std::cos(a)*165,centre.y+std::sin(a)*82,5,4,rgb(203,120,68));}
  bakeBoundary();
  EndBlendMode();EndMode2D();EndTextureMode();SetTextureFilter(terrain.texture,TEXTURE_FILTER_BILINEAR);
- terrain_surface::prepare(WorldLocation::Volcano,terrain.texture);
- Image mini=GenImageColor(180,112,BLANK);float mx=78.f/(MapSize-2),my=48.f/(MapSize-2);
- for(int x=1;x<MapSize-1;x++)for(int y=1;y<MapSize-1;y++){V p{float(x),float(y)};ImageDrawPixel(&mini,int(90+(x-y)*mx),int(6+(x+y-2)*my),caldera_rifts::blocked(p)?rgb(28,21,24):volcanoLava(p)?rgb(218,96,46):volcano_roads::distanceTo(p)<1.4f?rgb(158,134,126):rgb(75,65,79));}
- for(int edge=0;edge<4;edge++){
-  const V corners[]={{BoundaryLow,BoundaryLow},{BoundaryLow,BoundaryHigh},{BoundaryHigh,BoundaryHigh},{BoundaryHigh,BoundaryLow},{BoundaryLow,BoundaryLow}};
-  V a=corners[edge],b=corners[edge+1];ImageDrawLine(&mini,int(90+(a.x-a.y)*mx),int(6+(a.x+a.y-2)*my),int(90+(b.x-b.y)*mx),int(6+(b.x+b.y-2)*my),rgb(157,131,108));
- }
- minimap=LoadTextureFromImage(mini);UnloadImage(mini);
+ terrain_surface::prepare(WorldLocation::Volcano,terrain);
+ minimap=terrain_masks::Field.bake([](V p){
+  if(std::min({p.x-BoundaryLow,p.y-BoundaryLow,BoundaryHigh-p.x,BoundaryHigh-p.y})<1.f)return rgb(157,131,108);
+  return caldera_rifts::blocked(p)?rgb(28,21,24):volcanoLava(p)?rgb(218,96,46):
+         volcano_roads::distanceTo(p)<1.4f?rgb(158,134,126):rgb(75,65,79);
+ });
 }
 inline void prop(int type,float x,float y){if(scenery.id)DrawTexturePro(scenery,{float((type-14)*360),0,360,460},{x-90,y-208,180,230},{0,0},0,WHITE);}
 inline void backdrop(){
@@ -375,11 +557,21 @@ inline void backdrop(){
 }
 inline void flow(bool ambience=true){
  struct Visible {std::array<Vector2,4> points;float from,to;};std::array<Visible,VolcanoRiverSegments*2> visible{};int count=0;
- for(const auto& strip:lavaStrips){std::array<Vector2,4> p;float left=1e9f,right=-1e9f,top=1e9f,bottom=-1e9f;for(int i=0;i<4;i++){p[i]=screen(strip.corners[i]);p[i].y+=VolcanoRiverDepth;left=std::min(left,p[i].x);right=std::max(right,p[i].x);top=std::min(top,p[i].y);bottom=std::max(bottom,p[i].y);}if(right<0||left>WorldW||bottom<0||top>WorldH)continue;visible[count++]={p,strip.from,strip.to};}
+ for(const auto& strip:lavaStrips){std::array<Vector2,4> p;float left=1e9f,right=-1e9f,top=1e9f,bottom=-1e9f;for(int i=0;i<4;i++){p[i]=screen(strip.corners[i]);p[i].y+=VolcanoRiverDepth;left=std::min(left,p[i].x);right=std::max(right,p[i].x);top=std::min(top,p[i].y);bottom=std::max(bottom,p[i].y);}if(right<0||left>WorldW+28||bottom<0||top>WorldH+52)continue;visible[count++]={p,strip.from,strip.to};}
  if(count){
   const bool animated=beginLava();
   rlSetTexture(lava.id);rlBegin(RL_QUADS);rlColor4ub(255,255,255,255);
-  for(int n=0;n<count;n++){const auto& q=visible[n];const Vector2 uv[]={{0,q.from},{0,q.to},{1,q.to},{1,q.from}};
+  for(int n=0;n<count;n++){
+   const auto& q=visible[n];
+   if(animated){
+    // Far rim lies .7 world units above the submerged foot of the wall.
+    const auto vertex=[&](int i,float u){
+     rlTexCoord2f(u,i?q.to:q.from);
+     rlVertex2f(q.points[i].x+28*u,q.points[i].y+(14+VolcanoRiverDepth)*u);
+    };
+    vertex(0,-1);vertex(1,-1);vertex(1,0);vertex(0,0);
+   }
+   const Vector2 uv[]={{0,q.from},{0,q.to},{1,q.to},{1,q.from}};
    for(int i=0;i<4;i++){rlTexCoord2f(uv[i].x,uv[i].y);rlVertex2f(q.points[i].x,q.points[i].y);}}
   rlEnd();rlSetTexture(0);
   if(animated)EndShaderMode();
@@ -388,13 +580,20 @@ inline void flow(bool ambience=true){
  if(ambience)caldera_magma::drawSpray();
  // Foreground canyon faces occlude the lower molten surface. One texture batch,
  // precomputed geometry, no per-frame allocations, extra render target or I/O.
- rlSetTexture(channelWall.id);rlBegin(RL_QUADS);rlColor4ub(255,255,255,255);
+ const bool molten=beginLava();
+ rlSetTexture(molten?lava.id:channelWall.id);rlBegin(RL_QUADS);rlColor4ub(255,255,255,255);
  for(const auto& face:canyonFronts){std::array<Vector2,4> p;float left=1e9f,right=-1e9f,top=1e9f,bottom=-1e9f;
   for(int i=0;i<4;i++){p[i]=screen(face.corners[i]);p[i].y+=face.depth[i];left=std::min(left,p[i].x);right=std::max(right,p[i].x);top=std::min(top,p[i].y);bottom=std::max(bottom,p[i].y);}if(right<0||left>WorldW||bottom<0||top>WorldH)continue;
   const Vector2 uv[]={{face.from,0},{face.from,1},{face.to,1},{face.to,0}};
   const bool flip=(p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[1].y-p[0].y)*(p[2].x-p[0].x)>0;const int normal[]={0,1,2,3},reverse[]={0,3,2,1};
-  for(int k=0;k<4;k++){int i=flip?reverse[k]:normal[k];rlTexCoord2f(uv[i].x,uv[i].y);rlVertex2f(p[i].x,p[i].y);}
+  for(int k=0;k<4;k++){
+   int i=flip?reverse[k]:normal[k];
+   if(molten)rlTexCoord2f(2-uv[i].y,uv[i].x*.5f);
+   else rlTexCoord2f(uv[i].x,uv[i].y);
+   rlVertex2f(p[i].x,p[i].y);
+  }
  }rlEnd();rlSetTexture(0);
+ if(molten)EndShaderMode();
  // The deck spans the channel, then feathers into the baked road on each bank.
  const bool blended=IsShaderValid(bridgeBlend);
  if(blended)BeginShaderMode(bridgeBlend);
@@ -403,6 +602,15 @@ inline void flow(bool ambience=true){
   std::array<Vector2,4> points{};
   for(int corner=0;corner<4;corner++)points[corner]=screen(deck[corner]);
   if(points[3].x<0||points[1].x>WorldW||points[2].y<0||points[0].y>WorldH)continue;
+  // The river bends below the road. Place the abutments at the downstream
+  // edge, not the centreline of the road, and anchor their feet at lava depth.
+  if(blended){
+   const float y=deck[1].y;
+   const float x=lavaCenter(VolcanoBridgeRivers[index],y);
+   const auto a=screen({x-2.4f,y}),b=screen({x+2.4f,y});
+   const Vector2 left{a.x,a.y+VolcanoRiverDepth},right{b.x,b.y+VolcanoRiverDepth};
+   textured(bridge,{{a,left,right,b}},0,2,1,3);
+  }
   textured(bridge,points,0,0,2,1);
  }
  if(blended)EndShaderMode();
@@ -484,6 +692,41 @@ inline void groundAttacks(){
   varkhorCracks(f.pos,VarkhorFissureReach,t,(.40f+.60f*ignite)*fade,f.pos.x*.61f+f.pos.y*.44f);
  }
 }
+inline void eruptionJet(Vector2 p,float t,float seed){
+ const auto motion=ember_curves::at(t);
+ const float heat=motion.heat;
+ if(heat<=0)return;
+ // The mouth of the vent keeps its width as the jet clears it.
+ intro_art::glow(p.x,p.y,79,31,Fade(rgb(250,61,13),.68f*heat));
+ intro_art::glow(p.x,p.y-4,46,16,Fade(rgb(255,172,26),.8f*heat));
+ const Vector2 phase{t,seed};
+ BeginShaderMode(eruptionShader);
+ SetShaderValue(eruptionShader,eruptionLoc,&phase,SHADER_UNIFORM_VEC2);
+ auto jet=[&](float x,float y,float width,float height,float angle,bool flip,float a){
+  const Rectangle uv{0,0,(flip?-1.f:1.f)*eruptionFlame.width,float(eruptionFlame.height)};
+  DrawTexturePro(eruptionFlame,uv,{x,y,width,height},{width*.5f,height*.945f},angle,Fade(WHITE,a));
+ };
+ for(int i:{-1,1}){
+  const float offset=.09f+.052f*std::sin(seed+4*i);
+  const auto branch=ember_curves::at(std::clamp((t-offset)*1.22f,0.f,1.f));
+  const float alpha=branch.heat*std::clamp((t-offset)*14,0.f,1.f);
+  if(alpha>0)jet(p.x+19*i,p.y+4,62*branch.width,(88+13*i)*branch.height,21*i,i>0,alpha*.88f);
+ }
+ jet(p.x,p.y+3,119*motion.width,163*motion.height,4*std::sin(seed+4*t),std::cos(seed)<0,heat);
+ EndShaderMode();
+ // The smaller incandescent fragments rise on different ballistic paths.
+ for(int i=0;i<27;i++){
+  const float a=seed+2.4f*i,s=std::sin(a);
+  const float u=t*(1.12f+.07f*(i%6))-.033f*(i%8);
+  if(u<=0||u>=1)continue;
+  const float height=(45+19*(i%7))*(1-.38f*std::abs(s));
+  const Vector2 at{p.x+s*(9+64*u),p.y+9*std::cos(a)-4*height*u*(1-u)};
+  const float glow=std::sin(PI*u)*heat;
+  const Vector2 trail{s*3,11*(2*u-1)};
+  DrawLineEx(at-trail,at,1.65f,Fade(rgb(255,114,25),glow*.92f));
+  DrawCircleV(at,.85f+.38f*(i%3),Fade(rgb(255,237,147),glow));
+ }
+}
 inline void eruptionPlumes(){
  for(const auto& f:game.fissures){
   if(!f.struck)continue;
@@ -494,7 +737,8 @@ inline void eruptionPlumes(){
   const float flare=std::clamp(1-phase*4.8f,0.f,1.f);
   if(flare>0)DrawCircleGradient(int(p.x),int(p.y-8),22+31*phase,Fade(rgb(255,180,75),flare*.73f),BLANK);
   const auto clip=caldera_attack_art::Clip::Eruption;
-  if(caldera_attack_art::draw(clip,p,{163,190},0,phase,1,{.5f,.83f})){
+  if(eruptionLoc>=0)eruptionJet(p,phase,seed);
+  else if(caldera_attack_art::draw(clip,p,{163,190},0,phase,1,{.5f,.83f})){
    for(float side:{-1.f,1.f}){
     const Vector2 lip{p.x+side*(12+11*phase),p.y+side*4};
     caldera_attack_art::draw(clip,lip,{78,112},side*20,std::min(1.f,phase*1.30f),.50f,{.5f,.83f});
@@ -560,6 +804,9 @@ inline void bolt(const CinderBolt& b){
  for(int i=4;i>=0;i--)ellipse(p.x-v.x*i*5,p.y-v.y*i*5,6-i*.7f,5-i*.6f,Fade(rgb(255,110+i*15,48),1-i*.16f));ellipse(p.x,p.y,2.3f,2.3f,rgb(255,239,183));
 }
 inline void unload(){
+ if(eruptionFlame.id)UnloadTexture(eruptionFlame);
+ if(eruptionLoc>=0)UnloadShader(eruptionShader);
+ eruptionFlame={};eruptionShader={};eruptionLoc=-1;
  for(auto t:{cracks,chasms})if(t.id)UnloadTexture(t);
  cracks=chasms={};smallPatches.clear();widePatches.clear();faults.clear();
  for(auto t:{ridgeGateFrame,ridgeGateOutline,ridgeAperture,thresholdGlow})if(t.id)UnloadTexture(t);ridgeGateFrame=ridgeGateOutline=ridgeAperture=thresholdGlow={};ridgePortalMask.clear();for(auto t:{tiles,scenery,sceneryEdge,extraScenery,extraSceneryEdge,sky,lava,minimap,macro,road,bank,bridge,steam,channelWall,portalFrame,portalLoop,portalOutline,desertPortalFrame,desertPortalOutline,portalAperture,desertPortalAperture,abyssCliff,abyssDistance})if(t.id)UnloadTexture(t);if(terrain.id)UnloadRenderTexture(terrain);if(IsShaderValid(bridgeBlend))UnloadShader(bridgeBlend);bridgeBlend={};if(lavaClock>=0)UnloadShader(lavaMaterial);lavaMaterial={};lavaClock=-1;if(IsShaderValid(portalClip))UnloadShader(portalClip);portalClip={};tiles=scenery=sceneryEdge=extraScenery=extraSceneryEdge=sky=lava=minimap=macro=road=bank=bridge=steam=channelWall=portalFrame=portalLoop=portalOutline=desertPortalFrame=desertPortalOutline=portalAperture=desertPortalAperture=abyssCliff=abyssDistance={};terrain={};lavaStrips.clear();canyonFronts.clear();abyssFaces.clear();abyssFalls.clear();abyssLips.clear();sceneryAlpha.clear();extraSceneryAlpha.clear();portalMask.clear();desertPortalMask.clear();}

@@ -1,4 +1,4 @@
-#define EMBERFALL_PLAYER_BUILD 1
+// Exercise the regular session of the same executable that also contains DEV.
 #define main emberfallApplicationMain
 #include "../src/main.cpp"
 #include <iostream>
@@ -9,6 +9,7 @@ int main(int argc,char** argv){
  SetTraceLogLevel(LOG_ERROR);SetConfigFlags(FLAG_WINDOW_HIDDEN);sync_present::useOpenGL();InitWindow(W,H,"Emberfall loot all --no-audio");if(!IsWindowReady())return 4;
  audioSystem.init(false,false);makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();prepareCanvas(1);
  int checks=0,failures=0;auto check=[&](bool ok,const char* label){checks++;if(!ok){failures++;std::cerr<<"FAIL: "<<label<<'\n';}};
+ check(!developerActive&&!game.developerSession&&!developerMenuOpen,"ordinary loot test starts without developer bonuses");
  auto reset=[&](){
   game=Game{};game.props.clear();game.enemies.clear();game.forage.clear();game.chests={};std::fill(game.bag.begin(),game.bag.end(),Item{});game.player={20,20};game.messageTime=0;
   intro={};towerStory={};clearStoryMenus();welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=weaponWheelOpen=developerMenuOpen=false;

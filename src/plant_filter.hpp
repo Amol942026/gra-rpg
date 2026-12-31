@@ -45,10 +45,33 @@ struct Grid {
  }
 };
 
+// Height at both sides of the root collar. Reconstruct the local row in
+// fixed-point in both paths so slope fitting cannot break leaf picking.
+struct Roots {
+ int left=0,right=0,unit=0;
+ static Roots at(const Prop& p,float size,int density){
+  if(flatGroundProjection||game.inMarsh())return {};
+  const int unit=density*Subtexel;
+  const float h=terrain_height::pixels(game.location,p.pos);
+  auto rise=[&](float dx){
+   const float d=dx*size/80;
+   const float r=terrain_height::pixels(game.location,p.pos+V{d,-d})-h;
+   return int(std::round(std::clamp(r/size,-12.f,12.f)*unit));
+  };
+  return {rise(-32),rise(32),unit};
+ }
+ int source(int u,int v)const{
+  if(!unit||v<=176*unit)return v;
+  const int x=u-90*unit,span=32*unit;
+  const int raise=(x<0?left:right)*std::min(std::abs(x),span)/span;
+  if(v>=208*unit-raise)return v+raise;
+  return 176*unit+(v-176*unit)*span/(span-raise);
+ }
+};
 inline Shader shader{};
 // Pack 16 consecutive plants below the GL 3.3 limit of 1024 uniform
 // components. A 230-row crown has at most 46 strips of five rows.
-constexpr int BatchSize=16,PlantVectors=14;
+constexpr int BatchSize=16,PlantVectors=15;
 inline int uniforms[BatchSize];
 inline void load(){
  if(shader.id)return;
@@ -60,15 +83,16 @@ in vec2 vertexTexCoord;
 in vec4 vertexColor;
 uniform mat4 mvp;
 out vec4 fragColor;
-flat out ivec4 grid,phase,bends;
+flat out ivec4 grid,phase,bends,roots;
 flat out int startY;
 // Each plant has two grid vectors and up to 47 bend samples.
-uniform ivec4 plants[224];
+uniform ivec4 plants[240];
 int bend(int start,int i){return plants[start+2+(i>>2)][i&3];}
 void main(){
- int slot=14*int(vertexTexCoord.x),band=int(vertexTexCoord.y);
+ int slot=15*int(vertexTexCoord.x),band=int(vertexTexCoord.y);
  grid=plants[slot];
  phase=plants[slot+1];
+ roots=plants[slot+14];
  startY=band*phase.z;
  int last=(phase.w-1)/phase.z+1;
  bends=ivec4(bend(slot,max(0,band-1)),bend(slot,band),
@@ -83,7 +107,7 @@ void main(){
 #define GATHER_ALPHA
 #endif
 layout(origin_upper_left) in vec4 gl_FragCoord;
-flat in ivec4 grid,phase,bends;
+flat in ivec4 grid,phase,bends,roots;
 flat in int startY;
 in vec4 fragColor;
 out vec4 finalColor;
@@ -98,7 +122,18 @@ void main(){
  int start=startY+(part-1)*phase.z,span=min(phase.z,phase.w-start);
  int a0=bends[part],delta=(bends[part+1]-a0)*(v-start);
  q.x-=a0+(delta+(delta<0?-span/2:span/2))/span;
+ int unit=roots.z;
+ if(unit>0 && q.y>176*unit){
+  int x=q.x-90*unit,extent=32*unit;
+  int rise=(x<0?roots.x:roots.y)*min(abs(x),extent)/extent;
+  if(q.y>=208*unit-rise)q.y+=rise;
+  else q.y=176*unit+(q.y-176*unit)*extent/(extent-rise);
+ }
  ivec2 last=textureSize(texture0,0)-1;
+ if(roots.w!=0){
+  finalColor=texture(texture0,vec2(q)/(256.0*vec2(last+1)))*fragColor;
+  return;
+ }
  q=clamp(q-128,ivec2(0),last*256);
  ivec2 p=q>>8;
  vec2 f=vec2(q&255);
@@ -133,7 +168,7 @@ struct Batch {
  void finish(){if(count){EndShaderMode();count=0;}}
  ~Batch(){finish();}
  template<class Bend>
- int add(Vector2 base,float size,Texture2D texture,int step,Bend bend){
+ int add(Vector2 base,float size,Texture2D texture,int step,Bend bend,Roots roots,bool outline){
   if(!shader.id)return -1;
   const auto m=rlGetMatrixModelview();
   if(m.m1!=0||m.m4!=0||m.m0<=0||m.m5<=0){finish();return -1;}
@@ -143,9 +178,10 @@ struct Batch {
   int n=8;
   for(int y=0;y<230;y+=step)data[n++]=g.bend(bend(y));
   data[n++]=g.bend(bend(230));
+  data[56]=roots.left;data[57]=roots.right;data[58]=roots.unit;data[59]=int(outline);
   if(count==BatchSize)finish();
   if(!count)BeginShaderMode(shader);
-  SetShaderValueV(shader,uniforms[count],data,SHADER_UNIFORM_IVEC4,(n+3)/4);
+  SetShaderValueV(shader,uniforms[count],data,SHADER_UNIFORM_IVEC4,PlantVectors);
   return count++;
  }
 };

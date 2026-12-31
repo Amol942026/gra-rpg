@@ -21,12 +21,23 @@ constexpr SwimLane Lanes[]={
  {{21.25f,124.25f},{1.45f,-.58f},.60f,2,0}, {{121,27},{1.35f,1.45f},.64f,1,2},
 };
 static_assert(std::size(Lanes)==std::size(marsh::Pools));
-constexpr int Population=[]{int total=0;for(auto lane:Lanes)total+=lane.count;return total;}();
+// The outer water is defined by the signed distance from the playable square,
+// independently of the inland pond mask. Stay clear of the irregular shore.
+constexpr float FarBank=MapSize-1.f;
+constexpr SwimLane OuterLanes[]={
+ {{-3.6f,19},{.31f,2.52f},.47f,2,1},{{-4.1f,68},{-.42f,2.65f},.54f,1,2},{{-3.4f,118},{.27f,2.11f},.44f,2,0},
+ {{36,-3.9f},{2.48f,-.21f},.52f,1,1},{{84,-3.7f},{2.86f,.29f},.46f,2,2},{{126,-4.2f},{2.63f,.37f},.59f,1,0},
+ {{FarBank+3.5f,28},{.22f,2.26f},.46f,2,0},{{FarBank+4.3f,76},{-.37f,2.81f},.53f,1,1},{{FarBank+3.9f,116},{.32f,2.68f},.46f,2,1},
+ {{21,FarBank+3.7f},{2.64f,.35f},.49f,1,2},{{64,FarBank+3.5f},{2.42f,-.23f},.43f,2,0},{{111,FarBank+4.1f},{2.72f,.28f},.53f,1,1}
+};
+constexpr int LakeCount=int(std::size(Lanes)),LaneCount=LakeCount+int(std::size(OuterLanes));
+constexpr const SwimLane& route(int i){return i<LakeCount?Lanes[i]:OuterLanes[i-LakeCount];}
+constexpr int Population=[]{int total=0;for(int i=0;i<LaneCount;i++)total+=route(i).count;return total;}();
 
 struct Swimmer{V position;Vector2 facing;Vector4 stroke;int species;float size;};
 inline float circuitPeriod(int lake){return 29.f+((lake*7)%13);}
 inline Swimmer sample(int lake,int member,float time){
- const auto& lane=Lanes[lake];
+ const auto& lane=route(lake);
  const int species=(lane.firstSpecies+member)%Species;
  const auto stroke=marsh_art::sampleMotion(marsh_duck_motion::Stroke,marsh_duck_motion::Period,
       time*(.92f+.07f*species+.013f*member)+lake*.37f+member*.61f);
@@ -75,10 +86,10 @@ inline void draw(){
  if(!atlas.id)return;
  const Vector2 origin=screenFlat({0,0});
  std::array<Visible,Population> visible;int count=0;
- for(int i=0;i<int(std::size(Lanes));++i){
-  const auto center=project(Lanes[i].center,origin);
+ for(int i=0;i<LaneCount;++i){
+  const auto center=project(route(i).center,origin);
   if(center.x<-205||center.x>WorldW+205||center.y<-115||center.y>WorldH+115)continue;
-  for(int j=0;j<Lanes[i].count;++j){
+  for(int j=0;j<route(i).count;++j){
    auto bird=sample(i,j,game.time);auto at=project(bird.position,origin);
    if(at.x>=-40&&at.x<=WorldW+40&&at.y>=-30&&at.y<=WorldH+30)visible[count++]={bird,at};
   }

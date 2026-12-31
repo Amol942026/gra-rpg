@@ -12,6 +12,46 @@ inline float propCollisionReach(const Prop& p){
  // Conservative bound for the grid, including the offset bow of the ferry.
  return std::max(propRadius(p.type),2.7f*supportScale(p));
 }
+// The layout is constant within a simulation update, including collision
+// substeps. Outside that scope tests and field builders can edit props.
+struct SceneryIndex {
+ // Index entire lines of sight by their midpoint, with room for rounding.
+ static constexpr float Padding=EnemySightRange*.5f+.01f;
+ // Most contacts are short steps. Keep their conservative padding
+ // separate from the long sight rays, in the same solver order.
+ static constexpr float StepPadding=1.5f;
+ CollisionGrid<MapSize> cells,steps;
+ std::vector<Prop> layout;
+ bool active=false;
+ void sync(const std::vector<Prop>& list){
+  if(layout.size()==list.size()&&std::equal(layout.begin(),layout.end(),list.begin(),[](const Prop& a,const Prop& b){
+   return a.pos.x==b.pos.x&&a.pos.y==b.pos.y&&a.type==b.type&&a.size==b.size;
+  }))return;
+  cells.clear();steps.clear();layout=list;
+  for(int i=int(list.size())-1;i>=0;--i){
+   const Prop& p=list[i];
+   const float reach=propCollisionReach(p);
+   cells.insert(i,p.pos.x,p.pos.y,reach+Padding);
+   steps.insert(i,p.pos.x,p.pos.y,reach+StepPadding);
+  }
+ }
+ struct Scope {
+  SceneryIndex& index;
+  bool previous;
+  Scope(SceneryIndex& g,const std::vector<Prop>& list,bool enabled=true):index(g),previous(g.active){
+   if(enabled&&!previous){g.sync(list);g.active=true;}
+  }
+  Scope(const Scope&)=delete;
+  ~Scope(){index.active=previous;}
+ };
+ CollisionGrid<MapSize>::Cursor candidates(V center,float half)const{
+  // A narrow sweep fits in a single padded query. Keep full scans for
+  // long rays and arbitrary calls made while editing or loading a field.
+  if(!active||half>Padding-.001f)return {};
+  return (half<=StepPadding-.001f?steps:cells).at(center.x,center.y);
+ }
+};
+
 template<class Test> inline bool anyPropContact(const Prop& p,Test test){
  if(test(p.pos,propRadius(p.type)))return true;
  if(!hasOutlyingFeet(p.type))return false;
@@ -106,8 +146,8 @@ struct FootprintHit {
 // The envelope covers half a segment plus the slope of the shoreline
 // (at most 1.7 per tile). Refine only close to the contour. The extra
 // clearance is for skipping safe intervals, never for blocking movement.
-template<class Blocked>
-inline float interiorContact(V start,V delta,Blocked blocked){
+template<class Blocked,class Covered>
+inline float interiorContact(V start,V delta,Blocked blocked,Covered covered){
  const float span=length(delta);
  auto search=[&](auto& self,float lo,float hi)->float{
   const float mid=(lo+hi)*.5f;
@@ -116,10 +156,18 @@ inline float interiorContact(V start,V delta,Blocked blocked){
   if(!blocked(p,half*1.7f+.00002f))return 2;
   if(blocked(p,0))return mid;
   if(half<.0005f)return 2;
+  // A convex strip can cover one part of a stride even when the
+  // opposite end needs exact shoreline tests. Retain the original
+  // subdivision coordinates for every interval that is not proven clear.
+  if(half>.025f&&covered(start+delta*lo,delta*(hi-lo)))return 2;
   const float left=self(self,lo,mid);
   return left<=1?left:self(self,mid,hi);
  };
  return search(search,0.f,1.f);
+}
+template<class Blocked>
+inline float interiorContact(V start,V delta,Blocked blocked){
+ return interiorContact(start,delta,blocked,[](V,V){return false;});
 }
 // Used only for restored positions and exceptional contacts. Already legal
 // coordinates must be preserved exactly across a save/load cycle.

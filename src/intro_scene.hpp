@@ -64,7 +64,7 @@ Rectangle storyPortraitFrame(){const auto box=introDialogueBox();return {box.x+2
 constexpr float StoryTextLeft=345.f,StoryTextWidth=947.f;
 
 void drawStoryDialogue(const StoryLine& current,size_t turn,size_t total,const std::string& text,bool complete,bool controls,float age){
-    Rectangle box=introDialogueBox();panel(box,rgb(15,20,31,248));DrawRectangleLinesEx(box,1.5f,rgb(104,88,121));
+    Rectangle box=introDialogueBox();panel(box,rgb(15,20,31,248));uiFrameBorder(box,1.5f,rgb(104,88,121));
     Color speaker=current.mage?rgb(191,148,243):Gold;
     rect(box.x,box.y,4,box.height,speaker);
     dialogue_portraits::draw(current.mage?dialogue_portraits::Speaker::Eldrin:dialogue_portraits::Speaker::Wanderer,

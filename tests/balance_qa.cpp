@@ -8,7 +8,9 @@ int main(int argc,char** argv){
  fs::current_path(fs::absolute(argv[0]).parent_path());fs::path root=argv[2];if(fs::exists(root))return 4;fs::create_directories(root/"corpse-views");
  SetTraceLogLevel(LOG_ERROR);SetConfigFlags(FLAG_WINDOW_HIDDEN);sync_present::useOpenGL();InitWindow(W,H,"Emberfall balance --no-audio");if(!IsWindowReady())return 5;
  audioSystem.init(false,false);makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();prepareCanvas(1);
+ dialogue_portraits::load();
  int checks=0,failures=0;std::ofstream log(root/"checks.txt");auto check=[&](bool ok,const std::string& label){checks++;failures+=!ok;log<<(ok?"PASS ":"FAIL ")<<label<<'\n';log.flush();};
+ check(dialogue_portraits::ready(),"merchant portrait assets and shader load just as in gameplay");
  auto reset=[](){game=Game{};intro={};towerStory={};clearTransientUi();welcome=help=paused=false;mouse={0,0};};
  auto point=[](Rectangle r){mouse={r.x+r.width/2,r.y+r.height/2};};
  auto shot=[&](const char* name){renderScene();saveTexture(canvas,(root/(std::string(name)+".png")).string());};
@@ -42,6 +44,7 @@ int main(int argc,char** argv){
  reset();game.enterMageTower();game.dawnQuest=DawnQuest::AtTower;game.towerFloor=MerchantFloor;game.player=MerchantPosition+V{-1,0};game.gold=1000;nearestTowerInteraction();
  point(merchantOfferRect(2));clickMerchantPanel(10);point(merchantMaxRect());clickMerchantPanel(10.1);check(merchantQuantity==20,"MAX caps arrow purchases at the actual shared stock of twenty");mouse={0,0};shot("arrows-full-stock");
  point(merchantTradeRect());clickMerchantPanel(10.2);check(game.merchantArrows==0&&game.ammoCount()==40,"MAX buys exactly twenty extra arrows and exhausts merchant supply");
+ check(merchantNotice.find("Wydmy")!=std::string::npos,"the last purchase shows the next delivery immediately");
  auto gold=game.goldBalance();int arrows=game.ammoCount();point(merchantOfferRect(2));clickMerchantPanel(11);clickMerchantPanel(11.1);
  check(game.goldBalance()==gold&&game.ammoCount()==arrows&&selectedMerchantStatus()==TradeResult::OutOfStock,"double-click cannot bypass exhausted stock or spend gold");mouse={0,0};shot("arrows-out-of-stock");
  closeTowerPanel();nearestTowerInteraction();check(game.merchantArrows==0,"reopening merchant preserves exhausted stock");
@@ -81,6 +84,21 @@ int main(int argc,char** argv){
  snap.game=game;store.save(1,snap);auto restored=store.load(1);check(restored.game.desertBossDead&&restored.game.merchantArrows==20&&restored.game.findCorpse(DesertBossId),"boss death, remains and replenished arrows survive a real saved game");
  game.enterMageTower();game.dawnQuest=DawnQuest::AtTower;game.towerFloor=MerchantFloor;game.player=MerchantPosition+V{-1,0};nearestTowerInteraction();point(merchantOfferRect(2));clickMerchantPanel(20);clickMerchantPanel(20.1);
  check(game.merchantArrows==19&&game.ammoCount()==arrows+1,"the refreshed supply supports double-click purchases after returning to the tower");mouse={0,0};shot("arrows-restocked");
+ point(merchantMaxRect());clickMerchantPanel(21);point(merchantTradeRect());clickMerchantPanel(21.1);
+ check(game.merchantArrows==0&&merchantNotice.find("Varkhora")!=std::string::npos,"later shipments name the next guardian in the shop");
+ mouse={0,0};shot("arrows-next-shipment");
+ Image shop=LoadImage((root/"arrows-next-shipment.png").string().c_str());
+ const auto face=dialogue_portraits::imageRect(merchantPortraitFrame());
+ int lit=0;
+ if(shop.data){
+  for(int y=int(face.y)+2;y<face.y+face.height-2;y++)for(int x=int(face.x)+2;x<face.x+face.width-2;x++){
+   const Color pixel=GetImageColor(shop,x,y);
+   if(pixel.r+pixel.g+pixel.b>240)++lit;
+  }
+  UnloadImage(shop);
+ }
+ check(lit>100,"Miron's portrait contains visible detail inside the frame after restocking");
+ dialogue_portraits::unload();
  check(!audioSystem.available,"all UI, death, loot and trade checks remained silent");log<<"Checks: "<<checks<<"\nFailures: "<<failures<<'\n';std::cout<<"Balance QA: "<<checks<<" checks, "<<failures<<" failures\n";
  CloseWindow();return failures?2:0;
 }

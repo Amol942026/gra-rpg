@@ -7,7 +7,7 @@ inline constexpr int VolcanoSceneryRevision=8;
 inline constexpr float VolcanoBridgeHalfSpan=5.3f,VolcanoBridgeHalfDepth=2.8f;
 inline constexpr float VolcanoRiverStart=-16,VolcanoRiverEnd=MapSize+16,VolcanoRiverDepth=38;
 inline constexpr int VolcanoRiverSegments=int((VolcanoRiverEnd-VolcanoRiverStart)*2);
-inline constexpr std::array<float,7> VolcanoStrides={{34,40,28,35,32,36,58}};
+inline constexpr std::array<float,7> VolcanoStrides={{34,40,28,35,32,36,84}};
 inline constexpr std::array<V,2> VolcanoFountains={{{17,41},{55,28}}};
 inline constexpr std::array<V,12> VolcanoBridges={{{27,48},{27,22},{50,34},{50,58},{27,80},{50,80},{27,94},{50,94},
  {27,114},{50,114},{27,132},{50,132}}};
@@ -38,11 +38,25 @@ inline bool volcanoBridge(V p,float padding=0){
  }return false;
 }
 inline bool volcanoLava(V p,float padding=0){
- if(!possibleLava(p.x,p.x,padding))return false;
  if(p.y<1-padding||p.y>MapSize-1+padding)return false;
- for(int river=0;river<2;river++)if(std::abs(p.x-lavaCenter(river,p.y))<LavaHalfWidth+padding)
-  return distance(p,VolcanoBossHome)>=7.5f-padding&&!volcanoBridge(p,padding);
+ // Skip the trigonometry for the other river even at a bridge.
+ for(int river=0;river<2;river++){
+  if(!LavaChannels[river].overlaps(p.x-padding,p.x+padding))continue;
+  if(std::abs(p.x-lavaCenter(river,p.y))<LavaHalfWidth+padding)
+   return distance(p,VolcanoBossHome)>=7.5f-padding&&!volcanoBridge(p,padding);
+ }
  return false;
+}
+inline V lavaBankNormal(V p,float padding,float tolerance){
+ if(!possibleLava(p.x,p.x,padding+tolerance))return {};
+ for(int i=0;i<2;++i){
+  const float offset=p.x-lavaCenter(i,p.y);
+  if(std::abs(std::abs(offset)-LavaHalfWidth-padding)>tolerance)continue;
+  const auto& c=LavaChannels[i];
+  const float slope=c.sway*c.frequency*std::cos(p.y*c.frequency+c.phase);
+  return normalized(V{1,-slope})*(offset>0?1.f:-1.f);
+ }
+ return {};
 }
 inline const std::array<std::array<V,6>,15> VolcanoRoads={{
  std::array<V,6>{{VolcanoArrival,{16,54},{lavaCenter(0,48),48},{38,43},{lavaCenter(1,34),34},VolcanoBossHome}},

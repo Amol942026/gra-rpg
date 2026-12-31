@@ -1,5 +1,6 @@
 #pragma once
 #include "generated/marsh_roots_motion.hpp"
+#include "generated/marsh_keeper_flank.hpp"
 #include "marsh_turn_art.hpp"
 
 namespace marsh_art {
@@ -181,6 +182,16 @@ inline float mantleWidth(const ActorFrame& pose){
  const float turn=(pose.bearing+pose.residual)/Facings;
  return field_motion::sample(field_motion::keeperWidth,turn-std::floor(turn));
 }
+// The rear fringe has its own outline. Both sides use the same contact
+// track so a change of depth order cannot move the fabric on the torso.
+inline Vector3 mantleTurn(float forward){
+ constexpr auto& keys=marsh_keeper_stride::Turn;
+ const float at=std::min(std::abs(forward),1.f)*(keys.size()-1);
+ const int i=std::min(int(at),int(keys.size())-2);
+ return {forward<0.f?Lerp(keys[i].rear,keys[i+1].rear,at-i):0.f,
+         Lerp(keys[i].fold,keys[i+1].fold,at-i),
+         Lerp(keys[i].contact,keys[i+1].contact,at-i)};
+}
 // A coat drawn in one piece and the two depth passes of a split coat
 // must read precisely the same pigment at each stitch.
 inline void bindBark(const ActorFrame& pose,int mode){
@@ -200,6 +211,7 @@ inline void beginInk(const ActorFrame& pose,int mode,Vector4 bell,Vector3 bellVi
  const auto& texture=viewPainting(pose).pages[rect.page].texture;
  const Vector4 limits{(rect.x+.5f)/texture.width,(rect.y+.5f)/texture.height,
                       (rect.x+rect.w-.5f)/texture.width,(rect.y+rect.h-.5f)/texture.height};
+ if(pose.species!=3&&plainInk.begin(mode,limits))return;
  BeginShaderMode(bodyInk);
  SetShaderValue(bodyInk,inkLimits,&limits,SHADER_UNIFORM_VEC4);
  SetShaderValue(bodyInk,inkMode,&mode,SHADER_UNIFORM_INT);
@@ -221,6 +233,10 @@ inline void beginInk(const ActorFrame& pose,int mode,Vector4 bell,Vector3 bellVi
   SetShaderValue(bodyInk,inkFoliageView,&foliage.view,SHADER_UNIFORM_VEC2);
  }
  if(mantlePass!=0){
+  const Vector4 yoke{0.f,0.f,0.f,pose.clip==clips::Walk?foliage.covers.x:0.f};
+  SetShaderValue(bodyInk,inkWalkYoke,&yoke,SHADER_UNIFORM_VEC4);
+  const Vector3 turn=yoke.w>0.f?mantleTurn(foliage.view.y):Vector3{};
+  SetShaderValue(bodyInk,inkWalkMantle,&turn,SHADER_UNIFORM_VEC3);
   const float x=float(rect.x)-rect.left,y=float(rect.y)-rect.top;
   const Vector4 texels{mantleSockets.x+x,mantleSockets.y+y,mantleSockets.z+x,mantleSockets.w+y};
   SetShaderValue(bodyInk,inkMantleSockets,&texels,SHADER_UNIFORM_VEC4);
@@ -387,7 +403,9 @@ inline Surface buildSurface(const ActorFrame& p){
   const auto* a=&rig.offsets[(near*Poses+keys[i])*Vertices];
   const auto* b=&rig.offsets[(far*Poses+keys[i])*Vertices];
   const float wa=(1-yawMix)*weights[i]/16.f,wb=yawMix*weights[i]/16.f;
-  for(int j=0;j<Vertices;j++){
+  // The keeper's stride drives a single pivot below. Retain the contact
+  // markers, but don't add the quantised, view-specific walk a second time.
+  if(s!=BellKeeper-PeatToad||keys[i]>=clips::Frames)for(int j=0;j<Vertices;j++){
    auto& v=mesh.vertex[j];
    v.x+=a[j].x*wa+b[j].x*wb;v.y+=a[j].y*wa+b[j].y*wb;
   }
@@ -411,9 +429,24 @@ inline Surface buildSurface(const ActorFrame& p){
   // translation and rotation. The bell, sleeves and legs use this same surface.
   const float width=mantleWidth(p);
   constexpr int mid=Divisions/2;
-  const auto pivot=mesh.vertex[mid*Side+mid];
+  auto pivot=mesh.vertex[mid*Side+mid];
   const auto top=mesh.vertex[(mid-3)*Side+mid],bottom=mesh.vertex[(mid+3)*Side+mid];
-  const float roll=std::atan2(top.x-bottom.x,bottom.y-top.y);
+  float roll=std::atan2(top.x-bottom.x,bottom.y-top.y);
+  if(p.gaitWeight>0.f){
+   // Project the same cyclic weight transfer at the exact heading, including
+   // the last steps blending into an action. No angle-specific scaling.
+   const auto& cycle=marsh_keeper_stride::Stride;
+   const float frame=(p.gaitPhase-std::floor(p.gaitPhase))*(cycle.size()-1);
+   const int i=std::min(int(frame),int(cycle.size())-2);
+   auto sample=[&](float marsh_keeper_stride::Key::*field){
+    return Lerp(cycle[i].*field,cycle[i+1].*field,frame-i)*p.gaitWeight;
+   };
+   using Key=marsh_keeper_stride::Key;
+   const float yaw=(p.bearing+p.residual)*(2.f*PI/Facings),side=std::sin(yaw);
+   pivot.x+=sample(&Key::shift)*side;
+   pivot.y+=sample(&Key::bob)+sample(&Key::depth)*std::cos(yaw);
+   roll+=sample(&Key::roll)*side;
+  }
   const float c=std::cos(roll),sn=std::sin(roll);
   const float rigid=keeperFall?1-marsh_leech::ease(p.phase/.48f):1.f;
   mesh.paintWidth=1.f+rigid*(width-1.f);
@@ -520,6 +553,11 @@ struct Sleeve {
  float coverBlend=0.f;
  float castSeat=0.f;
  MossRim castRim{};
+ float viewOffset=0.f;
+ Vector4 walkYoke{};
+ Vector3 walkMantle{};
+ Vector3 tuftLift{};
+ float handoff=1.f;
 };
 inline void poseCastHem(Sleeve& arm,float phase,Vector2 rest,Vector2 heading);
 
@@ -552,14 +590,50 @@ struct BellPose {
 };
 inline constexpr float BellRestPitch=marsh_keeper_shoulder::BellRestPitch;
 
+// These three anchors follow one periodic motion, including the hidden half.
+// Only a collapsing body needs the sockets baked into the falling pose.
+inline Vector2 mantleMount(const ActorFrame& pose,int side,Vector2 rest){
+ const float heading=(pose.bearing+pose.residual)/Facings;
+ const auto& keys=marsh_keeper_turn::Mounts;
+ const float frame=(heading-std::floor(heading))*(keys.size()-1);
+ const int i=std::min(int(frame),int(keys.size())-2);
+ const auto sample=[&](const marsh_keeper_turn::Key& k){
+  if(side<0)return Vector2{k.rightX,k.rightY};
+  if(side>0)return Vector2{k.leftX,k.leftY};
+  return Vector2{k.bellX,k.bellY};
+ };
+ const Vector2 mount=Vector2Lerp(sample(keys[i]),sample(keys[i+1]),frame-i);
+ const float upright=pose.clip==clips::Death?1-marsh_leech::ease(pose.phase/.48f):1.f;
+ return {Lerp(rest.x,turn::AnchorX[3]+mount.x/mantleWidth(pose),upright),Lerp(rest.y,mount.y,upright)};
+}
+
+inline float bellLift(const ActorFrame& pose){
+ return pose.clip==clips::Attack&&!pose.melee&&!pose.rootCast?
+        marsh_leech::ease(std::min(pose.phase,1.f-pose.phase)/.24f):0.f;
+}
+
 inline bell_fit::Guide bellGuide(const ActorFrame& pose){
  const int next=(pose.bearing+(pose.residual>=0.f?1:-1)+Facings)%Facings;
  const auto& a=bell_fit::Guides[pose.bearing];
  const auto& b=bell_fit::Guides[next];
  const float t=std::abs(pose.residual);
- return {interpolate(a.x,b.x,t),interpolate(a.y,b.y,t),
-         {interpolate(a.edge[0],b.edge[0],t),interpolate(a.edge[1],b.edge[1],t),
-          interpolate(a.edge[2],b.edge[2],t)}};
+ const Vector2 original{interpolate(a.x,b.x,t),interpolate(a.y,b.y,t)};
+ auto hook=mantleMount(pose,0,original);
+ // The back of the hood narrows above the shoulders. As the bell goes
+ // behind it, seat the suspension under that fold instead of letting
+ // the metal poke through the top. The visible pin stays on the arc.
+ const float facing=std::sin(2*PI*(pose.bearing+pose.residual)/Facings);
+ // When tolling, the lifted rim reaches the rear fold slightly earlier.
+ const float upright=pose.clip==clips::Death?1-marsh_leech::ease(pose.phase/.48f):1.f;
+ const float fold=upright*marsh_leech::ease((-facing-.18f+.09f*bellLift(pose))/.86f);
+ hook.x=Lerp(hook.x,turn::AnchorX[3],.38f*fold);
+ hook.y+=4.f*fold;
+ // Preserve the painted overlap of the bell rim relative to its new hook.
+ const float side=std::copysign(1.f,std::cos(2*PI*(pose.bearing+pose.residual)/Facings));
+ const float shift=side*(hook.x-original.x);
+ return {hook.x,hook.y,{interpolate(a.edge[0],b.edge[0],t)+shift,
+                        interpolate(a.edge[1],b.edge[1],t)+shift,
+                        interpolate(a.edge[2],b.edge[2],t)+shift}};
 }
 
 inline Vector2 bellTilt(clips::Clip clip,float phase){
@@ -606,13 +680,8 @@ inline BellPose bellPose(const ActorFrame& pose,const Surface& mesh){
                    pose.clip==clips::Attack||pose.clip==clips::Hurt?bellTilt(pose.clip,pose.phase):
                    Vector2{-.30f*across*swing,swing};
  const float weight=pose.clip==clips::Death?0.f:pose.gaitWeight;
- float castReach=1.f;
- if(pose.clip==clips::Attack&&!pose.melee&&!pose.rootCast){
-  // Settle the lift within the raised mantle before projecting the far view.
-  const float behind=marsh_leech::ease((fromFront-73.f)/75.f);
-  const float raised=marsh_leech::ease(std::min(pose.phase,1.f-pose.phase)/.24f);
-  castReach-=behind*raised;
- }
+ // Settle the lift within the raised mantle before projecting the far view.
+ const float castReach=1.f-marsh_leech::ease((fromFront-73.f)/75.f)*bellLift(pose);
  const auto projection=projectBell(across,forward,gait.x*weight+action.x*castReach,
                                   BellRestPitch+gait.y*weight+action.y*castReach);
  // The metal has a fixed physical diameter. Register the three occlusion
@@ -650,8 +719,8 @@ inline float bellAlpha(const BellPose& bell,Vector2 point){
  const float y=std::clamp(uv.y*height-.5f,0.f,float(height-1));
  const int ix=int(x),iy=int(y),jx=std::min(ix+1,width-1),jy=std::min(iy+1,height-1);
  const auto alpha=[&](int tile){
-  const int origin=(tile/layout.columns)*height*texture.width+(tile%layout.columns)*width;
-  const auto at=[&](int px,int py){return bellPaint.alpha[origin+py*texture.width+px];};
+  const int left=(tile%layout.columns)*width,top=(tile/layout.columns)*height;
+  const auto at=[&](int px,int py){return bellPaint.alpha.at(left+px,top+py);};
   return interpolate(interpolate(at(ix,iy),at(jx,iy),x-ix),interpolate(at(ix,jy),at(jx,jy),x-ix),y-iy)/255.f;
  };
  const int lifts=layout.openings;
@@ -699,10 +768,17 @@ inline float grassLift(const Sleeve& arm){
  const float load=std::max(arm.mossPressure,arm.tipPressure);
  // Register the cut pieces with the resting paint while they still coincide.
  // Once the arm bears their weight they stay opaque for the entire sweep.
- return hasMossMotion?marsh_leech::ease(load/.12f):float(load>0.f);
+ return hasMossMotion?std::min(arm.handoff,marsh_leech::ease(load/.12f)):float(load>0.f);
 }
-inline marsh_keeper_shoulder::GaitContactKey sampleMossPress(float pressure,bool walking){
- const auto& keys=walking?marsh_keeper_shoulder::WalkHem:marsh_keeper_shoulder::GaitContact;
+inline marsh_keeper_stride::MossKey mossAtStep(float phase){
+ const auto& keys=marsh_keeper_stride::Moss;
+ const float at=(phase-std::floor(phase))*(keys.size()-1);
+ const auto i=std::min(std::size_t(at),keys.size()-2);
+ return {interpolate(keys[i].support,keys[i+1].support,at-i),
+         interpolate(keys[i].tip,keys[i+1].tip,at-i)};
+}
+inline marsh_keeper_shoulder::GaitContactKey sampleMossPress(float pressure){
+ const auto& keys=marsh_keeper_shoulder::GaitContact;
  const float at=std::clamp(pressure,0.f,1.f)*(keys.size()-1);
  const auto i=std::min(std::size_t(at),keys.size()-2);
  return {interpolate(keys[i].lift,keys[i+1].lift,at-i),interpolate(keys[i].brush,keys[i+1].brush,at-i)};
@@ -775,7 +851,7 @@ inline Vector2 sleeveSocket(const ActorFrame& pose,int side,float across){
  // The local shoulder width still separates both arms in a diagonal.
  const float open=pose.clip==clips::Death?1.f-fall::sample(fall::Keeper,pose.phase)[0]:1.f;
  socket.x-=9.f*across*across*across*open;
- return socket;
+ return mantleMount(pose,side,socket);
 }
 
 inline float frontSleeve(float depth){
@@ -811,7 +887,7 @@ template<class Project>inline Vector4 sleevePlane(const Sleeve& arm,Project proj
  const Vector2 delta{below.x-origin.x,below.y-origin.y};
  const float inverse=1.f/std::max(.000001f,delta.x*delta.x+delta.y*delta.y);
  const float x=delta.x*inverse,y=delta.y*inverse;
- return {x,y,16.f-origin.x*x-origin.y*y,sleeveDepth(arm.depth)};
+ return {x,y,16.f-origin.x*x-origin.y*y,std::copysign(sleeveDepth(arm.depth),arm.outward)};
 }
 
 inline float guideSleeveOutward(float angle,float outward,float limit,float blend){
@@ -1029,10 +1105,93 @@ inline void sweepStrike(Vector2 target,const melee_data::KeeperKey& drive,
  b=axis+bend-std::atan2(lower.y,lower.x);
 }
 
+// Catmull-Rom with neighbours from the same cycle keeps the velocity
+// continuous between keys and across the end of a stride.
+inline float sleeveArc(float p,float q,float r,float s,float t){
+ return q+.5f*t*((r-p)+t*((2*p-5*q+4*r-s)+t*(3*(q-r)+s-p)));
+}
+
+inline Vector2 swingAtStep(float phase,float outward,float forward){
+ constexpr auto& path=marsh_keeper_stride::Swing;
+ constexpr int frames=int(path.size())-1; // Last key repeats the first.
+ const float at=(phase-std::floor(phase))*frames;
+ const int i=std::min(int(at),frames-1);
+ const auto project=[&](int k){
+  const auto& key=path[k];
+  return Vector2{outward*key.upperOut+forward*key.upperForward,
+                 outward*key.lowerOut+forward*key.lowerForward};
+ };
+ const auto p=project((i+frames-1)%frames),a=project(i),b=project(i+1),q=project((i+2)%frames);
+ return {sleeveArc(p.x,a.x,b.x,q.x,at-i),sleeveArc(p.y,a.y,b.y,q.y,at-i)};
+}
+
+// Measured along each upper arm, before the heading projects it sideways.
+inline Vector3 tuftLiftAtStep(float phase,float weight){
+ constexpr auto& path=marsh_keeper_stride::Tufts;
+ static_assert(path.size()==marsh_keeper_stride::Swing.size());
+ const float at=(phase-std::floor(phase))*(path.size()-1);
+ const int i=std::min(int(at),int(path.size())-2);
+ const auto& a=path[i];
+ const auto& b=path[i+1];
+ return {weight*Lerp(a.inner,b.inner,at-i),weight*Lerp(a.middle,b.middle,at-i),
+         weight*Lerp(a.outer,b.outer,at-i)};
+}
+
+// The fist and the elbow share the same shoulder-space transform. Sample in
+// playback time: the whole downswing occupies very few source phase units.
+inline FlankKey flankPose(float phase){
+ const auto& clock=melee_data::KeeperTempo;
+ static_assert(std::size(Flank)==std::size(clock));
+ const auto after=std::upper_bound(std::begin(clock)+1,std::end(clock)-1,phase,
+                                   [](float p,const auto& k){return p<k.source_phase;});
+ const auto i=after-std::begin(clock)-1;
+ const float t=(phase-clock[i].source_phase)/(clock[i+1].source_phase-clock[i].source_phase);
+ const auto& a=Flank[i];const auto& b=Flank[i+1];
+ return {interpolate(a.ex,b.ex,t),interpolate(a.ey,b.ey,t),interpolate(a.fx,b.fx,t),
+         interpolate(a.fy,b.fy,t),interpolate(a.carry,b.carry,t),interpolate(a.aim,b.aim,t),
+         interpolate(a.profileElbow,b.profileElbow,t),interpolate(a.profileFist,b.profileFist,t),
+         interpolate(a.openSeam,b.openSeam,t),interpolate(a.tuck,b.tuck,t),interpolate(a.engage,b.engage,t)};
+}
+
+inline void flankLinks(const ActorFrame& pose,const FlankKey& key,Vector2 target,
+                       Vector2& elbow,Vector2& wrist){
+ const float side=float(pose.punchSide);
+ elbow={side*key.ex,key.ey};
+ wrist={side*key.fx,key.fy};
+ if(key.aim<=0.f)return;
+ // Retarget the descent around the socket. Rotating the whole arc to a
+ // diagonal target can sweep below it and strike upwards on the last tick.
+ constexpr auto hit=Flank[90];
+ const Vector2 reference{side*hit.fx,hit.fy};
+ const float angle=key.aim*std::atan2(reference.x*target.y-reference.y*target.x,
+                                     reference.x*target.x+reference.y*target.y);
+ const float scale=interpolate(1.f,std::hypot(target.x,target.y)/std::hypot(hit.fx,hit.fy),key.aim);
+ const float span2=wrist.x*wrist.x+wrist.y*wrist.y;
+ const float along=(elbow.x*wrist.x+elbow.y*wrist.y)/span2;
+ const float bend=(elbow.x*wrist.y-elbow.y*wrist.x)/span2;
+ wrist=rotate({wrist.x*scale,wrist.y*scale},angle);
+ if(pose.phase<=.5f&&target.y>0.f){
+  const float down=marsh_leech::ease((key.aim-.07f)/.35f);
+  wrist.y=interpolate(wrist.y,target.y*(key.fy/hit.fy),down);
+ }
+ // Keep the authored elbow flex as the projected reach changes.
+ elbow={along*wrist.x+bend*wrist.y,along*wrist.y-bend*wrist.x};
+ if(pose.punchAim.x==0.f&&pose.punchAim.y==0.f){
+  // With no target, keep the shallow bend of the unopposed extension.
+  elbow.x-=side*.10f*key.aim*wrist.y;
+  elbow.y+=side*.10f*key.aim*wrist.x;
+ }
+}
+
 inline std::array<Sleeve,2> poseSleeves(const ActorFrame& pose,const Surface& mesh,const Sleeve* lastStep){
  const auto key=[](clips::Clip clip,float phase){
   const auto sample=sampleAt(clip,phase);
   const auto a=angles[sample.a],b=angles[sample.b];
+  if(clip==clips::Walk){
+   const auto before=angles[(sample.a+clips::Frames-1)%clips::Frames];
+   const auto after=angles[(sample.b+1)%clips::Frames];
+   return Vector2{sleeveArc(before.x,a.x,b.x,after.x,sample.t),sleeveArc(before.y,a.y,b.y,after.y,sample.t)};
+  }
   return Vector2{interpolate(a.x,b.x,sample.t),interpolate(a.y,b.y,sample.t)};
  };
  const auto action=pose.clip==clips::Walk||pose.melee?Vector2{}:key(pose.clip,pose.phase);
@@ -1046,11 +1205,13 @@ inline std::array<Sleeve,2> poseSleeves(const ActorFrame& pose,const Surface& me
  const float yaw=(pose.bearing+pose.residual)*(2*PI/Facings);
  const float c=std::cos(yaw),s=std::sin(yaw);
  const float profile=c*c;
- const float width=.77f+.23f*s*s;
+ const float width=1.f-(.23f-.17f*pose.gaitWeight)*profile;
  const float flank=std::clamp((std::abs(s)-.24f)/.52f,0.f,1.f);
  const float sideClearance=flank*flank*(3.f-2.f*flank)*pose.gaitWeight;
  const float turn=std::clamp((std::abs(s)-.08f)/.86f,0.f,1.f);
  const float coatClearance=.82f*turn*turn*(3.f-2.f*turn);
+ const bool falling=pose.clip==clips::Death;
+ const bool stride=pose.clip==clips::Walk||(falling&&pose.gaitWeight>0.f);
  std::array<Sleeve,2> parts{};
  for(int side:{-1,1}){
   const float depth=-side*c;
@@ -1059,51 +1220,56 @@ inline std::array<Sleeve,2> poseSleeves(const ActorFrame& pose,const Surface& me
   float a,b,upperScale=1.f,lowerScale=1.f;
   float restUpper=0.f,restLower=0.f,pressure=0.f,tipPressure=0.f;
   const bool punching=pose.melee&&side==pose.punchSide;
+  const float keepStride=lastStep&&punching?1.f-marsh_leech::ease((pose.phase-.045f)/.17f):0.f;
   const float punchWeight=punching?punch.weight:0.f;
-  if(pose.clip==clips::Death){
+  const float phase=pose.gaitPhase+(side>0?.5f:0.f);
+  const auto step=key(clips::Walk,phase-std::floor(phase));
+  const float spread=.45f+.105f*std::max(0.f,-s);
+  a=-side*s*spread+.14f*c*profile;
+  b=a+.24f*side*s+.025f*c*profile;
+  // The fall inherits the actual projected reach of the final stride.
+  // Its declining gait weight releases the seam and the arm together.
+  if(stride){
+   // The elbow leads the wrist. Project both Blender tracks into the
+   // current view, then solve the links at their original lengths.
+   const auto swing=swingAtStep(phase,side*s,c);
+   const auto angle=[](float x,float y,float reach){
+    return std::atan2(x,y)-std::asin(std::clamp(reach/std::hypot(x,y),-1.f,1.f));
+   };
+   a=interpolate(a,angle(side*3.f*width,36.f,swing.x),pose.gaitWeight);
+   b=interpolate(b,angle(side*width,37.f,swing.y),pose.gaitWeight);
+  }
+  if(falling){
    const auto down=pointOnBody(mesh,{where.x,where.y+15.f});
    const float base=std::atan2(shoulder.x-down.x,down.y-shoulder.y);
    const auto fallen=fall::sample(fall::Keeper,pose.phase);
    const float roll=fallen[0],lag=fallen[3],flex=fallen[4];
-   // Carry momentum from the last stride into the first falling pose.
-   const float phase=pose.gaitPhase+(side>0?.5f:0.f);
-   const auto step=key(clips::Walk,phase-std::floor(phase));
-   const float sway=pose.gaitWeight*(1.f-.58f*profile);
    // Match the fall baked into this bearing, including the two axial views.
    const float swingSide=pose.bearing>Facings/4&&pose.bearing<=3*Facings/4?1.f:-1.f;
-   const float open=-side*s*(.45f+.105f*std::max(0.f,-s))+.14f*c*profile+step.x*sway*(-c+.20f*side*s);
-   const float fold=.24f*side*s+.025f*c*profile+step.y*sway*(-c+.32f*side*s);
+   const float fold=b-a;
    // Let the lower arm take the weight on the impacted side. Keep the
    // shoulder joint at the original painted socket throughout the fall.
    const float brace=pose.fallSide*roll*roll;
-   a=base+interpolate(open,swingSide*action.x,roll)+side*lag+.061f*brace;
+   a=base+interpolate(a,swingSide*action.x,roll)+side*lag+.061f*brace;
    b=a+interpolate(fold,swingSide*action.y,roll)-swingSide*flex*(.82f+.18f*side*c)+.107f*brace;
-   const float outward=-side*std::copysign(1.f,s);
-   a=guideSleeveOutward(a,outward,.39f,sideClearance);
-   b=guideSleeveOutward(b,outward,.16f,sideClearance);
   }else{
-   const float phase=pose.gaitPhase+(side>0?.5f:0.f);
-   const auto step=key(clips::Walk,phase-std::floor(phase));
    // The upper arm compresses the fringe as it advances. A small contribution
    // from the bending elbow lets the tips settle after the shoulder turns back.
    pressure=mossResponse((.78f*step.x+.22f*step.y+.153f)/.365f)*pose.gaitWeight;
    const auto trailing=key(clips::Walk,phase-.065f-std::floor(phase-.065f));
    tipPressure=mossResponse((.78f*trailing.x+.22f*trailing.y+.153f)/.365f)*pose.gaitWeight;
-   // Keep the stride near the flank as the shoulders line up in profile.
-   const float sway=pose.gaitWeight*(1.f-.58f*profile);
    const bool toll=pose.clip==clips::Attack&&!pose.melee;
-   const float swing=(toll?0.f:side*action.x)+step.x*sway;
-   const float fold=(toll?0.f:side*action.y)+step.y*sway;
-   // Both arms rest clear of the narrowed coat. Each elbow folds
-   // as its own arm swings forward, half a step apart.
-   const float spread=.45f+.105f*std::max(0.f,-s);
-   a=-side*s*spread+.14f*c*profile+swing*(-c+.20f*side*s);
-   b=a+.24f*side*s+.025f*c*profile+fold*(-c+.32f*side*s);
-   // Keep the rooted shoulder and rigid links. Let the elbow ease out before
-   // a returning step brings it into the coat on a turned view.
-   const float outward=-side*std::copysign(1.f,s);
-   a=guideSleeveOutward(a,outward,.39f,sideClearance);
-   b=guideSleeveOutward(b,outward,.16f,sideClearance);
+   if(!stride){
+    const float sway=pose.gaitWeight*(1.f-.58f*profile);
+    const float swing=(toll?0.f:side*action.x)+step.x*sway;
+    const float fold=(toll?0.f:side*action.y)+step.y*sway;
+    const float drive=swing*(-c+.20f*side*s);
+    a+=drive;
+    b+=drive+fold*(-c+.32f*side*s);
+    const float outward=-side*std::copysign(1.f,s);
+    a=guideSleeveOutward(a,outward,.39f,sideClearance);
+    b=guideSleeveOutward(b,outward,.16f,sideClearance);
+   }
    restUpper=a;
    restLower=b;
    if(pose.rootCast){
@@ -1139,7 +1305,10 @@ inline std::array<Sleeve,2> poseSleeves(const ActorFrame& pose,const Surface& me
   Vector2 upper{side*3.f*width,36.f*upperScale};
   const Vector2 lower{side*width,37.f*lowerScale};
   const float weight=coatClearance*pose.gaitWeight*(1.f-punchWeight);
-  const bool guide=weight>0.f&&!cloakEdges.empty();
+  // The keyed lift already starts at the last walking elbow and wrist.
+  // A second correction against the idle coat would push just the wrist
+  // out on the first frame and pull it back as the gait weight fades.
+  const bool guide=!stride&&!(punching&&lastStep)&&weight>0.f&&!cloakEdges.empty();
   std::array<Vector2,CloakRows> edge{};
   const float exterior=side*std::copysign(1.f,s);
   if(guide){
@@ -1185,8 +1354,7 @@ inline std::array<Sleeve,2> poseSleeves(const ActorFrame& pose,const Surface& me
     const auto& from=*lastStep;
     const std::array<float,4> stride{from.elbow.x-from.shoulder.x,from.elbow.y-from.shoulder.y,
                                      from.cuff.x-from.elbow.x,from.cuff.y-from.elbow.y};
-    const float keep=1.f-marsh_leech::ease((pose.phase-.045f)/.17f);
-    for(size_t j=0;j<links.size();j++)links[j]+=(stride[j]-hip[j])*keep;
+    for(size_t j=0;j<links.size();j++)links[j]+=(stride[j]-hip[j])*keepStride;
    }
    const float weight=lastStep?1.f:keyedLift*(1.f-pose.gaitWeight);
    poseRaisedLink({links[0],links[1]},weight,upper,a);
@@ -1251,6 +1419,31 @@ inline std::array<Sleeve,2> poseSleeves(const ActorFrame& pose,const Surface& me
    upper.y=36.f*upperScale;
    lowerLink.y=37.f*lowerScale;
   }
+  const float flankWeight=punching&&arc<0?marsh_leech::ease((s-.44f)/.16f):0.f;
+  const auto flankKey=punching?flankPose(pose.phase):FlankKey{};
+  if(flankWeight>0.f){
+   const float blend=flankWeight*flankKey.carry;
+   Vector2 elbow,wrist;
+   flankLinks(pose,flankKey,target,elbow,wrist);
+   poseRaisedLink(elbow,blend,upper,a);
+   poseRaisedLink({wrist.x-elbow.x,wrist.y-elbow.y},blend,lowerLink,b);
+   upperScale=upper.y/36.f;lowerScale=lowerLink.y/37.f;
+  }else if(punching&&flankKey.profileElbow>0.f){
+   // In profile the visible flank is the leading edge. Keep both links
+   // within reach as the wrist passes the bell, including on the way back.
+   const float forward=-side*marsh_leech::ease((-side*c-.55f)/.25f)*marsh_leech::ease((s+.35f)/.35f);
+   const auto shift=[&](Vector2& bone,float& angle,float dx,float limit){
+    auto axis=rotate(bone,angle);
+    axis.x+=forward*dx;
+    const float k=std::min(1.f,limit/std::max(.01f,std::hypot(axis.x,axis.y)));
+    poseRaisedLink({axis.x*k,axis.y*k},1.f,bone,angle);
+   };
+   if(forward!=0.f&&arc>0){
+    shift(upper,a,flankKey.profileElbow,40.5f);
+    shift(lowerLink,b,flankKey.profileFist-flankKey.profileElbow,41.4f);
+    upperScale=upper.y/36.f;lowerScale=lowerLink.y/37.f;
+   }
+  }
   const auto link=rotate(upper,a);
   Vector2 elbow{shoulder.x+link.x,shoulder.y+link.y};
   if(guide)b=clearSleeve(edge,elbow,lower,b,exterior,weight,true);
@@ -1265,7 +1458,7 @@ inline std::array<Sleeve,2> poseSleeves(const ActorFrame& pose,const Surface& me
    const Vector2 normal{outside*span.y/length,-outside*span.x/length};
    const float pole=normal.x*link.x+normal.y*link.y;
    const float facing=marsh_leech::ease((std::abs(s)-.27f)/.57f)*marsh_leech::ease((target.y-12.f)/32.f);
-   const float shift=facing*layers.elbowGuide*std::max(0.f,std::min(10.f,.14f*length)-pole);
+   const float shift=(1.f-flankWeight)*facing*layers.elbowGuide*std::max(0.f,std::min(10.f,.14f*length)-pole);
    if(shift>0.f){
     elbow.x+=normal.x*shift;elbow.y+=normal.y*shift;
     poseRaisedLink({elbow.x-shoulder.x,elbow.y-shoulder.y},1.f,upper,a);
@@ -1291,18 +1484,53 @@ inline std::array<Sleeve,2> poseSleeves(const ActorFrame& pose,const Surface& me
   skinPose.tipPressure=striking?barkKey(pose.phase,&BarkMotion::tips):tipPressure;
   skinPose.striking=striking;
   skinPose.outward=std::clamp(side*s-c*marsh_keeper_shoulder::FoliageHinge[3],-1.f,1.f);
-  if(pose.melee||pose.rootCast){
+  // Both the cut-out leaves and their mask must roll with the walking coat.
+  if(stride||pose.melee||pose.rootCast){
    const float x=mesh.vertex[1].x-mesh.vertex[0].x,y=mesh.vertex[1].y-mesh.vertex[0].y;
    const float length=std::max(.001f,std::hypot(x,y));skinPose.coatAxis={x/length,y/length};
   }
   if(shoulderGrass.id&&pose.rootCast){
    poseCastHem(skinPose,pose.phase,{restUpper,restLower},{c,s});
-  }else if(shoulderGrass.id&&pose.clip==clips::Walk){
-   skinPose.coverBlend=marsh_leech::ease(pose.gaitWeight/.65f);
-   skinPose.walkingHem=pose.gaitWeight>0.f;
-   const auto key=sampleMossPress(interpolate(pressure,tipPressure,.35f),true);
-   skinPose.canopyLift=key.lift;
-   skinPose.brushReach=key.brush;
+  }else if(shoulderGrass.id&&(stride||pose.melee)){
+   const float seamWeight=marsh_leech::ease(pose.gaitWeight/.65f);
+   // Keep the collar seated on both sides, even during a stationary punch.
+   // The lifting sleeve carries the moss rim out of the same opening.
+   const float seated=falling?seamWeight:1.f-flankKey.openSeam;
+   skinPose.walkMantle=mantleTurn(s);
+   // Register both shoulders in the same Blender contour, independent of
+   // the arm's facing tile. Do not bend or rescale the painted material.
+   constexpr int seam=marsh_keeper_stride::SeamRow;
+   constexpr auto rim=marsh_keeper_stride::Profile[seam-marsh_keeper_stride::FirstRow];
+   skinPose.walkYoke={(where.x-turn::AnchorX[3])*mesh.paintWidth-c*rim.forward,
+                      where.y-seam,rim.radius-.8f,seated};
+   skinPose.viewOffset=std::remainder((pose.bearing+pose.residual)*float(PartViews)/Facings-skinPose.view,float(PartViews));
+   // A turn changes the projected reach of the elbow but not the height
+   // of the arm in its stride. Keep both moss tracks in the sleeve's time.
+   if(stride){
+    skinPose.coverBlend=falling?0.f:seamWeight;
+    skinPose.walkingHem=pose.gaitWeight>0.f;
+    const auto moss=mossAtStep(phase);
+    skinPose.canopyLift=moss.support*pose.gaitWeight;
+    skinPose.brushReach=moss.tip*pose.gaitWeight;
+    skinPose.tuftLift=tuftLiftAtStep(phase,pose.gaitWeight);
+   }else if(!punching){
+    const float weight=pose.stepInWeight*(1.f-marsh_leech::ease(pose.phase/.215f));
+    skinPose.tuftLift=tuftLiftAtStep(pose.stepInPhase+(side>0?.5f:0.f),weight);
+   }
+  }
+  if(striking||skinPose.castingHem){
+   // The cast and the punch already measure support on the raised sleeve.
+   // When stepping into a punch, release the last stride as the fist rises.
+   const float load=std::clamp(skinPose.canopyLift,0.f,1.f);
+   const float tip=std::clamp(skinPose.tipPressure,0.f,1.f);
+   Vector3 press{5.f*tip,8.f*load,6.f*load+tip};
+   if(striking){
+    // Slide the sleeve ends inside the rising mantle instead of painting
+    // a second fringe over it. Keep the final stride until the arms part.
+    skinPose.handoff=flankKey.engage;
+    press=Vector3Lerp(press,{29.f,31.f,30.f},flankKey.tuck);
+   }
+   skinPose.tuftLift=keepStride>0.f?Vector3Lerp(press,lastStep->tuftLift,keepStride):press;
   }
  }
  if(parts[0].depth>parts[1].depth)std::swap(parts[0],parts[1]);
@@ -1387,6 +1615,28 @@ inline float skinTexel(int slot,int view,Vector2 uv){
                     interpolate(skinAlpha[k+skin.width],skinAlpha[k+skin.width+1],x-int(x)),y-int(y))/255.f;
 }
 
+// Match shoulderLock and drapeShoulder on the same triangles as the arm.
+// The loose ends can extend a few pixels past the original wood.
+inline float tuftCoverage(const Sleeve& arm,Vector2 uv){
+ if(!shoulderTufts.id||uv.y>=42.f)return 0.f;
+ const float x=(uv.x-26.f)*arm.side,y=uv.y-16.f;
+ const float top=std::max(0.f,8.f-y);
+ const float edge=marsh_leech::ease((17.5f-.01f*top*top-std::abs(x))*.5f)*marsh_leech::ease((y+6.f)/8.f);
+ if(edge<=0.f)return 0.f;
+ const auto tuft=[](float dx,float dy,int column){
+  if(std::abs(dx)>=9.5f||dy>=25.5f)return 0.f;
+  const float u=column+dx-.5f,v=std::max(0.f,dy+5.5f);
+  const int ix=int(u),iy=int(v),k=iy*TuftWidth+ix;
+  const auto row=[&](int i){return Lerp(tuftAlpha[i],tuftAlpha[i+1],u-ix);};
+  return Lerp(row(k),row(k+TuftWidth),v-iy)/255.f;
+ };
+ const auto lift=arm.tuftLift;
+ const float inner=tuft(-x-8.f-.12f*lift.x,y+lift.x,10);
+ const float outer=tuft( x-8.f-.12f*lift.z,y+lift.z,10);
+ const float middle=tuft(-x,y-1.f+lift.y,30);
+ return edge*(1.f-(1.f-inner)*(1.f-outer)*(1.f-middle));
+}
+
 inline float skinCoverage(const Sleeve& arm,int part,Vector2 point){
  constexpr float margin=25.f;
  if(point.x<std::min({arm.shoulder.x,arm.elbow.x,arm.cuff.x})-margin||
@@ -1416,6 +1666,7 @@ inline float skinCoverage(const Sleeve& arm,int part,Vector2 point){
     if(s<-.0001f||t<-.0001f||s+t>1.0001f)continue;
     const Vector2 uv{left+26*(s+(second?t:0.f)),interpolate(SkinBands[i],SkinBands[i+1],s+(second?0.f:t))};
     float ink=pigment(stage,uv);
+    if(uv.y<42.f)ink+=(1.f-ink)*tuftCoverage(arm,uv);
     if(arm.grip>stage&&uv.y>72.f)
      ink=interpolate(ink,pigment(stage+1,uv),arm.grip-stage);
     alpha=std::max(alpha,ink);
@@ -1456,6 +1707,29 @@ inline int grassStitch(int layer){return layer==1||layer==5?-1:layer==2||layer==
 inline Vector2 grassLocal(const Sleeve& arm,Vector2 point){
  const float x=point.x-arm.shoulder.x,y=point.y-arm.shoulder.y;
  return {arm.coatAxis.x*x+arm.coatAxis.y*y,arm.coatAxis.x*y-arm.coatAxis.y*x};
+}
+// Match both outlines in bodyInk when testing the pointer silhouette.
+enum class ShoulderLayer { Moss, Wood };
+inline float yokeCoverage(const Sleeve& arm,Vector2 local,ShoulderLayer layer){
+ const auto& seam=arm.walkYoke;
+ float weight=layer==ShoulderLayer::Moss&&arm.striking?1.f:seam.w;
+ if(weight<=0.f)return 1.f;
+ const float y=seam.y+local.y;
+ float span=seam.z;
+ if(layer==ShoulderLayer::Wood){
+  // The cut belongs to the socket, never to the passing forearm or fist.
+  weight*=1.f-marsh_leech::ease((std::hypot(local.x,local.y)-18.f)/12.f);
+  constexpr auto& opening=marsh_keeper_stride::SleeveOpening;
+  const float row=std::clamp(y,0.f,float(opening.size()-1));
+  const int i=std::min(int(row),int(opening.size())-2);
+  span=Lerp(opening[i],opening[i+1],row-i);
+ }else if(y>0.f){
+  const float flare=1.f-arm.walkMantle.y*(1.f-marsh_leech::ease((y-15.75f)/5.f));
+  const float curve=.023f+.011f*marsh_leech::ease((y-16.f)/4.f);
+  span+=y*y*curve*flare;
+ }
+ if(y<0.f)span-=.044f*y*y;
+ return Lerp(1.f,marsh_leech::ease((span-std::abs(local.x+seam.x)+.75f)/1.5f),weight);
 }
 inline float castHemDepth(const Sleeve& arm,MossRim* rim=nullptr){
  if(!arm.continuousSkin)return 0.f;
@@ -1554,6 +1828,16 @@ inline float rimLift(const MossRim& rim,float x){
 inline float rimPin(const Sleeve& arm){return arm.castingHem?-24.f:arm.walkingHem?0.f:-4.f;}
 inline float rimFreeEdge(const Sleeve& arm){return arm.castingHem?24.f:17.f;}
 inline float mossLayerLift(const Sleeve& arm,int layer,float rise){
+ if(arm.walkingHem){
+  if(layer==3)return 0.f;
+  // Each lock rises together. The strands at the outer edge trail the
+  // centre by a fraction of a step instead of passing a wave across it.
+  const float lag=std::abs(marsh_keeper_shoulder::MossBlades[layer].x)/20.f;
+  // The ends project past the sleeve contact. Give them a longer arc
+  // and carry the entire last section rigidly from the 17 px mark.
+  constexpr float tipReach=1.25f;
+  return tipReach*interpolate(rise,arm.brushReach,lag);
+ }
  return layer!=3||arm.striking?rise:arm.castingHem?.88f*rise:0.f;
 }
 inline float carryRim(const Sleeve& arm,float y,float lift){
@@ -1569,30 +1853,25 @@ inline float releaseRim(const Sleeve& arm,float y,float lift){
 struct MossContact {Vector2 upper,wrist;float direction,lean,load;MossRim rim;};
 inline MossContact mossContact(const Sleeve& arm){
  const auto upper=grassLocal(arm,arm.elbow),wrist=grassLocal(arm,arm.cuff);
+ if(arm.walkingHem){
+  // One contact height across a blade. The projected elbow controls
+  // only the slight rotation of the hanging ends, never the lift.
+  MossContact contact{upper,wrist,0.f,-.010f*arm.brushReach*upper.x/21.f,
+                      std::max(arm.canopyLift,arm.brushReach),{}};
+  contact.rim.fill(arm.canopyLift);
+  return contact;
+ }
  const float elbowSide=upper.x/std::max(.01f,std::hypot(upper.x,upper.y));
  const float wristSide=wrist.x/std::max(.01f,std::hypot(wrist.x,wrist.y));
- const float direction=std::clamp((elbowSide+.30f*wristSide+.18f*arm.outward)/.72f,-1.f,1.f);
+ const float swing=std::clamp((elbowSide+.30f*wristSide+.18f*arm.outward)/.72f,-1.f,1.f);
+ // At contact the fist crosses the shoulder line. The moss stays rooted
+ // on the same side of the collar even as the arm reverses direction.
+ const float root=arm.striking?.70f*marsh_leech::ease((std::abs(arm.outward)-.1f)/.72f):0.f;
+ const float direction=interpolate(swing,arm.outward,root);
  const float endOn=arm.striking?0.f:.58f*(1.f-marsh_leech::ease(std::abs(arm.outward)/.36f));
  const float lean=std::clamp(-.92f*arm.outward-(.18f+endOn)*direction,-1.f,1.f);
  const float load=marsh_leech::ease(std::max(arm.mossPressure,arm.tipPressure)/.48f)*(.68f+.32f*arm.canopyLift);
  MossContact contact{upper,wrist,direction,lean,arm.striking||arm.coverBlend>0.f?load:0.f,{}};
- if(arm.walkingHem){
-  // Follow the shoulder in its own plane. Switching to another painted
-  // sleeve view cannot change which part of the hem is carrying the load.
-  contact.lean=-.12f*direction;
-  const float center=std::clamp(.34f*upper.x,-10.f,10.f);
-  const float direct=1.f-marsh_leech::ease(std::abs(arm.outward)/.38f);
-  const float height=(13.f+4.f*direct)*arm.canopyLift;
-  // End-on, spread the pressure across the visible tips on both sides
-  // of the shoulder. Keep the stitched root and peak lift fixed.
-  const float radius=27.f+3.f*direct;
-  for(std::size_t col=0;col<contact.rim.size();col++){
-   const float t=(RimColumns[col]-center)/radius;
-   const float support=std::max(0.f,1.f-t*t);
-   contact.rim[col]=height*support*support;
-  }
-  return contact;
- }
  if(arm.castingHem){
   contact.lean=std::clamp(-.20f*arm.outward-.24f*direction,-.44f,.44f);
   const auto& contour=arm.castRim;
@@ -1641,6 +1920,19 @@ inline GrassCard grassCard(const Sleeve& arm,int layer,const MossContact& contac
   return card;
  }
  const auto& blade=marsh_keeper_shoulder::MossBlades[layer];
+ if(arm.walkingHem){
+  // Rigid short links pivot together below the sewn band. Keep the same
+  // axes in grassUV so the pointer follows the painted tips.
+  constexpr std::size_t hinge=4;
+  const float pivot=GrassRows[hinge];
+  const auto tangent=rotate({0.f,1.f},contact.lean*blade.compliance);
+  for(std::size_t i=1;i<=hinge;i++)card.ribs[i].y=GrassRows[i];
+  for(std::size_t i=hinge+1;i<GrassRows.size();i++){
+   const float length=GrassRows[i]-pivot;
+   card.ribs[i]={length*tangent.x,pivot+length*tangent.y};
+  }
+  return card;
+ }
  const auto distance=[&](Vector2 a,Vector2 b){
   const float x=blade.x-a.x,y=blade.y-a.y,dx=b.x-a.x,dy=b.y-a.y;
   const float t=std::clamp((x*dx+y*dy)/std::max(.01f,dx*dx+dy*dy),0.f,1.f);
@@ -1660,7 +1952,7 @@ inline GrassCard grassCard(const Sleeve& arm,int layer,const MossContact& contac
   const auto link=marsh_keeper_shoulder::MossLinks[row];
   const float pressed=marsh_leech::ease((arm.brushReach-onset-link.delay)/.41f);
   const float falling=1.f-marsh_leech::ease((arm.brushSettle-retreat-link.delay*.50f)/.30f);
-  const float bend=arm.walkingHem&&row<4?0.f:contact.lean*std::min(1.44f,link.bend*strength*pressed*falling);
+  const float bend=contact.lean*std::min(1.44f,link.bend*strength*pressed*falling);
   const auto step=rotate({0.f,GrassRows[row+1]-GrassRows[row]},bend);
   card.ribs[row+1]={card.ribs[row].x+step.x,card.ribs[row].y+step.y};
  }
@@ -1668,12 +1960,46 @@ inline GrassCard grassCard(const Sleeve& arm,int layer,const MossContact& contac
 }
 inline GrassCard grassCard(const Sleeve& arm,int layer){return grassCard(arm,layer,mossContact(arm));}
 
+inline int nextGrassView(const Sleeve& arm){
+ return (arm.view+(arm.viewOffset>=0.f?1:-1)+PartViews)%PartViews;
+}
+
+inline bool tracksGrassEdge(const Sleeve& arm){
+ return arm.walkingHem&&grassEdges.id&&barkStrip.id;
+}
+
+// Upper arm axis in the coat plane and lift of the contacting moss tips.
+// Use the measured elbow, including its lateral offset in the painted cell.
+inline Vector3 sleeveFrame(const Sleeve& arm,Vector2 upper){
+ const float length=std::max(.001f,std::hypot(upper.x,upper.y));
+ return {upper.x/length,upper.y/length,marsh_keeper_stride::SeatSupport*arm.canopyLift+
+                                      marsh_keeper_stride::SeatTip*arm.brushReach};
+}
+
+inline float sleeveFringe(const Sleeve& arm,Vector2 local,Vector2 upper){
+ const auto frame=sleeveFrame(arm,upper);
+ constexpr auto& edge=marsh_keeper_stride::SleeveSeat;
+ const float pos=std::clamp(local.x*frame.y-local.y*frame.x+16.f,0.f,32.f);
+ const int i=std::min(int(pos),31);
+ const float x=std::clamp((pos-16.f)*arm.side/8.f,-1.f,1.f);
+ const auto lift=arm.tuftLift;
+ const float rise=Lerp(lift.y,x<0.f?lift.x:lift.z,std::abs(x));
+ const float tip=Lerp(edge[i],edge[i+1],pos-i)-Lerp(frame.z,rise,.8f);
+ const float along=local.x*frame.x+local.y*frame.y;
+ return 1.f-arm.walkYoke.w*marsh_leech::ease((along-tip+.65f)/1.30f);
+}
+
 inline float grassCoverage(const Sleeve& arm,Vector2 point){
  const float lift=grassLift(arm);
  if(!shoulderGrass.id||lift<=0.f||std::abs(point.x-arm.shoulder.x)>64.f||std::abs(point.y-arm.shoulder.y)>64.f)return 0.f;
  float coverage=0.f;
  const auto contact=mossContact(arm);
  const auto local=grassLocal(arm,point);
+ // On a strike, trim the original cloth before its individual blades bend.
+ // The clipped outline then travels with each blade, including in hit tests.
+ const float yoke=arm.striking?1.f:yokeCoverage(arm,local,ShoulderLayer::Moss)*
+                                    (tracksGrassEdge(arm)?sleeveFringe(arm,local,contact.upper):1.f);
+ if(yoke<=0.f)return 0.f;
  const float rise=rimLift(contact.rim,local.x);
  for(int layer:GrassCover){
   if(layer*GrassSheetHeight>=shoulderGrass.height)continue;
@@ -1682,10 +2008,22 @@ inline float grassCoverage(const Sleeve& arm,Vector2 point){
   const float x=uv.x-.5f,y=uv.y-.5f;
   if(x<0||x>=GrassW-1||y<0||y>=GrassH-1)continue;
   const int ix=int(x),iy=int(y),w=shoulderGrass.width;
-  const int first=((card.tile/GrassCols)*GrassH+iy)*w+(card.tile%GrassCols)*GrassW+ix;
-  const float a=interpolate(grassAlpha[first],grassAlpha[first+1],x-ix);
-  const float b=interpolate(grassAlpha[first+w],grassAlpha[first+w+1],x-ix);
-  coverage+=(1.f-coverage)*lift*interpolate(a,b,y-iy)/255.f;
+  const auto sample=[&](const std::vector<unsigned char>& channel,int tile){
+   const int first=((tile/GrassCols)*GrassH+iy)*w+(tile%GrassCols)*GrassW+ix;
+   const float a=interpolate(channel[first],channel[first+1],x-ix);
+   const float b=interpolate(channel[first+w],channel[first+w+1],x-ix);
+   return interpolate(a,b,y-iy);
+  };
+  float alpha;
+  if(tracksGrassEdge(arm)){
+   const auto next=card.tile-arm.view+nextGrassView(arm);
+   const float d=interpolate(sample(grassDistances,card.tile),sample(grassDistances,next),std::abs(arm.viewOffset));
+   alpha=std::clamp((d-127.5f)/16.f+.5f,0.f,1.f);
+  }else{
+   alpha=sample(grassAlpha,card.tile)/255.f;
+   if(arm.striking)alpha*=yokeCoverage(arm,Vector2Subtract(uv,GrassOrigin),ShoulderLayer::Moss);
+  }
+  coverage+=(1.f-coverage)*lift*alpha*yoke;
  }
  return coverage;
 }
@@ -1732,9 +2070,25 @@ inline std::array<Leg,2> legs(const ActorFrame& pose,const Surface& mesh){
   const Vector2 ankle{planted.ankle.x+axis.x*step.advance*weight,
                       planted.ankle.y+depthScale*step.advance*weight-clearance};
   const Vector2 kneeMotion{axis.x*step.knee*weight,(depthScale*step.knee-step.kneeLift)*weight};
-  const float angle=std::atan2(joints.knee.x+kneeMotion.x-ankle.x,ankle.y-joints.knee.y-kneeMotion.y);
+  float angle=std::atan2(joints.knee.x+kneeMotion.x-ankle.x,ankle.y-joints.knee.y-kneeMotion.y);
   const float length=std::max(4.f,std::hypot(planted.knee.x+kneeMotion.x-ankle.x,
                                             ankle.y-planted.knee.y-kneeMotion.y));
+  if(pose.melee){
+   // During a deep lean the outer knee used to reach into an oversized
+   // fold. Keep the ankle planted and rotate the shin a little inwards
+   // as its upper end approaches the side of the fitted coat.
+   const auto pivot=mesh.vertex[(Divisions/2)*(Side+1)];
+   const float roll=std::atan2(mesh.vertex[1].y-mesh.vertex[0].y,mesh.vertex[1].x-mesh.vertex[0].x);
+   const float hip=(ankle.x-pivot.x)*std::cos(roll)+(ankle.y-pivot.y)*std::sin(roll);
+   const float radius=length*(23.f/26.f);
+   const float socket=hip+radius*std::sin(angle-roll);
+   const float excess=std::max(0.f,std::abs(socket)-24.f);
+   if(excess>0.f){
+    const float limit=std::copysign(24.f+1.5f*excess/(1.5f+excess),socket);
+    const float bend=std::asin(std::clamp((limit-hip)/radius,-1.f,1.f));
+    angle=interpolate(angle,roll+bend,marsh_leech::ease(std::abs(keeperStrike(pose.phase).lean)/8.f));
+   }
+  }
   const float groundAngle=step.pitch*c*weight;
   const float footAngle=fallen?interpolate(groundAngle,angle,action[0]):groundAngle;
   const auto contact=rotate(sole,footAngle);
@@ -1995,7 +2349,7 @@ inline float registeredAlpha(const ActorFrame& pose,float x,float y){
  x=std::clamp(x-rect.left-.5f,0.f,float(rect.w-1));
  y=std::clamp(y-rect.top-.5f,0.f,float(rect.h-1));
  const int ix=int(x),iy=int(y),jx=std::min(ix+1,rect.w-1),jy=std::min(iy+1,rect.h-1);
- const auto at=[&](int px,int py){return page.alpha[(rect.y+py)*page.texture.width+rect.x+px];};
+ const auto at=[&](int px,int py){return page.alpha.at(rect.x+px,rect.y+py);};
  return interpolate(interpolate(at(ix,iy),at(jx,iy),x-ix),interpolate(at(ix,jy),at(jx,jy),x-ix),y-iy)/255.f;
 }
 inline float bodyCoverage(const ActorFrame& pose,const Surface& mesh,Vector2 point,Vector2* cell=nullptr){
@@ -2065,7 +2419,7 @@ inline bool hit(const ActorFrame& pose,const Surface& mesh,Vector2 point){
  }
  if(pose.species==3&&keeper::ink.id)for(const auto& arm:keeper::sleeves(pose,mesh)){
   const float upper=keeper::coverage(arm,0,point),lower=keeper::coverage(arm,1,point);
-  const float sleeve=lower+upper*(1-lower);
+  const float sleeve=(lower+upper*(1-lower))*keeper::yokeCoverage(arm,keeper::grassLocal(arm,point),keeper::ShoulderLayer::Wood);
   const float opacity=sleeve+(1.f-sleeve)*keeper::grassCoverage(arm,point);
   if(opacity*opacity>=8.f/255)return true;
  }
@@ -2147,6 +2501,10 @@ inline float sleeveWrap(const keeper::Sleeve& arm){
  const float reach=std::hypot(elbow.x+along*fore.x,elbow.y+along*fore.y);
  return marsh_leech::ease((31.f-reach)/12.f)*marsh_leech::ease((arm.canopyCover-.22f)/.25f);
 }
+inline void bindSleeveTufts(const keeper::Sleeve& arm){
+ const Vector4 tufts{arm.tuftLift.x,arm.tuftLift.y,arm.tuftLift.z,keeper::shoulderTufts.id?float(arm.side):0.f};
+ SetShaderValue(bodyInk,inkSleeveTufts,&tufts,SHADER_UNIFORM_VEC4);
+}
 inline bool sleeveCarriesGrass(const keeper::Sleeve& arm){
  return 108.f*arm.canopyCover-2.f>arm.coveredTo-3.f||sleeveWrap(arm)>0.f;
 }
@@ -2158,6 +2516,11 @@ template<class Project>inline void drawBarkArm(const keeper::Sleeve& arm,Color t
  const auto root=project(arm.shoulder),unit=project({arm.shoulder.x+1.f,arm.shoulder.y});
  const Vector4 socket{root.x,root.y,1.f/std::max(.001f,std::hypot(unit.x-root.x,unit.y-root.y)),0.f};
  SetShaderValue(bodyInk,inkSkinSocket,&socket,SHADER_UNIFORM_VEC4);
+ bindSleeveTufts(arm);
+ if(shoulderTufts.id)SetShaderValueTexture(bodyInk,inkGrassPaint,shoulderTufts);
+ SetShaderValue(bodyInk,inkWalkYoke,&arm.walkYoke,SHADER_UNIFORM_VEC4);
+ SetShaderValue(bodyInk,inkWalkMantle,&arm.walkMantle,SHADER_UNIFORM_VEC3);
+ if(arm.walkYoke.w>0.f)SetShaderValue(bodyInk,inkLeafAxis,&arm.coatAxis,SHADER_UNIFORM_VEC2);
  SetShaderValue(bodyInk,inkCastSeat,&arm.castSeat,SHADER_UNIFORM_FLOAT);
  const float boundary=arm.coveredTo,feather=std::clamp(78.f-boundary,0.f,1.25f);
  const bool distal=section==BarkSection::Swing||section==BarkSection::AgainstGrass;
@@ -2277,11 +2640,32 @@ template<class Visit>inline void grassVertices(const keeper::Sleeve& arm,const k
  }
 }
 
-template<class Project>inline void drawShoulderGrass(const ActorFrame& pose,const keeper::Sleeve& arm,Color tint,float opacity,Project project,int mode=0,const keeper::BellPose* posedBell=nullptr){
+enum class CoatView {Complete, UnderSleeve, ShoulderYoke, WithoutStrikeGrass, WithoutSleeves, MantleOnly};
+template<class Project>inline void drawShoulderGrass(const ActorFrame& pose,const keeper::Sleeve& arm,Color tint,float opacity,Project project,
+                                                    int mode=0,const keeper::BellPose* posedBell=nullptr,CoatView view=CoatView::Complete){
  using namespace keeper;
  const auto support=mossContact(arm);
+ // Hover, projected shadow and hit detection follow the same walking edge.
+ const bool moving=tracksGrassEdge(arm);
  beginPartInk(mode);
- if(mode==0){
+ auto yoke=arm.walkYoke;
+ if(arm.striking)yoke.w=1.f;
+ SetShaderValue(bodyInk,inkWalkYoke,&yoke,SHADER_UNIFORM_VEC4);
+ SetShaderValue(bodyInk,inkWalkMantle,&arm.walkMantle,SHADER_UNIFORM_VEC3);
+ if(mode==0||moving||arm.striking){
+  Vector4 arc{};
+  if(arm.striking)arc.w=-1.f; // Cut the moving hem in its resting coordinates.
+  if(moving){
+   const auto frame=sleeveFrame(arm,support.upper);
+   bindSleeveTufts(arm);
+   SetShaderValue(bodyInk,inkSleeveFrame,&frame,SHADER_UNIFORM_VEC3);
+   const int next=nextGrassView(arm);
+   arc={float((next%GrassCols-arm.view%GrassCols)*GrassW)/grassEdges.width,
+        float((next/GrassCols-arm.view/GrassCols)*GrassH)/grassEdges.height,
+        std::abs(arm.viewOffset),1.f+float(next-arm.view)/(2*PartViews)};
+  }
+  SetShaderValue(bodyInk,inkGrassArc,&arc,SHADER_UNIFORM_VEC4);
+  bindBark(pose,mode);
   const auto& rect=viewRect(pose);
   const auto& paint=viewPainting(pose).pages[rect.page].texture;
   const float yaw=(pose.bearing+pose.residual)*(2.f*PI/Facings);
@@ -2303,7 +2687,7 @@ template<class Project>inline void drawShoulderGrass(const ActorFrame& pose,cons
   SetShaderValueV(bodyInk,inkGrassRidgeLift,liftedRidge.data(),SHADER_UNIFORM_FLOAT,int(liftedRidge.size()));
   SetShaderValue(bodyInk,inkLeafAxis,&arm.coatAxis,SHADER_UNIFORM_VEC2);
   if(shoulderHem.id)SetShaderValueTexture(bodyInk,inkGrassHem,shoulderHem);
-  if(bellPaint.texture.id){
+  if(mode==0&&bellPaint.texture.id&&view!=CoatView::MantleOnly){
    const auto bell=posedBell?*posedBell:bellPose(pose,surface(pose));
    const auto at=project(bell.anchor);
    bindBell({at.x,at.y,bell.angle,-1.f},{bell.heading,inverseScale,bell.opening},
@@ -2313,8 +2697,8 @@ template<class Project>inline void drawShoulderGrass(const ActorFrame& pose,cons
  }
  tint.a=static_cast<unsigned char>(std::lround(tint.a*opacity));
  const bool liftingEdge=std::any_of(support.rim.begin(),support.rim.end(),[](float height){return height>0.f;});
- const int rimColumns=liftingEdge?int(RimColumns.size())+1:1;
- rlCheckRenderBatchLimit(int(4*rimColumns*GrassCover.size()*(GrassRows.size()-1)));rlSetTexture(shoulderGrass.id);rlBegin(RL_QUADS);
+ const int rimColumns=liftingEdge&&!arm.walkingHem?int(RimColumns.size())+1:1;
+ rlCheckRenderBatchLimit(int(4*rimColumns*GrassCover.size()*(GrassRows.size()-1)));rlSetTexture(moving?grassEdges.id:shoulderGrass.id);rlBegin(RL_QUADS);
  rlColor4ub(tint.r,tint.g,tint.b,tint.a);
  grassVertices(arm,support,rimColumns,[&](Vector2 v,float u,float w){
   const auto at=project(v);
@@ -2345,7 +2729,6 @@ template<class Project>inline void drawLeg(const keeper::Leg& leg,Color tint,Pro
  rlEnd();rlSetTexture(0);
 }
 
-enum class CoatView {Complete, UnderSleeve, ShoulderYoke, WithoutStrikeGrass, WithoutSleeves};
 template<class Project>inline void drawLayers(const ActorFrame& p,const Surface& mesh,Color tint,int mode,Project project,
                                              CoatView view=CoatView::Complete){
  const bool articulated=p.species==3&&keeper::ink.id;
@@ -2357,7 +2740,7 @@ template<class Project>inline void drawLayers(const ActorFrame& p,const Surface&
   wholeDepth=1.f-action;
  }
  const auto arms=articulated?keeper::sleeves(p,mesh):std::array<keeper::Sleeve,2>{};
- const bool drawSleeves=articulated&&view!=CoatView::WithoutSleeves;
+ const bool drawSleeves=articulated&&view!=CoatView::WithoutSleeves&&view!=CoatView::MantleOnly;
  const keeper::Sleeve* strikeArm=nullptr;
  if(articulated&&p.melee&&melee_data::KeeperStrikeSleeveForeground)
   strikeArm=arms.front().side==p.punchSide?&arms.front():&arms.back();
@@ -2377,21 +2760,23 @@ template<class Project>inline void drawLayers(const ActorFrame& p,const Surface&
  Vector4 bell{},cloak{};
  Vector3 bellView{};
  keeper::BellPose metal{};
- if(mode!=2&&p.species==3&&bellPaint.texture.id){
+ if(mode!=2&&p.species==3&&bellPaint.texture.id&&view!=CoatView::MantleOnly){
   metal=keeper::bellPose(p,mesh);
   const auto point=project(metal.anchor),unit=project({metal.anchor.x+1.f,metal.anchor.y});
   bell={point.x,point.y,metal.angle,1.f};
   bellView={metal.heading,1.f/std::max(unit.x-point.x,.001f),metal.opening};
   cloak=metal.cloak;
  }
- const auto drawPart=[&](Vector4 reveal,const auto& draw,Vector4 plane=Vector4{},float sleeveAbove=0.f){
-  beginPartInk(mode,reveal,plane,sleeveAbove);
+ const auto drawPart=[&](Vector4 reveal,const auto& draw){
+  if(!plainInk.begin(mode,{0,0,1,1},reveal))beginPartInk(mode,reveal);
   draw();
   EndShaderMode();
  };
  const auto drawArm=[&](const keeper::Sleeve& arm,Vector4 reveal){
   const auto plane=reveal.x!=0.f&&reveal.y<=0.f?keeper::sleevePlane(arm,project):Vector4{};
-  drawPart(reveal,[&]{drawSleeve(arm,tint,project);},plane,&arm==strikeArm?lifting.expose_sleeve:0.f);
+  beginPartInk(mode,reveal,plane,&arm==strikeArm?lifting.expose_sleeve:0.f);
+  drawSleeve(arm,tint,project);
+  EndShaderMode();
  };
  const auto inFront=[&](const keeper::Sleeve& arm){
   return mode==0&&wholeDepth==1.f&&keeper::sleeveDepth(arm.depth)==1.f;
@@ -2456,12 +2841,12 @@ template<class Project>inline void drawLayers(const ActorFrame& p,const Surface&
  if(splitMantle)drawCloth(splitYoke?3:1);
  if(supportedMoss)
   for(const auto& arm:arms)if(arm.coverBlend>0.f)
-   drawShoulderGrass(p,arm,tint,arm.coverBlend,project,mode,&metal);
+   drawShoulderGrass(p,arm,tint,arm.coverBlend,project,mode,&metal,view);
  if(foliage.grassSide!=0.f&&strikeArm){
   if(top)drawStrikeSleeve(*strikeArm,tint,mode,project,lifting.expose_sleeve,BarkSection::Shoulder);
   if(splitYoke)drawCloth(2);
   if(top&&sleeveCarriesGrass(*strikeArm))drawStrikeSleeve(*strikeArm,tint,mode,project,lifting.expose_sleeve,BarkSection::AgainstGrass);
-  if(view!=CoatView::WithoutStrikeGrass)drawShoulderGrass(p,*strikeArm,tint,std::abs(foliage.grassSide),project,mode,&metal);
+  if(view!=CoatView::WithoutStrikeGrass)drawShoulderGrass(p,*strikeArm,tint,std::abs(foliage.grassSide),project,mode,&metal,view);
   if(top)drawStrikeSleeve(*strikeArm,tint,mode,project,lifting.expose_sleeve,BarkSection::Swing);
  }else if(top)
   drawStrikeSleeve(*strikeArm,tint,mode,project,lifting.expose_sleeve);
@@ -2478,11 +2863,18 @@ inline auto leechPose(const Enemy& e,const ActorFrame& p){
  const auto spine=marsh_leech::follow(e.crawlGrip,p.gaitPhase,facing*(2.f*PI/Facings),p.gaitWeight);
  auto shape=leech::pose(facing,p.gaitPhase,p.gaitWeight,&spine);
  if(p.melee)leech::bite(shape,facing,p.phase);
+ if(p.clip==clips::Death){
+  if(e.deathWindup>0.f||e.deathStrike>0.f){
+   const float started=e.deathWindup>0.f?.5f*(1.f-e.deathWindup/meleeWindup(e.type)):
+                                           1.f-.5f*e.deathStrike/meleeRecovery(e.type);
+   leech::bite(shape,facing,started,1.f-enemy_death::ease(p.phase/.37f));
+  }
+  leech::settle(shape,facing,p.phase,float(e.deathSide()));
+ }
  return shape;
 }
-inline Rectangle liveBounds(const Enemy& e){
- if(!e.alive)return {};
- const auto p=actorFrame(e);
+inline Rectangle layerBounds(const Enemy& e){
+ const auto p=actorFrame(e,e.alive?-1.f:1.f);
  if(rigs[p.species].marks.empty())return {};
  const float scale=actorScale(p.species);
  const auto offset=leechOffset(e,p);
@@ -2534,19 +2926,10 @@ inline bool actor(const Enemy& e,float x,float y,Color outline=BLANK,const Vecto
  if(!shadow&&p.clip==clips::Death)
   tint=ColorLerp(WHITE,p.species==2?Color{150,144,108,255}:Color{213,205,187,255},p.phase*p.phase);
  if(usesLeechParts(p)){
-  auto shape=leechPose(e,p);
-  if(p.clip==clips::Death){
-   const float facing=p.bearing+p.residual;
-   if(e.deathWindup>0.f||e.deathStrike>0.f){
-    const float started=e.deathWindup>0.f?.5f*(1.f-e.deathWindup/meleeWindup(e.type)):
-                                            1.f-.5f*e.deathStrike/meleeRecovery(e.type);
-    leech::bite(shape,facing,started,1.f-enemy_death::ease(p.phase/.37f));
-   }
-   leech::settle(shape,facing,p.phase,float(e.deathSide()));
-  }
+  const auto shape=leechPose(e,p);
   if(probe)return leech::hit(shape,{(probe->x-x)/scale,(probe->y-y)/scale});
   const auto draw=[&](Color tint,int mode,float dx,float dy){
-   beginPartInk(mode);
+   if(!plainInk.begin(mode,{0,0,1,1}))beginPartInk(mode);
    leech::draw(shape,tint,mode,[&](Vector2 v){return Vector2{x+dx+scale*v.x,y+dy+scale*v.y};});
    EndShaderMode();
   };

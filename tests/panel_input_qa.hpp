@@ -55,7 +55,7 @@ template<class Check>void checkGameplayPanels(GLFWwindow* window,MenuKeyCallback
  }
 #endif
  game.bag.assign(BagSize,item(Kind::Sword));game.gold=0;
- game.bag[0]=item(Kind::Gold,0,2*itemBuyPrice(merchantOfferItem(0)));
+ game.bag[0]=item(Kind::Gold,0,2*itemBuyPrice(game.merchantOfferItem(0)));
  executeMerchantTrade(1);
  check(!merchantNotice.empty()&&selectedMerchantStatus()==TradeResult::NoSpace,"one potion cannot fit yet");
  const auto more=merchantPlusRect();mouse={more.x+5,more.y+5};press(0,0,MOUSE_BUTTON_LEFT);

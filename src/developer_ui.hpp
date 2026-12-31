@@ -64,13 +64,13 @@ void drawDeveloperSummonHud(){
  if(!game.developerSession||!gameplayInputAllowed())return;
  const Rectangle button=developerSummonHudRect();
  panel(button,inside(button)?rgb(75,61,38):rgb(48,41,29));
- DrawRectangleLinesEx(button,1,Gold);
+ uiFrameBorder(button,1,Gold);
  center("PRZYZYWANIE BESTII",button.x+button.width/2,button.y+8,15,Gold);
 }
 bool startDeveloperSession(bool reset){
  if(welcome&&!reset)return false;
  if(!developerStart(game,developerSelection,reset,std::random_device{}())){developerError="Nie ma bezpiecznego miejsca startu. Wybierz inną lokację.";return false;}
- intro={};towerStory={};clearStoryMenus();bagPage=0;developerActive=true;developerMenuOpen=false;developerError.clear();
+ intro={};towerStory={};clearStoryMenus();bagScroll={};minimapPan={};developerActive=true;developerMenuOpen=false;developerError.clear();
  statDraft={};skillDraft={};draftForLevel=skillDraftLevel=-1;mouse={0,0};
  startupLog.write((std::string("Developer session: ")+DeveloperDestinations[developerSelection].id+(reset?" / new character":" / current character")).c_str());return true;
 }
@@ -85,6 +85,7 @@ bool clickDeveloperSummonMenu(){
   if(index>=EnemyTypeCount||!inside(developerSummonCard(slot)))continue;
   const int type=DeveloperSummonTypes[index];
   developerSummonSucceeded=summonDeveloperEnemy(game,type);
+  if(developerSummonSucceeded)invalidatePausedWorld();
   developerSummonNotice=developerSummonSucceeded?std::string("Przyzwano: ")+enemyInfo(type).name:
    game.inTower()?"Przyzywanie jest dostępne w lokacjach walki.":"Brak wolnego miejsca obok bohatera. Spróbuj w innym miejscu.";
   return true;
@@ -133,7 +134,7 @@ void drawDeveloperSummonMenu(){
   const Rectangle r=developerSummonCard(slot);
   const bool boss=enemyBoss(type),active=inside(r)&&!game.inTower();
   panel(r,active?Card:Panel);
-  DrawRectangleLinesEx(r,1,boss&&!game.inTower()?Gold:Line);
+  uiFrameBorder(r,1,boss&&!game.inTower()?Gold:Line);
   txt(enemyInfo(type).name,r.x+13,r.y+12,18,game.inTower()?Muted:boss?Gold:Text);
   if(boss)txt("BOSS",r.x+r.width-52,r.y+15,12,game.inTower()?Muted:Gold);
  }
@@ -155,19 +156,19 @@ void drawDeveloperUi(){
  panel(developerCloseButton(),inside(developerCloseButton())?Card:Panel);center("X",1250,123,18,Gold);
  if(game.developerSession&&!welcome){
   const Rectangle tab=developerSummonTab();
-  panel(tab,inside(tab)?Card:Panel);DrawRectangleLinesEx(tab,1,Gold);
+  panel(tab,inside(tab)?Card:Panel);uiFrameBorder(tab,1,Gold);
   center(developerSummonMenu?"LOKACJE":"PRZYZWIJ POTWORA",tab.x+tab.width/2,tab.y+9,16,Gold);
  }
  if(developerSummonMenu){drawDeveloperSummonMenu();return;}
  for(int i=0;i<int(std::size(DeveloperTabs));i++){
   const auto r=developerTabRect(i);const bool active=developerTab==DeveloperTabs[i];
   panel(r,active?rgb(39,53,54):inside(r)?Card:Panel);
-  DrawRectangleLinesEx(r,1,active?Gold:Line);
+  uiFrameBorder(r,1,active?Gold:Line);
   center(DeveloperTabNames[i],r.x+r.width/2,r.y+10,17,active?Gold:Text);
  }
  for(int i=0;i<DeveloperDestinationCount;i++){
   if(DeveloperDestinations[i].location!=developerTab)continue;
-  Rectangle card=developerCard(i);bool selected=i==developerSelection;panel(card,selected?rgb(39,53,54):inside(card)?Card:Panel);DrawRectangleLinesEx(card,1,selected?Gold:Line);
+  Rectangle card=developerCard(i);bool selected=i==developerSelection;panel(card,selected?rgb(39,53,54):inside(card)?Card:Panel);uiFrameBorder(card,1,selected?Gold:Line);
   txt(DeveloperDestinations[i].name,card.x+13,card.y+9,18,selected?Gold:Text);
  }
 

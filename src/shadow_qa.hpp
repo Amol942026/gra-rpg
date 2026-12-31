@@ -12,20 +12,67 @@ bool runShadowQA(){
  auto begin=[&]{
   actor_art::beginShadowFrame();BeginTextureMode(sample);ClearBackground(BLANK);
   // Billboard projection inverts the winding. Use the same state as prepare().
-  BeginShaderMode(world_shadows::maskShader);rlDisableBackfaceCulling();
+  BeginShaderMode(world_shadows::maskShader);world_shadows::beginMaskBlend();rlDisableBackfaceCulling();
  };
  auto end=[&]{
-  rlDrawRenderBatchActive();rlEnableBackfaceCulling();EndShaderMode();EndTextureMode();actor_art::endShadowPreparation();
+  rlDrawRenderBatchActive();rlEnableBackfaceCulling();EndBlendMode();EndShaderMode();EndTextureMode();actor_art::endShadowPreparation();
   Image image=LoadImageFromTexture(sample.texture);ImageFlipVertical(&image);return image;
  };
- auto valid=[&](Image im){
-  Color* pixels=LoadImageColors(im);int solid=0,clipped=0;float cx=0,cy=0;bool opacity=true;
-  for(int y=0;y<im.height;y++)for(int x=0;x<im.width;x++){const auto& c=pixels[y*im.width+x];if(c.a>200){solid++;cx+=x;cy+=y;clipped+=x<2||y<2||x>=im.width-2||y>=im.height-2;opacity&=c.a==255&&c.r==255&&c.g==255;}}
-  if(solid<=65||clipped)report<<"Actor "<<speciesUnderTest<<" direction "<<headingUnderTest<<" prop "<<propUnderTest<<" solid "<<solid<<" clipped "<<clipped<<'\n';
+ // Keep a hard reference for the fully covered texels. The shaded
+ // fringe itself has fractional coverage, including near 255.
+ Shader hardCore=LoadShaderFromMemory(nullptr,R"GLSL(#version 330
+ in vec2 fragTexCoord;
+ in vec4 fragColor;
+ uniform sampler2D texture0;
+ out vec4 finalColor;
+ void main(){
+  if(texture(texture0,fragTexCoord).a<.86)discard;
+  finalColor=vec4(fragColor.a);
+ }
+ )GLSL");
+ check(IsShaderValid(hardCore)&&hardCore.id!=rlGetShaderIdDefault(),"independent opaque shadow reference is ready");
+ auto valid=[&](Image im,auto cast){
+  begin();BeginShaderMode(hardCore);cast();Image reference=end();
+  const auto* pixels=static_cast<const Color*>(im.data);
+  const auto* core=static_cast<const Color*>(reference.data);
+  int solid=0,clipped=0,inside=0,seams=0,bad=0;
+  for(int y=0;y<im.height;y++)for(int x=0;x<im.width;x++){
+   const int i=y*im.width+x;
+   const auto& c=pixels[i];
+   if(c.a>200){solid++;clipped+=x<2||y<2||x>=im.width-2||y>=im.height-2;}
+   if(core[i].a>200){inside++;seams+=core[i].a!=255||c.a!=255;}
+   bad+=c.r!=c.a||c.g!=c.a||c.b!=c.a;
+  }
+  if(solid<=65||clipped||!inside||seams||bad)
+   report<<"Actor "<<speciesUnderTest<<" direction "<<headingUnderTest<<" prop "<<propUnderTest<<" solid "<<solid
+         <<" clipped "<<clipped<<" inside "<<inside<<" seams "<<seams<<" invalid "<<bad<<'\n';
   check(solid>65&&clipped==0,"projected silhouette is present and is not clipped");
-  check(opacity,"overlapping mesh faces produce a single opaque mask without dark seams");
-  UnloadImageColors(pixels);return std::array<float,3>{float(solid),cx/std::max(1,solid),cy/std::max(1,solid)};
+  check(inside>0&&seams==0&&bad==0,"every fully covered texel stays opaque and overlapping mesh faces leave no seams");
+  UnloadImage(reference);
  };
+ {
+  // Composite a calibrated edge twice through the actual union blend.
+  // A repeated caster must neither darken the fringe nor erase the core.
+  std::array<Color,256> gradient{};
+  for(int i=0;i<256;i++)gradient[i]={255,255,255,static_cast<unsigned char>(i)};
+  Image line{gradient.data(),256,1,1,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
+  auto texture=LoadTextureFromImage(line);
+  begin();
+  for(int y=0;y<2;y++)for(int pass=0;pass<=y;pass++)DrawTexture(texture,16,12+y,WHITE);
+  Image test=end();UnloadTexture(texture);
+  bool coverage=true,identical=true;
+  int peak=0,previous=0;
+  for(int i=0;i<256;++i){
+   const auto a=GetImageColor(test,i+16,12),b=GetImageColor(test,i+16,13);
+   const int expected=int(std::lround(255*enemy_death::window(i/255.f,.38f,.86f)));
+   coverage&=a.a>=previous&&std::abs(a.a-expected)<=1;
+   identical&=a.a==b.a&&b.r==b.a&&b.g==b.a&&b.b==b.a;
+   peak=std::max(peak,a.a-previous);previous=a.a;
+  }
+  check(coverage&&peak<=4,"a one-unit change of sampled alpha cannot toggle an entire shadow texel");
+  check(identical,"a repeated caster preserves the coverage at every point of the penumbra");
+  UnloadImage(test);
+ }
  // Camera-hidden faces must still cast: check a box against an analytic ground projection.
  begin();actor_art::Rig box(100,90,1,Direction::E);box.box({0,0,45},{18,14,20},WHITE);box.drawShadow();Image prism=end();
  Color* pix=LoadImageColors(prism);auto expected=box.groundProject({0,0,45});
@@ -40,9 +87,9 @@ bool runShadowQA(){
   float minMass=1e9f,maxMass=0.f,firstX=0.f,firstY=0.f,error=0.f;
   for(int i=0;i<=16;i++){
    const float x=i*.125f,y=i*.09f;
-   begin();world_shadows::beginMaskBlend();BeginMode2D({{0,0},{0,0},0,.5f});
+   begin();BeginMode2D({{0,0},{0,0},0,.5f});
    world_shadows::marshActorShadow(enemy,{170+x,116+y});
-   EndMode2D();EndBlendMode();Image image=end();
+   EndMode2D();Image image=end();
    const auto* alpha=static_cast<const Color*>(image.data);
    float mass=0.f,cx=0.f,cy=0.f;
    for(int row=30;row<90;row++)for(int col=35;col<135;col++){
@@ -77,9 +124,9 @@ bool runShadowQA(){
    const auto pose=actorFrame(frog,fallPhase(frog));
    const auto& mesh=surface(pose);
    onBody&=std::abs(mesh.toadBelly.y-toad::RestingBellyY)<.01f&&hitBody(pose,mesh,mesh.toadBelly);
-   begin();world_shadows::beginMaskBlend();BeginMode2D({{0,0},{0,0},0,.5f});
+   begin();BeginMode2D({{0,0},{0,0},0,.5f});
    world_shadows::marshActorShadow(frog,base);
-   EndMode2D();EndBlendMode();Image image=end();
+   EndMode2D();Image image=end();
    const auto alphaAt=[&](Vector2 p){
     const int x=int((base.x+p.x*scale)*.5f),y=int((base.y+p.y*scale)*.5f);
     return int(static_cast<const Color*>(image.data)[y*Width+x].a);
@@ -128,13 +175,43 @@ bool runShadowQA(){
     world_shadows::billboard(85,draw);
    else draw();
   };
-  begin();shadow_geometry::beginBatch(world_shadows::maskShader);cast();shadow_geometry::flushBatch();Image im=end();valid(im);
+  begin();shadow_geometry::beginBatch(world_shadows::maskShader);cast();shadow_geometry::flushBatch();Image im=end();valid(im,cast);
   actor_art::shadowCull=false;begin();cast();Image full=end();actor_art::shadowCull=true;
   Color* a=LoadImageColors(im),*b=LoadImageColors(full);int difference=0;
   for(int i=0;i<im.width*im.height;i++)difference+=(a[i].a>200)!=(b[i].a>200);
   check(difference<=5,"GPU batch and optimized light-facing geometry retain the complete physical shadow silhouette");
   UnloadImageColors(a);UnloadImageColors(b);UnloadImage(full);UnloadImage(im);
  }actor_art::finishShadowFrame();
+ // A turn may draw a translucent copy of a toe or gauntlet above the
+ // torso. The shadow must cover the same plates without those extra passes.
+ {
+  bool once=true,match=true,sawLayer=false;
+  for(int n=0;n<128;n++)for(int clip=0;clip<3;clip++){
+   AnimationState state;
+   state.facingInitialized=state.moving=true;
+   state.facingAngle=n*(2.f*PI/128);
+   state.phase=(n%32)/32.f;
+   const float hit=clip==1?state.phase:-1.f,cast=clip==2?state.phase:-1.f;
+   const auto coat=volcano_actors::basalt::pose(state,hit,cast,nullptr,{},1);
+   const auto mask=volcano_actors::basalt::pose(state,hit,cast,nullptr,{},1,true);
+   sawLayer|=coat.count>mask.count;
+   std::array<int,18> ids{};
+   for(int i=0;i<mask.count;i++){
+    const auto& t=mask.tiles[i];
+    once&=++ids[t.id]==1&&t.alpha==1;
+   }
+   for(int i=0;i<coat.count;i++){
+    const auto& t=coat.tiles[i];
+    const auto same=[&](const auto& m){
+     return m.id==t.id&&m.center.x==t.center.x&&m.center.y==t.center.y&&
+            m.turn==t.turn&&m.w==t.w&&m.h==t.h&&m.mirror==t.mirror;
+    };
+    match&=std::any_of(mask.tiles.begin(),mask.tiles.begin()+mask.count,same);
+   }
+  }
+  check(once&&sawLayer,"Varkhor casts each plate only once, including intermediate toe and arm depths");
+  check(match,"Varkhor's shadow and picking geometry follow his painted plates in walks, punches and eruptions");
+ }
  // Real attack and movement poses must alter the shadow, not only its position.
  auto actorImage=[&](Kind weapon,float phase,float strike,float roll,float charge){
   AnimationState state;state.direction=Direction::SE;state.moving=true;state.phase=phase;state.runBlend=1;
@@ -150,7 +227,8 @@ bool runShadowQA(){
  for(int type=0;type<PropTypeCount;type++){
   speciesUnderTest=headingUnderTest=-1;propUnderTest=type;
   Prop prop{toWorld({type==RidgeRefuge?280.f:propArtScale(type)>1?185.f:120.f,85}),type,1};
-  begin();world_shadows::prop(prop);Image im=end();valid(im);
+  const auto cast=[&]{world_shadows::prop(prop);};
+  begin();cast();Image im=end();valid(im,cast);
   Image source{};
   if(type==13&&volcano_art::gateFrame().id)source=LoadImageFromTexture(volcano_art::gateFrame());
   else if(volcanoSceneryProp(type)){
@@ -172,7 +250,10 @@ bool runShadowQA(){
     auto point=marsh_footprints::castPoint(profile,sx,sy);
     q={base.x+(point.x-90)*size,base.y+(point.y-foot)*size};
    }
-   if(caldera_tree_fit::supports(type))q=caldera_tree_fit::mount(prop,base).castPoint(sx,sy);
+   if(type==ForestDecorationStart){
+    auto point=marsh_footprints::castPoint(caldera_tree_fit::logProfile,sx,sy);
+    q={base.x+(point.x-90)*size,base.y+(point.y-foot)*size};
+   }else if(support<0&&caldera_tree_fit::supports(type))q=caldera_tree_fit::mount(prop,base).castPoint(sx,sy);
    bool found=false;
    if(q.x<2||q.x>=Width-2||q.y<2||q.y>=Height-2)continue;
    for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)found|=shadow[(int(q.y)+dy)*Width+int(q.x)+dx].a>150;
@@ -199,10 +280,9 @@ bool runShadowQA(){
  for(int frame=0;frame<treasure_art::States;frame++){
   const int id=frame?marsh_footprints::OpenChest:marsh_footprints::ClosedChest;
   constexpr Vector2 base{170,130};
-  begin();
-  world_shadows::marshSprite(id,treasure_art::atlas,{float(frame*256),768,256,256},
-                            {-38,25,256,256},base,treasure_art::Scale);
-  Image im=end();valid(im);
+  const auto cast=[&]{world_shadows::marshSprite(id,treasure_art::atlas,{float(frame*256),768,256,256},
+                            {-38,25,256,256},base,treasure_art::Scale);};
+  begin();cast();Image im=end();valid(im,cast);
   bool touches=true;const auto& p=marsh_footprints::profiles[id];
   for(int i=0;i<p.count;i++){
    const int x=int(base.x+(p.feet[i].x-90)*treasure_art::Scale);
@@ -214,6 +294,7 @@ bool runShadowQA(){
   check(touches,"real marsh chest shadow meets its base in the closed, open and emptied frames");
   UnloadImage(im);
  }
+ if(hardCore.id&&hardCore.id!=rlGetShaderIdDefault())UnloadShader(hardCore);
  Prop windTree{toWorld({120,85}),4,1};game.time=0;begin();world_shadows::prop(windTree);Image first=end();
  game.time=2.5f;begin();world_shadows::prop(windTree);Image second=end();
  check(differs(first,second)>35,"tree shadow sways with its canopy on the same wind field");UnloadImage(first);UnloadImage(second);

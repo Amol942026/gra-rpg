@@ -27,13 +27,23 @@ void towerTests(){
         skirt(1,towerFurnishings(1).front().pos,towerFurnishings(1).front().radius);
         walk.towerFloor=TowerBalconyFloor;
         const V step{0,-.0625f},start{17.825f,9.225f};
-        check(walk.walkable(start)&&walk.walkable(start+step)&&!walk.walkable(start+step*.5f),
+        const auto floorClear=[](V p){return towerGroundClear(p,TowerBalconyFloor);};
+        check(floorClear(start)&&floorClear(start+step)&&!floorClear(start+step*.5f),
               "the corner at the balcony interrupts a short step");
-        const V full=walk.travelEnd(start,step);
-        V split=start;
-        for(int i=0;i<8;i++)split=walk.travelEnd(split,step*.125f);
-        check(walk.walkable(full)&&distance(full,split)<.001f&&full.y>9.197f,
-              "long and short steps both stop at the edge of the balcony");
+        // The new lamp base covers both ends of this former shortcut.
+        check(!walk.walkable(start)&&!walk.walkable(start+step),
+              "the entrance post blocks both sides of the balcony corner");
+        for(int side:{-1,1}){
+            const auto post=towerBalconyPost(0,side);
+            const auto from=towerBalconyPoint(6.1f,towerBalconyLocal(post).y-side*(TowerPostRadius+.03f));
+            const V delta=(post-from)*(.0625f/distance(post,from));
+            const V full=walk.travelEnd(from,delta);
+            V split=from;
+            for(int i=0;i<8;i++)split=walk.travelEnd(split,delta*.125f);
+            check(walk.walkable(from)&&!walk.walkable(from+delta)&&walk.walkable(full)&&
+                  distance(full,split)<.001f&&std::abs(distance(full,post)-TowerPostRadius)<.001f,
+                  "long and short steps both stop at the entrance post");
+        }
     }
     for(unsigned seed=1;seed<=40;seed++){
         Game g(seed);Enemy& boss=g.enemies.back();g.hit(boss,1000);

@@ -166,6 +166,9 @@ template<class Check>inline void checkRidgeMasonry(const Game& baseline,Check ch
        "the observatory painting reaches the scene cache at its full 720 by 920 resolution");
  for(int i=0;i<3;i++){
   const auto& b=ridge::Barriers[i];const auto& s=ridge::iceSpan(i);const V side{-b.forward.y,b.forward.x};
+  const auto anchors=ridge_art::iceAnchors(i);
+  check(ridge::landMargin(anchors.back)>0&&ridge::landMargin(anchors.front)>0&&anchors.intervals>0,
+        "both terminal ice clusters sit on solid ground inside the lip");
   bool closed=true;
   for(float t=s.lo+.06f;t<s.hi;t+=.16f)closed&=ridge::across(b.center+side*t,i,0);
   check(closed&&std::abs(ridge::landMargin(s.front))<.003f&&ridge_art::iceToesLoc>=0,
@@ -210,6 +213,8 @@ template<class Check>inline void checkRidgeOwlHunt(const Game& baseline,Check ch
    if(locked&&!landed)drift=std::max(drift,distance(marked,bird.owlTarget));
    if(previous==ridge::Flight::Above&&bird.owlFlight==ridge::Flight::Dive){commit=bird.owlTarget;lead=distance(commit,trial.player);}
    if(!landed&&previous==ridge::Flight::Dive&&bird.owlFlight==ridge::Flight::Watch){
+    check(trial.talonImpacts.size()==1&&distance(trial.talonImpacts.front().pos,bird.pos)<.001f,
+          "a moving target and a landed strike share one anchor for the debris");
     impact=trial.heroHitReactionRemaining>0&&distance(bird.pos,trial.player)<.7f;landed=true;
    }
   }
@@ -268,6 +273,7 @@ inline bool runRidgeQA(const char* review){
  check(dialogue.chooseRidge()&&game.travelToRidge()&&game.walkable(game.player),"Eldrin offers the fifth expedition and its arrival is walkable");
  if(!game.inRidge())return false;
  check(game.enemies.size()==17&&std::count_if(game.enemies.begin(),game.enemies.end(),[](const Enemy& e){return e.type==CopperOwl;})==1,"one guardian and sixteen native opponents");
+ check(ridge_art::iceFoot.id&&ridge_art::iceFoot.id!=rlGetShaderIdDefault(),"the frost transition material is active");
  check(reachable(ridge::Mirrors[0])&&!reachable(ridge::Pass),"the first ice barrier cannot be bypassed");
  game.player=ridge::Mirrors[0]+V{0,1};
  check(game.useRidgeMirror(0)&&reachable(ridge::Mirrors[1])&&!reachable(ridge::Vault)&&!reachable(ridge::Arena),"the stair mirror opens the bridge route only");
@@ -303,9 +309,39 @@ inline bool runRidgeQA(const char* review){
  }catch(const std::exception& e){check(false,e.what());}
  game.player=locked+V{2.8f,0};for(int i=0;i<24;i++)game.updateRidgeOwl(owl(),.025f,false);
  check(whistle&&game.hp==hp&&distance(owl().pos,locked)<.02f,"the whistle precedes the dive and moving off its locked target evades it");
+ check(game.talonImpacts.size()==1&&distance(game.talonImpacts.front().pos,locked)<.001f&&
+       std::abs(length(game.talonImpacts.front().direction)-1)<.001f,"a dodged dive claws the locked point once");
+ game.advanceFrameEffects(TalonImpact::Duration+.01f);
+ check(game.talonImpacts.empty(),"talon fragments and marks expire on the game clock");
  game=unlocked;game.player={107,35};owl().owlCooldown=0;
  for(int i=0;i<125&&owl().owlFlight!=ridge::Flight::Exposed;i++)game.updateRidgeOwl(owl(),.025f,false);
  check(owl().owlFlight==ridge::Flight::Exposed,"intersecting the arena beam exposes the guardian");
+ check(game.talonImpacts.empty(),"the beam does not tear the ground while the owl is airborne");
+ {
+  const float before=game.hp;
+  const V at=owl().pos;
+  game.updateRidgeOwl(owl(),ridge::StaggerLanding-.002f,false);
+  const bool inAir=game.talonImpacts.empty();
+  game.updateRidgeOwl(owl(),.004f,false);
+  game.updateRidgeOwl(owl(),.016f,false);
+  check(inAir&&game.hp==before&&game.talonImpacts.size()==1&&game.talonImpacts[0].stagger&&
+        distance(game.talonImpacts[0].pos,at)<.001f,"a staggered owl lands in the snow exactly once without dealing damage");
+ }
+ for(int hz:{30,60,144}){
+  Game first=unlocked;
+  first.enemies={first.enemies.back()};first.ridgeLight.arena=2;
+  first.player=ridge::Arena+V{2,-2};
+  auto& boss=first.enemies.front();
+  bool arrived=false,premature=false;
+  for(int n=0;n<6*hz&&!arrived;n++){
+   const auto previous=boss.owlFlight;
+   first.update(1.f/hz,{},false);
+   arrived=previous==ridge::Flight::Dive&&boss.owlFlight==ridge::Flight::Watch;
+   premature|=!arrived&&!first.talonImpacts.empty();
+  }
+  check(arrived&&!premature&&first.talonImpacts.size()==1&&!first.talonImpacts.front().stagger&&
+        distance(first.talonImpacts.front().pos,boss.pos)<.01f,"the very first live attack scatters ground at the contact tick");
+ }
  try{
   saves::Snapshot s;s.game=game;
   auto copy=saves::decode(saves::encode(s)).game;
@@ -324,16 +360,157 @@ inline bool runRidgeQA(const char* review){
  check(game.owlFreed&&game.dawnFragments()==4&&distance(owl().pos,ridge::Roost)<.01f&&owl().loot[QuestLootSlot].kind==Kind::DawnShard,
        "the freed owl lands on the ledge before the fifth fragment is taken");
  game.player=ridge::Roost+V{1,0};
- check(game.pickRidgeShard()&&game.takeTowerReturn()&&game.dawnFragments()==5,"collecting the shard triggers the final return");
- TowerSequence ending;ending.beginReturn(5);ending.update(.1f);
- check(ending.summitLookTime()>2&&ending.fade()==0&&ending.lineCount()==RidgeReturnDialogue.size(),"the final view precedes Eldrin's five-piece reunion");
- game.enterMageTower();game.finishTowerReturn();game.player=MagePosition+V{1,0};
+ check(!game.towerReturnPending&&game.pickRidgeShard()&&game.recoveredDawnFragments()==5,
+       "only collecting the last shard starts the final return");
+ intro={};towerStory={};startTowerReturn();
+ check(towerStory.finale()&&towerStory.summitLookTime()>2&&towerStory.fade()==0&&
+       towerStory.lineCount()==RidgeReturnDialogue.size(),"the final view precedes Eldrin's five-piece reunion");
+ {
+  const auto shards=game.recoveredDawnFragments();
+  bool fits=true,resumed=false;
+  for(auto cue:RidgeReturnDialogue){
+   std::istringstream text(cue.text);std::string row;int rows=0;
+   while(std::getline(text,row)){
+    fits&=textWidth(row,dawn_finale::TextSize)<=dawn_finale::CaptionWidth;
+    ++rows;
+   }
+   fits&=rows>0&&rows<=2;
+  }
+  check(fits,"each final subtitle fits two lines beside the speaking portrait");
+  const auto originalSaveRoot=menuSaveRoot;
+  menuSaveRoot=fs::absolute(out/"ending-saves");
+  int contacts=0,closures=0,extraChimes=0,lines=0,credits=0;
+  bool shownReturn=false;
+  prepareCanvas(1.f);
+  for(int tick=0;tick<2400&&towerStory.active();tick++){
+   if(towerStory.credits()){
+    ++credits;
+    if(credits==180){renderScene();saveTexture(canvas,(out/"credits.png").string());}
+    if(credits==360){
+     const auto elapsed=towerStory.age;
+     towerAction(false,true,.05f,false);
+     auto saved=saves::decode(saves::encode({game,intro,towerStory,{}}));
+     check(saved.tower.credits()&&saved.tower.age==elapsed,"the saved credit clock survives loss of focus");
+     towerStory=saved.tower;
+    }
+   }
+   if(towerStory.phase==TowerPhase::Dialogue){
+    if(towerStory.line==size_t(lines))++lines;
+    if(!shownReturn&&towerStory.line==dawn_finale::Return&&towerStory.textComplete()){
+     shownReturn=true;renderScene();saveTexture(canvas,(out/"eldrin.png").string());
+    }
+    if(!resumed&&towerStory.line==dawn_finale::Join&&towerStory.age>1.f){
+     const float before=towerStory.age;
+     towerAction(true,true,.05f,false);
+     check(towerStory.age==before&&towerStory.phase==TowerPhase::Dialogue,"unfocused finale stays paused");
+     try{
+      auto saved=saves::decode(saves::encode({game,intro,towerStory,{}}));
+      resumed=saved.tower.finale()&&saved.tower.line==dawn_finale::Join&&saved.tower.age==before&&
+              saved.tower.time==towerStory.time&&saved.game.inTower();
+      towerStory=saved.tower;
+      auto skipped=towerStory;skipped.skip();
+      for(int i=0;i<20&&skipped.active();i++)skipped.update(.05f);
+      check(skipped.credits()&&!skipped.takeCompletion(),"skipping the ritual still shows the credits");
+      skipped.skip();
+      check(!skipped.active()&&skipped.takeCompletion()&&!skipped.takeCompletion(),
+            "skipping the credits finishes the return exactly once");
+     }catch(const std::exception& e){check(false,e.what());break;}
+    }
+   }
+   game.sounds.clear();
+   const float age=towerStory.age;
+   towerAction(false,false,.05f);
+   if(towerStory.phase==TowerPhase::Dialogue){
+    contacts+=towerStory.line==dawn_finale::Join&&age<dawn_finale::Contact&&towerStory.age>=dawn_finale::Contact;
+    closures+=towerStory.line==dawn_finale::Window&&age<dawn_finale::SealClosed&&towerStory.age>=dawn_finale::SealClosed;
+   }
+   for(const auto& s:game.sounds)extraChimes+=s.cue==Cue::SpellLearn;
+  }
+  check(shownReturn&&resumed&&contacts==1&&closures==1&&extraChimes==0&&lines==int(RidgeReturnDialogue.size()),
+        "loading during assembly preserves both audio accents without the old spell chime");
+  check(std::abs(credits*.05f-dawn_finale::CreditsTime)<.1f&&welcome&&!paused&&menuPage==MenuPage::Home,
+        "seven credit cards return to the title without starting another game");
+  menuHomeAction(1);
+  check(menuSaves[EpilogueSlot].valid&&menuSlotAt(menuSaveSlotCount()-1)==EpilogueSlot,
+        "the completed journey is available separately in the load menu");
+  activateMenuRow(menuSaveSlotCount()-1);
+  check(!welcome&&paused&&menuSlot==EpilogueSlot,"the epilogue opens paused like a manual save");
+  resumeFromMenu();
+  menuSaveRoot=originalSaveRoot;
+  startTowerReturn();
+  check(!towerStory.active()&&game.inTower()&&game.dawnQuest==DawnQuest::AtTower&&
+        game.recoveredDawnFragments()==shards,"the completed finale leaves all five parts and never restarts");
+  TowerSequence followup;
+  game.player=MagePosition+V{1,0};
+  beginEldrinTalk(followup,game);
+  check(!followup.finale()&&followup.dialogue().lines==RidgeCompletedTalk.data()&&followup.offerRidge,
+        "talking to Eldrin after the ending retains the epilogue and travel options");
+ }
  check(game.travelToRidge()&&game.owlFreed&&!owl().alive&&owl().loot[QuestLootSlot].empty(),"returning to the summit preserves the living roost and prevents a duplicate fragment");
  for(int i=0;i<DeveloperDestinationCount;i++)if(DeveloperDestinations[i].location==WorldLocation::Ridge){
   check(developerStart(game,i,true)&&game.walkable(game.player),DeveloperDestinations[i].name);
  }
  prepareCanvas(1.f);intro={};towerStory={};welcome=help=paused=false;mouse={};hovered={};
  game=unlocked;
+ {
+  Image original=LoadImage("assets/media/gran-zacmienia/przelecz.png");
+  Image processed=LoadImageFromTexture(ridge_art::passArt);
+  bool ok=original.data&&processed.data&&original.width==processed.width&&original.height==processed.height;
+  long long prior=0,now=0;
+  if(ok){
+   Color *a=LoadImageColors(original),*b=LoadImageColors(processed);
+   for(int y=0;y<original.height;++y)for(int x=0;x<original.width;++x){
+    const int i=y*original.width+x;
+    ok&=a[i].a==b[i].a;
+    if(y>=375)ok&=ColorToInt(a[i])==ColorToInt(b[i]);
+    if(x&&y<375&&a[i].a>245&&a[i-1].a>245){
+     prior+=std::abs(int(a[i].g)-a[i-1].g);now+=std::abs(int(b[i].g)-b[i-1].g);
+    }
+   }
+   UnloadImageColors(a);UnloadImageColors(b);
+  }
+  if(original.data)UnloadImage(original);
+  if(processed.data)UnloadImage(processed);
+  log<<"Bridge gradient "<<prior<<" -> "<<now<<'\n';
+  check(ok&&now>prior*1.1,"the bridge gains detail while the complete silhouette and remaining atlas stay identical");
+ }
+ {
+  const auto start=std::chrono::steady_clock::now();
+  game.player=(ridge::BridgeA+ridge::BridgeB)*.5f;game.messageTime=0;
+  game.update(1.f/60,{},false);
+  check(game.openedChest<0&&game.openedCorpse<0,"leaving the vault restores the nearby panel");
+  renderScene();saveTexture(canvas,(out/"bridge.png").string());
+  game=unlocked;game.ridgeLight.arena=2;game.player=ridge::Arena+V{2,-2};
+  game.enemies={game.enemies.back()};game.enemies.front().owlCooldown=0;game.messageTime=0;
+  const bool reviewStrike=std::getenv("EMBERFALL_TALON_REVIEW")!=nullptr;
+  const auto strikeDir=out/"skok";
+  if(reviewStrike)fs::create_directories(strikeDir);
+  int frameNo=0;
+  auto frame=[&]{
+   if(!reviewStrike)return;
+   renderScene();
+   Image im=LoadImageFromTexture(canvas.texture);ImageFlipVertical(&im);
+   const auto at=screen(game.player);
+   ImageCrop(&im,{std::floor(at.x)-163,std::floor(at.y)-335,326,400});
+   check(ExportImage(im,(strikeDir/TextFormat("%03d.png",frameNo++)).string().c_str()),"export gameplay dive");
+   UnloadImage(im);
+  };
+  for(int n=0;n<240&&game.talonImpacts.empty();++n){
+   game.update(1.f/60,{},false);
+   if(n%2&&game.enemies.front().owlFlight!=ridge::Flight::Watch)frame();
+  }
+  renderScene();saveTexture(canvas,(out/"kontakt.png").string());
+  for(int n=0;n<12;++n){if(n%2==0)frame();game.update(1.f/60,{},false);}
+  const auto oldMouse=mouse;
+  const auto card=lootRect(0);mouse={card.x+20,card.y+20};
+  check(game.talonImpacts.size()==1&&inspectionTarget().kind==HoverKind::Enemy&&
+        inspectionTarget().index==game.enemies.front().id,"a landed strike leaves debris and the nearby owl is inspectable");
+  renderScene();saveTexture(canvas,(out/"talons.png").string());
+  mouse=oldMouse;
+  if(reviewStrike)for(int n=0;n<48;n++){if(n%2==0)frame();game.update(1.f/60,{},false);}
+  game=unlocked;
+  log<<"BridgeAndStrikeSimulationRenderExportSeconds "<<std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count()<<'\n';
+ }
  checkRidgeAirCombat(unlocked,check,log);
  checkRidgeOwlHunt(unlocked,check,log,review?&out:nullptr);
  checkRidgeWaypoints(unlocked,check);

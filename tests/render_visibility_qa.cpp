@@ -7,6 +7,24 @@
 #undef main
 #include <iostream>
 
+// The last row/column of a compact coverage map may be a partial tile.
+// Verify every sample before using it for pointer hits or contact geometry.
+static bool checkCoverageMask(){
+ CoverageMask mask;
+ for(int k=0;k<64;++k){
+  const int width=1+k,height=1+(k*19)%57;
+  std::vector<Color> source(width*height);
+  for(int y=0;y<height;y++)for(int x=0;x<width;x++)
+   source[y*width+x].a=x<17?0:x<34?255:static_cast<unsigned char>(117*x+43*y);
+  mask.load(source.data(),width,height);
+  if(mask.empty())return false;
+  for(int y=0;y<height;y++)for(int x=0;x<width;x++)
+   if(mask.at(x,y)!=source[y*width+x].a)return false;
+ }
+ mask.load(nullptr,0,0);
+ return mask.empty();
+}
+
 // Independent reference for the startup optimization. Compare the uploaded
 // textures, not just the intermediate CPU buffers. Atlas borders never join.
 static bool checkOutlines(){
@@ -14,7 +32,7 @@ static bool checkOutlines(){
  int textures=0;
  auto check=[&](Texture2D texture,const auto& alpha,int w,int h,int radius,int seed,int inner,
                 int inset=0,int extra=0,int ink=255){
-  if(!texture.id||w<=0||h<=0||texture.width%w||texture.height%h||
+  if(!texture.id||texture.format!=PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA||w<=0||h<=0||texture.width%w||texture.height%h||
      alpha.size()!=size_t(texture.width*texture.height)){++errors;return;}
   Image captured=LoadImageFromTexture(texture);
   if(!captured.data){++errors;return;}
@@ -58,8 +76,101 @@ static bool checkOutlines(){
   }
  };
  bodies(fallen_art::sprites);bodies(fallen_art::otherFlank);
+ // A filled silhouette must keep its white RGB even in transparent
+ // texels. The bilinear transition would darken if either channel changed.
+ auto filled=[&](const auto& atlas){
+  const auto tex=atlas.silhouette;
+  if(!tex.id||(tex.format!=PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA&&tex.format!=PIXELFORMAT_UNCOMPRESSED_GRAYSCALE)||
+     atlas.alpha.size()!=size_t(tex.width)*tex.height){++errors;return;}
+  // Reading R8 back directly bypasses the swizzle. Exercise real shader
+  // sampling with blending disabled to check even zero-alpha texels.
+  auto sampled=render_targets::colorOnly(tex.width,tex.height);
+  if(!sampled.id){++errors;return;}
+  BeginTextureMode(sampled);
+  ClearBackground(BLANK);
+  rlDisableColorBlend();
+  DrawTexture(tex,0,0,WHITE);
+  rlDrawRenderBatchActive();
+  rlEnableColorBlend();
+  EndTextureMode();
+  Image mask=LoadImageFromTexture(sampled.texture);
+  UnloadRenderTexture(sampled);
+  if(!mask.data){++errors;return;}
+  ImageFlipVertical(&mask);
+  Color* actual=LoadImageColors(mask);
+  if(!actual){UnloadImage(mask);++errors;return;}
+  const auto before=errors;
+  for(size_t n=0;n<atlas.alpha.size();++n){
+   const auto c=actual[n];
+   if(c.r!=255||c.g!=255||c.b!=255||c.a!=atlas.alpha[n])++errors;
+  }
+  if(errors!=before)std::cerr<<"Silhouette "<<tex.id<<" mismatches "<<errors-before<<'\n';
+  ++textures;pixels+=atlas.alpha.size();
+  UnloadImageColors(actual);UnloadImage(mask);
+ };
+ volcano_actors::loadBaseSheets(true);
+ for(const auto& atlas:volcano_actors::atlases)filled(atlas);
+ for(const auto& atlas:regional_enemy_art::atlases)filled(atlas);
+ filled(regional_enemy_art::duneEyeFall);filled(regional_enemy_art::sporekinBack);
+ filled(regional_enemy_art::cinderhornBack);filled(regional_enemy_art::cinderhornRest);
+ for(const auto& atlas:regional_enemy_art::sporekinFalls)filled(atlas);
+ for(const auto& atlas:regional_enemy_art::cinderhornWalk)filled(atlas);
+ for(const auto& atlas:regional_enemy_art::cinderhornRush)filled(atlas);
+ for(const auto& atlas:regional_enemy_art::cinderhornChargePose)filled(atlas);
  std::cout<<"Rims: textures="<<textures<<" pixels="<<pixels<<" errors="<<errors<<'\n'<<std::flush;
  return errors==0;
+}
+
+// The cursor samples logical cells. The GPU uses individually cropped
+// sprites. Compare both against the authored page, including its gutters.
+static bool checkJackalFrames(){
+ namespace jackal=volcano_actors::jackal_blender;
+ if(!jackal::ready()||!jackal::turn::ready())return false;
+ size_t pixels=0,frames=0,errors=0,bytes=0;
+ for(int pageNumber=0;pageNumber<int(jackal::pages.size());++pageNumber){
+  const auto& page=jackal::pages[pageNumber];
+  char path[96];
+  std::snprintf(path,sizeof(path),"assets/desert/jackal-blender/jackal-%02d.png",pageNumber);
+  Image original=LoadImage(path),packed=LoadImageFromTexture(page.texture);
+  if(original.data)ImageFormat(&original,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  const bool valid=original.data&&packed.data&&original.width==jackal::SheetWidth&&original.height==jackal::SheetHeight&&
+      packed.format==PIXELFORMAT_UNCOMPRESSED_R8G8B8A8&&!page.alpha.empty()&&
+      packed.width<=jackal::SheetWidth&&packed.height<=jackal::SheetHeight;
+  if(valid){
+   const auto* src=static_cast<const Color*>(original.data);
+   const auto* dst=static_cast<const Color*>(packed.data);
+   bytes+=size_t(packed.width)*packed.height*sizeof(Color);
+   for(int cell=0;cell<jackal::Rows*jackal::Columns;++cell){
+    const jackal::Frame f{pageNumber*jackal::PerPage+cell/jackal::Frames,cell%jackal::Frames};
+    const auto& region=jackal::region(f);
+    const auto cut=region.window();
+    const auto uv=region.full();
+    const int left=cell%jackal::Columns*(jackal::Width+jackal::Pad)+1;
+    const int top=cell/jackal::Columns*(jackal::Height+jackal::Pad)+1;
+    const auto cellTile=jackal::tile(f);
+    errors+=left!=cellTile.x||top!=cellTile.y;
+    ++frames;
+    for(int y=-1;y<=jackal::Height;++y)for(int x=-1;x<=jackal::Width;++x){
+     const auto a=src[(top+y)*original.width+left+x];
+     ++pixels;
+     errors+=page.alpha.at(left+x,top+y)!=a.a;
+     if(x<cut.x-1||x>cut.z||y<cut.y-1||y>cut.w){
+      errors+=a.a!=0;
+      continue;
+     }
+     const int u=int(uv.x)+x,v=int(uv.y)+y;
+     if(u<0||u>=packed.width||v<0||v>=packed.height){++errors;continue;}
+     const auto b=dst[v*packed.width+u];
+     errors+=a.a!=b.a||a.r!=b.r||a.g!=b.g||a.b!=b.b;
+    }
+   }
+  }
+  if(packed.data)UnloadImage(packed);
+  if(original.data)UnloadImage(original);
+  if(!valid)return false;
+ }
+ std::cout<<"Jackal frames="<<frames<<" texels="<<pixels<<" texture bytes="<<bytes<<" differences="<<errors<<'\n';
+ return frames==jackal::Facings*jackal::Frames&&!errors;
 }
 
 // Sample the shipped bell atlas through the in-game shader. Row changes
@@ -157,6 +268,8 @@ int main(int argc,char** argv){
  makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();
  dialogue_portraits::load();enemy_death_fx::init();prepareCanvas(1);
  if(audioSystem.available)return 6;
+ const bool masksOK=checkCoverageMask();
+ const bool jackalOK=checkJackalFrames();
  const bool outlinesOK=checkOutlines();
  const bool bellOK=checkBellAtlas();
  const auto finish=reinterpret_cast<void(*)()>(glfwGetProcAddress("glFinish"));
@@ -272,7 +385,7 @@ int main(int argc,char** argv){
     desert_art::mountainBackdrop.texture.width!=WorldW)return 14;
  std::cout<<"Stationary and resized desert backdrops OK. Pairs="<<pairs<<" differences="<<failures<<'\n'<<std::flush;
  if(!IsWindowHidden()||audioSystem.available||audioSystem.playedEffects)return 8;
- if(pairs!=527||failures||!outlinesOK||!bellOK||!checks||!checkShadowEdges())return 2;
+ if(pairs!=527||failures||!masksOK||!jackalOK||!outlinesOK||!bellOK||!checks||!checkShadowEdges())return 2;
  if(argc==4)return 0;
  std::ofstream costs(output/"costs.tsv");
  costs<<"scene\twidth\theight\tpass\topt\tframe\tcpu_ms\tcomplete_ms\n";

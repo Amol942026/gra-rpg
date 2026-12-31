@@ -1,0 +1,41 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\dzwonnik-nawis-20261226-2327\\pakiet.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\dzwonnik-torfowiec",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\dzwonnik-torfowiec\\bog-moss.png",
+      "sha256": "a0c86418df985ca9e09945d0eb4379713c8749c145c6d0881a815f7141504adc",
+      "bytes": 226447,
+      "role": "Torfowiec Dzwonnika, sześć kęp w dwóch rzędach, komórki 192 × 192"
+    }
+  ],
+  "provenance": {
+    "art": "Oryginalny atlas kęp Emberfall z GPT Image i ComfyUI. Eksport ciągłych warstw torfowca z własnej kopii projektu przez MCP Krity 5.3.4.1 z filtrem Lanczos3.",
+    "license": "Grafika własna Emberfall. Model RealESRGAN x2plus na licencji BSD-3-Clause.",
+    "comfy": {
+      "model": "RealESRGAN_x2plus.pth",
+      "sha256": "49fafd45f8fd7aa8d31ab2a22d14d91b536c34494a5cfe31eb5d89c2fa266abb",
+      "device": "cuda:0",
+      "renderer": "ComfyUI native ImageUpscaleWithModel",
+      "source": "81933d2373a2a0291549cf023613cdb62aec29d2e1bb6b39cb86add6f0c6abb5",
+      "result": "1be4c390cfe7adfe2957ab92751f5ab5f721ae835b14d4e22c5819e0ce62b322",
+      "seconds": 4.751826800056733
+    },
+    "original": "C:\\AI2D\\sprites\\dzwonnik-kepy-20261220-0335\\Mech.kra",
+    "original_sha256": "452ef8ac459aea5aafd2a339b33fd27b13139d450b6eceb6921174229b3df2ff",
+    "krita": "C:\\AI2D\\sprites\\dzwonnik-nawis-20261226-2327\\Mokre-kepy.kra",
+    "kra_sha256": "47fa5cee55f4ce056e2abf63b1f03db58e943a5f73579a44ff8b55d636270f21",
+    "texture_bytes": 884736,
+    "cell": [
+      192,
+      192
+    ],
+    "grid": [
+      3,
+      2
+    ]
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

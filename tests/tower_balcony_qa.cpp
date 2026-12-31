@@ -8,14 +8,26 @@ int main(int argc,char** argv){
  if(argc!=3||std::string(argv[1])!="--no-audio")return 3;
  fs::current_path(fs::absolute(argv[0]).parent_path());fs::path root=argv[2];if(fs::exists(root))return 4;fs::create_directories(root);
  SetTraceLogLevel(LOG_ERROR);SetConfigFlags(FLAG_WINDOW_HIDDEN);sync_present::useOpenGL();InitWindow(W,H,"Emberfall balcony --no-audio");if(!IsWindowReady())return 5;
- audioSystem.init(false,false);makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();prepareCanvas(1);
+ audioSystem.init(false,false);makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();dialogue_portraits::load();prepareCanvas(1);
  int checks=0,failures=0;std::ofstream log(root/"checks.txt");
  auto check=[&](bool pass,const std::string& label){checks++;failures+=!pass;log<<(pass?"PASS ":"FAIL ")<<label<<'\n';log.flush();};
  auto reset=[](){game=Game{};intro={};towerStory={};clearTransientUi();welcome=paused=help=false;game.enterMageTower();game.dawnQuest=DawnQuest::AtTower;game.towerFloor=TowerBalconyFloor;game.player=TowerCenter;game.effects.clear();game.messageTime=0;mouse={0,0};};
  reset();
  check(PlayerBuild&&!audioSystem.available,"actual player renderer has no audio device");
- check(tower_balcony::valley.id&&tower_balcony::valley.width==1050&&tower_balcony::valley.height==900,"Krita panorama preloads at its native viewport dimensions");
- check(tower_balcony::back.id&&tower_balcony::front.id&&tower_balcony::back.width==480&&tower_balcony::front.height==320,"both depth layers preload before game rendering");
+ check(tower_balcony::valley.id&&tower_balcony::valley.width==1354&&tower_balcony::valley.height==1161,
+       "the current valley panorama preloads at native resolution");
+ check(tower_balcony::effects.id&&tower_balcony::flowShader.id&&tower_balcony::flowShader.id!=rlGetShaderIdDefault()&&
+       tower_balcony::effectsLoc>=0&&tower_balcony::motionLoc>=0&&tower_balcony::clockLoc>=0&&tower_balcony::riverLoc>=0,
+       "animated clouds and stream use the valley shader with its effect map");
+ check(tower_balcony::back.id&&tower_balcony::front.id&&tower_balcony::back.width==480&&tower_balcony::front.height==320,"both fallback layers remain available");
+ check(tower_balcony::kit.id&&tower_balcony::stone.id,"stone and brass source sheets are loaded");
+ for(int i=0;i<int(tower_balcony::deck.size());++i){
+  auto area=tower_balcony::section(i);
+  const auto& layer=tower_balcony::deck[i];
+  check(layer.normal.id&&layer.large.id&&layer.normal.width==int(area.width)&&layer.normal.height==int(area.height)&&
+        layer.large.width==2*int(area.width)&&layer.large.height==2*int(area.height),
+        "terrace floor, railing and four posts have both density levels");
+ }
  for(int floor=0;floor<TowerFloorCount;floor++){
   game.towerFloor=floor;
   check(game.walkable(TowerArrival),"all original stair arrival positions remain safe");
@@ -39,7 +51,7 @@ int main(int argc,char** argv){
   if(game.walkable(p))check(std::abs(v)<=2.121f&&u<=11.121f&&u+std::abs(v)<=12.601f,"every exterior walkable sample stays inside the painted railing polygon");
  }
  game.player=towerBalconyPoint(9.3f);V saved=game.player;
- try{auto recovered=saves::decode(saves::encode({game,{}, {},"2026-10-27"}));check(distance(saved,recovered.game.player)<.0001f&&recovered.game.towerFloor==TowerBalconyFloor&&recovered.game.walkable(recovered.game.player),"save format 7 restores a valid balcony position without migration");}
+ try{auto recovered=saves::decode(saves::encode({game,{}, {},"2026-10-27"}));check(distance(saved,recovered.game.player)<.0001f&&recovered.game.towerFloor==TowerBalconyFloor&&recovered.game.walkable(recovered.game.player),"current save format restores a valid balcony position without migration");}
  catch(const std::exception& e){check(false,std::string("balcony save roundtrip: ")+e.what());}
  game.bag[10]=item(Kind::Health);check(game.drop({Place::Bag,10},game.player),"items can be dropped onto the real terrace");int loot=game.ground.back().id;
  check(game.get({Place::Ground,loot})&&game.transfer({Place::Ground,loot},{Place::Bag,10}),"terrace loot is recovered through normal inventory rules");
@@ -58,9 +70,15 @@ int main(int argc,char** argv){
    check(game.walkable(game.player),"all captured room, threshold, lookout and front-rail positions are valid");
   }
  }
- prepareCanvas(1);reset();game.player=towerBalconyPoint(9.7f,1.9f);renderScene();Image full=LoadImageFromTexture(canvas.texture);auto foreground=tower_balcony::front;tower_balcony::front={};renderScene();Image without=LoadImageFromTexture(canvas.texture);tower_balcony::front=foreground;
+ prepareCanvas(1);reset();game.player=towerBalconyPoint(9.7f,1.9f);renderScene();Image full=LoadImageFromTexture(canvas.texture);
+ // The high-resolution renderer uses deck[1] in front of the player. Keep
+ // the floor, fallback sheets and lanterns unchanged during the control.
+ const auto railing=tower_balcony::deck[1];
+ tower_balcony::deck[1]={};
+ renderScene();Image without=LoadImageFromTexture(canvas.texture);
+ tower_balcony::deck[1]=railing;
  Color* a=LoadImageColors(full);Color* b=LoadImageColors(without);int different=0;for(int i=0;i<full.width*full.height;i++)different+=std::abs(a[i].r-b[i].r)+std::abs(a[i].g-b[i].g)+std::abs(a[i].b-b[i].b)>30;
- check(different>2000,"foreground stone rail and ivy are actually composited over the world");UnloadImageColors(a);UnloadImageColors(b);UnloadImage(full);UnloadImage(without);
+ check(different>2000,"foreground rail is actually composited over the world");UnloadImageColors(a);UnloadImageColors(b);UnloadImage(full);UnloadImage(without);
  check(runTowerFloorsQA(),"existing five-floor interactions, stairs, crafting, telescope and loot isolation remain functional");
  prepareCanvas(1);std::ofstream timing(root/"render-timing.json");timing<<"{\"audio_opened\":false,\"presentation_measured\":false,\"scenes\":[";
  for(int scene=0;scene<2;scene++){

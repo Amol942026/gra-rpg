@@ -5,7 +5,7 @@ inline void bakeWeapons(){
     if(weaponAtlas.id)return;
     const int count=*std::max_element(weaponCells.begin(),weaponCells.end())+1;
     const int rows=(count+WeaponColumns-1)/WeaponColumns;
-    weaponAtlas=LoadRenderTexture(WeaponCell*WeaponColumns,WeaponCell*rows);
+    weaponAtlas=render_targets::colorOnly(WeaponCell*WeaponColumns,WeaponCell*rows);
     if(!weaponAtlas.id)return;
     auto sample=LoadRenderTexture(WeaponCell,WeaponCell);
     if(!sample.id){UnloadRenderTexture(weaponAtlas);weaponAtlas={};return;}

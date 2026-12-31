@@ -82,7 +82,8 @@ def make_synfig_cutout(sprite, project, *, pixels=128, fps=60, frames=60):
     return {"project":str(project),"linked_sprite":str(linked),"fps":fps,"frames":frames,"pixels":pixels}
 
 
-def pack_atlas(frames, output, *, fps=60, pivot=(.5,.9), max_size=2048, padding=2):
+def pack_atlas(frames, output, *, fps=60, pivot=(.5,.9), max_size=2048, padding=2,
+               columns=None, loop=True):
     output=Path(output)
     if output.exists():raise FileExistsError(output)
     frames=[Path(p) for p in frames]
@@ -91,7 +92,9 @@ def pack_atlas(frames, output, *, fps=60, pivot=(.5,.9), max_size=2048, padding=
     w,h=images[0].size
     if any(i.size!=(w,h) for i in images):raise ValueError("Frame dimensions differ.")
     cell_w,cell_h=w+2*padding,h+2*padding
-    columns=min(len(images),max_size//cell_w,max(1,math.ceil(math.sqrt(len(images)))))
+    if columns is None:
+        columns=min(len(images),max_size//cell_w,max(1,math.ceil(math.sqrt(len(images)))))
+    if columns<1:raise ValueError("Invalid column count")
     rows=math.ceil(len(images)/columns)
     # raylib's desktop backends support NPOT textures. Avoid rounding a small
     # clip up to a 2048x2048 allocation when 1056x1056 contains every frame.
@@ -110,10 +113,10 @@ def pack_atlas(frames, output, *, fps=60, pivot=(.5,.9), max_size=2048, padding=
     atlas.save(output,optimize=True)
     differences=[float(np.abs(a-b).mean()) for a,b in zip(pixels,pixels[1:])]
     seam=float(np.abs(pixels[-1]-pixels[0]).mean())
-    if max(differences)==0 or seam>max(differences)*1.3+.01:
+    if max(differences)==0 or (loop and seam>max(differences)*1.3+.01):
         raise ValueError("No motion or visible discontinuity at loop boundary.")
     report={"status":"PASS","texture":output.name,"width":aw,"height":ah,
-            "frame_width":w,"frame_height":h,"columns":columns,"fps":fps,"frame_count":len(images),"loop":True,
+            "frame_width":w,"frame_height":h,"columns":columns,"fps":fps,"frame_count":len(images),"loop":loop,
             "pivot_normalized":list(pivot),"frames":records,"padding":padding,
             "gpu_bytes_rgba8":aw*ah*4,"max_internal_mean_pixel_step":max(differences),
             "loop_mean_pixel_step":seam,"unique_frames":len({hashlib.sha256(p.tobytes()).digest() for p in pixels}),

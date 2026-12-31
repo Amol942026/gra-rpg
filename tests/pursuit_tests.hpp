@@ -545,6 +545,49 @@ void packPursuitTests(){
 void pursuitTests(){
     packPursuitTests();
     {
+        // A sighting tucked against a trunk fits the hero, but the centre
+        // of a drake cannot get within a quarter tile of it from any side.
+        Game base(14606);
+        base.props={{{15,15},1,1}};
+        base.shrines={};
+        const V last{15-propRadius(1)-HeroBodyRadius-.01f,15};
+        const V at=last-V{1.20f,0};
+        base.player={15+propRadius(1)+.5f,15};
+        auto drake=base.makeEnemy(2023,EmberDrakeType,at);
+        base.rememberPursuitTarget(drake,last);
+        base.enemies={drake};
+        check(base.walkable(last)&&base.walkable(base.player)&&!base.canSeePlayer(drake)&&
+              base.enemyPositionClear(at,drake.radius())&&base.clearEnemySegment(at,last,0),
+              "the last sighting is visible while the hero is hidden behind the tree");
+        for(int hz:{20,60,144}){
+            Game g=base;
+            g.update(1.f/hz,{},false);
+            const auto& e=g.enemies.front();
+            check(e.behavior==EnemyBehavior::Chase&&!e.detour.unreachable&&e.pos.x>at.x&&
+                  g.enemyPositionClear(e.pos,e.radius(),0)&&distance(e.patrolGoal,last)<.0001f,
+                  "a large pursuer approaches the last sighting without tracking through cover or giving up");
+        }
+        drake.patrolGoal={11,15};
+        check(base.searchGap(drake)==.25f,"a clear sighting retains the usual search radius");
+    }
+    {
+        // Reproduced during a fourteen-body pursuit. The former alternation
+        // created a detour on one substep and threw it away on the next.
+        Game g(147931);
+        g.activateField(WorldLocation::Ridge);
+        g.ridgeLight={true,true,true};
+        g.player={56.9989433f,74.2657928f};
+        const V at{55.75f,76.375f},motion=g.player-V{56.9965744f,74.2733078f};
+        g.enemies={g.makeEnemy(301,SlateIbex,at)};
+        auto& e=g.enemies.front();
+        g.rememberPursuitTarget(e,g.player);
+        check(g.canSeePlayer(e)&&g.clearEnemySegment(at,ridge::BridgeA,e.radius()),
+              "a wide pursuer has a clear line to the bridge entrance");
+        const auto v=g.pursuitVelocity(e,1.f/480,g.normalAttackRange(e),true,motion);
+        check(e.detour.turns.empty()&&length(v)>0&&ridge::dot(normalized(v),normalized(ridge::BridgeA-at))>.999f,
+              "align to the opening while the rail obstructs the approach, even without a stale detour");
+    }
+    {
         // The large dune cannot put its centre 1.90 tiles from the very
         // corner. There is still a legal stance within its actual impact.
         Game base(12593);
@@ -984,6 +1027,36 @@ void pursuitTests(){
             }
         }
         check(clear&&reached[0]&&reached[1],"both wolves can get around a rock and each other to attack");
+    }
+    // From the cliff behind the front brace only a sliver of the ibex
+    // is exposed. It can reach the archer by rounding the other end.
+    for(int hz:{20,60,120,165}){
+        Game g(10731,Difficulty::Easy);
+        g.activateField(WorldLocation::Ridge);
+        g.ridgeLight.steps=true;
+        g.player={60.40007f,78.91098f};
+        g.enemies={g.makeEnemy(5003,SlateIbex,{55,80})};
+        auto& e=g.enemies.front();
+        e.pos={57.0798f,81.2916f};e.patrolWait=.6f;
+        const V aim=e.pos-g.player;
+        const V side=normalized(V{-aim.y,aim.x});
+        check(g.walkable(g.player)&&distance(e.pos,e.home)<PatrolRadius&&
+              g.enemyPositionClear(e.pos,e.radius())&&!g.canSeePlayer(e),
+              "the ibex can patrol behind the bridge strut");
+        g.equipment[0]=item(Kind::Bow);
+        g.bag[0]=item(Kind::Arrow,0,50);
+        check(g.beginBow(aim-side*(.9f*e.radius()),&e),"aim at the exposed flank");
+        g.advanceAttackHold(BowDrawDuration+BowNockDuration+.01f);
+        check(g.releaseBow(true),"fire past the near strut");
+        const float hp=g.hp,life=e.hp;
+        bool clear=true,around=false;
+        for(int i=0;i<8*hz&&g.hp==hp;++i){
+            g.update(1.f/hz,{},false);
+            clear&=!ridge::bridgePostBlocked(e.pos,e.radius()-.0001f)&&!e.detour.unreachable;
+            around|=!e.detour.turns.empty();
+        }
+        check(clear&&around&&e.hp<life&&g.hp<hp&&g.canSeePlayer(e),
+              "the hit ibex rounds the brace and lands a legal strike");
     }
     {
         Game g;g.activateField(WorldLocation::Ridge);

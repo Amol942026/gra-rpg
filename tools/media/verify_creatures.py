@@ -49,7 +49,7 @@ def verify(project,qa,repo):
    contents=(legacy/path).read_text();check(f'Checks: {count}; failures: 0' in contents,path+' full interaction report')
  poses=list((qa/'poses').glob('*.png'));check(len(poses)==288,'all species/directions/actions exported')
  for p in poses:
-  with Image.open(p) as im:im.load();check(im.size==(360,420) and im.getbbox() is not None,p.name+' decodes')
+  with Image.open(p) as im:im.load();check(im.size==(480,512) and im.getbbox() is not None,p.name+' decodes')
  frames=sorted((qa/'frames').glob('frame-*.png'));check(len(frames)==60,'complete actual game motion sequence')
  hashes=[set() for _ in range(12)];gif=[]
  for f,p in enumerate(frames):

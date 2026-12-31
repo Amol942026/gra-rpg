@@ -21,22 +21,66 @@ int main(int argc,char** argv){
  if(argc!=3||std::string(argv[1])!="--no-audio")return 3;
  fs::current_path(fs::absolute(argv[0]).parent_path());fs::path root=argv[2];if(fs::exists(root))return 4;fs::create_directories(root);
  SetTraceLogLevel(LOG_ERROR);SetConfigFlags(FLAG_WINDOW_HIDDEN);sync_present::useOpenGL();InitWindow(W,H,"Emberfall typography --no-audio");if(!IsWindowReady())return 5;
- audioSystem.init(false,false);makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();prepareCanvas(1);
+ audioSystem.init(false,false);makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();dialogue_portraits::load();prepareCanvas(1);
  int checks=0,failures=0,scenes=0;std::ofstream log(root/"checks.txt"),bounds(root/"text-bounds.tsv"),coverage(root/"coverage.tsv");
  bounds<<"scene\tscale\tx\ty\twidth\theight\ttext\n";coverage<<"scale\trole\told_coverage\tnew_coverage\tratio\n";
  auto check=[&](bool ok,const std::string& label){checks++;failures+=!ok;log<<(ok?"PASS ":"FAIL ")<<label<<'\n';log.flush();};
  auto reset=[](){game=Game{};intro={};towerStory={};clearTransientUi();invalidatePausedWorld();welcome=help=paused=false;mouse={0,0};menuPageTo(MenuPage::Home);game.messageTime=0;menuClock=2;};
  auto shot=[&](const char* name){
   size_t atlases=typography.atlasCount();textProbes.clear();probeText=true;renderScene();probeText=false;scenes++;
+  check(!textProbes.empty(),std::string("actual UI text bounds captured for ")+name);
   check(typography.atlasCount()==atlases,std::string(name)+": no font upload during rendering");
   std::string id=std::string(name)+"-"+std::to_string(int(std::round(renderScale*100)));
   saveTexture(canvas,(root/(id+".png")).string());
+  if(std::string(name)=="pause"){
+   // In a 720p viewport a one-unit line can miss all pixel centres on
+   // just one edge. Check the real button after the normal menu pass.
+   Image frame=LoadImageFromTexture(canvas.texture);
+   const auto r=menuHomeButton(1);
+   bool visible=frame.data!=nullptr;
+   for(int edge=0;edge<4&&visible;++edge){
+    const bool horizontal=edge<2;
+    const int extent=horizontal?int(r.width):int(r.height);
+    for(int t=6;t<extent-6&&visible;t+=5){
+     const int x=int(std::round((r.x+(horizontal?t:edge==3?r.width:0))*renderScale))-(edge==3);
+     const int y=int(std::round((r.y+(horizontal?(edge==1?r.height:0):t))*renderScale))-(edge==1);
+     bool found=false;
+     for(int d=-1;d<=1;++d){
+      const Color c=GetImageColor(frame,x+(horizontal?0:d),frame.height-1-y-(horizontal?d:0));
+      found|=c.r==Line.r&&c.g==Line.g&&c.b==Line.b;
+     }
+     visible=found;
+    }
+   }
+   if(frame.data)UnloadImage(frame);
+   check(visible,id+": all four edges of the load button are continuous");
+  }
   for(const auto& text:textProbes){bounds<<name<<'\t'<<renderScale<<'\t'<<text.box.x<<'\t'<<text.box.y<<'\t'<<text.box.width<<'\t'<<text.box.height<<'\t'<<text.text<<'\n';}
   check(canvas.texture.width==int(std::round(W*renderScale)),id+": native framebuffer pixels");
  };
  auto point=[](Rectangle r){mouse={r.x+r.width/2,r.y+r.height/2};};
  menuSaveRoot=fs::absolute(root/"saves");menuStore().save(0,{game,intro,towerStory,{}});
  check(PlayerBuild&&!audioSystem.available,"player code; audio device remains closed");
+ // Match the native font for both wordmarks and a non-logo label at
+ // the same height. A compact preloaded atlas must never lose accents.
+ {
+  const size_t count=typography.atlasCount();
+  const float menuWidth=typography.width("EMBERFALL",92,true);
+  const float creditWidth=typography.width("Emberfall",76,true);
+  check(typography.atlasCount()==count,"title glyphs are ready before the menu and credits");
+  int glyphs[]={32,'E','M','B','R','F','A','L','m','b','e','r','f','a','l','R',0xf3,0x17c};
+  const char* label="Róża";
+  for(int size:{76,92}){
+   Font face=LoadFontEx("assets/Cinzel-Bold.ttf",size,glyphs,int(sizeof(glyphs)/sizeof(*glyphs)));
+   const char* text=size==92?"EMBERFALL":"Emberfall";
+   check(face.baseSize==size&&MeasureTextEx(face,text,float(size),1).x==(size==92?menuWidth:creditWidth),
+         "native width of the menu or credits title");
+   check(typography.width(label,float(size),true)==MeasureTextEx(face,label,float(size),1).x,
+         "Polish letters still render at title size");
+   UnloadFont(face);
+  }
+  check(typography.atlasCount()==count+2,"other large headings use a full font");
+ }
  // Compare actual GPU glyph coverage to the old faces. No synthetic outline.
  const char* phrase="Zażółć gęślą jaźń · Światło ruin 0123456789";
  for(float factor:{.8f,1.f,1.2f}){

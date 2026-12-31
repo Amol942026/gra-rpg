@@ -10,6 +10,7 @@ inline constexpr float LargeBossMeleeReach=2.15f,VarkhorFissureReach=1.35f;
 inline constexpr float VarkhorFirstFissure=.95f,VarkhorEruptionGesture=1.37f;
 constexpr int SlagCrawlerType=VolcanoFirstType,LavaSalamanderType=13,FireImpType=14,EmberDrakeType=17;
 constexpr int AshWraithType=15,ObsidianSentinelType=16;
+inline constexpr float SentinelArtScale=1.30f;
 constexpr int SporekinType=19,DuneEyeType=20,CinderhornType=21;
 constexpr int DuneJackalType=22,GlassReaperType=23;
 constexpr int PeatToad=24,MarshLeech=25,MarshLight=26,BellKeeper=27;
@@ -24,8 +25,8 @@ constexpr bool marshEnemy(int type){return type>=PeatToad&&type<=BellKeeper;}
 constexpr int marshMotionFamily(int type){return type==PeatToad?0:type==MarshLeech?10:type==MarshLight?15:type==BellKeeper?7:type;};
 constexpr bool newDesertEnemy(int type){return type==DuneJackalType||type==GlassReaperType;}
 constexpr bool smoothEnemyTurn(int type){
- return type==SlagCrawlerType||type==LavaSalamanderType||type==EmberDrakeType||type==FireImpType||type==AshWraithType||
-        type==ObsidianSentinelType||type==CinderhornType||ridgeResident(type)||type==CopperOwl||newDesertEnemy(type)||marshEnemy(type);
+ return type==SporekinType||type==SlagCrawlerType||type==LavaSalamanderType||type==EmberDrakeType||type==FireImpType||type==AshWraithType||
+        type==VolcanoBossType||type==ObsidianSentinelType||type==CinderhornType||ridgeResident(type)||type==CopperOwl||newDesertEnemy(type)||marshEnemy(type);
 }
 constexpr int ForestDecorationStart=18,DesertDecorationStart=23,VolcanoDecorationStart=28;
 constexpr int DecorationsPerRealm=5,VolcanoLandmarkCount=4;
@@ -74,7 +75,7 @@ inline const EnemyInfo& enemyInfo(int type) {
         {"Salamandra lawowa","Ognisty gad",WorldLocation::Volcano,171,2.9f,27,7,10,DamageType::Magic,.68f,76,1.1f,70},
         {"Ognisty chochlik","Demon żaru",WorldLocation::Volcano,168,2.35f,27,6,12,DamageType::Magic,.46f,82,2.1f,119},
         {"Popielny upiór","Duch pogorzeliska",WorldLocation::Volcano,202,1.75f,31,7,15,DamageType::Magic,.5f,90,2.5f,129},
-        {"Obsydianowy wojownik","Strażnik kuźni",WorldLocation::Volcano,221,1.65f,34,15,9,DamageType::Physical,.62f,100,1.55f,109},
+        {"Obsydianowy wojownik","Strażnik kuźni",WorldLocation::Volcano,221,1.65f,34,15,9,DamageType::Physical,.62f,100,1.55f,109*SentinelArtScale},
         {"Żarowy drak","Skrzydlata bestia",WorldLocation::Volcano,200,2.65f,32,9,12,DamageType::Magic,.83f,96,1.2f,126},
         {"Varkhor, Serce Kaldery","Władca wulkanu · boss",WorldLocation::Volcano,800,1.3f,44,17,14,DamageType::Magic,1.3f,390,1.85f,205},
         {"Zarodnik kniei","Zarodnikowiec",WorldLocation::Forest,61,2.2f,13,1,4,DamageType::Magic,.55f,39,1.45f,92,1.45f},

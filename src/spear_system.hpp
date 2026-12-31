@@ -18,7 +18,7 @@ void faceThrust(){
 bool startSpear(){
  faceThrust();
  animation.stopSprint();animation.swordStow=0;
- attackCd=SpearCooldown;meleeDuration=swing=SpearDuration;swingStrong=false;
+ beginAttackCooldown(SpearCooldown);meleeDuration=swing=SpearDuration;swingStrong=false;
  sound(spearSound(false),player);
  return true;
 }
@@ -26,7 +26,7 @@ bool startAxeOrDagger(Kind weapon){
  const bool axe=weapon==Kind::Axe;
  if(!axe)faceThrust();
  animation.swordStow=0;
- attackCd=.46f;
+ beginAttackCooldown(SwingCooldown);
  meleeDuration=swing=axe?AxeAttackDuration:DaggerAttackDuration;
  swingStrong=false;
  sound(Cue::Swing,player);
@@ -137,10 +137,11 @@ void updateTimedWeaponAttack(const MeleeStep& step){
  const auto [origin,pose,when]=meleeContact(step,second?strikes.second:strikes.first);
  if(swingStrong){
   const Skill skill=skillForSlot(0);
-  const float rankBonus=.1f*std::max(0,skillRank(skill)-1);
+  // The ten percentage points per rank belong to the whole move.
+  const float rankBonus=(skill==Skill::DoubleThrust?.05f:.10f)*std::max(0,skillRank(skill)-1);
   const V axis=normalized(facing);
   const bool critical=rollCritical();
-  const float amount=float(damage())*((axe?1.65f:spear?1.40f:.90f)+rankBonus);
+  const float amount=float(damage())*((axe?1.65f:spear?1.60f:.90f)+rankBonus);
   if(axe){
    for(auto& enemy:enemies)if(enemy.alive&&!enemy.highOwl()){
     const V offset=targetAt(enemy,when)-origin;

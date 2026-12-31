@@ -40,7 +40,7 @@ int main(int argc,char** argv){
    hovered=pickWorld(mouse);
    check(hovered.kind==HoverKind::Enemy&&hovered.index==enemy.id,"real body picking / "+prefix);
    const auto info=inspectWorld(hovered);
-   check(info.source==HoverKind::None&&info.secondary.empty(),"enemy hover leaves the sidebar clear / "+prefix);
+   check(info.source==HoverKind::Enemy&&info.secondary.find(enemyAbilityProfile(type).name)!=std::string::npos,"enemy inspection identifies the special attack / "+prefix);
    capture(prefix+"-inspection");
    const auto bar=enemyHealthBar(enemy,at);
    const float halfName=textWidth(enemyInfo(type).name,15)*.5f;

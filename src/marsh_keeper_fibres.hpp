@@ -102,9 +102,9 @@ constexpr Patch undergrowth[]{
  {453,76,2, 31, 3},{492,50,5, 30, 2}
 };
 constexpr Patch canopy[]{
- {  0,36,3, 37, 2},{ 58,35,0, 34, 3},{ 19,72,4, 34,-2},{ 85,82,2,-33, 1},
- {182,41,2, 34, 2},{213,89,0, 37, 2},{247,34,4,-42,-1},{271,77,2,-35, 2},
- {350,35,0, 34,-3},{437,41,3,-32, 4},{473,77,4,-34,-2}
+ {  0,39,3, 33, 2},{ 58,32,0, 39, 3},{ 19,80,4, 39,-2},{ 85,82,2,-33, 1},
+ {182,41,2, 34, 2},{213,83,0, 40, 2},{247,34,4,-42,-1},{271,70,2,-42, 2},
+ {350,39,0, 40,-3},{437,41,3,-32, 4},{473,77,4,-34,-2}
 };
 
 // Integrate a footprint in the original transparent cell. Do this at
@@ -122,20 +122,43 @@ inline Color sample(const Color* atlas,int cell,float u,float v,float du,float d
  return {byte(r),byte(g),byte(b),byte(255.f*a)};
 }
 
+// Different portions of the hanging growth, draped at the existing roots.
+// Keep the full transparent gaps between tendrils, with cooler tips and
+// warmer upper surfaces. The opacity is part of the cylindrical material.
+inline Color trailing(const Image& moss,const Patch& f,float u,float v,int width,bool outer){
+ const int seed=f.root+f.cell*19;
+ const float spread=.67f+.054f*(seed%6);
+ const float x0=(1-spread)*((seed%13)/12.f);
+ const float du=spread/width,dv=1.f/f.height();
+ const auto pixels=static_cast<const Color*>(moss.data);
+ float a=0,light=0;
+ for(int y=0;y<5;++y)for(int x=0;x<3;++x){
+  const float s=x0+spread*u+du*(x-1)/3.f,t=v+dv*(y-2)/5.f;
+  if(s<0||s>=1||t<0||t>=1)continue;
+  const auto p=pixels[(651+int(568*t))*moss.width+687+int(506*s)];
+  const float alpha=p.a/(15.f*255.f);
+  a+=alpha;
+  light+=alpha*(p.g*.74f+p.r*.26f);
+ }
+ const float coverage=unit(std::min(u,1-u)*11.f)*unit((1.f-v)*11);
+ const float l=std::clamp((light*.93f-14.f*a)*(outer?1.06f:.90f),0.f,170.f*a)*coverage;
+ return {byte(l*(.78f-.08f*v)),byte(l),byte(l*(.32f+.14f*v)),byte(255*a*coverage)};
+}
+
 // A few loose, tapering fibres trail from the crown of the painted clump.
 // The darker edge of a blade covers the leaf under it before the sunlit rib.
 template<int W>inline void looseEnds(Color* layer,const Patch& f){
- for(int strand=0;strand<2;++strand){
+ for(int strand=0;strand<5;++strand){
   const int seed=f.root+13*f.cell+strand*37;
-  const float side=(strand==1?-1.f:1.f)*(f.size<0?-1.f:1.f);
+  const float side=(strand%2?-1.f:1.f)*(f.size<0?-1.f:1.f);
   const int length=f.height()*((strand?34:49)+seed%34)/100;
-  const float origin=f.root+side*4.f;
+  const float origin=f.root+side*(4.f+5.f*strand);
   const float bend=side*(10+seed%12);
   for(int j=0;j<length;++j){
    const float t=(j+.5f)/length;
    const float mid=origin+f.sweep*t+bend*std::sin(t*(1.9f+.16f*(seed%5)))
                   +side*2.5f*std::sin(9.f*t);
-   const float w=.65f+3.f*(1.f-t);
+   const float w=.45f+(1.35f+.48f*(seed%4))*(1.f-t*t);
    const int y=f.top+f.height()/6+j;
    const float glint=(1.03f-.38f*t)+.18f*std::sin(seed+1.23f*j)+.12f*std::cos(.55f*j);
    for(int x=int(mid)-5;x<=int(mid)+9;++x){
@@ -145,7 +168,7 @@ template<int W>inline void looseEnds(Color* layer,const Patch& f){
     const float coverage=unit(w+.7f-std::abs(x-mid));
     const float alpha=unit(t*6.f)*unit((1.f-t)*12.f)
                      *std::max(.87f*coverage,.47f*unit(w+1.f-std::abs(x-mid-3.f)));
-    const float light=9.f+.9f*coverage*(34.f+rim*(116.f+seed%33))*glint;
+    const float light=7.f+.96f*coverage*(34.f+rim*(100.f+seed%36))*glint;
     c={byte(c.r*(1-alpha)+alpha*light*.88f),byte(c.g*(1-alpha)+alpha*light),
        byte(c.b*(1-alpha)+alpha*light*.42f),byte(c.a+(255-c.a)*alpha)};
    }
@@ -154,7 +177,7 @@ template<int W>inline void looseEnds(Color* layer,const Patch& f){
 }
 
 template<int W,int H,std::size_t N>
-inline void buildCurtain(Color* layer,const Color* atlas,const Patch (&plants)[N],bool outer){
+inline void buildCurtain(Color* layer,const Color* atlas,const Image& moss,const Patch (&plants)[N],bool outer){
  for(const auto& f:plants){
   const int width=f.columns(W,outer),height=f.height();
   const int signedWidth=f.size<0?-width:width;
@@ -163,7 +186,8 @@ inline void buildCurtain(Color* layer,const Color* atlas,const Patch (&plants)[N
    for(int i=-width/2-std::abs(f.sweep);i<=width/2+std::abs(f.sweep);++i){
     const float u=.5f+(i-f.sweep*t)/signedWidth;
     if(u<0.f||u>=1.f)continue;
-    const auto p=sample(atlas,f.cell,u,t,1.f/width,1.f/height);
+    const bool fringe=moss.data&&(outer?f.cell!=3:f.cell==0||f.cell==4);
+    const auto p=fringe?trailing(moss,f,u,t,width,outer):sample(atlas,f.cell,u,t,1.f/width,1.f/height);
     if(!p.a)continue;
     auto& c=layer[(f.top+j)*W+(f.root+i+W)%W];
     const float gap=1.f-p.a/255.f;
@@ -194,7 +218,29 @@ inline void buildCurtain(Color* layer,const Color* atlas,const Patch (&plants)[N
   c={byte(channel(c.r*(outer?1.f:.91f))+.022f*shade),byte(channel(c.g)+.042f*shade),
      byte(channel(c.b*(outer?1.07f:1.24f)+2.f*c.a/255.f)+.033f*shade),byte(c.a+shade)};
  }
- if(outer)for(const auto& f:plants)looseEnds<W>(layer,f);
+ if(!outer)return;
+ for(const auto& f:plants)looseEnds<W>(layer,f);
+ // Bake the sun-facing ridge AND its offset contact shadow into the
+ // same wrap before filtering. The rim cannot drift over the tendril
+ // when the camera sees the far side of the mantle.
+ const std::vector<Color> fibres(layer,layer+W*H);
+ for(int y=4;y<H-3;++y)for(int x=0;x<W;++x){
+  const int i=y*W+x;
+  const auto tip=fibres[i];
+  const auto above=fibres[(y-3)*W+(x+W-5)%W];
+  if(!tip.a&&!above.a)continue;
+  const auto side=fibres[y*W+(x+3)%W];
+  const float a=tip.a/255.f;
+  const float occlusion=.61f*above.a*(1-a);
+  const float rim=std::max(0.f,a-above.a/255.f)*.59f+.41f*std::max(0.f,a-side.a/255.f);
+  const float highlight=45.f*rim;
+  const float shade=.86f-.1f*above.a/255.f;
+  const auto opacity=byte(tip.a+occlusion);
+  const auto litChannel=[&](float v){return std::min(opacity,byte(v));};
+  layer[i]={litChannel(tip.r*shade+highlight+.04f*occlusion),
+            litChannel(tip.g*shade+.96f*highlight+.07f*occlusion),
+            litChannel(tip.b*shade+.39f*highlight+.055f*occlusion),opacity};
+ }
 }
 
 template<int W,int H,std::size_t N>constexpr bool fits(const Patch (&plants)[N],bool outer){
@@ -215,8 +261,12 @@ template<int W,int H>inline bool appendCurtains(std::vector<Color>& sheet){
  if(ok){
   ImageFormat(&atlas,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
   const auto* source=static_cast<const Color*>(atlas.data);
-  buildCurtain<W,H>(sheet.data()+area*2,source,undergrowth,false);
-  buildCurtain<W,H>(sheet.data()+area*3,source,canopy,true);
+  Image moss=LoadImage(ornament_art::Atlas);
+  if(moss.data&&(moss.width!=1254||moss.height!=1254)){UnloadImage(moss);moss={};}
+  if(moss.data)ImageFormat(&moss,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  buildCurtain<W,H>(sheet.data()+area*2,source,moss,undergrowth,false);
+  buildCurtain<W,H>(sheet.data()+area*3,source,moss,canopy,true);
+  if(moss.data)UnloadImage(moss);
  }
  UnloadImage(atlas);
  return ok;
@@ -282,7 +332,7 @@ inline void crest(Color* cell,int pitch,int w,int left,int top,float scale,float
      const float a=unit(width+.5f-std::abs(x+.5f-center))*unit((1.f-t)*12.f)
                   *unit((std::abs(side)-.50f)*3.f);
      if(a<=0)continue;
-     const float light=(50.f+114.f*t)*(blade==0?1.f:.75f);
+     const float light=(40.f+139.f*t)*(blade==0?1.f:(blade<0?.58f:.81f));
      const float over=c.a/255.f,behind=(1.f-over)*a;
      auto fill=[&](float v,float base){return byte((base*over+v*behind)/(over+behind));};
      c={fill(.86f*light,c.r),fill(light,c.g),fill(.40f*light,c.b),byte(255.f*(over+behind))};

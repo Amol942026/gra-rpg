@@ -201,7 +201,8 @@ inline const Mesh& frame(const Pose& r){
 inline bool draw(float x,float y,float scale,const AnimationState& state,float action,float fall,int side,
                  Color outline,const Vector2* probe,bool shadow,bool flash,float opacity){
  const int flank=side?side:(int(state.direction)>3?-1:1);
- const auto& mesh=frame(pose(state,action,fall,flank));
+ const auto p=pose(state,action,fall,flank);
+ const auto& mesh=frame(p);
  if(probe)return opacity>=.43f&&mesh.includes({(probe->x-x)/scale,(probe->y-y)/scale});
  if(opacity<=0)return false;
  rlPushMatrix();

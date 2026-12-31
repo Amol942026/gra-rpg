@@ -1,5 +1,6 @@
 #pragma once
 #include "generated/dawn_storm.hpp"
+#include "ember_motion.hpp"
 
 // Coordinates in the painted panorama. Both views use the same set of
 // branches, flight paths and impact times, including after loading a save.
@@ -40,10 +41,10 @@ inline void ribbon(const Section* path,int count){
         const auto a=i?path[i-1].p:s.p,b=i+1<count?path[i+1].p:s.p;
         const auto normal=side(Vector2Normalize(Vector2Normalize(s.p-a)+Vector2Normalize(b-s.p)));
         const float r=s.width,g=s.gold;
-        const float band[]={0,.33f*r,r,2.1f*r,7.f*r};
-        const Color heat=ColorLerp(rgb(255,32,28),rgb(255,184,46),g);
+        const float band[]={0,.23f*r,.88f*r,2.25f*r,7.8f*r};
+        const Color heat=ColorLerp(rgb(255,13,35),rgb(255,184,46),g);
         const Color colors[]={Fade(ColorLerp(rgb(255,244,221),WHITE,g),s.alpha),
-            Fade(ColorLerp(rgb(255,151,121),rgb(255,255,194),g),s.alpha),
+            Fade(ColorLerp(rgb(255,93,76),rgb(255,255,194),g),s.alpha),
             Fade(heat,s.alpha*.94f),Fade(heat,s.alpha*.33f),Fade(heat,0)};
         for(int j=0;j<2;j++){
             Stop prev{},old{};
@@ -90,7 +91,7 @@ inline void discharge(const Sky& sky,const Bolt& bolt,float now,float age,float 
             for(auto& branch:Forks)count=std::max(count,branch.count);
             return count;
         }();
-        Section path[3*maxNodes]{};
+        Section path[5*maxNodes]{};
         int n=0;
         for(int k=0;k<branch.count;k++){
             const int key=branch.first+k;
@@ -111,22 +112,45 @@ inline void discharge(const Sky& sky,const Bolt& bolt,float now,float age,float 
                 if(current>.05f&&touch<0)
                     glow(p.x,p.y,8*z,8*z,Fade(rgb(255,116,95),.54f*current*red));
             }
-            if(touch>0&&touch<.36f){
-                const float u=touch/.36f;
+            // Fine leaders share the root and extinction time of their parent.
+            if(major&&!end&&k>0&&touch<.12f){
+                const float flicker=.5f+.5f*std::cos(phase*1.41f+key*2.7f);
+                const auto tangent=Vector2Normalize(span);
+                const auto across=side(tangent)*(key%2?1.f:-1.f);
+                const float length=z*(14+25*noise(87+key));
+                Section leader[8]{};
+                for(int l=0;l<8;++l){
+                    const float u=l/7.f,along=.67f*u+.16f*noise(33*key+l)*std::min(1.f,u*7);
+                    const auto q=p+(across*along+tangent*(u*u-.21f*u))*length;
+                    leader[l]={q,z*(1.15f-.97f*u),opacity*(.33f+.52f*flicker)*
+                        (1-u*u)*(1-storyEase((touch+.04f)/.16f)),storyEase((touch+.04f)/.07f)};
+                }
+                ribbon(leader,8);
+            }
+            if(touch>0&&touch<.46f){
+                const float u=touch/.46f;
                 const float shine=opacity*(1-u)*storyEase(u*9);
-                const auto spark=p+axis(6.28f*noise(key))*(z*(13+noise(3*key)*31)*u);
                 if(major||end)glint(p,z*(major?8:4),shine);
-                DrawCircleV(spark,(major?1.7f:1.2f)*z,Fade(rgb(255,235,151),shine));
+                // Gold sweeps down each fork. Fragments peel away from the
+                // actual channel, so the sky clears outwards from the hit.
+                for(int i=0;i<(major?4:1);++i){
+                    const int seed=key*7+i;
+                    const auto velocity=axis(6.28f*noise(seed))*(14+noise(seed+311)*39);
+                    const auto spark=p+(velocity*(u*(1.6f-.6f*u))+Vector2{0,32*u*u})*z;
+                    const auto tail=Vector2Normalize(velocity+Vector2{0,64*u})*(z*(1-u));
+                    const auto c=ColorLerp(rgb(255,233,143),rgb(255,72,30),noise(seed+81)*u);
+                    DrawLineEx(spark-tail*(2+5*noise(seed+11)),spark,z*(major?1.9f:1.3f),Fade(c,shine));
+                }
             }
             // Secondary kinks are fixed in the sky. Only the current moves.
-            for(int h=0;h<(end?1:3);h++){
-                const float f=h/3.f;
+            for(int h=0;h<(end?1:5);h++){
+                const float f=h/5.f;
                 const float t=touch-(b.arrival-a.arrival)*f/60.f;
                 const float fire=storyEase((t+.058f)/.095f);
                 const float fade=1-storyEase((t-.05f)/.23f);
                 const float flash=fire*(1-storyEase(t/.15f));
                 const float jitter=noise(key*13+h);
-                const float r=(a.r+(b.r-a.r)*f)*(.73f+.32f*jitter+.12f*pulse+.26f*current+.39f*flash);
+                const float r=(a.r+(b.r-a.r)*f)*(.68f+.33f*jitter+.14f*pulse+.33f*current+.76f*flash);
                 const auto pos=p+span*f+side(span)*(h?(jitter-.5f)*.24f:0.f);
                 path[n++]={pos,z*r,opacity*fade*std::min(1.f,strength+.13f*charge+.35f*fire),fire};
             }
@@ -162,6 +186,18 @@ inline void flight(const Sky& sky,const Bolt& b,float age,float opacity){
         if(k%3==1)glow(q.x,q.y,z*24,z*24,Fade(rgb(255,144,31),.29f*light));
     }
     ribbon(trail,count+1);
+    // Two reflected threads wrap around the curved wake, meeting at the tip.
+    for(float sign:{-1.f,1.f}){
+        Section thread[count+1]{};
+        for(int i=0;i<=count;i++){
+            const Vector2 tangent=trail[std::min(count,i+1)].p-trail[std::max(0,i-1)].p;
+            const float u=float(i)/count;
+            const float offset=std::sin(u*PI)*std::sin(u*7.f-frame*.14f)*sign*z*10;
+            thread[i]={trail[i].p+side(Vector2Normalize(tangent))*offset,
+                       z*(.45f+.75f*u),strength*std::sin(u*PI)*.74f*(1-storyEase(age/.33f)),1};
+        }
+        ribbon(thread,count+1);
+    }
     for(int i=0;i<32;i++){
         const float f=(i+.5f)*b.frames/32;
         const float u=(frame-f)/29;
@@ -195,16 +231,32 @@ inline void impact(const Sky& sky,const Bolt& bolt,float age,float opacity){
     const float flash=opacity*storyEase(age/.045f)*(1-storyEase((age-.05f)/.38f));
     glow(p.x,p.y,z*124,z*93,Fade(rgb(255,167,47),.61f*flash));
     glow(p.x,p.y,z*45,z*39,Fade(rgb(255,247,168),flash));
-    glint(p,z*(19+25*storyEase(age/.17f)),flash);
+    const auto wave=ember_curves::at(age/.68f);
+    glint(p,z*(19+28*wave.radius),flash);
+    if(wave.burst>0){
+        glow(p.x,p.y,z*(40+132*wave.radius),z*6,Fade(rgb(255,210,90),wave.burst*opacity*.85f));
+        for(int j=0;j<7;j++){
+            Section arc[10]{};
+            const float a=j*(2*PI/7)+.21f*noise(j+bolt.fork);
+            for(int i=0;i<10;i++){
+                const float u=i/9.f;
+                const auto d=axis(a+u*(.38f+.51f*noise(j+55)));
+                const float r=z*wave.radius*(92+13*noise(j+17)+3*std::cos(a*5+u*5));
+                arc[i]={p+Vector2{d.x,.84f*d.y}*r,z*(1.2f+.62f*noise(11*j+i)),
+                        std::sin(u*PI)*.66f*wave.burst*opacity,1};
+            }
+            ribbon(arc,10);
+        }
+    }
     for(int i=0;i<30;i++){
         const float u=age/(.38f+.5f*noise(i+47));
         if(u>=1)continue;
         const auto d=axis(2.4f*i+bolt.fork+.23f*noise(i+1));
-        const float radius=(40+noise(i+19)*70)*(1-(1-u)*(1-u));
+        const float radius=(42+noise(i+19)*85)*(1-(1-u)*(1-u));
         const auto q=p+(d*radius+Vector2{0,55*u*u})*z;
         const float a=opacity*storyEase(u*10)*(1-storyEase((u-.15f)/.85f));
         const auto color=ColorLerp(rgb(255,71,40),rgb(255,236,133),storyEase(u*3+i%2));
-        const float r=(1-u)*z*(i%3?1.5f:3.1f);
+        const float r=(1-u)*z*(i%3?1.5f:3.1f)*(.77f+.46f*wave.sparks);
         const auto v=side(d)*r,h=d*(r*(2.5f+4*noise(i)));
         poly({q+h*.46f,q+v,q-h,q-v},Fade(color,a));
         if(i%3==0)glint(q,2.4f*r,a);

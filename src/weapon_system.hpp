@@ -56,6 +56,12 @@ BowShot bowShot(bool allowPower)const{
 }
 float arrowDamage(float charge,Kind kind)const{return float(damage()+ammoType(kind).bonus)+12*std::clamp(charge,0.f,1.f);}
 float arrowDamage(float charge)const{return arrowDamage(charge,activeAmmo().kind);}
+// Once the power shot is ready, the remaining draw trades time for ammunition.
+static float powerShotMultiplier(float charge){
+ const float extra=std::clamp((charge*BowDrawDuration-PowerHoldTime)/(BowDrawDuration-PowerHoldTime),0.f,1.f);
+ const float full=powerAttack(PowerStyle::Bow).multiplier;
+ return BowPowerThresholdMultiplier+(full-BowPowerThresholdMultiplier)*extra;
+}
 int displayedAttack(int extraStrength=0)const{
  const float raw=archetype(equipment[0].kind)==Kind::Bow?arrowDamage(0):float(damage());
  return int(std::lround((raw+extraStrength*2)*attackMultiplier()));
@@ -95,7 +101,7 @@ bool shootBow(bool allowPower){
  if(ammo.count==1)selectedAmmo=Kind::Arrow;
  const auto& heavy=powerAttack(PowerStyle::Bow);
  arrows.push_back({player,direction*arrowSpeed(charge,power),range,
-                   arrowDamage(charge,ammo.kind)*(power?heavy.multiplier:1.f),piercing,piercing?piercingTargets():1,{},rollCritical(),power});
+                   arrowDamage(charge,ammo.kind)*(power?powerShotMultiplier(charge):1.f),piercing,piercing?piercingTargets():1,{},rollCritical(),power});
  const float moving=animation.motionInitialized?animation.moveBlend:float(animation.moving);
  const float angle=animation.facingInitialized?animation.facingAngle:int(animation.direction)*AnimationPi/4;
  arrows.back().launch={charge,animation.phase,moving,animation.idleTime,angle,equipment[0].kind};
@@ -103,7 +109,7 @@ bool shootBow(bool allowPower){
  arrows.back().risePerTile=elevation;
  if(piercing){mana-=PiercingArrowCost;piercingArrowCd=PiercingArrowCooldown;}
  lastBowPiercing=piercing;
- lastBowPower=power;attackCd=power?heavy.cooldown:BowCooldown;lastBowCharge=charge;
+ lastBowPower=power;beginAttackCooldown(power?heavy.cooldown:BowCooldown);lastBowCharge=charge;
  bowReleaseTime=power?heavy.duration:.18f;sound(power?Cue::PowerBow:Cue::BowShot,player);return true;
 }
 float projectileObstruction(V origin,V velocity,float padding,bool last=true,V carry={},double seconds=1)const{
@@ -133,7 +139,7 @@ float bowGuideLength(BowShot plan)const{
 float owlArrowContact(const Arrow& shot,const ShotStep& path,const Enemy& owl)const{
  const bool high=owl.highOwl();
  if(high&&shot.risePerTile<=0)return 2;
- const float radius=owl.radius()+.09f;
+ const float radius=owl.radius()+ArrowContactRadius;
  const V offset=shot.pos-targetStart(owl,path.targets)+shot.flight.offset;
  const V travel=attackTravel(owl,path.span,path.targets);
  if(length(offset)>radius+path.travel+length(travel)+ImpactEdge)return 2;
@@ -168,11 +174,10 @@ float owlArrowContact(const Arrow& shot,const ShotStep& path,const Enemy& owl)co
 float arrowContact(const Arrow& shot,const ShotStep& path,const Enemy& enemy)const{
  if(std::find(shot.hitIds.begin(),shot.hitIds.end(),enemy.id)!=shot.hitIds.end())return 2;
  const V origin=targetStart(enemy,path.targets);
- const float radius=enemy.radius()+.09f;
+ const float radius=enemy.radius()+ArrowContactRadius;
  if(enemy.type==CopperOwl&&path.targets.duration>0&&path.span>0)return owlArrowContact(shot,path,enemy);
  const V stride=attackTravel(enemy,path.span,path.targets);
- float t=shotContact(shot.pos-origin,shot.velocity,radius,
-                     path.last,shot.flight.offset,path.seconds,stride);
+ float t=playerShotContact(shot,path,enemy,shot.pos-origin,stride,radius,.06f);
  if(t>1||(!enemy.highOwl()&&shot.risePerTile<=0))return t;
  const float top=enemy.type==CopperOwl?65.f+enemy.owlFlightHeight()+43.f:enemyInfo(enemy.type).visualHeight;
  const float bottom=enemy.highOwl()?top-92.f:0.f;

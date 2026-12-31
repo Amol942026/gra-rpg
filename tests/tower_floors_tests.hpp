@@ -18,6 +18,23 @@ void towerFloorsTests(){
   reached[origin]=true;queue.push_back(origin);
   for(size_t i=0;i<queue.size();i++){int n=queue[i],x=n%side,y=n/side;for(int d:{-1,1,-side,side}){int next=n+d;if(next<0||next>=side*side||(d==-1&&x==0)||(d==1&&x==side-1)||(d==-side&&y==0)||(d==side&&y==side-1)||reached[next]||!g.walkable(point(next)))continue;reached[next]=true;queue.push_back(next);}}
   auto accessible=[&](V target,float range){for(int n:queue)if(distance(point(n),target)<range)return true;return false;};
+  if(floor==TowerBalconyFloor){
+   for(int end:{0,1})for(int side:{-1,1}){
+    const V post=towerBalconyPost(end,side);
+    int approaches=0;
+    for(int k=0;k<16;++k){
+     const float angle=k*AnimationPi/8;
+     const V from=post+V{std::cos(angle),std::sin(angle)}*1.12f;
+     if(!g.walkable(from))continue;
+     ++approaches;
+     const auto stop=g.travelEnd(from,post-from);
+     check(g.walkable(stop)&&distance(stop,post)>=TowerPostRadius-.001f,"a swept step stops outside the lantern base");
+    }
+    check(approaches>=3&&!g.walkable(post),"each balcony post blocks approaches from the room and deck");
+   }
+   const auto enter=towerBalconyPoint(5.8f),exit=towerBalconyPoint(11.f);
+   check(distance(g.travelEnd(enter,exit-enter),exit)<.01f,"the full walkway between the posts stays open");
+  }
   if(floor<4)check(accessible(TowerStairUp,1.4f),"upstairs can be approached through real floor collisions");
   if(floor>0)check(accessible(TowerStairDown,1.4f),"downstairs can be approached through real floor collisions");
   for(const auto& object:towerFurnishings(floor))if(towerInteractive(object.type))check(accessible(object.pos,TowerUseRange),"every interactive themed object has an accessible approach");

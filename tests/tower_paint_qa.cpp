@@ -28,7 +28,7 @@ int main(int argc,char** argv){
     if(!IsWindowReady())return 5;
     audioSystem.init(false,false);
     makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();
-    makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();prepareCanvas(1);
+    makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();dialogue_portraits::load();prepareCanvas(1);
     int failures=0,checks=0;
     std::ofstream log(output/"checks.txt");
     auto check=[&](bool ok,const std::string& message){
@@ -109,7 +109,7 @@ int main(int argc,char** argv){
     }
     reset(MerchantFloor);game.player=MerchantPosition+V{-1,0};
     check(nearestTowerInteraction(),"Miron opens his shop");screenshot("miron-shop");
-    check(!hasText("Monety w plecaku też")&&hasText("MIRON"),"shop without its old footer");
+    check(!hasText("Monety w plecaku też")&&hasText("Miron")&&hasText("KUP OD MIRONA"),"shop without its old footer");
     check(!audioSystem.available,"audio device remains closed");
     std::ofstream report(output/"report.json");
     report<<"{\"status\":\""<<(failures?"FAIL":"PASS")<<"\",\"checks\":"<<checks

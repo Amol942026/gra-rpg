@@ -1,0 +1,31 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\emberfall-hud-20261228-2344\\projekt-hud.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\hud-wedrowca",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\hud-wedrowca\\strzaly.png",
+      "sha256": "062f0e10371f2fadcfafc03e708de1b53df2249ae1533b52b4441ea3d4959c9b",
+      "bytes": 198392,
+      "role": "cztery rodzaje amunicji w układzie 2 × 2"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\hud-wedrowca\\umiejetnosci.png",
+      "sha256": "e60fcfb69b6073f14d7420d50751ca12b54f2f014a4155dd3e98ddcb2e276c6c",
+      "bytes": 758866,
+      "role": "sześć umiejętności w kolejności z menu w układzie 3 × 2"
+    }
+  ],
+  "provenance": {
+    "authoring": "Oryginalne ilustracje Emberfall, wbudowany GPT Image. Lokalny model RealESRGAN_x2plus i oczyszczenie maski strzał w ComfyUI. Eksport i skalowanie Lanczos3 w Kricie 5.3.4.1.",
+    "art": "C:\\AI2D\\sprites\\emberfall-hud-20261228-2344",
+    "prompts": "C:\\AI2D\\pipeline\\runs\\emberfall-hud-20261228-2344\\Prompty.md",
+    "workflow": "C:\\AI2D\\pipeline\\runs\\emberfall-hud-20261228-2344\\grafiki.json",
+    "origins": [
+      "C:/Users/Amol/.codex/generated_images/01a12cb3-e3d1-7172-bf3f-7b7db5aa15a0/exec-2430c6ee-b8f8-4da8-bffd-5033d9a74cbf.png",
+      "C:/Users/Amol/.codex/generated_images/01a12cb3-e3d1-7172-bf3f-7b7db5aa15a0/exec-6cab7144-f4aa-423f-a1fe-cf9e06adc1f8.png"
+    ]
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

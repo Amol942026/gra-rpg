@@ -21,9 +21,8 @@ inline void load(){
  const auto* pixels=static_cast<const Color*>(head.data);
  const int area=head.width*head.height;
  alpha.resize(area);
- std::vector<unsigned char> whiteAlpha(area*2,255);
- for(int i=0;i<area;i++)alpha[i]=whiteAlpha[2*i+1]=pixels[i].a;
- mask=LoadTextureFromImage({whiteAlpha.data(),head.width,head.height,1,PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA});
+ for(int i=0;i<area;i++)alpha[i]=pixels[i].a;
+ mask=sprite_outline::uploadWhite(alpha,head.width,head.height);
  UnloadImage(head);
  if(!art.id||!mask.id){unload();return;}
  SetTextureFilter(art,TEXTURE_FILTER_BILINEAR);

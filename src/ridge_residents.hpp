@@ -1,5 +1,6 @@
 #pragma once
 #include "ridge_puppet_geometry.hpp"
+#include "sprite_outline.hpp"
 #include "sprite_mesh_stream.hpp"
 
 namespace actor_art {
@@ -23,11 +24,9 @@ inline void loadPaint(Material& material,const char* path,int height=1024){
  ImageFormat(&img,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
  material.paint=LoadTextureFromImage(img);
  const auto* pixels=static_cast<Color*>(img.data);
- std::vector<unsigned char> mask(img.width*img.height*2,255);
  material.alpha.resize(img.width*img.height);
- for(size_t i=0;i<material.alpha.size();i++)mask[i*2+1]=material.alpha[i]=pixels[i].a;
- Image silhouette{mask.data(),img.width,img.height,1,PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA};
- material.mask=LoadTextureFromImage(silhouette);UnloadImage(img);
+ for(size_t i=0;i<material.alpha.size();i++)material.alpha[i]=pixels[i].a;
+ material.mask=sprite_outline::uploadWhite(material.alpha,img.width,img.height);UnloadImage(img);
  for(auto* tex:{&material.paint,&material.mask}){
   GenTextureMipmaps(tex);SetTextureFilter(*tex,TEXTURE_FILTER_TRILINEAR);
   SetTextureFilter(*tex,TEXTURE_FILTER_ANISOTROPIC_8X);
@@ -62,14 +61,29 @@ inline void unload(){
 }
 inline float cross(Vector2 a,Vector2 b,Vector2 c){return (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);}
 inline bool touched(const Material& material,const Vertex& a,const Vertex& b,const Vertex& c,Vector2 q){
+ const auto outside=[](float p,float v0,float v1,float v2){
+  return (v0<p-.5f&&v1<p-.5f&&v2<p-.5f)||(v0>p+.5f&&v1>p+.5f&&v2>p+.5f);
+ };
+ if(outside(q.x,a.xy.x,b.xy.x,c.xy.x)||outside(q.y,a.xy.y,b.xy.y,c.xy.y))return false;
  const float area=cross(a.xy,b.xy,c.xy);
  if(std::abs(area)<.00001f)return false;
  const float t=cross(a.xy,q,c.xy)/area,u=cross(a.xy,b.xy,q)/area;
- if(t<0||u<0||t+u>1)return false;
- const auto texel=[&](float v,float w,float z,int span){return std::clamp(int((v+t*(w-v)+u*(z-v))*span),0,span-1);};
- const int x=texel(a.uv.x,b.uv.x,c.uv.x,material.paint.width);
- const int y=texel(a.uv.y,b.uv.y,c.uv.y,material.paint.height);
- return material.alpha[y*material.paint.width+x]>=45;
+
+ // The GPU minifies the painted atlas. A single invisible texel can
+ // sit in the middle of otherwise opaque fur. Sample within the same
+ // projected pixel, even where it straddles the boundary of two faces.
+ const auto covered=[&](float i,float j){
+  if(i<0||j<0||i+j>1)return false;
+  const auto texel=[&](float v,float w,float z,int span){return std::clamp(int((v+i*(w-v)+j*(z-v))*span),0,span-1);};
+  const int x=texel(a.uv.x,b.uv.x,c.uv.x,material.paint.width);
+  const int y=texel(a.uv.y,b.uv.y,c.uv.y,material.paint.height);
+  return material.alpha[y*material.paint.width+x]>=45;
+ };
+ if(covered(t,u))return true;
+ const float d=.41f/area;
+ const float tx=(c.xy.y-a.xy.y)*d,ty=(a.xy.x-c.xy.x)*d;
+ const float ux=(a.xy.y-b.xy.y)*d,uy=(b.xy.x-a.xy.x)*d;
+ return covered(t+tx,u+ux)||covered(t-tx,u-ux)||covered(t+ty,u+uy)||covered(t-ty,u-uy);
 }
 // Reuse the corners of the deformable grid instead of emitting the same
 // vertex four times for each lit pose and silhouette.

@@ -120,13 +120,22 @@ inline Vector2 reserveSpriteDepth(){
  if(clear)clear(0x00000100); // GL_DEPTH_BUFFER_BIT
  return {-.95f,.90f};
 }
-template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 depthMin,Vector2 depthMax,Paint&& paint,float rimRadius,Rectangle visible={}){
+template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 depthMin,Vector2 depthMax,Paint&& paint,float rimRadius,Rectangle visible={},bool fixedProjection=false){
     static const auto get=reinterpret_cast<void(*)(unsigned,int*)>(glfwGetProcAddress("glGetIntegerv"));
     static const auto enabled=reinterpret_cast<unsigned char(*)(unsigned)>(glfwGetProcAddress("glIsEnabled"));
     if(shadowBuilding||!get||!enabled||!edgeCoverage.id||depthMax.x<depthMin.x)return false;
     const auto projection=rlGetMatrixProjection(),view=rlGetMatrixModelview(),local=rlGetMatrixTransform();
-    if(local.m0!=1||local.m5!=1||local.m1!=0||local.m4!=0||local.m12!=0||local.m13!=0||
+    if(local.m0!=1||local.m5<=0||local.m4!=0||local.m12!=0||
        view.m1!=0||view.m4!=0||projection.m15!=1)return false;
+    // Keep supersampling on slopes. The vertices will be tilted inside the
+    // coverage target, so the clip must follow them and the resolve must not
+    // apply that same transform a second time.
+    const ground_support::Plane ground{local.m1,local.m5,local.m13};
+    if(!ground.level()){
+        const auto bounds=ground.bounds({depthMin.x,depthMin.y,depthMax.x-depthMin.x,depthMax.y-depthMin.y});
+        depthMin.y=bounds.y;depthMax.y=bounds.y+bounds.height;
+        if(visible.width>0&&visible.height>0)visible=ground.bounds(visible);
+    }
     int viewport[4];get(0x0BA2,viewport);
     const float px=projection.m0*viewport[2]*.5f,py=-projection.m5*viewport[3]*.5f;
     const float sx=px*view.m0,sy=py*view.m5;
@@ -136,24 +145,42 @@ template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 dept
     // Clip only the scratch rectangle. Keep a guard on all four sides,
     // including when a wing or a weapon reaches the viewport edge.
     const int margin=outline.a?6:2;
-    float left=std::max(0.f,std::floor(depthMin.x*sx+tx))-margin;
-    float top=std::max(0.f,std::floor(depthMin.y*sy+ty))-margin;
-    int width=int(std::min(float(viewport[2]),std::ceil(depthMax.x*sx+tx))-left)+margin;
-    int height=int(std::min(float(viewport[3]),std::ceil(depthMax.y*sy+ty))-top)+margin;
+    const float x0=std::floor(depthMin.x*sx+tx),y0=std::floor(depthMin.y*sy+ty);
+    const float x1=std::ceil(depthMax.x*sx+tx),y1=std::ceil(depthMax.y*sy+ty);
+    float left=std::max(0.f,x0)-margin,top=std::max(0.f,y0)-margin;
+    int width=int(std::min(float(viewport[2]),x1)-left)+margin;
+    int height=int(std::min(float(viewport[3]),y1)-top)+margin;
     if(width<=0||height<=0)return false;
-    const auto fits=[&](int n){return width*n<=edgeCoverage.texture.width&&height*n<=edgeCoverage.texture.height;};
-    if(!fits(2))return false;
+    // The sample grid also determines texture LOD. Decide it for the entire
+    // pose, even when only a sliver of it is inside the current viewport.
+    const int fullWidth=int(x1-x0)+2*margin,fullHeight=int(y1-y0)+2*margin;
+    const auto fits=[&](int n){return fullWidth*n<=edgeCoverage.texture.width&&fullHeight*n<=edgeCoverage.texture.height;};
+    // A conservative animation envelope may exceed the target at high DPI.
+    // Test the full tighter geometry before giving up coverage in that case.
+    if(!fits(2)&&(fixedProjection||visible.width<=0||visible.height<=0||
+       std::ceil(visible.width*sx)+1+2*margin>edgeCoverage.texture.width/2||
+       std::ceil(visible.height*sy)+1+2*margin>edgeCoverage.texture.height/2))return false;
     // Use the physical pixel grid, independent of how an actor was authored.
     const int n=actorResolve.id&&std::max(sx,sy)<=1.65f&&fits(4)?4:2;
     // Choose the same sample grid as before, then remove whole empty rows and
     // columns. An animated wing must never change the sample count or phase.
-    if(visible.width>0&&visible.height>0){
+    const bool crop=visible.width>0&&visible.height>0;
+    const bool mask=fixedProjection&&crop;
+    int maskX=0,maskY=0,maskW=width,maskH=height;
+    if(crop){
         const float right=std::min(left+width,std::ceil((visible.x+visible.width)*sx+tx)+margin);
         const float bottom=std::min(top+height,std::ceil((visible.y+visible.height)*sy+ty)+margin);
-        left=std::max(left,std::floor(visible.x*sx+tx)-margin);
-        top=std::max(top,std::floor(visible.y*sy+ty)-margin);
-        width=int(right-left);height=int(bottom-top);
-        if(width<=2||height<=2)return true;
+        const float l=std::max(left,std::floor(visible.x*sx+tx)-margin);
+        const float t=std::max(top,std::floor(visible.y*sy+ty)-margin);
+        maskW=int(right-l);maskH=int(bottom-t);
+        if(maskW<=2||maskH<=2)return true;
+        if(mask){
+            // Preserve the projection of the last falling frame. Changing the
+            // matrix here can shift the coverage of thin edges after landing.
+            maskX=int(l-left);maskY=int(top+height-bottom);
+        }else{
+            left=l;top=t;width=maskW;height=maskH;
+        }
     }
     const bool clipped=enabled(0x0C11)!=0,world=native_world::drawingWorld,depth=sceneDepth;
     int scissor[4];if(clipped)get(0x0C10,scissor);
@@ -163,7 +190,12 @@ template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 dept
     // Align samples to the final pixel grid, including fractional camera
     // translations. Never mix the current pose with a previous frame.
     rlDrawRenderBatchActive();rlEnableFramebuffer(edgeCoverage.id);
-    rlViewport(0,0,width*n,height*n);rlEnableScissorTest();rlScissor(0,0,width*n,height*n);
+    rlViewport(0,0,width*n,height*n);rlEnableScissorTest();
+    if(mask){
+        // Clear all texels read by both the resolve and the hover rim.
+        const int guard=2+int(std::ceil(rimRadius*std::max(sx,sy)));
+        rlScissor((maskX-guard)*n,(maskY-guard)*n,(maskW+guard*2)*n,(maskH+guard*2)*n);
+    }else rlScissor(0,0,width*n,height*n);
     ClearBackground(BLANK);
     rlSetMatrixProjection(MatrixOrtho(0,width*n,height*n,0,0,1));
     Matrix sampleView=MatrixScale(sx*n,sy*n,1);
@@ -177,7 +209,19 @@ template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 dept
     sceneDepth=depth;native_world::drawingWorld=world;
     rlSetMatrixProjection(projection);rlSetMatrixModelview(view);
     rlEnableFramebuffer(framebuffer);rlViewport(viewport[0],viewport[1],viewport[2],viewport[3]);
-    if(clipped)rlScissor(scissor[0],scissor[1],scissor[2],scissor[3]);else rlDisableScissorTest();
+    const auto restoreScissor=[&]{
+        if(clipped)rlScissor(scissor[0],scissor[1],scissor[2],scissor[3]);else rlDisableScissorTest();
+    };
+    if(mask){
+        int x=viewport[0]+int(left)+maskX;
+        int y=viewport[1]+viewport[3]-int(top)-height+maskY;
+        int right=x+maskW,up=y+maskH;
+        if(clipped){
+            x=std::max(x,scissor[0]);y=std::max(y,scissor[1]);
+            right=std::min(right,scissor[0]+scissor[2]);up=std::min(up,scissor[1]+scissor[3]);
+        }
+        rlScissor(x,y,std::max(0,right-x),std::max(0,up-y));
+    }else restoreScissor();
 
     BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
     // Keep an empty guard pixel inside the scratch rectangle. The wider
@@ -185,6 +229,7 @@ template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 dept
     const int inset=n==4?1:0,w=width-2*inset,h=height-2*inset;
     const Rectangle src={float(inset*n),float(inset*n),float(w*n),-float(h*n)};
     const Rectangle dst={(left+inset-tx)/sx,(top+inset-ty)/sy,w/sx,h/sy};
+    if(!ground.level()){rlPushMatrix();rlLoadIdentity();}
     if(rimRadius>0){
         const float tw=edgeCoverage.texture.width,th=edgeCoverage.texture.height;
         const float bounds[]={rimRadius*sx*n/tw,rimRadius*sy*n/th,(width*n-.5f)/tw,(height*n-.5f)/th};
@@ -197,8 +242,10 @@ template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 dept
     }
     if(n==4)BeginShaderMode(actorResolve);
     DrawTexturePro(edgeCoverage.texture,src,dst,{},0,WHITE);
+    if(!ground.level())rlPopMatrix();
     if(n==4)EndShaderMode();
     native_world::endBlendMode();
+    if(mask)restoreScissor();
     return true;
 }
 template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 low,Vector2 high,Paint&& paint){
@@ -346,6 +393,9 @@ inline void drawCreatureFaces(const std::vector<Face>& faces,bool paint,float de
   }
   for(int triangle=0;triangle<2;triangle++){
    int a=0,b=triangle+1,c=triangle+2;const auto& p=f.points;
+   // Caps are stored as four points with a repeated corner. Do not
+   // upload the redundant triangle to the color or texture buffers.
+   if(triangle==1&&((p[3].x==p[0].x&&p[3].y==p[0].y)||(p[3].x==p[2].x&&p[3].y==p[2].y)))continue;
    if((p[b].x-p[a].x)*(p[c].y-p[a].y)-(p[b].y-p[a].y)*(p[c].x-p[a].x)>0)std::swap(b,c);
    for(int i:{a,b,c}){
     float z=sceneDepth?depthBase+(f.vertexDepth[i]+.5f)*depthScale:f.vertexDepth[i];
@@ -402,6 +452,17 @@ public:
     }
     void setSkeleton(const hero_motion::Pose* pose){skeleton=pose;skinBone=-1;}
     void reuseStorage(Rig& other){faces.swap(other.faces);faces.clear();shadowFaces.swap(other.shadowFaces);shadowFaces.clear();}
+    // A one-off silhouette or portrait is never retained by frameRigs.
+    // Lend its empty face buffer for exactly this draw, including early exits.
+    struct TemporaryFaces {
+        Rig* rig;
+        static std::vector<Face>& freeFaces(){
+            static thread_local std::vector<Face> spare;
+            return spare;
+        }
+        explicit TemporaryFaces(Rig* current):rig(current){if(rig)rig->faces.swap(freeFaces());}
+        ~TemporaryFaces(){if(rig){rig->faces.clear();rig->faces.swap(freeFaces());}}
+    };
     Vector2 anchor()const{return {x,y};}
     void moveAnchor(float px,float py){
         float dx=px-x,dy=py-y;if(std::abs(dx)+std::abs(dy)<.00001f)return;
@@ -509,7 +570,13 @@ private:
         if(area<=.001f)return;
         const float depth=a.depth+b.depth+c.depth+d.depth;
         faces.push_back({{pa,pb,pc,pd},depth*.25f,shade(col,lighting)});
-        if(softBeams||filterEdges)for(Vector2 p:{pa,pb,pc,pd})includePoint(p);
+        if(softBeams||filterEdges){
+            // Pairwise reduction keeps bounds identical with a single update per face.
+            depthMin.x=std::min(depthMin.x,std::min(std::min(pa.x,pb.x),std::min(pc.x,pd.x)));
+            depthMin.y=std::min(depthMin.y,std::min(std::min(pa.y,pb.y),std::min(pc.y,pd.y)));
+            depthMax.x=std::max(depthMax.x,std::max(std::max(pa.x,pb.x),std::max(pc.x,pd.x)));
+            depthMax.y=std::max(depthMax.y,std::max(std::max(pa.y,pb.y),std::max(pc.y,pd.y)));
+        }
         if(smoothSurfaces)faces.back().vertexDepth={-.5f+a.depth*.001f,-.5f+b.depth*.001f,-.5f+c.depth*.001f,-.5f+d.depth*.001f};
     }
     void coloredFace(const Corner& a,const Corner& b,const Corner& c,const Corner& d,Color ca,Color cb,Color cc,Color cd){
@@ -668,9 +735,20 @@ public:
         // At a tight bend the ring frames can twist a quad across the light.
         closedShadow=softBeams&&!twoSidedShadow;
         int step=softBeams&&scale<1.6f&&!tapered?2:1;
-        std::vector<std::array<Corner,sides>> points(path.size());std::vector<std::array<Color,sides>> colors(path.size());
+        // Each worker builds one tube at a time. Every sampled vertex is
+        // written below, including on changes of material and ring stride.
+        struct Rings {
+            std::vector<std::array<Corner,sides>> points;
+            std::vector<std::array<Color,sides>> colors,lights;
+        };
+        static thread_local Rings rings;
+        auto& points=rings.points;
+        auto& colors=rings.colors;
+        auto& lights=rings.lights;
         const bool paint=creature_paint::available(material);
-        std::vector<std::array<Color,sides>> lights(paint?path.size():0);
+        points.resize(path.size());
+        colors.resize(path.size());
+        if(paint)lights.resize(path.size());
         static const auto circle=[](){std::array<P3,sides> result{};for(int i=0;i<sides;i++)result[i]={std::cos(i*2*PI/sides),std::sin(i*2*PI/sides),0};return result;}();
         P3 previousRight{1,0,0};
         for(size_t index=0;index<path.size();index++){
@@ -714,15 +792,18 @@ public:
         closedShadow=savedClosed;
 
     }
-    void prism(const std::array<P3,8>& p,Color col) {
+    void prism(const std::array<P3,8>& vertices,Color col) {
         bool savedClosed=closedShadow;closedShadow=true;
+        // Each closed part reuses its transformed corners for both body and shadow.
+        std::array<Corner,8> p;
+        for(int i=0;i<8;i++)p[i]=corner(vertices[i]);
         // Bottom, back, front, left, right, top, with a fixed world light.
-        face(p[0],p[3],p[2],p[1],col,.6f);
-        face(p[0],p[1],p[5],p[4],col,.78f+.12f*fx);
-        face(p[3],p[7],p[6],p[2],col,.82f-.12f*fx);
-        face(p[0],p[4],p[7],p[3],col,.84f+.13f*rx);
-        face(p[1],p[2],p[6],p[5],col,.84f-.13f*rx);
-        face(p[4],p[5],p[6],p[7],col,1.13f);
+        projectedFace(p[0],p[3],p[2],p[1],col,.6f);
+        projectedFace(p[0],p[1],p[5],p[4],col,.78f+.12f*fx);
+        projectedFace(p[3],p[7],p[6],p[2],col,.82f-.12f*fx);
+        projectedFace(p[0],p[4],p[7],p[3],col,.84f+.13f*rx);
+        projectedFace(p[1],p[2],p[6],p[5],col,.84f-.13f*rx);
+        projectedFace(p[4],p[5],p[6],p[7],col,1.13f);
 
         closedShadow=savedClosed;
     }
@@ -737,17 +818,20 @@ public:
         if(smoothSurfaces){rounded(center,size,col);return;}
         constexpr float ring[8][2]={{1,0},{.7071f,.7071f},{0,1},{-.7071f,.7071f},
                                    {-1,0},{-.7071f,-.7071f},{0,-1},{.7071f,-.7071f}};
-        std::array<std::array<P3,8>,3> p;
+        std::array<std::array<Corner,8>,3> p;
         const float level[]={-.5f,.08f,.5f},radius[]={.72f,1.f,.72f};
-        for(int j=0;j<3;j++)for(int i=0;i<8;i++)p[j][i]=center+P3{ring[i][0]*size.r*.5f*radius[j],ring[i][1]*size.f*.5f*radius[j],size.z*level[j]};
+        for(int j=0;j<3;j++)for(int i=0;i<8;i++){
+            p[j][i]=corner(center+P3{ring[i][0]*size.r*.5f*radius[j],ring[i][1]*size.f*.5f*radius[j],size.z*level[j]});
+        }
         for(int j=0;j<2;j++)for(int i=0;i<8;i++){
             int n=(i+1)%8;float normalR=(ring[i][0]+ring[n][0])*.5f,normalF=(ring[i][1]+ring[n][1])*.5f;
             float light=.86f+.18f*(normalR*rx+normalF*fx)+(j?.14f:-.06f);
-            face(p[j][i],p[j][n],p[j+1][n],p[j+1][i],col,light);
+            projectedFace(p[j][i],p[j][n],p[j+1][n],p[j+1][i],col,light);
         }
+        const Corner top=corner(center+P3{0,0,size.z*.5f}),bottom=corner(center-P3{0,0,size.z*.5f});
         for(int i=0;i<8;i+=2){
-            face(center+P3{0,0,size.z*.5f},p[2][i],p[2][(i+1)%8],p[2][(i+2)%8],col,1.18f);
-            face(center-P3{0,0,size.z*.5f},p[0][(i+2)%8],p[0][(i+1)%8],p[0][i],col,.6f);
+            projectedFace(top,p[2][i],p[2][(i+1)%8],p[2][(i+2)%8],col,1.18f);
+            projectedFace(bottom,p[0][(i+2)%8],p[0][(i+1)%8],p[0][i],col,.6f);
         }
     }
     void reserve(size_t count){faces.reserve(count);}
@@ -771,6 +855,37 @@ public:
         }();
         return sphere;
     }
+private:
+    static P3 shapeNormal(P3 n,P3 size){
+        n={n.r/std::max(1.f,size.r),n.f/std::max(1.f,size.f),n.z/std::max(1.f,size.z)};
+        const float length=std::sqrt(n.r*n.r+n.f*n.f+n.z*n.z);
+        return length>0?n*(1/length):n;
+    }
+    struct RoundedPart {
+        struct Vertex {P3 offset,normal;};
+        std::array<std::array<Vertex,12>,7> points;
+    };
+    static const RoundedPart& roundPart(P3 size,const std::array<std::array<P3,12>,7>& sphere){
+        // The small parts on an equipped hero keep their exact dimensions
+        // while the joints move. Reuse local offsets and normals only.
+        // Screen position, lighting, depth, pose and shadow stay per frame.
+        constexpr size_t capacity=48; // bounded, under 96 KiB per hero-rendering thread
+        static thread_local std::array<RoundedPart,capacity> cache{};
+        static thread_local std::array<P3,capacity> keys{};
+        static thread_local size_t next=0,count=0;
+        for(size_t k=0;k<count;k++){
+            const auto key=keys[k];
+            if(key.r==size.r&&key.f==size.f&&key.z==size.z)return cache[k];
+        }
+        RoundedPart& part=cache[next];keys[next]=size;
+        next=(next+1)%cache.size();count=std::min(count+1,cache.size());
+        for(size_t j=0;j<sphere.size();++j)for(size_t i=0;i<sphere[j].size();++i){
+            const auto n=sphere[j][i];
+            part.points[j][i]={{n.r*size.r*.5f,n.f*size.f*.5f,n.z*size.z*.5f},shapeNormal(n,size)};
+        }
+        return part;
+    }
+public:
     void rounded(P3 center,P3 size,Color col,int paintCell=-1,bool paintBack=false,int reverseCell=-1,bool wrapPaint=false,bool tintPaint=false){
         bool savedClosed=closedShadow;closedShadow=true;
         auto point=[&](P3 p){return center+P3{p.r*size.r*.5f,p.f*size.f*.5f,p.z*size.z*.5f};};
@@ -782,22 +897,41 @@ public:
             std::array<std::array<Corner,columns>,rows> points;
             std::array<std::array<Color,columns>,rows> colors{};
             decltype(colors) paintColors{};
-            for(size_t j=0;j<rows;j++)for(size_t i=0;i<columns;i++){
+            const bool painted=paintCell>=0||reverseCell>=0;
+            const auto shadePart=[&](size_t j,size_t i,P3 n){
+                const float lighting=surfaceLight(n);
+                colors[j][i]=shade(col,lighting);
+                if(painted)paintColors[j][i]=tintPaint?colors[j][i]:shade(WHITE,lighting);
+            };
+            bool ready=false;
+            if constexpr(columns==12&&rows==7){
+                if(skeleton&&smoothSurfaces&&!softBeams){
+                    const auto& shape=roundPart(size,sphere);
+                    for(size_t j=0;j<rows;++j)for(size_t i=0;i<columns;++i){
+                        const auto& v=shape.points[j][i];
+                        points[j][i]=corner(center+v.offset);
+                        shadePart(j,i,v.normal);
+                    }
+                    ready=true;
+                }
+            }
+            if(!ready)for(size_t j=0;j<rows;j++)for(size_t i=0;i<columns;i++){
                 P3 n=sphere[j][i];
                 points[j][i]=corner(point(n));
                 if(!smoothSurfaces)continue;
-                if(!(softBeams&&scale<1.6f)){
-                    n={n.r/std::max(1.f,size.r),n.f/std::max(1.f,size.f),n.z/std::max(1.f,size.z)};
-                    float length=std::sqrt(n.r*n.r+n.f*n.f+n.z*n.z);if(length>0)n=n*(1/length);
-                }
-                float lighting=surfaceLight(n);colors[j][i]=shade(col,lighting);paintColors[j][i]=shade(tintPaint?col:WHITE,lighting);
+                if(!(softBeams&&scale<1.6f))n=shapeNormal(n,size);
+                shadePart(j,i,n);
             }
             for(size_t j=0;j+1<sphere.size();j++)for(size_t i=0;i<sphere[0].size();i++){
-                size_t n=(i+1)%sphere[0].size();P3 normal=(sphere[j][i]+sphere[j][n]+sphere[j+1][n]+sphere[j+1][i])*.25f;
+                const size_t n=(i+1)%sphere[0].size();
+                // Smooth parts already have lighting at every vertex.
+                P3 normal{};
+                if(!smoothSurfaces||painted)normal=(sphere[j][i]+sphere[j][n]+sphere[j+1][n]+sphere[j+1][i])*.25f;
                 size_t before=faces.size();
-                projectedFace(points[j][i],points[j][n],points[j+1][n],points[j+1][i],col,surfaceLight(normal));
+                projectedFace(points[j][i],points[j][n],points[j+1][n],points[j+1][i],col,smoothSurfaces?1.f:surfaceLight(normal));
                 if(faces.size()==before)continue;
                 if(smoothSurfaces){auto& f=faces.back();f.smooth=true;f.vertexColors={colors[j][i],colors[j][n],colors[j+1][n],colors[j+1][i]};}
+                if(!painted)continue;
                 // Paint the original front skin, using its exact vertices.
                 // No second shell, depth offset or protruding rectangular edge.
                 bool reverse=reverseCell>=0&&normal.f<0;
@@ -830,9 +964,8 @@ public:
                         u=std::clamp((u+1)*.5f,.00390625f,.99609375f);v=std::clamp((1-v)*.5f,.00390625f,.99609375f);
                         if(paintTexture==creature_paint::cobraSkin.id)u=.11f+u*.78f;
                         f.uv[k]=creature?creature_paint::uv(cell-100,u,v):hero_paint::uv(cell,u,v);
-                        const Color light[]={paintColors[j][i],paintColors[j][n],paintColors[j+1][n],paintColors[j+1][i]};
-                        f.vertexColors[k]=light[k];
                     }
+                    f.vertexColors={paintColors[j][i],paintColors[j][n],paintColors[j+1][n],paintColors[j+1][i]};
                     f.smooth=true;
                 }
             }
@@ -894,9 +1027,10 @@ public:
         P3 u=flat>.001f?P3{axis.f/flat,-axis.r/flat,0}:P3{1,0,0};
         P3 v{axis.f*u.z-axis.z*u.f,axis.z*u.r-axis.r*u.z,axis.r*u.f-axis.f*u.r};
         u=u*(width*.5f);v=v*(depth*.5f);
-        std::array<P3,4> p={base-u-v,base+u-v,base+u+v,base-u+v};
-        for(int i=0;i<4;i++)face(p[i],p[(i+1)%4],tip,tip,col,.83f+i*.09f);
-        face(p[3],p[2],p[1],p[0],col,.65f);
+        const std::array<Corner,4> p={corner(base-u-v),corner(base+u-v),corner(base+u+v),corner(base-u+v)};
+        const auto apex=corner(tip);
+        for(int i=0;i<4;i++)projectedFace(p[i],p[(i+1)%4],apex,apex,col,.83f+i*.09f);
+        projectedFace(p[3],p[2],p[1],p[0],col,.65f);
     }
     void limb(P3 a,P3 b,float width,float depth,Color col) {
         float r=width/2,f=depth/2;
@@ -966,21 +1100,34 @@ public:
         }
         return false;
     }
+    bool overlapsArt(Rectangle art)const{
+        // Only filtered rigs track the full extent. Keep a sample of slack
+        // for the centre of a mask cell near a rasterized edge.
+        constexpr float pad=Silhouette::Step;
+        return !filterEdges||depthMin.x>depthMax.x||
+               (depthMax.x+pad>=art.x&&depthMin.x-pad<=art.x+art.width&&
+                depthMax.y+pad>=art.y&&depthMin.y-pad<=art.y+art.height);
+    }
     void rasterize(Silhouette& mask)const{
         mask.reset(anchor());
         for(const Face& face:faces){
             if(!face.smooth&&face.color.a<128)continue;
+            // The two triangles of a face share a small rectangle on the
+            // silhouette grid. Skip sub-cell details with no sample centre.
+            const auto& p=face.points;
+            const auto grid=[](float bound,float origin){return (bound-origin)/Silhouette::Step-.5f;};
+            const int left=std::max(0,int(std::ceil(grid(std::min({p[0].x,p[1].x,p[2].x,p[3].x}),mask.origin.x))));
+            const int right=std::min(Silhouette::Width-1,int(std::floor(grid(std::max({p[0].x,p[1].x,p[2].x,p[3].x}),mask.origin.x))));
+            if(left>right)continue;
+            const int top=std::max(0,int(std::ceil(grid(std::min({p[0].y,p[1].y,p[2].y,p[3].y}),mask.origin.y))));
+            const int bottom=std::min(Silhouette::Height-1,int(std::floor(grid(std::max({p[0].y,p[1].y,p[2].y,p[3].y}),mask.origin.y))));
+            if(top>bottom)continue;
             for(int t=0;t<2;t++){
                 const int ib=t+1,ic=t+2;
                 const Vector2 a=face.points[0],b=face.points[ib],c=face.points[ic];
                 const float bx=b.x-a.x,by=b.y-a.y,cx=c.x-a.x,cy=c.y-a.y;
                 const float det=bx*cy-by*cx;
                 if(std::abs(det)<.00001f)continue;
-                const auto grid=[](float bound,float origin){return (bound-origin)/Silhouette::Step-.5f;};
-                const int left=std::max(0,int(std::ceil(grid(std::min({a.x,b.x,c.x}),mask.origin.x))));
-                const int right=std::min(Silhouette::Width-1,int(std::floor(grid(std::max({a.x,b.x,c.x}),mask.origin.x))));
-                const int top=std::max(0,int(std::ceil(grid(std::min({a.y,b.y,c.y}),mask.origin.y))));
-                const int bottom=std::min(Silhouette::Height-1,int(std::floor(grid(std::max({a.y,b.y,c.y}),mask.origin.y))));
                 const float inv=1/det;
                 for(int row=top;row<=bottom;row++)for(int col=left;col<=right;col++){
                     if(mask.has(col,row))continue;
@@ -1067,7 +1214,7 @@ public:
                     if(activeTexture&&activeTexture==hero_paint::turn::atlas.id)EndShaderMode();
                     if(texture==hero_paint::turn::atlas.id)BeginShaderMode(hero_paint::turn::shader);
                 }
-                rlCheckRenderBatchLimit(256*6);rlSetTexture(texture);rlBegin(RL_TRIANGLES);rlSetTexture(texture);
+                rlCheckRenderBatchLimit(256*6);sprite_stream::beginTriangles(texture);
                 activeTexture=texture;remaining=256;
             }
             for(int triangle=0;triangle<2;triangle++){
@@ -1126,24 +1273,51 @@ inline WeaponPose forwardStrike(const AnimationState& state,float progress,bool 
 // The owl and ridge meshes provide tighter bounds from their live vertices.
 // Measured in the local coordinates used for the live colour pass. Poses
 // with their own hit transform or fall rig retain the full safety bounds.
-inline Rectangle liveCoverage(const Enemy& e,float x,float y){
- if(!e.alive)return {};
+// Keep the full animation envelope during the fall. At ground contact
+// use the same poses as the settled draw paths and trim only empty pixels.
+inline Rectangle layerCoverage(const Enemy& e,float x,float y){
+ const bool rest=!e.alive;
+ if(rest&&!e.corpseGrounded())return {};
  const auto lean=e.hitLean();
- if(lean.x||lean.y)return {};
+ if((lean.x||lean.y)&&e.type!=VolcanoBossType)return {};
  Rectangle b{};
  if(caldera_quadruped::handles(e.type)){
-  const auto p=caldera_quadruped::pose(e.type,e.animation,e.volcanoAction(),game.volcanoSpecialPose(e));
+  const auto p=rest?caldera_quadruped::pose(e.type,e.animation,-1,-1,1,e.deathScreenSide()):
+                    caldera_quadruped::pose(e.type,e.animation,e.volcanoAction(),game.volcanoSpecialPose(e));
   b=caldera_quadruped::frame(e.type,p).bounds();
  }else if(e.type==LavaSalamanderType&&volcano_actors::salamander_art::ready()){
   using namespace volcano_actors::salamander_art;
-  b=frame(pose(e.animation,e.volcanoAction(),0,int(e.animation.direction)>3?-1:1)).bounds();
+  const auto p=rest?pose(lastPose(e),e.deathAction,1,e.deathScreenSide()):
+                    pose(e.animation,e.volcanoAction(),0,int(e.animation.direction)>3?-1:1);
+  b=frame(p).bounds();
  }else if(e.type==CinderhornType&&volcano_actors::cinderhorn_turn::ready()){
-  const auto& f=volcano_actors::cinderhorn_turn::frame(e);
+  namespace horn=volcano_actors::cinderhorn_turn;
+  const auto p=rest?horn::fallingPose(regional_enemy_art::finalHitPose(e),e.deathSide(),1):horn::pose(e);
+  const auto& f=horn::frame(p);
   b=f.mesh.bounds();
   const float s=cinderhorn_gait::Scale;
   b={b.x*s,(b.y+f.drop)*s*f.riseScale,b.width*s,b.height*s*f.riseScale};
  }else if(marshEnemy(e.type)){
-  b=marsh_art::liveBounds(e);
+  b=marsh_art::layerBounds(e);
+ }else if(rest&&e.type==VolcanoBossType&&varkhor_death_art::ash.id){
+  b=varkhor_death_art::PileArea;
+ }else if(rest&&(e.type==SporekinType||e.type==DuneEyeType)){
+  using namespace regional_enemy_art;
+  b=worldBounds({0,0,Cell,Cell},e.type,e.animation.direction);
+  if(e.type==SporekinType&&sporekinFalls[sporeView(e.animation.direction)].art.id)b.y+=SporekinGroundDrop;
+ }else if(rest&&(e.type==ObsidianSentinelType||e.type==GlassReaperType||e.type==VolcanoBossType)){
+  return {};
+ }else if(e.type==VolcanoBossType&&volcano_actors::basalt::art.id){
+  // At high DPI the fixed envelope for a complete punch is wider than
+  // the scratch texture. Bound the current pose, including its hit lean.
+  if(rlGetMatrixModelview().m0<=1.65f)return {};
+  const float scale=volcano_actors::bodyScale(e.type-VolcanoFirstType);
+  const float special=game.volcanoSpecialPose(e);
+  b=volcano_actors::basalt::pose(e.animation,e.volcanoAction(),special,nullptr,
+                                volcano_actors::punchTarget(e),scale).bounds(scale,special>=0);
+  const float dx=-lean.x*b.y,dx2=-lean.x*(b.y+b.height);
+  b.x+=std::min(dx,dx2);b.width+=std::abs(dx2-dx);
+  b.y*=1-lean.y;b.height*=1-lean.y;
  }else if(e.type==ObsidianSentinelType){
   volcano_actors::draw(e.type,0,0,1,e.animation,e.volcanoAction(),BLANK,nullptr,false,false,false,
                        game.volcanoSpecialPose(e),nullptr,0,1,0,nullptr,{},&b);
@@ -1152,15 +1326,19 @@ inline Rectangle liveCoverage(const Enemy& e,float x,float y){
  }else if(e.type==DuneJackalType&&volcano_actors::jackal_blender::ready()){
   namespace jackal=volcano_actors::jackal_blender;
   b={-jackal::AnchorX,-jackal::AnchorY,jackal::Width,jackal::Height};
+ }else if(e.type==SporekinType&&regional_enemy_art::sporekin::rig.art.id){
+  b={-78,-102,156,125};
  }else if(e.type==SporekinType||e.type==DuneEyeType){
   const auto f=regional_enemy_art::spriteFrame(e);
   if(f.index>=0&&f.index<int(f.atlas.cellExtents.size()))
    b=regional_enemy_art::worldBounds(f.atlas.cellExtents[f.index],e.type,e.animation.direction);
  }else if(e.type==FireImpType||e.type==AshWraithType){
   const auto species=e.type==FireImpType?caldera_puppets::Imp:caldera_puppets::Wraith;
-  const float action=e.volcanoAction();
+  const float action=rest?-1.f:e.volcanoAction();
   if(!caldera_puppets::ready(species)||(action>0&&action<.45f))return {}; // light around the held spell
-  const auto p=caldera_puppets::living(species,e.animation,action);
+  const int flank=e.deathScreenSide();
+  const auto p=rest?caldera_puppets::fall(species,e.animation,-1,1,flank?float(flank):int(e.animation.direction)>3?-1.f:1.f):
+                    caldera_puppets::living(species,e.animation,action);
   Vector2 lo{1000,1000},hi{-1000,-1000};
   for(size_t i=0;i<p.count;i++){
    const auto& part=p.pieces[i];
@@ -1198,7 +1376,8 @@ inline bool drawLayeredActor(const Enemy& e,float x,float y,float size,Color out
   up=regional_enemy_art::AnchorY+14;
  }else if(e.type==BellKeeper){side=161;up=226;down=72;}
  else if(e.type==VolcanoBossType){side=218;up=268;down=114;}
- else if(e.type==GlassReaperType||e.type==ObsidianSentinelType){side=154;up=172;down=70;}
+ else if(e.type==ObsidianSentinelType){side=154*SentinelArtScale;up=172*SentinelArtScale;down=70*SentinelArtScale;}
+ else if(e.type==GlassReaperType){side=154;up=172;down=70;}
  else if(e.type==EmberDrakeType||e.type==CinderhornType){side=167;up=185;down=79;}
  if(!e.alive){side=std::max(side,154.f);down=std::max(down,96.f);}
  Vector2 low{x-size*side,y-size*up},high{x+size*side,y+size*down};
@@ -1209,8 +1388,15 @@ inline bool drawLayeredActor(const Enemy& e,float x,float y,float size,Color out
  }
  bool hit=false;
  const float rim=outline.a&&actorRim.id&&rimSampleBounds>=0?paintedRim(e.type,live&&e.alive):0.f;
- const auto coverage=live?liveCoverage(e,x,y):Rectangle{};
- if(drawWithEdgeCoverage(outline,low,high,[&]{hit=paint(rim?BLANK:outline);},rim,coverage))return hit;
+ const auto coverage=(live||(!e.alive&&size==1))?layerCoverage(e,x,y):Rectangle{};
+ const auto shaded=[&](int samples){
+  if(e.type!=VolcanoBossType){hit=paint(rim?BLANK:outline);return;}
+  const float saved=varkhor_death_art::coverageBias;
+  varkhor_death_art::coverageBias=samples==4?2.f:1.f;
+  hit=paint(rim?BLANK:outline);
+  varkhor_death_art::coverageBias=saved;
+ };
+ if(drawWithEdgeCoverage(outline,low,high,shaded,rim,coverage,!live||!e.alive))return hit;
  return paint(outline);
 }
 
@@ -1267,6 +1453,7 @@ inline bool draw(int species,float x,float y,float size,const AnimationState& st
     int cacheKey=shadowCacheKey;if(probe&&pickingFromPreparedFrame&&species==0)cacheKey=0;
     if(!shadowBuilding&&(!probe||pickingFromPreparedFrame)&&cacheKey>=0)for(auto& entry:frameRigs)if(entry.first==cacheKey){cached=&entry.second;break;}
     Rig& rig=cached?*cached:working;
+    Rig::TemporaryFaces temporary(!cached&&!shadowBuilding?&working:nullptr);
     // Shadow preparation uses a flat receiver before the receiver mesh is
     // raised. Reanchor its reused body geometry to the actual ground height.
     if(cached)rig.moveAnchor(x,y);

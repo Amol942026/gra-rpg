@@ -1,4 +1,5 @@
 #pragma once
+#include "caldera_details_qa.hpp"
 
 inline bool runBordersAndMagmaQA(const char* review){
  const fs::path out=review&&*review?fs::path(review):fs::path("qa-borders-and-magma");
@@ -34,6 +35,21 @@ inline bool runBordersAndMagmaQA(const char* review){
   return written;
  };
 
+ // White fill and rim isolate the rounded edge's subpixel coverage.
+ Image frameAA=imageOf([]{minimap_marker::frame({10,10,180,155},13,WHITE,WHITE);});
+ int smoothCorners=0;
+ if(frameAA.data){
+  for(int sy:{-1,1})for(int sx:{-1,1}){
+   int partial=0;
+   for(int y=0;y<13;y++)for(int x=0;x<13;x++){
+    const auto c=GetImageColor(frameAA,sx<0?10+x:189-x,sy<0?10+y:164-y);
+    partial+=c.r>2&&c.r<253;
+   }
+   smoothCorners+=partial>=9;
+  }
+  UnloadImage(frameAA);
+ }
+ check(smoothCorners==4,"all minimap corners have partial edge coverage");
  game=Game(12593);game.activateField(WorldLocation::Desert);game.messageTime=0;
  constexpr float low=MapWalkMin+.55f,high=MapWalkMax-.55f;
  int overpainted=0,remaining=0,rockPixels=0,sides=0;
@@ -174,6 +190,41 @@ inline bool runBordersAndMagmaQA(const char* review){
  check(narrowEdges==48,"the compact arrow keeps both a solid center and a single softened edge across HUD scales");
 
  game=Game(12593);game.activateField(WorldLocation::Volcano);game.messageTime=0;
+ check(volcano_art::bridgeBlend.id&&volcano_art::bridgeBlend.id!=rlGetShaderIdDefault(),"stone vaults and bridge transitions use the arch material");
+ // Read both dry contours and the submerged join on bends of each river.
+ // The floor is below the land, so the top of the foreground shelf must be
+ // measured in the projected channel, not on the terrain above it.
+ for(int river=0;river<2;river++){
+  int samples=0,partial[2]{},gaps=0;
+  for(float y:{14.f,41.f,67.f}){
+   game.player={lavaCenter(river,y)-4.f,y};
+   auto layer=imageOf([]{
+    native_world::beginOpaqueFrame();volcano_art::flow(false);native_world::finishOpaqueBackground();
+   });
+   if(!layer.data){check(false,"read channel coverage");continue;}
+   for(int step=-16;step<=16;step++){
+    const float v=y+step/16.f,x=lavaCenter(river,v);
+    auto base=screen({x-LavaHalfWidth,v}),lip=screen({x+LavaHalfWidth,v});
+    base.y+=VolcanoRiverDepth;lip.y+=VolcanoRiverDepth;
+    for(int side=0;side<2;side++){
+     const Vector2 ray=side?Vector2{base.x-lip.x,base.y-lip.y}:Vector2{28,14+VolcanoRiverDepth};
+     const Vector2 begin=side?lip:Vector2{base.x-ray.x,base.y-ray.y};
+     const int span=int(std::hypot(ray.x,ray.y));
+     for(int d=0;d<=span;d++){
+      const float t=float(d)/span;
+      const int a=GetImageColor(layer,int(begin.x+t*ray.x),int(begin.y+t*ray.y)).a;
+      partial[side]+=a>5&&a<250;
+      gaps+=d>=17&&a<250;
+     }
+    }
+    samples++;
+   }
+   UnloadImage(layer);
+  }
+  log<<"Channel "<<river<<" sections "<<samples<<" translucent samples "<<partial[0]<<" "<<partial[1]<<" gaps "<<gaps<<'\n';
+  check(samples==99&&!gaps&&partial[0]>0&&partial[1]>0&&partial[0]<3*samples&&partial[1]<3*samples,
+        "both basalt edges are narrow and the lava meets the foot of the wall without gaps");
+ }
  using namespace caldera_magma;
  std::array<std::array<int,10>,2> sections{};
  int within=0,airBurnouts=0,synchronized=0;
@@ -274,6 +325,7 @@ inline bool runBordersAndMagmaQA(const char* review){
   }
  }
 
+ calderaDetailsQA(out,target,log,check);
  game.activateField(WorldLocation::Swamp);game.player={32.5f,98.5f};game.time=1.6f;game.messageTime=0;
  const Vector2 origin=screenFlat({0,0});
  Image flat=imageOf([]{marsh_art::ground(false,false);});
@@ -304,6 +356,33 @@ inline bool runBordersAndMagmaQA(const char* review){
  check(marsh_art::peatReliefReady&&deeper>1500&&deeper>grass*.36f,"raised grass and moss add painted detail to the dry marsh terrain");
  check(water>1000&&path>100&&waterChanges==0&&pathChanges==0,"deep water and the centre of causeways retain their original material");
  if(review&&*review)check(photo("Runo-na-Mokradlach.png",{90,194,830,500}),"capture the detailed marsh floor in the game");
+ // Verify the live marker raster, including the other fountain after a use.
+ // Move away before reading the pixels so the hero arrow cannot hide a source.
+ game=Game(12593);
+ for(auto realm:{WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp}){
+  game.activateField(realm);
+  for(int used=0;used<=FountainCount;used++){
+   game.player=game.inMarsh()?marsh::Arrival:game.inVolcano()?VolcanoArrival:DesertArrival;
+   Image map=imageOf([]{minimap();});
+   bool visible=map.data;
+   for(int id=0;map.data&&id<FountainCount;id++){
+    const auto p=fieldMinimapPoint(minimapRect(),game.fountains()[id]);
+    const auto tint=id<used?Muted:id==0?Blue:rgb(238,123,123);
+    const auto actual=GetImageColor(map,int(p.x),int(p.y));
+    if(difference(actual,tint)>8){
+     visible=false;
+     log<<"Fountain marker mismatch realm "<<int(realm)<<" id "<<id<<" uses "<<used<<'\n';
+    }
+   }
+   if(map.data)UnloadImage(map);
+   check(visible,"mana and health markers reflect independent single uses on the active map");
+   if(used<FountainCount){
+    game.player=game.fountains()[used]+V{1.6f,0};
+    game.hp=game.mana=1;
+    check(game.useFountain(used),"the minimap scenario activates an unused fountain");
+   }
+  }
+ }
  UnloadRenderTexture(target);
  game=saved;prepareCanvas(oldScale);
  return passed;

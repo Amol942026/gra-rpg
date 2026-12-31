@@ -1,10 +1,11 @@
 #pragma once
+#include "terrain_masks.hpp"
 #include "copper_owl_atlas.hpp"
 #include "ridge_residents.hpp"
 #include "ground_cache.hpp"
 namespace ridge_art {
 inline Texture2D scenery{},passArt{},panorama{},rock{},field{},mini{},stairArt{},stairFlight{},stairStone{},mirrorFootprint{};
-inline Shader terrain{};
+inline Shader terrain{},iceFoot{};
 inline Texture2D refuge{},observatory{},porchWalls{},settledProps{},footprints{},glow{},ridgeContacts{},weatherMask{};
 inline int weatherLoc=-1;
 inline constexpr marsh_footprints::Foot pineRoots[]={{25,190,7,2},{48,195,11,3},{69,193,12,4},{88,183,17,5},{112,193,12,3},{137,193,9,3},{158,186,6,2}};
@@ -25,8 +26,55 @@ inline Texture2D texture(const char* name){
  Texture2D t=LoadTexture(path.c_str());
  if(t.id)SetTextureFilter(t,TEXTURE_FILTER_BILINEAR);return t;
 }
-inline Vector2 mapPoint(V p){return {90+(p.x-p.y)*.77f,30+(p.x+p.y-119)*.82f};}
-inline void load(){
+// The deck and its depth-sorted posts sample the same part of the pass
+// atlas. Compensate for the downsampling of plank grain and rope fibres
+// once at load time. Never pick up the matte beyond a silhouette.
+inline Texture2D loadPass(){
+ const char* path="assets/media/gran-zacmienia/przelecz.png";
+ Image sheet=LoadImage(path);
+ if(!sheet.data)return {};
+ ImageFormat(&sheet,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+ auto* texels=static_cast<Color*>(sheet.data);
+ const int w=sheet.width,h=std::min(375,sheet.height);
+ const std::vector<Color> source(texels,texels+w*h);
+ auto luma=[](Color p){return (p.r*54+p.g*183+p.b*19)/256;};
+ for(int y=2;y<h-2;++y)for(int x=2;x<w-2;++x){
+  const int at=y*w+x;
+  Color& pixel=texels[at];
+  if(pixel.a<128)continue;
+  const int center=luma(pixel);
+  int near=0,far=0;
+  for(int step:{-w,w,-1,1}){
+   auto difference=[&](int i){
+    const auto sample=source[at+i];
+    return (center-luma(sample))*int(sample.a)/255;
+   };
+   near+=difference(step);
+   far+=difference(step*2);
+  }
+  const int delta=std::clamp((near*3+far)/16,-28,28);
+  auto sharpen=[&](int channel){return static_cast<unsigned char>(std::clamp(channel+delta,0,255));};
+  pixel={sharpen(pixel.r),sharpen(pixel.g),sharpen(pixel.b),pixel.a};
+ }
+ Texture2D texture=LoadTextureFromImage(sheet);UnloadImage(sheet);
+ if(texture.id)SetTextureFilter(texture,TEXTURE_FILTER_BILINEAR);
+ return texture;
+}
+inline Vector2 mapPoint(V p){return terrain_masks::Ridge.point(p);}
+inline terrain_masks::Pixels buildMasks(){
+ constexpr int n=640;
+ terrain_masks::Pixels result(n);
+ auto pixels=result.field.data();
+ auto channel=[](float v){return static_cast<unsigned char>(std::lround(255*std::clamp(v,0.f,1.f)));};
+ for(int y=0;y<n;y++)for(int x=0;x<n;x++){
+  const V p{(x+.5f)*MapSize/n,(y+.5f)*MapSize/n};
+  const float edge=ridge::landMargin(p),road=ridge::road(p);
+  const bool bridge=ridge::bridgeDeck(p);
+  pixels[y*n+x]={channel(.5f+edge/16),channel((2.f-road)/1.25f),static_cast<unsigned char>(bridge?255:0),255};
+ }
+ return result;
+}
+inline void load(std::future<terrain_masks::Pixels>& work){
  refuge=LoadTexture("assets/media/gran-przyczolki/schronisko.png");
  observatory=LoadTexture("assets/media/gran-obserwatorium/obserwatorium.png");
  porchWalls=LoadTexture("assets/media/gran-obserwatorium/przedmurze.png");
@@ -45,6 +93,7 @@ inline void load(){
   rgba[y*96+x].a=static_cast<unsigned char>(255*fall*fall*fall);
  }
  glow=LoadTextureFromImage(halo);UnloadImage(halo);SetTextureFilter(glow,TEXTURE_FILTER_BILINEAR);
+ iceFoot=LoadShader(nullptr,"assets/shaders/podstawa-lodu.fs");
  stairArt=LoadTexture("assets/media/gran-bestie-i-schody/schody.png");
  if(stairArt.id)SetTextureFilter(stairArt,TEXTURE_FILTER_BILINEAR);
  stairFlight=LoadTexture("assets/media/gran-mur-i-cokoly/schodnia.png");
@@ -54,26 +103,21 @@ inline void load(){
  mirrorFootprint=LoadTexture("assets/media/gran-mur-i-cokoly/posadowienie.png");
  if(mirrorFootprint.id)SetTextureFilter(mirrorFootprint,TEXTURE_FILTER_BILINEAR);
  ridge_residents::load();
- scenery=texture("obiekty.png");passArt=texture("przelecz.png");panorama=texture("panorama.png");rock=texture("lupek.png");
+ scenery=texture("obiekty.png");passArt=loadPass();panorama=texture("panorama.png");rock=texture("lupek.png");
  ridgeContacts=LoadTexture("assets/media/niebo-grani/podparcie.png");
  weatherMask=LoadTexture("assets/media/niebo-grani/maska-chmur.png");
  for(auto tex:{ridgeContacts,weatherMask})if(tex.id)SetTextureFilter(tex,TEXTURE_FILTER_BILINEAR);
  if(rock.id){GenTextureMipmaps(&rock);SetTextureFilter(rock,TEXTURE_FILTER_TRILINEAR);SetTextureWrap(rock,TEXTURE_WRAP_REPEAT);}
  loadOwl();
- constexpr int n=640;
- Image mask=GenImageColor(n,n,BLACK),map=GenImageColor(180,112,BLANK);
- auto pixels=static_cast<Color*>(mask.data);
- auto channel=[](float v){return static_cast<unsigned char>(std::lround(255*std::clamp(v,0.f,1.f)));};
- for(int y=0;y<n;y++)for(int x=0;x<n;x++){
-  const V p{(x+.5f)*MapSize/n,(y+.5f)*MapSize/n};
-  const float edge=ridge::landMargin(p),road=ridge::road(p);
-  const bool bridge=ridge::bridgeDeck(p);
-  pixels[y*n+x]={channel(.5f+edge/16),channel((2.f-road)/1.25f),static_cast<unsigned char>(bridge?255:0),255};
-  if(edge>0||bridge){
-   auto q=mapPoint(p);ImageDrawPixel(&map,int(q.x),int(q.y),bridge?rgb(146,127,99):road<1.6f?rgb(169,162,140):edge<.9f?rgb(69,77,94):rgb(108,125,141));
-  }
- }
- field=LoadTextureFromImage(mask);mini=LoadTextureFromImage(map);UnloadImage(mask);UnloadImage(map);
+ auto pixels=work.get();
+ field=LoadTextureFromImage(pixels.ground());
+ mini=terrain_masks::Ridge.bake([&](V p){
+  const Color mask=pixels.at(p);
+  const float edge=(mask.r/255.f-.5f)*16,road=2-mask.g*1.25f/255.f;
+  if(mask.b)return rgb(146,127,99);
+  if(edge<=0)return BLANK;
+  return road<1.6f?rgb(169,162,140):edge<.9f?rgb(69,77,94):rgb(108,125,141);
+ });
  SetTextureFilter(field,TEXTURE_FILTER_BILINEAR);
  terrain=LoadShader("assets/shaders/mokradla.vs","assets/shaders/gran-zacmienia.fs");
  originLoc=GetShaderLocation(terrain,"origin");clockLoc=GetShaderLocation(terrain,"moment");
@@ -103,10 +147,10 @@ inline float mirrorWidth(int index,float row){
 // Logical rows in the 180 × 230 painting: the masonry carries the weight
 // above the loose snow and stones, which extend in front of this footing.
 inline constexpr float MirrorFoot=192.f,MirrorGlass=115.f,MirrorScale=.96f;
-inline void contact(int slot,Vector2 base,float size){
+inline void contact(int slot,V pos,Vector2 base,float size){
  if(!footprints.id||base.x+90*size<0||base.x-90*size>WorldW||base.y+34*size<0||base.y-22*size>WorldH)return;
- DrawTexturePro(footprints,{float(slot*360),0,360,112},
-                {base.x-90*size,base.y-22*size,180*size,56*size},{},0,WHITE);
+ ground_support::decal(pos,base,footprints,{float(slot*360),0,360,112},
+                {base.x-90*size,base.y-22*size,180*size,56*size},WHITE);
 }
 template<class Paint>inline void mirrorStrips(int index,Vector2 base,float size,bool upright,Paint paint){
  constexpr float cuts[]={0,138,142,146,149,230};
@@ -303,6 +347,8 @@ inline void unload(){
  ridge_residents::unload();
  for(auto t:{scenery,passArt,owl,owlParts,panorama,rock,field,mini,stairArt,stairFlight,stairStone,mirrorFootprint,refuge,observatory,porchWalls,settledProps,footprints,glow})if(t.id)UnloadTexture(t);
  owlMask.clear();owlPartMask.clear();
+ if(iceFoot.id&&iceFoot.id!=rlGetShaderIdDefault())UnloadShader(iceFoot);
+ iceFoot={};
  if(terrain.id&&terrain.id!=rlGetShaderIdDefault())UnloadShader(terrain);
  if(sunlight.id&&sunlight.id!=rlGetShaderIdDefault())UnloadShader(sunlight);
  if(domeReveal.id&&domeReveal.id!=rlGetShaderIdDefault())UnloadShader(domeReveal);

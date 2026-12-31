@@ -5,34 +5,81 @@
 #include <cmath>
 
 namespace minimap_marker {
-inline Shader shape{};
+inline Shader shape{},frameShader{};
+inline int frameSizeLoc=-1,rimLoc=-1;
+inline void frame(Rectangle r,float radius,Color fill,Color rim){
+ if(frameSizeLoc<0){
+  DrawRectangleRounded(r,radius*2/r.height,16,fill);
+  DrawRectangleRoundedLinesEx(r,radius*2/r.height,16,1.1f,rim);
+  return;
+ }
+ // A margin outside the rectangle gives coverage to the outside of each arc.
+ const Vector3 size{r.width*.5f,r.height*.5f,radius};
+ const auto edge=ColorNormalize(rim);
+ BeginShaderMode(frameShader);
+ SetShaderValue(frameShader,frameSizeLoc,&size,SHADER_UNIFORM_VEC3);
+ SetShaderValue(frameShader,rimLoc,&edge,SHADER_UNIFORM_VEC4);
+ const Texture2D white{rlGetTextureIdDefault(),1,1,1,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
+ DrawTexturePro(white,{0,0,1,1},{r.x-2,r.y-2,r.width+4,r.height+4},{},0,fill);
+ EndShaderMode();
+}
 inline int centerLoc=-1,headingLoc=-1;
 inline InstancedTriangles dots;
-inline int centersLoc=-1;
+inline int centersLoc=-1,siteMode=-1;
 constexpr int BatchSize=128;
 
 inline void load(){
- // One copy of the exact 36-point circle, instanced at the positions of
- // all live enemies. The only per-frame upload is two floats per marker.
+ frameShader=LoadShaderFromMemory(nullptr,R"GLSL(#version 330
+in vec2 fragTexCoord;
+in vec4 fragColor;
+uniform vec3 halfSizeRadius;
+uniform vec4 rim;
+out vec4 finalColor;
+void main(){
+ vec2 halfSize=halfSizeRadius.xy;
+ vec2 p=abs((fragTexCoord*2.-1.)*(halfSize+2.));
+ vec2 q=p-halfSize+halfSizeRadius.z;
+ float d=length(max(q,0.))+min(max(q.x,q.y),0.)-halfSizeRadius.z;
+ float pixel=max(fwidth(d),.001);
+ float coverage=1.-smoothstep(-.65*pixel,.65*pixel,d);
+ float edge=smoothstep(-1.-.6*pixel,-1.+.6*pixel,d);
+ vec4 ink=mix(fragColor,rim,edge);
+ finalColor=vec4(ink.rgb,ink.a*coverage);
+}
+)GLSL");
+ if(frameShader.id&&frameShader.id!=rlGetShaderIdDefault()){
+  frameSizeLoc=GetShaderLocation(frameShader,"halfSizeRadius");
+  rimLoc=GetShaderLocation(frameShader,"rim");
+ }
+ // Match the exact 36-point circles of the CPU fallback. A location
+ // uses two consecutive instances so intersecting rims keep their order.
  if(dots.load(R"GLSL(#version 330
 uniform mat4 mvp;
 uniform vec2 centers[128];
-uniform vec2 perimeter[36];
+uniform vec2 perimeter[108];
+uniform int siteMode;
+flat out vec4 paint;
 void main(){
  int triangle=gl_VertexID/3,corner=gl_VertexID%3;
- vec2 p=centers[gl_InstanceID];
- if(corner!=0)p+=perimeter[(triangle+2-corner)%36];
+ int layer=siteMode!=0?1+gl_InstanceID%2:0;
+ vec2 p=centers[siteMode!=0?gl_InstanceID/2:gl_InstanceID];
+ paint=(layer==0?vec4(255.,49.,44.,255.):layer==1?vec4(15.,23.,25.,255.):vec4(231.,219.,186.,255.))/255.;
+ if(corner!=0)p+=perimeter[layer*36+(triangle+2-corner)%36];
  gl_Position=mvp*vec4(p,0.,1.);
 }
 )GLSL",R"GLSL(#version 330
 out vec4 finalColor;
-void main(){finalColor=vec4(166.,90.,75.,255.)/255.;}
+flat in vec4 paint;
+void main(){finalColor=paint;}
 )GLSL")){
   centersLoc=GetShaderLocation(dots.shader,"centers[0]");
   const int perimeter=GetShaderLocation(dots.shader,"perimeter[0]");
-  if(centersLoc>=0&&perimeter>=0){
-   std::array<Vector2,36> ring{};
-   for(int i=0;i<36;i++)ring[i]={1.25f*std::cos((10*i)*DEG2RAD),1.25f*std::sin((10*i)*DEG2RAD)};
+  siteMode=GetShaderLocation(dots.shader,"siteMode");
+  if(centersLoc>=0&&perimeter>=0&&siteMode>=0){
+   std::array<Vector2,108> ring{};
+   int at=0;
+   for(float r:{1.4f,3.f,1.7f})for(int i=0;i<36;i++)
+    ring[at++]={r*std::cos((10*i)*DEG2RAD),r*std::sin((10*i)*DEG2RAD)};
    SetShaderValueV(dots.shader,perimeter,ring.data(),SHADER_UNIFORM_VEC2,int(ring.size()));
   }else dots.unload();
  }
@@ -77,10 +124,17 @@ void main(){
  headingLoc=GetShaderLocation(shape,"direction");
 }
 
-inline void enemies(const Vector2* points,int count){
+inline void markers(const Vector2* points,int count,bool locations=false){
  if(!count)return;
- if(dots.draw(36*3,count,[&]{rlSetUniform(centersLoc,points,SHADER_UNIFORM_VEC2,count);}))return;
- for(int i=0;i<count;i++)DrawCircleV(points[i],1.25f,{166,90,75,255});
+ const int mode=locations?1:0;
+ if(dots.draw(36*3,count*(1+mode),[&]{
+  rlSetUniform(centersLoc,points,SHADER_UNIFORM_VEC2,count);
+  rlSetUniform(siteMode,&mode,SHADER_UNIFORM_INT,1);
+ }))return;
+ for(int i=0;i<count;++i){
+  if(locations){DrawCircleV(points[i],3,{15,23,25,255});DrawCircleV(points[i],1.7f,{231,219,186,255});}
+  else DrawCircleV(points[i],1.4f,{255,49,44,255});
+ }
 }
 inline void draw(Vector2 position,Vector2 heading){
  if(centerLoc<0||headingLoc<0){
@@ -101,7 +155,9 @@ inline void draw(Vector2 position,Vector2 heading){
 }
 
 inline void unload(){
- dots.unload();centersLoc=-1;
+ if(frameShader.id&&frameShader.id!=rlGetShaderIdDefault())UnloadShader(frameShader);
+ frameShader={};frameSizeLoc=rimLoc=-1;
+ dots.unload();centersLoc=siteMode=-1;
  if(shape.id&&shape.id!=rlGetShaderIdDefault())UnloadShader(shape);
  shape={};centerLoc=headingLoc=-1;
 }

@@ -41,7 +41,15 @@ const std::vector<MountainInstance>& foothillRanges(){
     V p=a+(b-a)*t;
     const float drift=.36f*std::sin(i*.79f+side*1.21f)+.42f*std::sin(i*.37f+side*2.07f);
     if(side%2)p.x+=drift;else p.y+=drift;
-    result.push_back({p,.66f+(seed%40)*.009f,.47f+((seed>>7)%31)*.009f,int((seed>>12)%4)});
+    const bool near=side==1||side==2;
+    const float h=.47f+((seed>>7)%31)*.009f;
+    if(near){
+     // Move the entire foreground range down its projected height. Placing
+     // the feet at the rim used to slice off every summit at the sand mask.
+     const float down=(h*282.f+float((seed>>23)%26))/40.f;
+     p=p+V{down,down};
+    }
+    result.push_back({p,.66f+(seed%40)*.009f,h,int((seed>>12)%4)});
    }
   }
   std::sort(result.begin(),result.end(),[](const auto& a,const auto& b){return a.pos.x+a.pos.y<b.pos.x+b.pos.y;});
@@ -215,14 +223,22 @@ void main(){
  float aa=.56*length(vec2(dFdx(inside),dFdy(inside)));
  // Resolve the silhouette at the pixel scale and round the corners in
  // world space. Near the join, the shaded strip belongs to the sand.
- float coverage=1.-smoothstep(-aa,aa,inside);
+ // The upper banks expose the bases of cliffs. Let their scree settle
+ // into the sand, keeping the skyline on the lower banks crisp.
+ float rear=1.-smoothstep(-.45,.45,min(edge.x,edge.y)-min(edge.z,edge.w));
+ float grain=sin(s.x*.193+s.y*.413)*sin(s.y*.36-s.x*.118);
+ float coverage=1.-smoothstep(-aa-rear*(.88+.20*grain),aa,inside);
  if(inside>=(contact!=0?.72:aa))discard;
  vec4 painted=texture(texture0,fragTexCoord)*fragColor;
  if(painted.a<.02)discard;
- float rock=smoothstep(.15,.80,painted.a)*coverage;
+ // Downhill, the far range is already opaque. Taper only the bottom
+ // scree of the near range into it, instead of leaving a cut-out edge
+ // hanging across the cliffs below. No sand is added on this side.
+ float strata=smoothstep(.12,.34,fragTexCoord.y)*smoothstep(-6.2,-2.1,inside);
+ float rock=smoothstep(.065,.65,painted.a)*coverage*mix(strata,1.,rear);
  vec3 pigment=painted.rgb/painted.a;
  float grit=dot(pigment,vec3(.29,.57,.14));
- float shade=.36*smoothstep(.08,.64,painted.a)*smoothstep(-.10,.04,inside)*
+ float shade=.32*smoothstep(.08,.64,painted.a)*smoothstep(-.1-.58*rear,.04,inside)*
              (1.-smoothstep(.07,.68,inside));
  float sandShadow=(contact!=0?shade:0.)*(1.-rock);
  vec3 foot=pigment*(.88+.12*(1.-smoothstep(-.56,-.03,inside)));
@@ -286,7 +302,8 @@ void main(){
  for(int variant=0;variant<int(mountainArt.size());variant++){
   if(paintedRidge.id){
    const int w=int(MountainWidth*density),h=int(MountainHeight*density);
-   mountainArt[variant]=LoadRenderTexture(w,h);
+   // The painted ridge is flat. The procedural fallback below still tests depth.
+   mountainArt[variant]=render_targets::colorOnly(w,h);
    BeginTextureMode(mountainArt[variant]);ClearBackground(BLANK);beginTransparentLayer();
    const float top=(43+(variant%2)*20)*density,foot=(MountainFoot+29)*density;
    if(ridgeDetail.id)BeginShaderMode(ridgeDetail);
@@ -367,6 +384,9 @@ void drawBackdrop(bool mountains=true,bool paintDistance=true,bool foreground=tr
  if(!mountains)return;
  auto bounds=visibleBounds(18);int minX=int(std::floor(bounds.minX/MountainSpacing)),maxX=int(std::ceil(bounds.maxX/MountainSpacing)),minY=int(std::floor(bounds.minY/MountainSpacing)),maxY=int(std::ceil(bounds.maxY/MountainSpacing));
  BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
+ // Sand fills the gaps underneath the rock. It must never be composited
+ // over the distant strata between two foreground peaks.
+ if(paintDistance)drawOutsideGround(true);
  // Drawing by world depth joins neighbouring foothills in a continuous belt.
  for(int sum=minX+minY;sum<=maxX+maxY;sum++)for(int x=minX;x<=maxX;x++){
   int y=sum-x;if(y<minY||y>maxY)continue;unsigned seed=Game::hash(x+483,y+815);V pos{x*MountainSpacing+(seed%101)*.009f,y*MountainSpacing+((seed>>8)%101)*.009f};
@@ -384,9 +404,6 @@ void drawBackdrop(bool mountains=true,bool paintDistance=true,bool foreground=tr
   Color tint=distanceToMap>15?rgb(217,213,203):distanceToMap>7?rgb(238,229,211):WHITE;
   drawMountain(int((seed>>13)%mountainArt.size()),dest,tint);
  }
- // The sand apron joins the distant ranges to the terrain. The nearest
- // rock faces sit in front of it, so their bases keep their painted opacity.
- if(paintDistance)drawOutsideGround(true);
  if(foreground)drawFoothills();
  native_world::endBlendMode();
 }

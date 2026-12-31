@@ -1,6 +1,6 @@
 #pragma once
 Rectangle enemyHealthBar(const Enemy& enemy,Vector2 p){
-    const float w=enemyBoss(enemy.type)||enemy.type==7?98.f:48.f;
+    const float w=enemyBoss(enemy.type)||enemy.type==7?82.f:40.f;
     float y=p.y-enemyInfo(enemy.type).visualHeight;
     if(enemy.type==CopperOwl&&ridge_art::owl.id&&ridge_art::owlParts.id){
         const auto state=ridge_art::owlState(enemy);
@@ -16,7 +16,7 @@ Rectangle enemyHealthBar(const Enemy& enemy,Vector2 p){
         const auto socket=Game::boulderHand(enemy,enemy.boulderProgress());
         y=std::min(y,screen(socket.ground).y-socket.height-BoulderSpriteSize*.5f-10);
     }
-    return {p.x-w/2,y,w,5};
+    return {p.x-w/2,y,w,4};
 }
 void enemyVitals(const Enemy& enemy,Vector2 p,bool name){
     const Rectangle bar=enemyHealthBar(enemy,p);
@@ -26,8 +26,15 @@ void enemyVitals(const Enemy& enemy,Vector2 p,bool name){
         rect(p.x-width*.5f-5,bar.y-20,width+10,18,Fade(Ink,.86f));
         center(label,p.x,bar.y-19,15,Text);
     }
-    rect(bar.x-1,bar.y-1,bar.width+2,7,Ink);
-    rect(bar.x,bar.y,bar.width*std::clamp(enemy.hp/enemy.maxHp,0.f,1.f),bar.height,rgb(175,86,75));
+    const float health=enemy.maxHp>0?std::clamp(enemy.hp/enemy.maxHp,0.f,1.f):0.f;
+    DrawRectangleRounded({bar.x-1,bar.y-1,bar.width+2,bar.height+2},1,5,Ink);
+    DrawRectangleRounded(bar,1,5,rgb(58,33,34));
+    if(health>0){
+        Rectangle fill=bar;
+        fill.width=std::max(1.f,bar.width*health);
+        DrawRectangleRounded(fill,1,5,rgb(175,86,75));
+        if(fill.width>5)rect(fill.x+2,fill.y,fill.width-4,1,Fade(rgb(249,173,128),.43f));
+    }
 }
 void hero(float x,float y,float s,bool portrait,actor_art::Silhouette* fallbackSilhouette) {
     AnimationState portraitState{};

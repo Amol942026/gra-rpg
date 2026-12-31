@@ -277,7 +277,9 @@ inline void checkCopperOwl(const Game& baseline,const fs::path& out,bool capture
  for(int dir=0;dir<96;++dir){
   const float yaw=dir*(2*PI/96);
   const auto lead=owlDrawing({copper_owl_motion::Dive[42],yaw,0,0});
-  const auto hit=owlDrawing({copper_owl_motion::Dive.back(),yaw,0,0});
+  source.owlClock=ridge::Dive;
+  auto state=owlState(source);state.yaw=yaw;
+  const auto hit=owlDrawing(state);
   bool touched=false;float early=-999,late=-999;
   for(int i=0;i<hit.count;++i){
    const auto& part=hit.parts[i];const auto& cut=*part.cut;
@@ -286,17 +288,18 @@ inline void checkCopperOwl(const Game& baseline,const fs::path& out,bool capture
     early=std::max(early,owlPoint(lead.parts[i],uv).y-lead.anchorY);
     late=std::max(late,owlPoint(part,uv).y-hit.anchorY);
    }
-   for(int y=0;y<cut.h;y+=2)for(int x=0;x<cut.w;x+=2){
+   for(int y=0;y<cut.h;y++)for(int x=0;x<cut.w;x++){
     if(owlPartMask[(cut.y+y)*owlParts.width+cut.x+x]<128)continue;
     const auto at=owlPoint(part,{(x+.5f)/cut.w,(y+.5f)/cut.h});
     const float h=hit.anchorY-at.y;
-    touched|=std::abs(at.x)<18&&h>=42&&h<=84;
+    touched|=std::abs(at.x)<32&&h>=-2&&h<=4;
    }
   }
-  drop=std::min(drop,late-early);aimed+=touched;
+  if(!touched||std::abs(late)>=.1f)log<<"Missing contact "<<dir<<" clearance "<<-late<<'\n';
+  drop=std::min(drop,late-early);aimed+=touched&&std::abs(late)<.1f;
  }
  log<<"OverheadStrike Directions "<<aimed<<" MinimumVerticalClawTravel "<<drop<<'\n';
- check(aimed==96&&drop>27,"in all 96 directions the painted claws descend into the hero's upper body at impact");
+ check(aimed==96&&drop>27,"in all 96 directions the painted claws touch the ground at impact");
  source.owlFlight=ridge::Flight::Watch;source.flash=.76f*enemyHitRecovery(CopperOwl);
  source.hitDirection={1,-1};const auto right=owlState(source).pose;
  source.hitDirection={-1,1};const auto left=owlState(source).pose;source.flash=0;
@@ -536,6 +539,23 @@ inline void checkCopperOwl(const Game& baseline,const fs::path& out,bool capture
  };
  check(diveTest({},false)&&diveTest({.83f,.83f},false)&&diveTest({},true),
        "the owl reaches the space overhead before dropping, and stepping past the claws or rolling avoids damage");
+ // Check the actual angle consumed by the body, not only the AI's yaw.
+ for(int i=0;i<8;i++){
+  auto bird=baseline.enemies.back();
+  const float a=i*PI/4;
+  bird.owlFrom=bird.pos;bird.owlTarget=bird.pos+V{4*std::cos(a),4*std::sin(a)};
+  bird.owlFlight=ridge::Flight::Dive;
+  const auto course=ridge::projection(bird.owlTarget)-ridge::projection(bird.owlFrom);
+  const V projected{course.x,course.y+copper_owl_motion::Dive.front().height};
+  bool aligned=true;
+  for(int j=0;j<=16;++j){
+   bird.owlClock=j*ridge::Dive/16;bird.pos=bird.owlTarget+(bird.owlFrom-bird.owlTarget)*ridge::diveRemaining(j/16.f);
+   const float angle=owlState(bird).yaw;
+   const V face=normalized(V{std::sin(angle),ActorGroundSquash*std::cos(angle)});
+   aligned&=distance(face,normalized(projected))<.001f;
+  }
+  check(aligned,"head, chest and claws face the projected strike including the last vertical drop");
+ }
  auto vertical=baseline;auto& over=vertical.enemies.back();over.id=FirstSummonedEnemyId;
  over.owlTarget=over.owlFrom=vertical.player=over.pos;over.owlFlight=ridge::Flight::Dive;over.owlClock=ridge::Dive-.01f;
  const float beforeVertical=vertical.hp;vertical.updateRidgeOwl(over,.02f,false);

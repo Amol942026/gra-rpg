@@ -9,7 +9,8 @@ float menuClock=0;
 std::string menuNotice;
 constexpr int ManualSaveSlots=saves::Store::ManualSlots;
 constexpr int LegacySaveSlot=saves::Store::LegacySaveSlot;
-std::array<ember::saves::Entry,ManualSaveSlots+1> menuSaves{};
+constexpr int EpilogueSlot=LegacySaveSlot+1;
+std::array<ember::saves::Entry,EpilogueSlot+1> menuSaves{};
 // Empty in production. Native QA supplies its own isolated save directory.
 fs::path menuSaveRoot;
 fs::path graphicsSettingsFile;
@@ -40,10 +41,15 @@ void applyGraphicsChoice(int row){
 ember::saves::Store menuStore(){
  return ember::saves::Store{menuSaveRoot.empty()?ember::saves::defaultRoot():menuSaveRoot,game.developerSession};
 }
+// A separate save namespace keeps the existing manual slots, backups and
+// legacy checkpoint untouched. DEV inherits its own root from menuStore().
+ember::saves::Store epilogueStore(){
+ auto store=menuStore();store.root/="epilogue";return store;
+}
 bool gameMenuActive(){return welcome||paused;}
 bool menuRowEnabled(int row){return menuPage!=MenuPage::Home||welcome||row!=0||!game.dead();}
 void menuPageTo(MenuPage page){
- menuPage=page;menuHoverTarget=-1;menuNotice.clear();
+ menuPage=page;menuHoverTarget=-1;audioDragging=-1;menuNotice.clear();
  menuSelection=page==MenuPage::Difficulty?int(Difficulty::Normal):page==MenuPage::Exit&&paused?2:0;
  if(!menuRowEnabled(menuSelection)){
   menuSelection=1;
@@ -51,9 +57,15 @@ void menuPageTo(MenuPage page){
  }
 }
 void refreshMenuSaves(){
- try{auto store=menuStore();for(int i=0;i<=LegacySaveSlot;i++)menuSaves[i]=store.inspect(i);}catch(...){menuSaves={};menuNotice="Katalog zapisów jest niedostępny.";}
+ try{
+  auto store=menuStore();
+  for(int i=0;i<=LegacySaveSlot;i++)menuSaves[i]=store.inspect(i);
+  menuSaves[EpilogueSlot]=epilogueStore().inspect(0);
+ }catch(...){menuSaves={};menuNotice="Katalog zapisów jest niedostępny.";}
 }
 void clearTransientUi(bool keepAdvancement=false){
+ minimapPan={};
+ playClock.cancel();
  quickPickerSlot=-1;dragging={};inventoryClicks.clear();audioOpen=spellBookOpen=weaponWheelOpen=help=false;
  audioDragging=-1;towerPanelOpen=false;towerPanelObject=-1;towerPage=nearbyPage=corpsePage=0;corpsePageOwner=-1;hovered={};
  // A pause suspends a mandatory allocation. Only the current session owns its uncommitted choices.
@@ -68,11 +80,24 @@ void openSaveMenu(){
 void resumeFromMenu(){paused=false;menuPageTo(MenuPage::Home);}
 void menuReturnToTitle(){
  clearTransientUi();invalidatePausedWorld();
- game=Game{};bagPage=0;intro={};towerStory={};spellLessonOpen=false;spellBookNotice.clear();
+ game=Game{};bagScroll={};minimapZoom=1;intro={};towerStory={};spellLessonOpen=false;spellBookNotice.clear();
  developerActive=developerMenuOpen=false;developerError.clear();
  welcome=true;paused=false;menuClock=0;menuPageTo(MenuPage::Home);
 }
-void menuNewGame(Difficulty choice=Difficulty::Normal){game=Game(std::random_device{}(),choice);bagPage=0;clearTransientUi();menuPageTo(MenuPage::Home);startIntro();}
+void completeCampaign(){
+ // A DEV screening must never replace a player's completed campaign.
+ if(game.developerSession){menuReturnToTitle();return;}
+ try{
+  // Resume at Eldrin's tower after the ending, never inside the credits.
+  epilogueStore().save(0,{game,{},{},{}});
+ }catch(const std::exception&){
+  openSaveMenu();
+  menuNotice="Nie udało się zapisać finału. Zapisz wyprawę przed wyjściem do menu.";
+  return;
+ }
+ menuReturnToTitle();
+}
+void menuNewGame(Difficulty choice=Difficulty::Normal){game=Game(std::random_device{}(),choice);bagScroll={};clearTransientUi();menuPageTo(MenuPage::Home);startIntro();}
 void menuSave(){
  // A defeat has no playable continuation. Protect the file even if an old
  // confirmation is dispatched after the game has already ended.
@@ -82,12 +107,17 @@ void menuSave(){
 }
 void menuLoad(){
  try{
-  bool backup=false;auto saved=menuStore().load(menuSlot,&backup);saved.game.limitForestForage();saved.game.ensureTowerPosition();
+  bool backup=false;
+  auto saved=menuSlot==EpilogueSlot?epilogueStore().load(0,&backup):menuStore().load(menuSlot,&backup);
+  saved.game.limitForestForage();saved.game.ensureTowerPosition();
   saved.game.ensureEnemyFooting();
 #ifndef EMBERFALL_PLAYER_BUILD
   if(saved.game.developerSession)refreshDeveloperLoadout(saved.game);
 #endif
-  clearTransientUi();game=std::move(saved.game);bagPage=0;intro=saved.intro;towerStory=saved.tower;
+  // Two slots can have the same location, player position and simulation
+  // clock, but entirely different surroundings. Loading stays in the menu.
+  invalidatePausedWorld();
+  clearTransientUi();game=std::move(saved.game);bagScroll={};intro=saved.intro;towerStory=saved.tower;
   // Never replay queued sound events from the frame before saving.
   game.sounds.clear();developerActive=game.developerSession;developerMenuOpen=false;developerError.clear();welcome=false;paused=true;menuPageTo(MenuPage::Home);
   menuNotice=backup?"Odzyskano poprzedni zapis z kopii zapasowej. ESC — kontynuuj.":"Wczytano wyprawę. ESC — kontynuuj.";
@@ -103,8 +133,16 @@ void menuBack(){
 }
 Rectangle menuHomeButton(int i){return welcome?Rectangle{946,309.f+i*75,364,58}:Rectangle{518,285.f+i*78,404,60};}
 Rectangle menuBackButton(){return {559,718,322,46};}
-int menuSaveSlotCount(){return ManualSaveSlots+(menuPage==MenuPage::Load&&menuSaves[LegacySaveSlot].exists?1:0);}
-Rectangle menuSlotButton(int i){return {380,300.f+i*100,680,88};}
+int menuSaveSlotCount(){
+ return ManualSaveSlots+(menuPage==MenuPage::Load?int(menuSaves[LegacySaveSlot].exists)+int(menuSaves[EpilogueSlot].exists):0);
+}
+int menuSlotAt(int row){
+ return row==LegacySaveSlot&&!menuSaves[LegacySaveSlot].exists?EpilogueSlot:row;
+}
+Rectangle menuSlotButton(int i){
+ if(menuSaveSlotCount()>4)return {380,300.f+i*82,680,77};
+ return {380,300.f+i*100,680,88};
+}
 Rectangle menuDifficultyButton(int i){return {371,311.f+i*125,698,108};}
 Rectangle menuOption(int i){return {395,307.f+i*67,650,51};}
 Rectangle menuScreenChoice(bool fullscreen){return {fullscreen?852.f:660.f,menuOption(2).y+7,184,37};}
@@ -125,9 +163,9 @@ void activateMenuRow(int row){
   return;
  }
  if(menuPage==MenuPage::Load||menuPage==MenuPage::Save){
-  if(row==menuSaveSlotCount()){menuBack();return;}menuSlot=row;
-  if(menuPage==MenuPage::Save){if(menuSaves[row].exists)menuPageTo(MenuPage::Overwrite);else menuSave();}
-  else if(!menuSaves[row].valid)menuNotice=menuSaves[row].exists?menuSaves[row].error:"Ten slot jest pusty. Najpierw rozpocznij nową grę.";
+  if(row==menuSaveSlotCount()){menuBack();return;}menuSlot=menuSlotAt(row);
+  if(menuPage==MenuPage::Save){if(menuSaves[menuSlot].exists)menuPageTo(MenuPage::Overwrite);else menuSave();}
+  else if(!menuSaves[menuSlot].valid)menuNotice=menuSaves[menuSlot].exists?menuSaves[menuSlot].error:"Ten slot jest pusty. Najpierw rozpocznij nową grę.";
   else if(welcome)menuLoad();else menuPageTo(MenuPage::ReplaceSession);
   return;
  }
@@ -172,10 +210,19 @@ Rectangle menuRowRect(int i){
  if(menuPage==MenuPage::Credits||menuPage==MenuPage::Controls)return menuBackButton();
  return menuPage==MenuPage::Exit&&!welcome?menuExitButton(i):menuConfirmButton(i);
 }
+// The two audio panels are mutually exclusive. Capture the slider that
+// received the press and keep its identity until release or cancellation.
+void dragMenuVolume(bool held){
+ if(!held){audioDragging=-1;return;}
+ if(audioDragging<0||audioDragging>1)return;
+ float& value=audioDragging==0?audioSystem.musicVolume:audioSystem.effectsVolume;
+ value=std::clamp((mouse.x-660)/280,0.f,1.f);
+}
 // Shared event dispatcher makes mouse and keyboard use precisely the same actions.
 bool gameMenuEvent(bool escape,int vertical,bool accept,bool click,int horizontal=0){
  if(!gameMenuActive()){if(escape){openPauseMenu();return true;}return false;}
  if(escape){menuBack();return true;}
+ if(click)audioDragging=-1;
  int count=menuRowCount();
  if(vertical){
   menuSelection=(menuSelection+vertical+count)%count;
@@ -191,7 +238,9 @@ bool gameMenuEvent(bool escape,int vertical,bool accept,bool click,int horizonta
     if(inside(menuScreenChoice(true)))setFullScreen(true);
     return true;
    }
-   if(menuPage==MenuPage::Options&&i<2&&mouse.x>=650&&mouse.x<=950){float& value=i==0?audioSystem.musicVolume:audioSystem.effectsVolume;value=std::clamp((mouse.x-660)/280,0.f,1.f);return true;}
+   if(menuPage==MenuPage::Options&&i<2&&mouse.x>=650&&mouse.x<=950){
+    audioDragging=i;dragMenuVolume(true);return true;
+   }
    if(menuPage==MenuPage::Options&&i<2&&mouse.x>=650)return true;
    if(menuPage==MenuPage::Home&&!welcome&&i==4)resumeFromMenu();else activateMenuRow(i);return true;}}
  if(accept){if(menuPage==MenuPage::Home&&!welcome&&menuSelection==4)resumeFromMenu();else activateMenuRow(menuSelection);}
@@ -213,17 +262,17 @@ bool moveMenuPointer(){
 }
 bool menuInput(float dt){
  menuClock+=dt;
- if(!IsWindowFocused()){menuHoverTarget=-1;if(!welcome&&!paused)openPauseMenu();return true;}
+ if(!IsWindowFocused()){menuHoverTarget=-1;audioDragging=-1;if(!welcome&&!paused)openPauseMenu();return true;}
  // Escape belongs to the topmost dismissible panel. Required level-up
  // choices, the prologue and conversations can still be paused.
  if(!gameMenuActive()&&IsKeyPressed(KEY_ESCAPE)&&
     (help||audioOpen||towerPanelOpen||spellBookOpen||weaponWheelOpen||
      (!game.allocationRequired&&(statsOpen||skillsOpen))))return false;
  const auto delta=GetMouseDelta();
- if(gameMenuActive()&&(delta.x!=0||delta.y!=0)&&moveMenuPointer())
+ if(gameMenuActive()&&audioDragging<0&&(delta.x!=0||delta.y!=0)&&moveMenuPointer())
   audioSystem.play(Cue::PauseHover);
  bool handled=gameMenuEvent(IsKeyPressed(KEY_ESCAPE),(IsKeyPressed(KEY_DOWN)||IsKeyPressed(KEY_TAB))?1:IsKeyPressed(KEY_UP)?-1:0,IsKeyPressed(KEY_ENTER)||IsKeyPressed(KEY_KP_ENTER),IsMouseButtonPressed(MOUSE_BUTTON_LEFT),IsKeyPressed(KEY_RIGHT)?1:IsKeyPressed(KEY_LEFT)?-1:0);
- if(handled&&menuPage==MenuPage::Options&&IsMouseButtonDown(MOUSE_BUTTON_LEFT))for(int i=0;i<2;i++)if(inside(menuOption(i))&&mouse.x>=660&&mouse.x<=940){float& value=i==0?audioSystem.musicVolume:audioSystem.effectsVolume;value=std::clamp((mouse.x-660)/280,0.f,1.f);}
+ if(handled&&menuPage==MenuPage::Options)dragMenuVolume(IsMouseButtonDown(MOUSE_BUTTON_LEFT));
  return handled;
 }
 void menuButton(Rectangle r,const std::string& label,int row,bool enabled=true){
@@ -236,12 +285,12 @@ void menuButton(Rectangle r,const std::string& label,int row,bool enabled=true){
   return;
  }
  bool selected=menuSelection==row;panel(r,selected?rgb(44,52,49):rgb(20,29,32,244));
- DrawRectangleLinesEx(r,1,enabled&&selected?Gold:Line);
+ uiFrameBorder(r,1,enabled&&selected?Gold:Line);
  if(selected&&enabled){rect(r.x,r.y,3,r.height,Gold);diamond(r.x+22,r.y+r.height*.5f,3,6,Gold);}
  center(label,r.x+r.width*.5f,r.y+r.height*.5f-12,22,enabled?selected?Gold:Text:Muted);
 }
 void menuHeading(const std::string& title,const std::string& subtitle){
- panel({320,158,800,626},rgb(15,24,29,250));DrawRectangleLinesEx({332,170,776,602},1,Fade(Gold,.3f));
+ panel({320,158,800,626},rgb(15,24,29,250));uiFrameBorder({332,170,776,602},1,Fade(Gold,.3f));
  line(365,201,690,201,Fade(Gold,.65f));diamond(720,201,7,11,Gold);line(750,201,1075,201,Fade(Gold,.65f));
  center(title,720,221,32,Text,true);center(subtitle,720,268,16,Muted);
 }
@@ -283,7 +332,7 @@ void drawDifficultyMenu(){
   const bool active=menuSelection==i;
   const Color accent=active?Gold:Muted;
   panel(r,active?rgb(44,52,49):Card);
-  DrawRectangleLinesEx(r,1,active?Gold:Line);
+  uiFrameBorder(r,1,active?Gold:Line);
   if(active)rect(r.x,r.y,3,r.height,Gold);
   for(int n=0;n<=i;n++)diamond(r.x+96+(2*n-i)*9,r.y+32,4,7,accent);
   center(rules.name,r.x+96,r.y+51,25,active?Gold:Text,true);
@@ -308,7 +357,7 @@ void drawGameMenu(){
   }
  }else shadeScreen(rgb(5,12,19,211));
  if(menuPage==MenuPage::Home){
-  Rectangle frame=welcome?Rectangle{906,174,444,585}:Rectangle{464,158,512,626};panel(frame,rgb(10,24,29,237));DrawRectangleLinesEx({frame.x+10,frame.y+10,frame.width-20,frame.height-20},1,Fade(Gold,.25f));
+  Rectangle frame=welcome?Rectangle{906,174,444,585}:Rectangle{464,158,512,626};panel(frame,rgb(10,24,29,237));uiFrameBorder({frame.x+10,frame.y+10,frame.width-20,frame.height-20},1,Fade(Gold,.25f));
   float cx=frame.x+frame.width/2;diamond(cx,frame.y+38,5,9,Gold);
   center(welcome?"OSTATNIA PIECZĘĆ":"CHWILA ODDECHU",cx,frame.y+62,welcome?25:29,Text,true);
   if(welcome)center("Twoja opowieść zaczyna się tutaj",cx,frame.y+100,16,Muted);
@@ -328,24 +377,25 @@ void drawGameMenu(){
   bool save=menuPage==MenuPage::Save;
   menuHeading(save?"KRONIKA WĘDROWCA":"POWRÓT DO KRONIKI",game.developerSession?"Oddzielne zapisy trybu deweloperskiego":
               save?"Wybierz miejsce zapisu wyprawy":"Wybierz zapisaną wyprawę");
-  for(int i=0;i<menuSaveSlotCount();i++){auto r=menuSlotButton(i);auto& s=menuSaves[i];bool active=menuSelection==i;
-   panel(r,active?rgb(40,50,47):Card);DrawRectangleLinesEx(r,1,active?Gold:Line);
-   if(i==LegacySaveSlot)diamond(r.x+37,r.y+40,10,14,Gold);
+  for(int i=0;i<menuSaveSlotCount();i++){auto r=menuSlotButton(i);const int slot=menuSlotAt(i);auto& s=menuSaves[slot];bool active=menuSelection==i;
+   panel(r,active?rgb(40,50,47):Card);uiFrameBorder(r,1,active?Gold:Line);
+   if(slot==EpilogueSlot)end_credits::gem({r.x+38,r.y+r.height*.5f},44,1);
+   else if(slot==LegacySaveSlot)diamond(r.x+37,r.y+40,10,14,Gold);
    else txt("0"+std::to_string(i+1),r.x+20,r.y+22,30,Gold,true);
-   txt(s.exists?s.location:"Pusty slot",r.x+87,r.y+15,22,s.valid||save?Text:Muted);
+   txt(slot==EpilogueSlot&&s.valid?"Po finale · Wieża Eldrina":s.exists?s.location:"Pusty slot",r.x+87,r.y+15,22,s.valid||save?Text:Muted);
    if(s.valid){
     const char* mode=difficultyRules(s.difficulty).name;
     txt(mode,r.x+r.width-22-textWidth(mode,17),r.y+19,17,Gold);
    }
    const std::string detail=s.valid?"Poziom "+std::to_string(s.level)+"  ·  "+s.date+(s.backup?"  ·  kopia zapasowa":""):s.exists?"Plik zachowano na dysku":save?"Zapisz tutaj bieżącą wyprawę":"Brak zapisanej wyprawy";
-   txt(i==LegacySaveSlot?"Zapis ze starszej wersji · "+detail:detail,r.x+88,r.y+49,16,Muted);
+   txt(slot==LegacySaveSlot?"Zapis ze starszej wersji · "+detail:detail,r.x+88,r.y+49,16,Muted);
   }menuButton(menuBackButton(),"Wstecz · ESC",menuSaveSlotCount());
  }else if(menuPage==MenuPage::Options){
   menuHeading("OPCJE","Dźwięk, obraz i sterowanie");
   const char* labels[]={"Muzyka","Efekty dźwiękowe","Tryb ekranu","Wycisz wszystko"};
   for(int i=0;i<4;i++){
    auto r=menuOption(i);panel(r,menuSelection==i?rgb(40,50,47):Card);
-   DrawRectangleLinesEx(r,1,menuSelection==i?Gold:Line);
+   uiFrameBorder(r,1,menuSelection==i?Gold:Line);
    txt(labels[i],r.x+15,r.y+14,19,Text);
    if(i<2){
     float v=i==0?audioSystem.musicVolume:audioSystem.effectsVolume;
@@ -359,7 +409,7 @@ void drawGameMenu(){
     for(bool fullscreen:{false,true}){
      auto choice=menuScreenChoice(fullscreen);bool selected=fullscreen==fullScreen();
      panel(choice,selected?rgb(54,64,55):inside(choice)?Panel:Card);
-     DrawRectangleLinesEx(choice,1,selected?Gold:Line);
+     uiFrameBorder(choice,1,selected?Gold:Line);
      center(fullscreen?"Pełny ekran":"Okno",choice.x+choice.width/2,choice.y+8,17,selected?Gold:Text);
     }
    }else center(audioSystem.muted?"Włączone":"Wyłączone",874,r.y+16,17,Gold);
@@ -377,7 +427,7 @@ void drawGameMenu(){
   for(int i=0;i<6;i++){
    const auto r=menuOption(i);
    const bool focus=menuSelection==i,chosen=int(graphicsQuality.settings.mode)==i;
-   panel(r,focus?rgb(44,52,49):Card);DrawRectangleLinesEx(r,1,focus?Gold:Line);
+   panel(r,focus?rgb(44,52,49):Card);uiFrameBorder(r,1,focus?Gold:Line);
    if(chosen)diamond(r.x+22,r.y+25,5,8,Green);
    if(i<5){
     txt(names[i],r.x+40,r.y+14,19,chosen?Green:focus?Gold:Text);

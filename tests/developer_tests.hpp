@@ -15,6 +15,18 @@ void developerTests(){
   for(int i=1;i<int(Spell::Count);i++)if(!g.knowsSpell(Spell(i)))return false;
   return g.developerSession&&g.level==100&&!g.allocationRequired&&g.knowsSpell(g.selectedSpell);
  };
+ {
+  Game test;
+  check(!test.bagCount(Kind::DawnHeart)&&developerStart(test,0,true),"the complete heart is reserved for DEV");
+  refreshDeveloperLoadout(test);
+  const auto found=std::find_if(test.bag.begin(),test.bag.end(),[](Item v){return v.kind==Kind::DawnHeart;});
+  check(found!=test.bag.end()&&test.bagCount(Kind::DawnHeart)==1&&!test.dawnFragments()&&
+        !test.bagCount(Kind::DawnShard),"repeated DEV refresh keeps one complete heart without quest progress");
+  const Slot slot{Place::Bag,int(found-test.bag.begin())};
+  check(!test.drop(slot,test.player)&&!supplyDropChance(Kind::DawnHeart),"DEV heart stays in the bag and never drops");
+  test.enterMageTower();test.towerFloor=MerchantFloor;test.dawnQuest=DawnQuest::AtTower;test.player=MerchantPosition+V{-1,0};
+  check(test.sellMerchantItem(slot)==TradeResult::Protected&&test.bagCount(Kind::DawnHeart)==1,"Miron cannot buy the complete heart");
+ }
  for(unsigned seed:{1u,12593u,67841u})for(int destination=0;destination<DeveloperDestinationCount;destination++){
   Game g(seed);g.hp=0;g.mana=0;check(developerStart(g,destination,true,seed),"every developer destination accepts a fresh session across seeds");
   const auto& target=DeveloperDestinations[destination];check(g.location==target.location&&g.towerFloor==target.floor&&developerSpawnSafe(g,g.player),"developer spawn is in selected room and respects scenery and enemy bodies");
@@ -26,8 +38,8 @@ void developerTests(){
   Game arena;
   check(!summonDeveloperEnemy(arena,0),"ordinary mode rejects summoning");
   check(developerStart(arena,8,true)&&!summonDeveloperEnemy(arena,0),"tower remains a sanctuary in DEV");
-  for(int destination:{0,13,16}){
-   check(developerStart(arena,destination,true),"start each realm to test the full summon catalogue");
+  for(const char* zone:{"forest","desert","volcano","swamp","ridge"}){
+   check(developerStart(arena,developerDestination(zone),true),"start each realm to test the full summon catalogue");
    const auto base=arena.enemies.size();
    check(!summonDeveloperEnemy(arena,-1)&&!summonDeveloperEnemy(arena,EnemyTypeCount)&&arena.enemies.size()==base,
          "unknown types do not modify the encounters");
@@ -103,6 +115,35 @@ void developerTests(){
      check(clear&&!g.combatImpacts.empty()&&g.hp==g.maxHp(),"the summon reaches its target without crossing a post or wall");
     }
    }
+  }
+ }
+ {
+  // At these crowded arrivals the front rank can cover the entire
+  // attack arc. A follower must move in as soon as the gap opens.
+  for(const char* zone:{"forest-fern-pass","desert-copper-wind","swamp-village","swamp-boss","ridge-stairs"}){
+   Game g(12593,Difficulty::Hard);
+   const bool placed=developerStart(g,developerDestination(zone),true,12593)&&
+                     summonDeveloperEnemy(g,g.location==WorldLocation::Forest?StoneGuardianType:DesertBossType);
+   check(placed,"summon behind an occupied front rank");
+   if(!placed)continue;
+   const int id=g.enemies.back().id;
+   auto attacking=[&]{
+    const auto* e=g.findEnemy(id);
+    return e&&(e->windup>0||e->strike>0||e->attack>0||e->boulderWindup>0);
+   };
+   for(int f=0;f<180&&!attacking();++f)g.update(1.f/30,{},false);
+   if(!attacking()){
+    const Enemy& follower=g.enemies.back();
+    float gap=1.6f;
+    Enemy* leader=nullptr;
+    for(auto& e:g.enemies)if(e.id!=id&&e.alive&&!e.owlOverhead()){
+     float d=std::min(distance(e.pos,g.player)-e.radius(),distance(e.pos,follower.pos)-e.radius()-follower.radius());
+     if(d<gap){gap=d;leader=&e;}
+    }
+    if(leader)g.hit(*leader,100000,DamageType::Physical,false,{},HitSource::BowArrow,Kind::Arrow);
+    for(int f=0;f<60&&!attacking();++f)g.update(1.f/30,{},false);
+   }
+   check(attacking(),"a waiting boss can approach and strike once the front rank falls");
   }
  }
  {

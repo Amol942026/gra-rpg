@@ -46,7 +46,7 @@ void traceArrows(float dt,TargetStep targets,std::vector<ProjectileHit>& hits){
   const auto path=shotStep(shot,dt,targets);
   const float block=projectileObstruction(shot.pos,shot.velocity,.06f,path.last,shot.flight.offset,path.seconds);
   if(!inTower())for(auto& enemy:enemies)if(enemy.alive){
-   const float t=forwardContact(shot,enemy,path,arrowContact(shot,path,enemy),enemy.radius()+.09f,shot.travelled==0);
+   const float t=forwardContact(shot,enemy,path,arrowContact(shot,path,enemy),enemy.radius()+ArrowContactRadius,shot.travelled==0);
    if(t<=1&&t<block)hits.push_back({t*path.span,i,&enemy,shot.pos+(shot.flight.offset+path.delta*t),true});
   }
   shot.flight.advanceTime(shot.pos,shot.remaining,shot.velocity,path.speed,path.seconds);
@@ -58,16 +58,16 @@ void traceFireballs(float dt,TargetStep targets,std::vector<ProjectileHit>& hits
  for(size_t i=0;i<fireballs.size();++i){
   auto& ball=fireballs[i];
   const auto path=shotStep(ball,dt,targets);
-  float stop=projectileObstruction(ball.pos,ball.velocity,.18f,path.last,ball.flight.offset,path.seconds);
+  float stop=projectileObstruction(ball.pos,ball.velocity,SpellContactRadius,path.last,ball.flight.offset,path.seconds);
   if(path.last)stop=std::min(stop,1.f);
   // Keep the wall/range hit and all possible contacts until we know
   // which creature is still alive at the time this spell gets there.
   if(stop<=1)hits.push_back({stop*path.span,i,nullptr,ball.pos+(ball.flight.offset+path.delta*stop),false});
   for(auto& e:enemies)if(e.alive&&!e.highOwl()){
    const V offset=ball.pos-targetStart(e,targets);
-   const float radius=e.radius()+.18f;
+   const float radius=e.radius()+SpellContactRadius;
    const V stride=attackTravel(e,path.span,targets);
-   const float hit=shotContact(offset,ball.velocity,radius,path.last,ball.flight.offset,path.seconds,stride);
+   const float hit=playerShotContact(ball,path,e,offset,stride,radius,SpellContactRadius);
    const float t=forwardContact(ball,e,path,hit,radius,ball.age==0);
    if(t<=1&&t<stop)hits.push_back({t*path.span,i,&e,ball.pos+(ball.flight.offset+path.delta*t),false});
   }
@@ -98,12 +98,12 @@ void updateProjectiles(float dt,const CombatStep* combat,EndOfStep finish,Projec
    shot.hitIds.push_back(hitInfo.target->id);
    if(shot.piercing)pierceFlashes.push_back({hitInfo.position});
    hit(*hitInfo.target,shot.damage,DamageType::Physical,shot.critical,shot.velocity,
-       HitSource::BowArrow,shot.ammunition,when);
+       HitSource::BowArrow,shot.ammunition,when,&hitInfo.position);
   }else{
    auto& ball=fireballs[hitInfo.index];
    if(ball.remaining<=0)continue;
    ball.remaining=0;
-   explode(hitInfo.position,ball.damage,ball.critical,ball.spell,when);
+   explode(hitInfo.position,ball.damage,ball.critical,ball.spell,when,hitInfo.target);
   }
  }
  if(!finished)finish();

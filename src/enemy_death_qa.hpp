@@ -9,11 +9,22 @@ inline bool runEnemyDeathQA(){
   report<<(passes?"PASS: ":"FAIL: ")<<enemyInfo(type).name<<" / "<<direction<<" / "<<detail<<'\n';
  };
  const double start=GetTime();
+ // Verify the live path before loading older source sheets for the
+ // material checks below. A missing dedicated rig must fall back at load.
+ for(int type=VolcanoFirstType;type<=VolcanoBossType;type++){
+  const auto& sheet=volcano_actors::atlases[type-VolcanoFirstType];
+  check(volcano_actors::dedicatedSheets(type)||(sheet.art.id&&sheet.silhouette.id&&sheet.relief.id),
+        type,0,"the active enemy renderer is ready before reference validation");
+ }
+ volcano_actors::loadBaseSheets(true);
  for(int type=VolcanoFirstType;type<=VolcanoBossType;type++){
   const auto& atlas=volcano_actors::atlases[type-VolcanoFirstType];
   check(atlas.authoredRest&&IsShaderValid(volcano_corpse_material::shader),type,0,
         "the painted corpse materials are loaded for every directional cutout");
  }
+ check(IsShaderValid(volcano_actors::turn_art::shardProgram)&&
+       volcano_actors::turn_art::shardProgram.id!=rlGetShaderIdDefault(),
+       ObsidianSentinelType,0,"fragment shading for the crumbling armour is available");
  check(varkhor_death_art::ash.id&&varkhor_death_art::airborneAsh.id&&varkhor_death_art::phaseLocation>=0,
        VolcanoBossType,0,"Varkhor's ash atlases and granular dissolve shader are ready");
  check(enemy_death_fx::guardianSmokeTexture.id!=0,StoneGuardianType,0,"the guardian's stone smoke texture is loaded");
@@ -35,6 +46,24 @@ inline bool runEnemyDeathQA(){
  const auto half=[](unsigned char channel){return channel>=127&&channel<=128;};
  check(mixed&&both.a==255&&half(both.r)&&half(both.b),1,0,"overlapping opaque poses keep full coverage and linearly blend their colors");
  check(half(incoming.a)&&half(incoming.b)&&half(outgoing.a)&&half(outgoing.r),1,0,"a pixel unique to either pose fades with premultiplied coverage");
+ // The rest of the world must keep the window zoom after a sloping fall.
+ for(float zoom:{.875f,1.125f}){
+  BeginTextureMode(sample);BeginMode2D({{6,3},{0,0},0,zoom});
+  const auto view=rlGetMatrixModelview();
+  bool restored=false;
+  {
+   ground_support::Plane::Scope slope({.09f,.96875f,-7.f});
+   const auto before=rlGetMatrixTransform();
+   auto pose=[](Vector2 p){DrawCircleV(p,3,WHITE);};
+   const bool drew=corpse_pose_mix::draw(anchor,.4f,pose,pose);
+   const auto after=rlGetMatrixTransform();
+   restored=drew&&before.m1==after.m1&&before.m5==after.m5&&before.m13==after.m13;
+  }
+  const auto after=rlGetMatrixModelview();
+  check(restored&&after.m0==view.m0&&after.m5==view.m5&&after.m12==view.m12&&after.m13==view.m13,
+        1,0,"corpse blending preserves the slope and the scaled window camera");
+  EndMode2D();EndTextureMode();
+ }
  using namespace actor_art::legacy_death;
  for(int flank:{1,-1}){
   const Motion rest{1,1,0,0,float(flank),0,Turn(SkeletonFallPitch),Turn(flank*SkeletonFallRoll)};
@@ -438,6 +467,35 @@ inline bool runEnemyDeathQA(){
    blade=saved;
    return pixels;
   };
+  if(type==VolcanoBossType){
+   // During disintegration, an early footprint of the chest would make
+   // the pointer select the boss through holes where only terrain is visible.
+   const auto split=samplePose(fallen,contact*.35f);
+   const auto broken=snapshot(split,false);
+   int cleared=0,ghosts=0,plate=0,found=0;
+   for(int y=42;y<Height-8;y+=4)for(int x=44;x<Width-44;x+=4){
+    const int i=y*Width+x;
+    const bool interior=alpha(broken[i])>212&&alpha(broken[i-1])>170&&alpha(broken[i+1])>170&&
+                        alpha(broken[i-Width])>170&&alpha(broken[i+Width])>170;
+    bool empty=alpha(broken[i])==0;
+    for(int j=-3;j<=3&&empty;j++)for(int k=-3;k<=3;k++)if(alpha(broken[i+j*Width+k])>16){empty=false;break;}
+    if(!interior&&!empty)continue;
+    const Vector2 pos{x+.5f,y+.5f};
+    const bool picked=corpseArt(split,anchor.x,anchor.y,BLANK,&pos);
+    if(empty){cleared++;ghosts+=picked;}
+    else{plate++;found+=picked;}
+   }
+   report<<"Fractured armour hits "<<direction<<'/'<<side<<" visible "<<found<<'/'<<plate
+         <<", empty "<<ghosts<<'/'<<cleared<<'\n';
+   check(cleared>700&&ghosts==0&&plate>=10&&found>=.96f*plate,type,direction,
+         "pointer follows surviving plates without selecting clear ground through Varkhor");
+   // Dust is a separate effect. The deposited ash should already have
+   // identical pixels a full frame after the pile track first reaches 1.
+   const auto late=samplePose(fallen,contact*(ashSpreadEnd()+1.f/varkhor_ash_motion::Frames));
+   const auto p=corpseDrawPoint(late,anchor);
+   check(p.x==atRest.x&&p.y==atRest.y&&snapshot(late,false)==last,type,direction,
+         "deposited ash remains still while the last particles are in the air");
+  }
   const auto approaching=bodyForFit(samplePose(fallen,contact-.04f));
   const auto reaperContact=legSettle?bodyForFit(grounded):std::vector<std::uint32_t>{};
   const auto& reference=legSettle?reaperContact:last;
@@ -586,7 +644,34 @@ inline bool runEnemyDeathQA(){
    const auto anchor=corpseDrawPoint(e,p);
    const auto foot=regionalEnemy(e.type)?world_shadows::paintedGroundFootprint(e):volcano_actors::groundFootprint(e);
    *bearsWeight=foot.width>0;
-   for(float across:{.25f,.5f,.75f}){
+   if(newDesertEnemy(e.type)){
+    int total=0,covered=0;
+    for(int y=top;y<bottom;y+=2)for(int x=left;x<right;x+=2){
+     const Vector2 pt{(x+.5f)/scale-offset.x-1,(y+.5f)/scale-offset.y-2};
+     if(corpseArt(e,p.x,p.y,BLANK,&pt)){
+      total++;covered+=colors[y*image.width+x].a>=128;
+     }
+    }
+    *bearsWeight=total>0&&covered>.82f*total;
+    if(!*bearsWeight)report<<"Desert contact "<<covered<<"/"<<total<<'\n';
+   }else if(e.type==ObsidianSentinelType){
+    // Three points on a horizontal line can all fall in empty gaps between
+    // plates. Check coverage under the actual silhouette in each third.
+    int total[3]{},covered[3]{},clear=0;
+    for(int y=top;y<bottom;y++)for(int x=left;x<right;x++){
+     const Vector2 point{(x+.5f)/scale-offset.x-1,(y+.5f)/scale-offset.y-1.6f};
+     const bool shadowed=colors[y*image.width+x].a>=128;
+     const float u=(point.x-anchor.x-foot.x)/foot.width;
+     if(!corpseArt(e,p.x,p.y,BLANK,&point)){
+      if(!shadowed&&u>=0&&u<=1&&std::abs(point.y-anchor.y)<19)++clear;
+      continue;
+     }
+     const int part=std::clamp(int(3*u),0,2);
+     total[part]++;covered[part]+=shadowed;
+    }
+    for(int i=0;i<3;i++)*bearsWeight&=total[i]>0&&covered[i]>.75f*total[i];
+    *bearsWeight&=clear>0;
+   }else for(float across:{.25f,.5f,.75f}){
     const int x=int((anchor.x+offset.x+foot.x+foot.width*across)*scale);
     const int y=int((anchor.y+offset.y+foot.y+foot.height*.5f)*scale);
     *bearsWeight&=x>=0&&x<image.width&&y>=0&&y<image.height&&colors[y*image.width+x].a>=210;
@@ -598,8 +683,8 @@ inline bool runEnemyDeathQA(){
  };
  float peakShadow=0;
  for(int type=0;type<EnemyTypeCount;type++)for(int side:{1,-1})for(int facing=0;facing<8;facing++){
-  const bool contactShadow=isCaldera(type)||type==SporekinType;
-  if(type!=CinderhornType&&type!=SporekinType&&facing!=int(Direction::SE))continue;
+  const bool contactShadow=isCaldera(type)||type==SporekinType||newDesertEnemy(type);
+  if(type!=CinderhornType&&type!=SporekinType&&type!=ObsidianSentinelType&&facing!=int(Direction::SE))continue;
   auto fallen=creature(type,facing);fallen.pos={23,18};
   arena.hit(fallen,10000,DamageType::Physical,false,flankImpulse(fallen.animation,side));
   const float contact=enemy_death::groundContact(type);
@@ -617,10 +702,79 @@ inline bool runEnemyDeathQA(){
   check(total>0&&jump<=.06f,type,facing,"the ground shadow does not jump at the resting pose");
   if(contactShadow)check(bearsWeight,type,facing,"the contact shadow actually lies underneath the fallen body");
   {
+   // The reaper's legs keep relaxing after impact. Their contact shadow
+   // moves with them and must be fixed from the end of that short motion.
+   if(type==GlassReaperType)fallen.deathElapsed+=reaper_motion::LegSettleSeconds+.0001f;
+   const auto fixed=type==GlassReaperType?shadowSnapshot(fallen):after;
    fallen.deathElapsed=-1;
-   check(total>0&&after==shadowSnapshot(fallen),type,facing,"the real ground shadow stays pixel-identical after contact");
+   check(total>0&&fixed==shadowSnapshot(fallen),type,facing,"the real ground shadow stays pixel-identical after settling");
   }
  }
+ // Exercise the same world draw and pointer path on opposing slopes. Flat
+ // thumbnails above intentionally remain independent of where the enemy died.
+ const auto originalRealm=game.location;
+ for(int type=0;type<EnemyTypeCount;type++)for(int side:{1,-1}){
+  const int face=side>0?1:5;
+  auto body=creature(type,face);
+  if(type<ForestEnemyTypeCount||type==SporekinType){game.location=WorldLocation::Forest;body.pos={55+4.f*side,39-4.f*side};}
+  else if(isCaldera(type)){game.location=WorldLocation::Volcano;body.pos={61+3.f*side,9-3.f*side};}
+  else if(marshEnemy(type)){game.location=WorldLocation::Swamp;body.pos={65,68};}
+  else if(type>=SlateIbex){game.location=WorldLocation::Ridge;body.pos=ridge::BridgeA+(ridge::BridgeB-ridge::BridgeA)*(side>0?.19f:.81f);}
+  else {game.location=WorldLocation::Desert;body.pos={38+4.f*side,17-3.f*side};}
+  arena.hit(body,10000,DamageType::Physical,false,flankImpulse(body.animation,side));
+  body.deathElapsed=body.contactTime();
+  const auto contact=capturePixels([&]{CorpseSupport(body,anchor).draw(body);});
+  body.deathElapsed=-1;
+  const CorpseSupport floor(body,anchor);
+  const auto pixels=capturePixels([&]{floor.draw(body);});
+  if(type==GlassReaperType){
+   auto moving=body;
+   moving.deathElapsed=body.contactTime();
+   const auto at=CorpseSupport(moving,anchor);
+   moving.deathElapsed+=reaper_motion::LegSettleSeconds+.0001f;
+   const auto relaxed=capturePixels([&]{CorpseSupport(moving,anchor).draw(moving);});
+   check(contact!=pixels&&imageChange(contact,pixels).coverage<.18f&&
+         at.plane.bank==floor.plane.bank&&at.plane.depth==floor.plane.depth&&at.plane.shift==floor.plane.shift&&
+         at.at.x==floor.at.x&&at.at.y==floor.at.y&&relaxed==pixels,
+         type,face,"the reaper relaxes its legs on a fixed slope and keeps its settled pose");
+  }else check(contact==pixels,type,face,"sloped landing and persistent corpse coincide");
+  const auto area=floor.bounds(fallenEnemyBounds(body,anchor));
+  int solid=0,hits=0,clipped=0;
+  for(int y=2;y<Height-2;y+=3)for(int x=2;x<Width-2;x+=3){
+   const int i=y*Width+x;
+   if(alpha(pixels[i])<225)continue;
+   const Vector2 pt{x+.5f,y+.5f};
+   clipped+=!CheckCollisionPointRec(pt,area);
+   if(alpha(pixels[i-1])<192||alpha(pixels[i+1])<192||alpha(pixels[i-Width])<192||alpha(pixels[i+Width])<192)continue;
+   solid++;hits+=floor.draw(body,BLANK,&pt);
+  }
+  check(clipped==0&&solid>0&&hits*100>=solid*95,type,face,"grounded opaque pixels remain inside the bounds and pickable");
+  if(clipped||!solid||hits*100<solid*95)report<<"Slope pick: "<<hits<<"/"<<solid<<" clipped "<<clipped<<'\n';
+  if(floor.fragments){
+   using namespace sentinel_death_art;
+   const ground_support::Landing land(body.pos,anchor,floor.at);
+   float mismatch=0,lo=0,hi=0;
+   for(const auto& part:fragments){
+    const auto pose=place(part,{},1,float(side),0,&land);
+    const Vector2 delta{floor.at.x-anchor.x+pose.center.x,floor.at.y-anchor.y+pose.center.y};
+    const V ground=body.pos+V{delta.x/80+delta.y/40,delta.y/40-delta.x/80};
+    const float h=terrain_height::pixels(game.location,body.pos)-terrain_height::pixels(game.location,ground);
+    mismatch=std::max(mismatch,std::abs(h-pose.ground.shift));lo=std::min(lo,h);hi=std::max(hi,h);
+   }
+   report<<"Plate elevation range "<<hi-lo<<" px, maximum error "<<mismatch<<" px\n";
+   check(hi-lo>10&&mismatch<.01f,type,face,"each armour fragment follows its own ground height");
+  }else if(game.inMarsh()){
+   check(floor.plane.level()&&pixels==snapshot(body,false),type,face,"flat marsh preserves every pixel");
+  }else{
+   const Vector2 edge{floor.at.x+26,floor.at.y};
+   const auto at=floor.plane.map(edge);
+   const auto back=floor.plane.inverse(at);
+   const auto target=ground_support::Surface(body.pos,anchor).sample(edge.x-anchor.x,edge.y-anchor.y);
+   check(!floor.plane.level()&&std::abs(back.y-edge.y)<.001f&&std::abs(target.y-at.y)<2.f,
+         type,face,"the side of the body follows the hill and the same inverse maps the cursor");
+  }
+ }
+ game.location=originalRealm;
  const bool oldStats=statsOpen,oldSkills=skillsOpen,oldWelcome=welcome,oldPaused=paused;
  const float oldScale=renderScale;
  const auto oldMouse=mouse;

@@ -40,6 +40,9 @@ inline void unload(){
 inline Rectangle bounds(Vector2 p){return {p.x-Cell*Scale*.5f,p.y-284*Scale,Cell*Scale,Height*Scale};}
 inline bool contains(int kind,Vector2 p,Vector2 point){
  const auto r=bounds(p);
+ const auto* s=game.shrine(kind);
+ if(!s)return false;
+ point=caldera_tree_fit::Foundation(s->pos,p,r,30).unproject(point);
  const int index=regionIndex(game.location);
  if(!atlas.id||index<0||kind<0||kind>=Rows||!CheckCollisionPointRec(point,r))return false;
  const int x=int((point.x-r.x)/Scale),y=int((point.y-r.y)/Scale);
@@ -53,12 +56,11 @@ inline void draw(int kind,Vector2 p,float opacity=1.f,bool shadow=false){
  if(shadow){DrawTexturePro(atlas,frame,area,{},0,WHITE);return;}
  const bool spent=s->spent;
  static const Color stone[]={rgb(191,205,186),rgb(217,205,187),rgb(202,189,193),rgb(168,196,178),rgb(208,219,230)};
- ellipse(p.x,p.y+2,43,14,Fade(BLACK,.20f));
- ellipse(p.x,p.y+3,34,10,Fade(BLACK,.28f));
+ const caldera_tree_fit::Foundation base(s->pos,p,area,30);
  if(hovered.kind==HoverKind::Shrine&&hovered.index==kind)
-  DrawTexturePro(outline,frame,area,{},0,spent?Muted:accent(kind));
+  base.paint(outline,frame,spent?Muted:accent(kind));
  const float fading=spent?std::clamp(1.f-s->pulseLeft/Game::ShrinePulseDuration,0.f,1.f):0.f;
- DrawTexturePro(atlas,frame,area,{},0,Fade(ColorLerp(stone[index],rgb(110,121,125),fading),opacity));
+ base.paint(atlas,frame,Fade(ColorLerp(stone[index],rgb(110,121,125),fading),opacity));
  static const Color light[Rows]={rgb(255,191,73),rgb(255,74,37),rgb(41,154,255)};
  if(!spent)ridge_art::radiance({p.x,p.y-60},60,56,Fade(light[kind],.23f*opacity));
 }

@@ -22,6 +22,7 @@ int main(int argc, char** argv) {
     InitWindow(400, 240, "Emberfall drake QA");
     if (!IsWindowReady() || !IsWindowHidden() || IsAudioDeviceReady()) return 4;
     volcano_actors::load();
+    volcano_actors::loadBaseSheets(true);
     caldera_attack_art::load();
     constexpr int type = EmberDrakeType;
     const auto& atlas = volcano_actors::atlases[type - VolcanoFirstType];

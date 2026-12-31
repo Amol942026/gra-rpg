@@ -1,0 +1,37 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\emberfall-taras-20261228-2203\\projekt-tarasu.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\taras-eldrina",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\taras-eldrina\\taras.png",
+      "sha256": "10cdd4af1521c6d2e97ca9845ccfa9cccc65b0bb5f1facf8bef1526a70bf56dc",
+      "bytes": 1951222,
+      "role": "atlas elementów balustrady, latarni i rozety"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\taras-eldrina\\kamien.png",
+      "sha256": "eeb9aa3abcf819678128b9265b0380f9e7b7d2fde8f4b876de9dbd254159f6a9",
+      "bytes": 1001154,
+      "role": "materiał płyty wapiennej"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\taras-eldrina\\dolina.png",
+      "sha256": "0e508c7ee7c519c750496de61fb29a01ef56b292ebdacbe075732d6addcea6be",
+      "bytes": 3198216,
+      "role": "panorama Doliny Świtu"
+    }
+  ],
+  "provenance": {
+    "authoring": "Oryginalna grafika Emberfall, GPT Image, Krita 5.3.4.1. Detal posadzki poprzez lokalny RealESRGAN_x2plus w ComfyUI.",
+    "art": "C:\\AI2D\\sprites\\emberfall-taras-20261228-2203",
+    "origins": [
+      "C:/Users/Amol/.codex/generated_images/01a12cb3-e3d1-7172-bf3f-7b7db5aa15a0/exec-6a3717da-c23b-40d5-a641-f7cdb6be9eaf.png",
+      "C:/Users/Amol/.codex/generated_images/01a12cb3-e3d1-7172-bf3f-7b7db5aa15a0/exec-07fcfb69-e001-4977-991b-74735ef39182.png"
+    ],
+    "workflow": "C:\\AI2D\\pipeline\\runs\\emberfall-taras-20261228-2203\\kamien.json",
+    "use": "Emberfall, bez zewnętrznych sampli, model nie jest dołączony."
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

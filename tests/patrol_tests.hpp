@@ -101,6 +101,51 @@ void patrolTests(){
         for(int i=0;i<hz;++i)g.update(1.f/hz,{},false);
         check(distance(e.pos,from)<gap-.5f,"a wounded patrol closes on the firing position");
     }
+    // An arrow can graze an exposed shoulder while a tree conceals the
+    // middle of the body. The hit reveals only an unobstructed shooter.
+    for(int hz:{20,60,120,165})for(bool hide:{false,true}){
+        Game g=emptyArena();
+        const V at=g.player+V{10,.72f};
+        g.props={{g.player+V{5,.55f},1,1}};
+        g.enemies={g.makeEnemy(56,1,at)};
+        auto& e=g.enemies.front();e.hp=e.maxHp=1000;e.patrolWait=6;
+        check(g.solidContact(at,g.player-at,0)<=1&&g.arrowObstruction(g.player,{10,0})>1,
+              "only the visible side of the wolf is in the firing lane");
+        g.equipment[0]=item(Kind::Bow);
+        check(g.beginBow({1,0}),"draw a shot beside the tree");
+        g.bowDrawTime=BowDrawDuration;
+        check(g.releaseBow(true),"loose the glancing shot");
+        if(hide)g.player.y+=1;
+        for(int i=0;i<hz&&!g.arrows.empty();++i)g.update(1.f/hz,{},false);
+        check(e.hp<e.maxHp&&e.alive&&(e.behavior==EnemyBehavior::Chase)==!hide,
+              "a glancing hit starts pursuit unless the archer has moved behind cover");
+    }
+    // A projectile striking an exposed flank has a clear path to its
+    // caster. A secondary victim behind cover only feels the blast.
+    for(Spell magic:{Spell::Fireball,Spell::IceShard,Spell::LightningOrb})
+    for(int hz:{20,60,120,165})for(bool hide:{false,true}){
+        Game g=emptyArena();g.player={15,15};g.learnedSpells=AllSpells;
+        g.props={{g.player+V{3.5f,.60f},1,1}};
+        g.enemies={g.makeEnemy(56,1,g.player+V{7,.56f})};
+        const bool splash=!hide&&magic==Spell::LightningOrb;
+        if(splash)g.enemies.push_back(g.makeEnemy(57,2,g.player+V{5.90f,1.42f}));
+        for(auto& e:g.enemies){e.hp=e.maxHp=1000;e.patrolWait=6;}
+        auto& first=g.enemies.front();
+        check(g.solidContact(first.pos,g.player-first.pos,0)<=1&&
+              g.projectileObstruction(g.player,{7,0},Game::SpellContactRadius)>1,
+              "only the exposed edge of the creature is in the spell's flight path");
+        check(g.chooseSpell(magic)&&g.spell({1,0}),"cast a projectile along the trunk");
+        if(hide)g.player.y+=1;
+        for(int i=0;i<2*hz&&!g.fireballs.empty();++i)g.update(1.f/hz,{},false);
+        check(g.fireballs.empty()&&first.hp<first.maxHp&&first.alive&&
+              (first.behavior==EnemyBehavior::Chase)==!hide,
+              "a direct spell hit reveals only a caster still visible from the impact");
+        if(splash){
+            const auto& other=g.enemies.back();
+            check(other.alive&&other.hp<other.maxHp&&other.behavior!=EnemyBehavior::Chase,
+                  "splash alone cannot disclose a hidden caster to a second creature");
+        }
+    }
     Game range=emptyArena();range.player={22,15};range.enemies.push_back({3,0,{15,15},{15,15},100,100});
     check(!range.canSeePlayer(range.enemies[0]),"hero outside the 6.5 field sight radius is not detected");
     Game hiddenStrike=emptyArena();hiddenStrike.player={16.1f,15};

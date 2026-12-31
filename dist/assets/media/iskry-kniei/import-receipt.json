@@ -1,0 +1,91 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\animations\\emberfall-iskry-plecak-20261231-0233\\knieja\\media.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\iskry-kniei",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\iskry-kniei\\sporekin-front.png",
+      "sha256": "dfe77a2f5a2df1b9b338d8edaeab4885f746213d8b1ff209904f18120f3fc022",
+      "bytes": 587042,
+      "role": "Zarodnik kniei / front"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\iskry-kniei\\sporekin-fall-front.png",
+      "sha256": "077014cef191e4856c2eff9df2e40452422799164e982931eb8dafa64f2f1542",
+      "bytes": 256525,
+      "role": "Zarodnik kniei / fall-front"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\iskry-kniei\\sporekin-back.png",
+      "sha256": "662b6479612a905cb0fb5f737aee36fbd8473a9e6bf1bc79eabff5bc6034f6ca",
+      "bytes": 582549,
+      "role": "Zarodnik kniei / back"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\iskry-kniei\\sporekin-fall-back.png",
+      "sha256": "e63a52d0e06c57ff86daf39143be3ded10aed9e0f2f874251ff5dcfe633d79c5",
+      "bytes": 254963,
+      "role": "Zarodnik kniei / fall-back"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\iskry-kniei\\sporekin-side.png",
+      "sha256": "d02ce7569164651cae019159a93ddaeb13d0117beba2f4c14ac6e0f16e1e4765",
+      "bytes": 477807,
+      "role": "Zarodnik kniei / side"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\iskry-kniei\\sporekin-fall-side.png",
+      "sha256": "ddcf5d3a134430313c65070fba0023336e1d65624c559995256c01689e6a16e7",
+      "bytes": 214720,
+      "role": "Zarodnik kniei / fall-side"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\iskry-kniei\\plomien.png",
+      "sha256": "92f771ac03b74458e735bf70427a97594807dea51d0cb19ae06425bda2a60091",
+      "bytes": 441421,
+      "role": "Ogień Varkhora"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\iskry-kniei\\relikty.png",
+      "sha256": "1361594f41d367f6572e34edaa209dde496cedb55322d02fc61175eac353dd77",
+      "bytes": 236056,
+      "role": "Serce Świtu i runa Kronik"
+    }
+  ],
+  "provenance": {
+    "art": "Oryginalna grafika Emberfall, GPT Image, lokalna Krita 5.3.4.1. Zarodnik i relikty dodatkowo przez ComfyUI RealESRGAN x2plus.",
+    "animation": "Blender 5.3.0 przez MCP, płaskie warstwy w edytorze sekwencji, tools/media/sporekin_and_embers.py",
+    "master": "C:\\AI2D\\sprites\\emberfall-iskry-plecak-20261231-0233",
+    "blender": "C:\\AI2D\\animations\\emberfall-iskry-plecak-20261231-0233\\knieja\\Zarodnik.blend",
+    "source_art": {
+      "bor-comfy.png": "72de32fb1e8f5d8d1b1c3e697ec75199a1bb255427f21a843625f3816414d7e7",
+      "bor-etapy.kra": "38e4ac2554df65cc781f2e27c07f9e126c256a119621041dcf59e1bb7e1a59fe",
+      "bor-etapy.kra~": "0c2f0b1aeff308739e8e7c180829244875182b6ccac215dce2c1d47d1d72d95f",
+      "bor-sunburst.png": "1b0a98ad9d52ade59f7a7e24f7f5c13baed9c907d85b33a20a455b319c33bca6",
+      "bor.kra": "dfa1d208e9822783d992bf884e0fa33cbc37a291177b912804837e9001fa7605",
+      "bor.png": "05a38d2783a4671292ef9b5f1923f347f0dc0788dfb64793dc265eaed7bfa066",
+      "comfy.json": "a1554c5d998a09953b1d7b64de9c91054b0e7c41290e96a71f21dbbd2abd159a",
+      "mag-comfy.png": "68eb703d6bad45c0fe0e6ff3414d5bb900c39588338076845cbed90f0d5fec0d",
+      "mag-etapy.kra": "e13ebc6d150d6dbd8582bfb72015ae41f1240b293374c96cfb36198c124d1d87",
+      "mag-etapy.kra~": "d24a2aa1c0185011d8819ffb05c8d43d24218c5a3f3c20d7f389a2e01deb5b8a",
+      "mag-sunburst.png": "64af2b5b10780954a6ff8c5bde7f0eac11a28215d26343f547947ea267154c62",
+      "mag.kra": "30148330e5bb4ac3912014d36ac8438c23e9b2f99231e7405cef681dc3403a89",
+      "mag.png": "12ce3d32245accbf0f776886ae5e9cabce6c1315fdeec9f779861418e4544e01",
+      "part0.png": "4735f06d8d086005aecab8a62f4ac28373fda88fbfa35007bb3139fe0441b644",
+      "part1.png": "19fe0d9ff681ea377efbbac2b13884c4486b38fe81cdbf70e50fc68dc2e9faeb",
+      "part2.png": "8fc24844fb83e81f2a50052f0ef8e6410cdaffdf3cebb83ca07e07218b675e39",
+      "part3.png": "d22d1c5e0e68ab7913bbc1ef4667a9ce55a0fd6aa0dbe691fdfb96addbce1cb5",
+      "part4.png": "ae7606bde2299db99205d5d08fb97904b0654c81dbaf699a0f07e804775400e8",
+      "part5.png": "fe35929df8afcae79b2b303a71faffd850c630a858c15ad83a9132b081242f4d",
+      "plomien-sunburst.png": "1b24a1236d1978b94f2ac6f9dcc63ccb758435781659c2f12501064012292e7f",
+      "plomien.png": "92f771ac03b74458e735bf70427a97594807dea51d0cb19ae06425bda2a60091",
+      "relikty.png": "1361594f41d367f6572e34edaa209dde496cedb55322d02fc61175eac353dd77",
+      "wybuch.kra": "e69e60d731c06145df23f308b5fd8e0ec4cd1312e70cdf7bcb458dca8f7655fb",
+      "wybuch.png": "dfc6eb59c9d942693ee3cda06171436061bef5aed2d62894a31effd78ccbbe99"
+    },
+    "project": "a9cd2c059601e41d23874ecd5775c40367967a3730998fc28df20da127d8fdc8",
+    "rgba8": 18526208
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

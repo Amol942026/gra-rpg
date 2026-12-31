@@ -18,8 +18,8 @@ $gameExecutable = Join-Path $outputDirectory 'Emberfall.exe'
 $resourceCompiler = Join-Path (Split-Path -Parent $compiler) 'windres.exe'
 & $resourceCompiler '-Iresources' 'resources\Emberfall.rc' '-O' 'coff' '-o' $resourceObject
 if ($LASTEXITCODE -ne 0) { throw 'Kompilacja manifestu DPI nie powiodła się.' }
-$gameArguments = @('-std=c++17', '-O2', '-DNDEBUG', '-Wall', '-Wextra', '-Wno-misleading-indentation', '-Wno-narrowing', "-I$raylib\include", "-L$raylib\lib", '-lraylib', '-lopengl32', '-lgdi32', '-lwinmm', '-ldwmapi', '-ld3d11', '-ldxgi', '-ld3dcompiler', '-Wl,--wrap=glfwSwapBuffers', '-static')
-& $compiler 'src\main.cpp' 'src\sync_present.cpp' $resourceObject @gameArguments '-mwindows' '-o' $gameExecutable
+$gameArguments = @('-std=c++17', '-O2', '-DNDEBUG', '-DEMBERFALL_WIC_PNG', '-Wall', '-Wextra', '-Wno-misleading-indentation', '-Wno-narrowing', "-I$raylib\include", "-L$raylib\lib", '-lraylib', '-lopengl32', '-lgdi32', '-lwinmm', '-ldwmapi', '-ld3d11', '-ldxgi', '-ld3dcompiler', '-lwindowscodecs', '-lole32', '-luuid', '-Wl,--wrap=glfwSwapBuffers', '-static')
+& $compiler 'src\main.cpp' 'src\sync_present.cpp' 'src\startup_png.cpp' $resourceObject @gameArguments '-mwindows' '-o' $gameExecutable
 if ($LASTEXITCODE -ne 0) { throw 'Kompilacja gry nie powiodła się.' }
 # Keep identical assets untouched, including PNGs held by a preview window.
 $sourceAssetRoot = Join-Path $PSScriptRoot 'assets'

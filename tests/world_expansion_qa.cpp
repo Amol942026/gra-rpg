@@ -19,8 +19,10 @@ int main(int argc,char** argv){
  RenderTexture2D overview=render_targets::colorOnly(1800,600);BeginTextureMode(overview);ClearBackground(Ink);EndTextureMode();int column=0;
  for(auto realm:{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano}){
   reset(realm);std::string name=realm==WorldLocation::Forest?"forest":realm==WorldLocation::Desert?"desert":"volcano";auto ground=texture(realm);
-  check(IsTextureValid(ground)&&ground.width==TerrainCacheWidth&&ground.height==TerrainCacheHeight&&ground.width<8192,"bounded terrain cache loads / "+name);
-  Image pixels=LoadImageFromTexture(ground);bool opaque=true;int extensionSamples=0;
+  check(IsTextureValid(ground)&&ground.width==TerrainCacheWidth&&(ground.height==TerrainCacheHeight||terrain_surface::folded(ground))&&ground.width<8192,"bounded terrain cache loads / "+name);
+  Image pixels=terrain_surface::flatImage(ground);
+  check(pixels.data&&pixels.width==TerrainCacheWidth&&pixels.height==TerrainCacheHeight,"map export restores the full terrain dimensions / "+name);
+  bool opaque=true;int extensionSamples=0;
   for(float y=4;y<MapSize-4;y+=3)for(float x=4;x<MapSize-4;x+=3){V p{x,y};if(x<PreviousMapSize&&y<PreviousMapSize)continue;if(realm==WorldLocation::Volcano&&volcanoLava(p,2.5f))continue;
    int px=int((TerrainOriginX+(x-y)*40)*TerrainBakeScale),py=pixels.height-1-int((90+(x+y)*20)*TerrainBakeScale);
    opaque&=GetImageColor(pixels,px,py).a>=250;extensionSamples++;
@@ -31,7 +33,7 @@ int main(int argc,char** argv){
   auto point=[&](V p){return Vector2{x0+(TerrainOriginX+(p.x-p.y)*40)*factor,y0+(90+(p.x+p.y)*20)*factor};};
   BeginTextureMode(overview);txt(name=="forest"?"WIELKA KNIEJA":name=="desert"?"MORZE PIASKÓW":"KALDERA POPIOŁU",x0,25,23,Gold,true);
   txt(TextFormat("%d × %d  |  %d przeciwników  |  %d obiektów",MapSize,MapSize,int(game.enemies.size()),int(game.props.size())),x0,65,15,Text);
-  DrawTexturePro(ground,{0,0,float(ground.width),-float(ground.height)},{x0,y0,560,TerrainHeight*factor},{0,0},0,WHITE);
+  terrain_surface::flatMap(ground,{x0,y0,560,TerrainHeight*factor});
   for(const auto& p:game.props)DrawCircleV(point(p.pos),1.25f,realm==WorldLocation::Forest?rgb(153,196,120):rgb(235,205,154));
   for(const auto& e:game.enemies)DrawCircleV(point(e.home),2.25f,enemyBoss(e.type)?Gold:rgb(232,104,91));
   const float oldEdge=PreviousMapSize-1.5f;const V old[]={{.5f,.5f},{.5f,oldEdge},{oldEdge,oldEdge},{oldEdge,.5f},{.5f,.5f}};

@@ -7,6 +7,7 @@
 #include "game.hpp"
 #include "startup_log.hpp"
 #include "music_blend.hpp"
+#include "finale_audio.hpp"
 
 // Preserve headroom when several enemies, a spell and a fanfare overlap.
 // The mixer is stereo float; this callback allocates nothing on the audio thread.
@@ -95,11 +96,12 @@ private:
     std::array<Bank,CueCount> banks{};
     std::array<Music,ScoreCount> scores{};
     MusicBlend musicBlend{};
+    FinaleAudio finale;
     bool suspended=false,wasBlocked=false,savePreferences=true,deviceOpened=false;
     bool vortexPlaying=false;
     float currentMusicVolume=0;
     unsigned variation=0;
-    void applyMusicVolume(){for(int i=0;i<ScoreCount;i++)if(IsMusicValid(scores[i]))SetMusicVolume(scores[i],currentMusicVolume*musicBlend.weights[i]);}
+    void applyMusicVolume(){for(int i=0;i<ScoreCount;i++)if(IsMusicValid(scores[i]))SetMusicVolume(scores[i],currentMusicVolume*musicBlend.weights[i]*finale.regionGain());}
 public:
     static int scoreFor(const ember::Game& world){
         using Location=ember::WorldLocation;
@@ -153,6 +155,7 @@ public:
             if(!FileExists(path.c_str()))continue;scores[i]=LoadMusicStream(path.c_str());
             if(IsMusicValid(scores[i])){scores[i].looping=true;SetMusicVolume(scores[i],0);loadedScores++;}
         }
+        finale.load();
         music=scores[0];if(IsMusicValid(music))PlayMusicStream(music);
     }
     void stopEffects() {
@@ -195,7 +198,8 @@ public:
         PlaySound(voice);bank.last=now;playedEffects++;
         if(cue==ember::Cue::OwlStorm||cue==ember::Cue::OwlVortex)vortexPlaying=true;
     }
-    void update(float dt,ember::Game& world,bool blocked,bool focused,bool cinematic=false,bool merchantOpen=false) {
+    void update(float dt,ember::Game& world,bool blocked,bool focused,bool cinematic=false,bool merchantOpen=false,
+                const ember::TowerSequence* story=nullptr,bool towerWorkPanel=false) {
         if(!available){world.sounds.clear();return;}
         if(blocked&&!wasBlocked)stopEffects();wasBlocked=blocked;
         const bool stringUnderTension=world.bowDrawing&&world.bowDrawTime>=0;
@@ -207,7 +211,9 @@ public:
         float target=!musicEnabled()||!focused?0:musicVolume*((blocked||world.allocationRequired)?.65f:world.dead()?.3f:1.f);
         for(auto& bank:banks)for(int i=0;i<3;i++)if(IsSoundValid(bank.voices[i]))
             SetSoundVolume(bank.voices[i],effectsEnabled()?effectsVolume*bank.gains[i]:0);
+        if(finale.rolling()&&(!story||!story->credits()))currentMusicVolume=0;
         currentMusicVolume+=(target-currentMusicVolume)*std::min(1.f,std::max(0.f,dt)*5);
+        finale.update(story,focused&&cinematic,musicEnabled()?musicVolume:0,effectsEnabled()?effectsVolume:0);
         applyMusicVolume();
         for(int i=0;i<ScoreCount;i++)if(IsMusicValid(scores[i])&&!suspended){
             if(musicBlend.weights[i]>.001f){if(!IsMusicStreamPlaying(scores[i]))PlayMusicStream(scores[i]);UpdateMusicStream(scores[i]);}
@@ -226,29 +232,32 @@ public:
                 const bool fanfare=event.cue==ember::Cue::LevelUp||event.cue==ember::Cue::Victory;
                 const bool deathSound=ember::enemyDyingCue(event.cue)||ember::enemyLandingCue(event.cue);
                 const bool gameplaySound=!blocked&&(!world.allocationRequired||deathSound||ember::spellHitCue(event.cue));
-                // The two overlays freeze combat, but their own actions still have sound.
+                // Opening a panel blocks the world in the very frame that queued its
+                // confirmation. Pass only interface actions and the workbench result.
+                const bool ui=event.cue==ember::Cue::Ui||event.cue==ember::Cue::Reject;
+                const bool crafted=towerWorkPanel&&event.cue==ember::Cue::Pickup;
                 const bool portal=cinematic&&(event.cue==ember::Cue::TeleportCast||event.cue==ember::Cue::TeleportArrival);
                 const bool trade=merchantOpen&&(event.cue==ember::Cue::MerchantBuy||event.cue==ember::Cue::MerchantSell);
                 if((event.cue!=ember::Cue::BowDraw||stringUnderTension)&&
-                   (gameplaySound||fanfare||event.cue==ember::Cue::SpellLearn||portal||trade))
-                    play(event.cue,{event.x,event.y},world.player,!trade,audibleDeath&&fanfare?.58f:1.f);
+                   (gameplaySound||fanfare||event.cue==ember::Cue::SpellLearn||portal||trade||ui||crafted))
+                    play(event.cue,{event.x,event.y},world.player,!(trade||ui||crafted),audibleDeath&&fanfare?.58f:1.f);
             }
         }
         world.sounds.clear();
     }
-    void toggleMute(){muted=!muted;if(muted)stopEffects();}
+    void toggleMute(){muted=!muted;if(muted){stopEffects();finale.muteMusic();finale.muteEffects();}}
     bool musicEnabled()const{return !muted&&!musicMuted;}
     bool effectsEnabled()const{return !muted&&!effectsMuted;}
     void toggleMusic(){
         // A channel button can re-enable just that channel after M muted both.
         if(muted){muted=false;musicMuted=false;effectsMuted=true;}
         else musicMuted=!musicMuted;
-        if(musicMuted){currentMusicVolume=0;applyMusicVolume();}
+        if(musicMuted){currentMusicVolume=0;applyMusicVolume();finale.muteMusic();}
     }
     void toggleEffects(){
         if(muted){muted=false;effectsMuted=false;musicMuted=true;currentMusicVolume=0;applyMusicVolume();}
         else effectsMuted=!effectsMuted;
-        if(effectsMuted)stopEffects();
+        if(effectsMuted){stopEffects();finale.muteEffects();}
     }
     bool musicReady()const{return IsMusicValid(music);}
     float effectiveMusicVolume()const{return currentMusicVolume;}
@@ -257,6 +266,7 @@ public:
         if(savePreferences)saveSettings();
         if(!deviceOpened)return;
         stopEffects();
+        finale.unload();
         for(auto score:scores)if(IsMusicValid(score))UnloadMusicStream(score);music={};
         for(auto& bank:banks){
             for(Sound voice:bank.voices)if(IsSoundValid(voice))UnloadSoundAlias(voice);

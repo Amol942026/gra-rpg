@@ -5,6 +5,14 @@
 // Bounded, interleaved sprite geometry. Keep the CPU pose for picking and
 // reuse this upload buffer for both the shadow and colour passes.
 namespace sprite_stream {
+// In rlgl 5.5 a texture switch can open a fresh draw in quad mode, and
+// switching to triangles resets its texture. Both must be fixed before
+// submitting the first vertex, even after a different triangle mesh.
+inline void beginTriangles(unsigned texture){
+ rlSetTexture(texture);
+ rlBegin(RL_TRIANGLES);
+ rlSetTexture(texture);
+}
 struct MeshStream {
  struct Packed {Vector3 position;Vector2 uv;Color color;};
  using Upload=void(*)(unsigned,std::ptrdiff_t,const void*,unsigned);

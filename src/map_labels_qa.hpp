@@ -11,6 +11,45 @@ bool runMapLabelsQA(){
  auto crop=[&](Image image,const MapNameplate& label){Rectangle b=mapNameplateBounds(label);return ImageFromImage(image,{std::round(b.x*renderScale),std::round(b.y*renderScale),std::round(b.width*renderScale),std::round(b.height*renderScale)});};
  check(!audioSystem.available,"map-label diagnostics never open the audio device");
  reset();
+ const auto markers=LoadRenderTexture(180,156);
+ const Rectangle map{0,0,180,156};
+ const float oldScale=renderScale;
+ prepareCanvas(1.f);
+ check(ornament_art::badges[0].normal.id&&ornament_art::badges[1].normal.id&&ornament_art::badges[2].normal.id,
+       "load the level, gold and armour icons");
+ for(auto realm:{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp,WorldLocation::Ridge}){
+  game.activateField(realm);
+  game.player=game.inRidge()?ridge::Roost:V{72,72};
+  game.enemies={game.makeEnemy(1220,game.enemies.front().type,game.player)};
+  auto& e=game.enemies.front();
+  auto at=[&](V position,bool visible){
+   e.pos=position;
+   BeginTextureMode(markers);ClearBackground(BLACK);drawEnemyMarkers(map);EndTextureMode();
+   auto image=read(markers);
+   const auto center=fieldMinimapPoint(map,position);
+   float sx=0,sy=0;int red=0;
+   for(int y=0;y<image.height;++y)for(int x=0;x<image.width;++x){
+    auto c=GetImageColor(image,x,y);
+    if(c.r>230&&c.g<70&&c.b<70){++red;sx+=x+.5f;sy+=y+.5f;}
+   }
+   UnloadImage(image);
+   return !visible?red==0:red>=4&&red<=9&&std::hypot(sx/red-center.x,sy/red-center.y)<.51f;
+  };
+  check(at(game.player+V{4,-2},true)&&at(game.player+V{-5,3},true),
+        "small red marker follows both axes of field "+std::to_string(int(realm)));
+  check(at(game.player+V{19,-19},false),"offscreen enemy has no marker");
+  e.alive=false;
+  check(at(game.player+V{1,1},false),"corpse has no red marker");
+ }
+ UnloadRenderTexture(markers);
+ reset();game.activateField(WorldLocation::Forest);
+ game.player=game.enemies.front().pos+V{3,-3};prepareLiveWorld();renderScene();
+ auto profile=read(canvas);
+ ImageCrop(&profile,{minimapRect().x-6,0,float(W)-minimapRect().x+6,203});
+ check(ExportImage(profile,(output/"minimapa-i-hud.png").string().c_str()),"export minimap alongside native HUD emblems");
+ UnloadImage(profile);
+ prepareCanvas(oldScale);
+ reset();
  for(int floor=0;floor<TowerFloorCount;floor++){
   game.towerFloor=floor;auto names=labels();
   int stairs=0,merchants=0,mages=0;for(const auto& label:names){stairs+=label.name.find("SCHODY")==0;merchants+=label.name=="MIRON";mages+=label.name=="ELDRIN";}

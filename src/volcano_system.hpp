@@ -177,15 +177,15 @@ static void advanceVolcanoAnimation(Enemy& e,V movement,float dt,bool faceMoveme
  const float previousAngle=e.animation.facingAngle;
  const bool plantedTurn=(e.type==SlagCrawlerType||e.type==FireImpType)&&e.animation.facingInitialized;
  const float maxTurnRate=smoothEnemyTurn(e.type)?7.f:0.f;
- e.animation.advance(movement.x,movement.y,dt,false,faceMovement,true,maxTurnRate);
+ e.animation.advance(movement.x,movement.y,dt,false,faceMovement,true,maxTurnRate,
+                     e.type==VolcanoBossType?TurnPlane::Ground:TurnPlane::Screen);
  if(plantedTurn){
   const float arc=std::abs(std::remainder(e.animation.facingAngle-previousAngle,2*AnimationPi));
   e.animation.pivotPhase=std::fmod(e.animation.pivotPhase+arc*(1.9f/AnimationPi),1.f);
  }
  const float screenX=(movement.x-movement.y)*40,screenY=(movement.x+movement.y)*20;
- // The drake's contact curves are in ground units, so its cadence is
- // independent of how much the camera foreshortens a step.
- const float strideY=e.type==EmberDrakeType?screenY/ActorGroundSquash:screenY;
+ // Contact curves use ground distances, independent of camera foreshortening.
+ const float strideY=(e.type==EmberDrakeType||e.type==VolcanoBossType)?screenY/ActorGroundSquash:screenY;
  e.animation.phase=std::fmod(phase+std::hypot(screenX,strideY)/VolcanoStrides[e.type-VolcanoFirstType],1.f);
 }
 void cancelVolcanoAttacks(){
@@ -194,7 +194,14 @@ void cancelVolcanoAttacks(){
 bool prepareEruption(Enemy& e,float dt,bool visible,bool* queued=nullptr){
  if(e.type!=VolcanoBossType||(!inVolcano()&&!testSummon(e.id)))return false;
  if(visible||e.eruptionWindup>0)tickActionTimer(e.eruptionCd,dt);
- if(e.eruptionWindup>0){e.animation.face(player.x-e.pos.x,player.y-e.pos.y);e.eruptionWindup=std::max(0.f,e.eruptionWindup-dt);return true;}
+ if(e.eruptionWindup>0){
+  e.animation.face(player.x-e.pos.x,player.y-e.pos.y);
+  // The central fissure and the caster count the same interval in
+  // opposite directions. A rounding tail must not hold his next stride.
+  e.eruptionWindup-=dt;
+  if(e.eruptionWindup<=ContactEpsilon)e.eruptionWindup=0;
+  return true;
+ }
  if(dt>0&&visible&&e.eruptionCd<=.00001f&&e.windup<=0&&e.attack<=0&&fissures.size()<=9){
   if(queued)*queued=true;
   else startEruption(e);
@@ -203,12 +210,16 @@ bool prepareEruption(Enemy& e,float dt,bool visible,bool* queued=nullptr){
  return false;
 }
 void startEruption(Enemy& e){
-  e.eruptionCd=6.f;e.eruptionWindup=VarkhorFirstFissure;e.attack=1.5f;e.eruptions++;sound(Cue::VarkhorEruption,e.pos);
+  constexpr float flankDelay=VarkhorFirstFissure+.23f;
+  // Even a late dodge on a flank can recover before the next fist lands.
+  const float grace=difficulty==Difficulty::Easy?.36f:difficulty==Difficulty::Hard?.06f:.20f;
+  e.attack=flankDelay+RollCooldown+grace-meleeWindup(e.type);
+  e.eruptionCd=6.f;e.eruptionWindup=VarkhorFirstFissure;e.eruptions++;sound(Cue::VarkhorEruption,e.pos);
   V side=normalized(V{player.y-e.pos.y,e.pos.x-player.x});
   if(length(side)<.5f)side={1,0};
-  // Keep the central warning unique. Turn blocked flanks along the same
-  // arc around the target, keeping both outer strikes on distinct ground.
-  constexpr float gap=2.6f;
+  // A roll from the centre used to end inside the next plume. Rotate the
+  // flanks around cover while keeping the entire landing circle safe.
+  constexpr float gap=RollDuration*RollSpeed+VarkhorFissureReach+.15f;
   V left=player;
   for(int n=-1;n<=1;n++){
    V target=player;
@@ -217,7 +228,7 @@ void startEruption(Enemy& e){
     for(float radius:{gap,gap+.65f}){
      for(int k:{0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6}){
       const V candidate=player+rotateAbilityDirection(side,k*AnimationPi/12.f)*(n*radius);
-      if(distance(candidate,left)<gap-.001f||!walkable(candidate))continue;
+      if(distance(candidate,left)<gap-.001f||!walkable(candidate)||!clearEnemySegment(player,candidate,0))continue;
       target=candidate;placed=true;break;
      }
      if(placed)break;
@@ -225,7 +236,7 @@ void startEruption(Enemy& e){
     if(!placed)continue;
     if(n<0)left=target;
    }
-   fissures.push_back({target,0,VarkhorFirstFissure+std::abs(n)*.23f,e.damage()*1.15f,e.id,false});
+   fissures.push_back({target,0,n?flankDelay:VarkhorFirstFissure,e.damage()*1.15f,e.id,false});
   }
 }
 void setCinderLaunch(CinderBolt& b,const Enemy& owner,V aim){

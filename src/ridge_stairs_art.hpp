@@ -86,18 +86,53 @@ inline void astronomicalStairs(){
  }
  for(int i:{1,3})ridgeStamp(0,ridge::stairPost(i),52,54,i==1);
 }
-inline void frozenSeal(int index){
+struct IceAnchors {V back,front;int intervals;};
+inline IceAnchors iceAnchors(int index){
  const auto& lock=ridge::Barriers[index];const V side{-lock.forward.y,lock.forward.x};
  const auto& span=ridge::iceSpan(index);const V far=lock.center+side*(span.lo+span.hi)-(span.front-lock.center);
- const auto a=screen(far),b=screen(span.front);
+ // iceSpan describes the collision, right up to the drop. The paintings
+ // extend on both sides of their anchor. Leave room for their snowy feet
+ // according to the wall's projected orientation, independently of camera zoom.
+ const V delta=span.front-far;
+ const V projected=ridge::projection(span.front)-ridge::projection(far);
+ const float horizontal=std::abs(projected.x)/(std::abs(projected.x)+std::abs(projected.y)+.001f);
+ const float length=span.hi-span.lo;
+ const float inset=std::min(length*.23f,.47f+.30f*horizontal);
+ const V pad=delta*(inset/length);
+ return {far+pad,span.front-pad,std::max(1,int(std::ceil((length-2*inset)/.90f)))};
+}
+inline void frozenSeal(int index){
+ const auto [back,front,intervals]=iceAnchors(index);
+ const auto a=screen(back),b=screen(front);
  if(std::max(a.x,b.x)<-45||std::min(a.x,b.x)>WorldW+45||b.y<-10||a.y>WorldH+90)return;
- const int intervals=std::max(1,int(std::ceil((span.hi-span.lo)/.94f)));
+ const bool drift=iceFoot.id&&iceFoot.id!=rlGetShaderIdDefault();
+ if(drift){
+  BeginShaderMode(iceFoot);
+  // A seal parallel to the camera has two exposed flanks. Bank snow along
+  // both sides of the crystals, following the incline at each anchor.
+  const float sideView=std::abs(a.y-b.y)/(std::abs(a.x-b.x)+std::abs(a.y-b.y)+.001f);
+  for(int band=0;band<=intervals;++band){
+   const auto at=screen(back+(front-back)*(float(band)/intervals));
+   const bool tip=band==0||band==intervals;
+   const float w=(tip?63.f:81.f)+sideView*23+float(Game::hash(index+77,band)%14);
+   const float h=(tip?18.f:22.f)+sideView*(tip?9.f:20.f);
+   DrawTexturePro(stairArt,{2,2,250,250},{at.x-w*.5f,at.y-h*.55f,w,h},{},0,WHITE);
+  }
+ }
  for(int band=0;band<=intervals;band++){
-  const V at=far+(span.front-far)*(float(band)/intervals);
+  const V at=back+(front-back)*(float(band)/intervals);
   const unsigned seed=Game::hash(band+83,index+71);
   const int cell=(band+index)%3==0?1:2;
-  const bool lip=band==intervals;
+  const bool lip=band==0||band==intervals;
   const float w=(lip?54.f:63.f)+float(seed%12);
-  ridgeStamp(cell,at,w,(cell==1?83.f:68.f)+float((seed>>9)%23),bool(seed&16));
+  const float h=(cell==1?83.f:68.f)+float((seed>>9)%23);
+  if(!drift){ridgeStamp(cell,at,w,h,bool(seed&16));continue;}
+  // Keep the summit and the foot anchor unchanged. Only the extra rows south
+  // of the painted cell carry the contact shadow and the drift of loose snow.
+  const auto p=screen(at);
+  const float skirt=lip?19.f:40.f;
+  DrawTexturePro(stairArt,{float(cell*256+1),1,(seed&16)?-254.f:254.f,254+skirt},
+    {p.x-w*.5f,p.y-h*248/256,w,h*(254+skirt)/254},{},0,WHITE);
  }
+ if(drift)EndShaderMode();
 }

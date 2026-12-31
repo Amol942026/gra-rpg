@@ -66,7 +66,9 @@ bool runEnvironmentQA(){
                 tree_wind::beginFrame();
                 const float zoom=f==0?.79f:f==1?1.f:1.319f;
                 game.time=.37f+1.371f*f;
-                const Prop p{game.player+V{.115f+f*.23f,.31f-f*.066f},type,.81f+f*.231f};
+                // Include both sides of a tall hill, including the root transition.
+                const V at=f==0?game.player:f==1?V{9,55}:V{19,55};
+                const Prop p{at+V{.115f+f*.23f,.31f-f*.066f},type,.81f+f*.231f};
                 const Vector2 base=screen(p.pos);
                 BeginTextureMode(target);ClearBackground(BLANK);BeginMode2D({offset,base,0,zoom});
                 native_world::beginOpaqueFrame();drawPropTexture(p,propArt[type].texture,false,WHITE);
@@ -133,14 +135,30 @@ bool runEnvironmentQA(){
         BeginTextureMode(canvas);ClearBackground(BLANK);forest_cliff::draw();EndTextureMode();
         Image cliff=LoadImageFromTexture(canvas.texture);ImageFlipVertical(&cliff);
         Color* wall=LoadImageColors(cliff);UnloadImage(cliff);
+        auto paintSurface=[&](bool reuse){
+            BeginTextureMode(canvas);ClearBackground(worldClearColor());
+            native_world::beginOpaqueFrame();clip(0,0,WorldW,WorldH);
+            forest_cliff::view.target=reuse?&canvas:nullptr;
+            drawWorldSurface(true);
+            forest_cliff::view.target=nullptr;
+            EndScissorMode();native_world::finishOpaqueBackground();EndTextureMode();
+        };
+        // Include both cold and warm starts, then change the projection.
+        // Compare the entire pass, including the river between rock faces.
+        for(int i=0;i<5;i++)paintSurface(true);
         std::array<Color*,2> frames{};
         for(int i=0;i<2;i++){
             game.time=i*1.8f;
-            BeginTextureMode(canvas);ClearBackground(worldClearColor());
-            native_world::beginOpaqueFrame();clip(0,0,WorldW,WorldH);drawWorldSurface(true);
-            EndScissorMode();native_world::finishOpaqueBackground();EndTextureMode();
-            Image im=LoadImageFromTexture(canvas.texture);ImageFlipVertical(&im);
-            frames[i]=LoadImageColors(im);UnloadImage(im);
+            paintSurface(false);
+            Image reference=LoadImageFromTexture(canvas.texture);
+            paintSurface(true);
+            Image replay=LoadImageFromTexture(canvas.texture);
+            check(reference.data&&replay.data&&reference.format==PIXELFORMAT_UNCOMPRESSED_R8G8B8A8&&
+                replay.format==reference.format&&reference.width==replay.width&&reference.height==replay.height&&
+                std::memcmp(reference.data,replay.data,size_t(reference.width)*reference.height*4)==0,
+                "after a camera stop, reusing opaque cliff pixels preserves the animated river exactly");
+            UnloadImage(reference);ImageFlipVertical(&replay);
+            frames[i]=LoadImageColors(replay);UnloadImage(replay);
         }
         const auto crop=terrain_paint::panoramaCrop(forest_water::valley);
         for(int y=40;y<WorldH-30;y++)for(int x=30;x<WorldW-30;x++){

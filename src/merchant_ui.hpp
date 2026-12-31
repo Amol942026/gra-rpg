@@ -7,16 +7,25 @@ float merchantGreetingAge=0;
 Rectangle merchantPortraitFrame(){return {124,119,70,70};}
 Rectangle merchantCloseRect(){return {1273,128,42,36};}
 Rectangle merchantOfferRect(int row){return {137,248.f+row*50,544,46};}
-Rectangle merchantBagRect(int index){return {737.f+(index%5)*112,328.f+(index/5)*47,103,40};}
+Rectangle merchantBagRect(int index){return {737.f+(index%5)*108,328.f+(index/5)*47,101,40};}
 Rectangle merchantEquipRect(int index){return {737.f+index*93,250,85,54};}
 Rectangle merchantPageRect(bool next){return {next?555.f:138.f,557,125,32};}
-Rectangle merchantBagPageRect(bool next){return {next?1243.f:737.f,563,45,25};}
+bool merchantBagPointer(float wheel,bool press,bool down,bool release){
+ const int before=bagScroll.first();
+ const bool held=bagScroll.pointer(true,wheel,press,down,release);
+ if(held||before!=bagScroll.first())merchantClicks.clear();
+ if(merchantSale.place==Place::Bag&&
+    (merchantSale.index<bagScroll.first()||merchantSale.index>=bagScroll.first()+BagSize)){
+  merchantSale={};merchantSaleSnapshot={};merchantQuantity=1;merchantNotice.clear();
+ }
+ return held;
+}
 Rectangle merchantMinusRect(){return {776,641,34,34};}
 Rectangle merchantPlusRect(){return {871,641,34,34};}
 Rectangle merchantMaxRect(){return {920,641,70,34};}
 Rectangle merchantTradeRect(){return {1009,622,282,64};}
 Item merchantSelectedItem(){
- if(merchantBuying)return merchantOfferItem(merchantOffer);
+ if(merchantBuying)return game.merchantOfferItem(merchantOffer);
  Item* value=game.get(merchantSale);return value?*value:Item{};
 }
 int merchantQuantityLimit(){
@@ -50,7 +59,12 @@ TradeResult selectedMerchantStatus(){
 }
 void executeMerchantTrade(int quantity){
  TradeResult status=merchantBuying?game.buyMerchantItem(merchantOffer,quantity):game.sellMerchantItem(merchantSale,quantity);
- merchantClicks.clear();merchantNotice=game.message;if(status==TradeResult::Success)syncMerchantSelection();
+ merchantClicks.clear();merchantNotice=game.message;
+ if(status!=TradeResult::Success)return;
+ invalidatePausedWorld(); // Miron can buy gear directly off the hero.
+ syncMerchantSelection();
+ if(merchantBuying&&game.merchantOfferItem(merchantOffer).kind==Kind::Arrow&&!game.merchantArrows)
+  merchantNotice+=" "+std::string(game.merchantMessage(TradeResult::OutOfStock));
 }
 void clickMerchantSale(Slot source,double now){
  Item* value=game.get(source);if(!value||value->empty()){merchantClicks.clear();return;}
@@ -59,14 +73,6 @@ void clickMerchantSale(Slot source,double now){
 bool clickMerchantPanel(double now){
  syncMerchantSelection();
  if(inside(merchantCloseRect())){merchantClicks.clear();closeTowerPanel();return true;}
- if(bagPages()>1)for(bool next:{false,true})if(inside(merchantBagPageRect(next))){
-  merchantClicks.clear();
-  const int newPage=std::clamp(bagIndex(0)/BagSize+(next?1:-1),0,bagPages()-1);
-  if(newPage!=bagPage&&merchantSale.place==Place::Bag){
-   merchantSale={};merchantSaleSnapshot={};merchantQuantity=1;merchantNotice.clear();
-  }
-  bagPage=newPage;return true;
- }
  for(bool next:{false,true})if(inside(merchantPageRect(next))){
   merchantClicks.clear();
   const int newPage=std::clamp(merchantPage+(next?1:-1),0,int(MerchantOffers.size()-1)/MerchantRows);
@@ -77,7 +83,7 @@ bool clickMerchantPanel(double now){
  }
  for(int row=0;row<MerchantRows;row++)if(inside(merchantOfferRect(row))){
   int index=merchantPage*MerchantRows+row;if(index<int(MerchantOffers.size())){
-   bool quick=merchantClicks.press({Place::None,index,-2},merchantOfferItem(index),now,mouse.x,mouse.y);
+   bool quick=merchantClicks.press({Place::None,index,-2},game.merchantOfferItem(index),now,mouse.x,mouse.y);
    merchantBuying=true;merchantOffer=index;merchantSale={};merchantSaleSnapshot={};
    merchantQuantity=1;merchantNotice.clear();if(quick)executeMerchantTrade(1);
   }return true;
@@ -101,9 +107,14 @@ bool clickMerchantPanel(double now){
 void merchantTextFit(const std::string& text,float x,float y,float width,float size,Color color){
  while(size>14&&textWidth(text,size)>width)size--;txt(text,x,y,size,color);
 }
+std::string merchantItemName(Item value){
+ // A shard stores its position in the story, not an upgrade to a piece of equipment.
+ if(value.tier<=0||gearSlot(value.kind)<0)return itemName(value);
+ return itemName(value)+" +"+std::to_string(value.tier);
+}
 void drawMerchantSlot(Slot source,Rectangle r,const char* emptyLabel=""){
  Item* value=game.get(source);bool selected=!merchantBuying&&merchantSale.place==source.place&&merchantSale.index==source.index;
- panel(r,selected?rgb(46,57,49):inside(r)?Card:Panel);DrawRectangleLinesEx(r,selected?2:1,selected?Gold:Line);
+ panel(r,selected?rgb(46,57,49):inside(r)?Card:Panel);uiFrameBorder(r,selected?2:1,selected?Gold:Line);
  if(value&&!value->empty()){
   icon(*value,r.x+r.width*.5f,r.y+r.height*.5f-2,.59f);
   if(value->count>1)txt(std::to_string(value->count),r.x+r.width-27,r.y+r.height-16,14,Text);
@@ -122,17 +133,19 @@ void drawMerchantPanel(){
  txt(story_speech::visible(greeting,merchantGreetingAge),399,150,18,Text);
  icon(item(Kind::Gold),1032,156,.65f);merchantTextFit(TextFormat("ZŁOTO  %lld",static_cast<long long>(game.goldBalance())),1061,149,198,20,Gold);
  panel(merchantCloseRect(),inside(merchantCloseRect())?Card:Panel);center("X",1294,135,19,Gold);
- txt("KUP OD MIRONA",138,219,17,Gold);txt("SPRZEDAJ Z PLECAKA LUB EKWIPUNKU",737,219,17,Gold);
+ txt("KUP OD MIRONA",138,219,17,Gold);
+ merchantTextFit(TextFormat("Ukończone krainy  %d/5   ·   %s",game.collectedFragments,difficultyRules(game.difficulty).name),389,220,292,15,Muted);
+ txt("SPRZEDAJ Z PLECAKA LUB EKWIPUNKU",737,219,17,Gold);
  line(713,217,713,590,Line);
  for(int row=0;row<MerchantRows;row++){
   int index=merchantPage*MerchantRows+row;if(index>=int(MerchantOffers.size()))break;
-  Item value=merchantOfferItem(index);Rectangle r=merchantOfferRect(row);bool selected=merchantBuying&&merchantOffer==index;
-  panel(r,selected?rgb(47,54,42):inside(r)?Card:Panel);DrawRectangleLinesEx(r,selected?2:1,selected?Gold:Line);
-  icon(value,r.x+28,r.y+23,.62f);std::string name=itemName(value)+(value.tier>0?" +"+std::to_string(value.tier):"");
+  Item value=game.merchantOfferItem(index);Rectangle r=merchantOfferRect(row);bool selected=merchantBuying&&merchantOffer==index;
+  panel(r,selected?rgb(47,54,42):inside(r)?Card:Panel);uiFrameBorder(r,selected?2:1,selected?Gold:Line);
+  icon(value,r.x+28,r.y+23,.62f);const std::string name=merchantItemName(value);
   merchantTextFit(name,r.x+55,r.y+5,342,18,rarity(value));
   std::string detail=gearSlot(value.kind)>=0?std::string(gearSlot(value.kind)==0||gearSlot(value.kind)==5?"Atak +":"Pancerz +")+std::to_string(power(value)):
    value.kind==Kind::Health?"+50 HP":value.kind==Kind::Mana?"+35 many":"Amunicja do łuku";
-  if(value.kind==Kind::Arrow)detail+=" · Zapas: "+std::to_string(game.merchantArrows)+" / 20";
+  if(value.kind==Kind::Arrow)detail+=" · Zapas: "+std::to_string(game.merchantArrows)+" / "+std::to_string(MerchantArrowCapacity);
   txt(detail+" · "+rarityName(itemRarity(value)),r.x+55,r.y+27,14,Muted);
   txt(std::to_string(itemBuyPrice(value))+" zł",r.x+r.width-90,r.y+16,16,Gold);
  }
@@ -142,20 +155,13 @@ void drawMerchantPanel(){
  for(int i=0;i<EquipSize;i++)drawMerchantSlot({Place::Equip,i},merchantEquipRect(i),slots[i]);
  txt("PLECAK · 2× LPM: sprzedaj jedną sztukę",737,311,14,Muted);
  for(int i=0;i<BagSize;i++)drawMerchantSlot({Place::Bag,bagIndex(i)},merchantBagRect(i));
- if(bagPages()>1){
-  for(bool next:{false,true}){
-   const Rectangle button=merchantBagPageRect(next);
-   const bool enabled=next?bagIndex(0)/BagSize+1<bagPages():bagIndex(0)>0;
-   panel(button,enabled&&inside(button)?Card:Panel);DrawRectangleLinesEx(button,1,Line);
-   center(next?">":"<",button.x+button.width/2,button.y+4,14,enabled?Gold:Muted);
-  }
-  center(TextFormat("PLECAK %d / %d",bagIndex(0)/BagSize+1,bagPages()),1012,568,14,Muted);
- }else txt("Skup: sprzęt, mikstury, amunicja i trofea bestii.",737,572,14,Muted);
+ bagScroll.draw(true);
+ txt("Skup: sprzęt, mikstury, amunicja i trofea bestii.",737,572,14,Muted);
  panel({129,603,1180,109},rgb(13,23,26));
  Item selected=merchantSelectedItem();TradeResult status=selectedMerchantStatus();
  if(!selected.empty()){
   icon(selected,157,647,.64f);
-  std::string name=itemName(selected)+(selected.tier>0?" +"+std::to_string(selected.tier):"");
+  const std::string name=merchantItemName(selected);
   merchantTextFit(name,191,617,550,20,rarity(selected));
   ItemTooltipText details=itemTooltipText(selected,merchantBuying?Slot{}:merchantSale);
   merchantTextFit(std::string(rarityName(itemRarity(selected)))+" · "+details.stat,191,647,550,14,Muted);
@@ -165,17 +171,17 @@ void drawMerchantPanel(){
  for(auto button:{merchantMinusRect(),merchantPlusRect(),merchantMaxRect()})panel(button,inside(button)?Card:Panel);
  center("-",793,647,18,Gold);center(std::to_string(merchantQuantity),840,649,17,Text);center("+",888,647,18,Gold);center("MAX",955,650,14,Gold);
  Rectangle action=merchantTradeRect();bool available=status==TradeResult::Success;panel(action,available?(inside(action)?rgb(67,82,52):rgb(43,61,45)):rgb(29,37,39));
- DrawRectangleLinesEx(action,1,available?Gold:Line);center(merchantBuying?"KUP":"SPRZEDAJ",action.x+action.width/2,action.y+10,18,available?Text:Muted);
+ uiFrameBorder(action,1,available?Gold:Line);center(merchantBuying?"KUP":"SPRZEDAJ",action.x+action.width/2,action.y+10,18,available?Text:Muted);
  std::int64_t amount=std::int64_t(merchantBuying?itemBuyPrice(selected):itemSellValue(selected))*merchantQuantity;
  center(std::to_string(amount)+" złota",action.x+action.width/2,action.y+35,16,available?Gold:Muted);
- std::string notice=merchantBuying&&merchantOffer<0?"Wybierz towar z bieżącej strony.":!merchantNotice.empty()?merchantNotice:status!=TradeResult::Success?tradeMessage(status):"2× LPM: kup / sprzedaj jedną sztukę. Przyciski ilości pozwalają handlować całym stosem.";
+ std::string notice=merchantBuying&&merchantOffer<0?"Wybierz towar z bieżącej strony.":!merchantNotice.empty()?merchantNotice:status!=TradeResult::Success?game.merchantMessage(status):"2× LPM: kup / sprzedaj jedną sztukę. Przyciski ilości pozwalają handlować całym stosem.";
  merchantTextFit(notice,139,724,1170,15,status==TradeResult::Success?Green:Gold);
 
  // The same value/rarity descriptions apply to stock, backpack and worn gear.
  for(int row=0;row<MerchantRows;row++)if(inside(merchantOfferRect(row))){
-  Item value=merchantOfferItem(merchantPage*MerchantRows+row);
+  Item value=game.merchantOfferItem(merchantPage*MerchantRows+row);
   if(!value.empty())drawItemTooltip(value,{},"Cena zakupu: "+std::to_string(itemBuyPrice(value))+" złota / szt.");return;
  }
- for(int i=0;i<BagSize;i++)if(inside(merchantBagRect(i))){Slot slot{Place::Bag,bagIndex(i)};Item* value=game.get(slot);if(value&&!value->empty())drawItemTooltip(*value,slot,value->kind==Kind::DawnShard?"Artefakt fabularny · nie na sprzedaż":"2× LPM: sprzedaj jedną sztukę.");return;}
+ for(int i=0;i<BagSize;i++)if(inside(merchantBagRect(i))){Slot slot{Place::Bag,bagIndex(i)};Item* value=game.get(slot);if(value&&!value->empty())drawItemTooltip(*value,slot,dawnArtifact(value->kind)?"Artefakt fabularny · nie na sprzedaż":"2× LPM: sprzedaj jedną sztukę.");return;}
  for(int i=0;i<EquipSize;i++)if(inside(merchantEquipRect(i))){Item* value=game.get({Place::Equip,i});if(value&&!value->empty())drawItemTooltip(*value,{Place::Equip,i},"2× LPM: sprzedaj noszony sprzęt.");return;}
 }

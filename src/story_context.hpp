@@ -18,6 +18,13 @@ inline TowerVisit towerVisit(const Game& game){
  return TowerVisit::First;
 }
 inline void beginEldrinTalk(TowerSequence& scene,const Game& game){
+ if(game.developerSession){
+  // Start at the tower shot. The descent from the summit and its arrival
+  // event belong to the campaign and would move the test character.
+  scene.beginReturn(5);
+  scene.enter(TowerPhase::Opening);
+  return;
+ }
  scene.beginTalk(game.canTravelDesert(),game.dawnFragments(),game.canTravelVolcano(),
                  game.dawnShardUnclaimed(WorldLocation::Desert),game.dawnShardUnclaimed(WorldLocation::Volcano),
                  game.canTravelMarsh(),game.dawnShardUnclaimed(WorldLocation::Swamp),game.canTravelRidge());
@@ -40,6 +47,7 @@ inline const char* dawnQuestHint(const Game& game){
   return !game.ridgeLight.gate?"Na tarasie skieruj światło na bramę.":"Zwab Sowę w promień przy kopule.";
  }
  if(game.inTower()){
+  if(game.developerSession)return "Pomów z Eldrinem, by obejrzeć finał.";
   if(game.dawnShardUnclaimed(WorldLocation::Desert))return "Odłamek Wydmy czeka na pustyni.";
   if(game.dawnShardUnclaimed(WorldLocation::Volcano))return "Odłamek Varkhora czeka w Kalderze.";
   if(game.dawnShardUnclaimed(WorldLocation::Swamp))return "Wróć po odłamek do Dzwonnicy Topieli.";

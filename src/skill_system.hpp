@@ -45,7 +45,7 @@ bool strongCut(V aim={}){
  if(!skillAllowed(Skill::StrongCut))return false;
  cancelMeleeHold();aimMelee(aim);faceThrust();
  animation.swordStow=0;
- mana-=StrongCutCost;strongCutCd=StrongCutCooldown;attackCd=.6f;meleeDuration=StrongCutDuration;swing=StrongCutDuration;swingStrong=true;sound(Cue::HeavySwing,player);
+ mana-=StrongCutCost;strongCutCd=StrongCutCooldown;beginAttackCooldown(.6f);meleeDuration=StrongCutDuration;swing=StrongCutDuration;swingStrong=true;sound(Cue::HeavySwing,player);
  hitMeleeArea(player,strongCutDamage());
  return true;
 }

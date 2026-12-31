@@ -3,7 +3,7 @@ namespace sand_prison {
 std::array<RenderTexture2D,2> mound{};
 void make(){
  for(int front=0;front<2;front++){
-  auto& rt=mound[front];rt=LoadRenderTexture(256,192);BeginTextureMode(rt);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,2});
+  auto& rt=mound[front];rt=render_targets::colorOnly(256,192);BeginTextureMode(rt);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,2});
   desert_art::beginTransparentLayer();rlSetTexture(rlGetTextureIdDefault());
   auto surface=[](float radius,float angle){
    float ridge=std::pow(std::max(0.f,1-radius),.72f)*39;

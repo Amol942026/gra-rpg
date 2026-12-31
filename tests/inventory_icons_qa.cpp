@@ -11,7 +11,7 @@ int main(int argc,char** argv){
  std::ofstream report(root/"checks.txt");int checks=0,failures=0;
  auto check=[&](bool ok,const char* text){checks++;failures+=!ok;report<<(ok?"PASS ":"FAIL ")<<text<<'\n';report.flush();};
  SetTraceLogLevel(LOG_ERROR);SetConfigFlags(FLAG_WINDOW_HIDDEN);sync_present::useOpenGL();InitWindow(1440,900,"Emberfall inventory icons silent QA");if(!IsWindowReady())return 5;
- audioSystem.init(false,false);makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();prepareCanvas(1);
+ audioSystem.init(false,false);makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();dialogue_portraits::load();prepareCanvas(1);
  check(!IsAudioDeviceReady()&&!audioSystem.available,"actual player renderer keeps the audio device closed");
  check(IsWindowHidden(),"graphics window stays hidden");
  check(inventory_icons::atlas.id&&inventory_icons::atlas.width==inventory_icons::Width&&inventory_icons::atlas.height==inventory_icons::Height,"complete icon atlas is preloaded at startup");
@@ -19,7 +19,7 @@ int main(int argc,char** argv){
  check(inventory_icons::gearAtlas.id&&inventory_icons::gearAtlas.texture.width==inventory_icons::GearWidth
      &&inventory_icons::gearAtlas.texture.height==inventory_icons::GearHeight,"shields and both helmet styles are preloaded from their worn art");
  const auto arrowsId=inventory_icons::ammoAtlas.id;
- check(arrowsId&&inventory_icons::ammoAtlas.width==576&&inventory_icons::ammoAtlas.height==192,"three illustrated ammunition cells preload");
+ check(arrowsId&&inventory_icons::ammoAtlas.width==512&&inventory_icons::ammoAtlas.height==512&&inventory_icons::ammoAtlas.mipmaps>1,"four illustrated ammunition cells preload with mipmaps");
  auto textureId=inventory_icons::atlas.id,lootId=inventory_icons::lootAtlas.id;inventory_icons::load();check(textureId==inventory_icons::atlas.id&&lootId==inventory_icons::lootAtlas.id&&arrowsId==inventory_icons::ammoAtlas.id,"reusing graphics never reloads or duplicates either icon texture");
  Image source=LoadImage("assets/sprites/equipment-icons.png");Color* pixels=LoadImageColors(source);std::vector<Kind> kinds;std::set<int> cells;
  Image protective=LoadImageFromTexture(inventory_icons::gearAtlas.texture);ImageFlipVertical(&protective);
@@ -175,7 +175,7 @@ int main(int argc,char** argv){
  check(game.inTower()&&count(Cue::TeleportArrival)==1,"actual return cinematic queues one arrival after clearing the old scene");
  check(!IsAudioDeviceReady(),"scene transition checks never initialize hardware audio");
  inventory_icons::unload();check(!inventory_icons::atlas.id&&!inventory_icons::lootAtlas.id&&!inventory_icons::ammoAtlas.id&&!inventory_icons::gearAtlas.id,"all item atlases are released at shutdown");
- audioSystem.shutdown();sync_present::shutdown();CloseWindow();
+ audioSystem.shutdown();sync_present::shutdown();hero_portrait::unload();dialogue_portraits::unload();unloadSkillArt();CloseWindow();
  std::ofstream summary(root/"summary.json");summary<<"{\"status\":\""<<(failures?"FAIL":"PASS")<<"\",\"checks\":"<<checks<<",\"failures\":"<<failures<<",\"equipment_icons\":"<<EquipmentKindCount<<",\"other_item_icons\":"<<otherItems<<",\"window_hidden\":true,\"audio_device_opened\":false,\"audio_played\":false}";
  std::cout<<"Native inventory and arrival QA: "<<checks<<" checks, "<<failures<<" failures\n";return failures?2:0;
 }

@@ -1,0 +1,49 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\dzwonnik-stabilizacja-20261225-2101\\tulow.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\dzwonnik-tulow",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\dzwonnik-tulow\\keeper-back.png",
+      "sha256": "a6c3d634e45fd3a98c9ff3e3f3214bbd25e390490137766fec30f865c70ba783",
+      "bytes": 85942,
+      "role": "Grzbiet Dzwonnika, połączenie pnia i łopatek z mchem"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\dzwonnik-tulow\\keeper-front.png",
+      "sha256": "9cff0c1d0a91471a18a7daa0ffd0f49294eb9deaac9852cb8e921f30398165d1",
+      "bytes": 85726,
+      "role": "Paprocie i zwisający mech na piersi Dzwonnika"
+    }
+  ],
+  "provenance": {
+    "art": "Dwie oryginalne tekstury GPT Image z referencjami Dzwonnika z Emberfall. Detal z lokalnego ComfyUI. Złożenie i eksport obu warstw w Kricie 5.3.4.1.",
+    "license": "Grafika własna Emberfall. Model RealESRGAN x2plus na licencji BSD-3-Clause.",
+    "comfy": {
+      "model": "RealESRGAN_x2plus.pth",
+      "sha256": "49fafd45f8fd7aa8d31ab2a22d14d91b536c34494a5cfe31eb5d89c2fa266abb",
+      "device": "cuda:0",
+      "renderer": "ComfyUI native ImageUpscaleWithModel",
+      "source": "041760a76ecbf1e127efb29c0ab9d815f75512e45449f6baba74f50e517e48a0",
+      "result": "5e9ee99f14f955975b79489cb3f6c3559a1205ea55f9a863401cdc1aa364fe94",
+      "seconds": 2.2626443998888135
+    },
+    "krita": "C:\\AI2D\\sprites\\dzwonnik-stabilizacja-20261225-2101\\Plecione-korzenie.kra",
+    "sha": "8fe595a2e16e2b3f4ed0965d76ea4c7b537448c322340c809710565a0c699982",
+    "front": {
+      "comfy": {
+        "model": "RealESRGAN_x2plus.pth",
+        "sha256": "49fafd45f8fd7aa8d31ab2a22d14d91b536c34494a5cfe31eb5d89c2fa266abb",
+        "device": "cuda:0",
+        "renderer": "ComfyUI native ImageUpscaleWithModel",
+        "source": "eb778ed3d778af2a8329d2dbca86a40afa1c541f8c44110a6cd212057be8f97c",
+        "result": "7b0f378a553dd90ba791f8bd7e8d8950fc8d6eda39e6ff20882f74c7d6afd167",
+        "seconds": 1.6294478999916464
+      },
+      "krita": "C:\\AI2D\\sprites\\dzwonnik-stabilizacja-20261225-2101\\Paprocie.kra",
+      "sha": "4718d95d2f7327777369f4888714ead26a9ac90369f0a7681ecdb75f5dadfa0e"
+    }
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

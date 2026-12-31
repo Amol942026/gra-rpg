@@ -8,9 +8,10 @@ bool runProgressionQA(){
     welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=false;statDraft={};draftForLevel=-1;dragging={};
     prepareCanvas(1.2f);
     const Rectangle journal=journalRect(),lastAction=actionRect(4),lastEquip=equipRect(EquipSize-1);
-    check(journal.x>lastAction.x+lastAction.width&&journal.x+journal.width<WorldW&&
-          !worldPointerAllowed({journal.x+8,journal.y+5})&&worldPointerAllowed({29,730}),
-          "journal fits beside the action bar and only its new position blocks world selection");
+    check(journal.x>0&&journal.x+journal.width<skillActionRect(0).x&&lastAction.x+lastAction.width<WorldW&&
+          journal.y+journal.height<WorldH&&messageRect().y+messageRect().height<journal.y&&
+          !worldPointerAllowed({journal.x+8,journal.y+5})&&worldPointerAllowed({WorldW-190.f,journal.y+10}),
+          "bottom-left journal clears the message and action buttons, and blocks world selection only at its new position");
     check(skillsButton().y>lastEquip.y+lastEquip.height&&statsButton().y==skillsButton().y&&
           skillsButton().y+skillsButton().height<bagRect(0).y&&statsButton().y+statsButton().height<bagRect(0).y,
           "skill and stats buttons fit between equipment and backpack");

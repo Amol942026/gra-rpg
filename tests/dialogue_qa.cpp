@@ -84,6 +84,17 @@ int main(int argc,char** argv){
    const float bottom=718+(rows.size()-1)*27.f+21;
    bool fits=!rows.empty()&&bottom<=std::min(811.f,introNextButton().y)-3;
    for(const auto& row:rows)fits&=textWidth(row,21)<=StoryTextWidth;
+   if(towerStory.finale()){
+    std::istringstream caption(line.text);std::string row;int count=0;
+    fits=true;
+    while(std::getline(caption,row)){
+     fits&=textWidth(row,dawn_finale::TextSize)<=dawn_finale::CaptionWidth;
+     ++count;
+    }
+    fits&=count>=1&&count<=2;
+    towerStory.age=towerStory.readingTime()-.1f;
+    towerStory.time+=towerStory.age;
+   }
    check(fits,std::string(c.name)+" line "+std::to_string(index)+" fits the actual portrait and controls");
    check(storyPrefix(line.text,storyGlyphCount(line.text))==line.text,std::string(c.name)+" preserves all UTF-8 characters");
    check(story_speech::visible(line.text,story_speech::duration(line.text))==line.text,std::string(c.name)+" reveals the entire spoken line");
@@ -92,7 +103,7 @@ int main(int argc,char** argv){
    shot(std::string(c.name)+"-"+std::to_string(index));
   }
   if(c.parts>0&&!(flags&Return)){
-   check(textWidth(dawnQuestHint(game),11)<=journalRect().width-26,std::string(c.name)+" journal hint fits the gameplay panel");
+   check(textWidth(dawnQuestHint(game),11)<=journalRect().width-2*JournalPadding,std::string(c.name)+" journal hint fits the gameplay panel");
    towerStory.nextLine();
    check(towerStory.phase==TowerPhase::Choice,std::string(c.name)+" reaches the choice panel");
    if(!towerStory.offerRidge){
@@ -147,7 +158,7 @@ int main(int argc,char** argv){
   SetWindowSize(int(W*scale),int(H*scale));prepareCanvas(scale);reset(3);towerStory.beginTalk(true,3,true);towerStory.revealed=true;shot("repeat-scale-"+std::to_string(int(scale*100)));check(IsWindowHidden(),"resizing the diagnostic never restores or focuses its window");
  }
  constexpr size_t conversations=sizeof(cases)/sizeof(cases[0]);
- check(conversations==29&&totalLines==111,"all current dialogue variants and their lines were rendered");
+ check(conversations==29&&totalLines==117,"all current dialogue variants and their lines were rendered");
  check(IsWindowHidden()&&!audioSystem.available,"dialogue capture finished hidden and silent");
  std::ofstream summary(root/"summary.json");summary<<"{\"status\":\""<<(failures?"FAIL":"PASS")<<"\",\"checks\":"<<checks<<",\"failures\":"<<failures<<",\"conversations\":"<<conversations<<",\"rendered_lines\":"<<totalLines<<",\"shop_greetings\":6,\"shots\":"<<shots<<",\"render_readback_export_seconds\":"<<renderSeconds<<",\"hidden\":true,\"audio_opened\":false,\"source\":\"current-game\",\"native_articy_modified\":false}";
  std::cout<<"Dialogue QA: "<<checks<<" checks, "<<failures<<" failures\n";audioSystem.shutdown();CloseWindow();return failures?2:0;

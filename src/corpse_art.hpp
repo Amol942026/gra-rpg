@@ -34,7 +34,7 @@ inline const Sprite& spriteFor(const Enemy& e){return spriteFor(e.type,int(e.ani
 inline int prepared=0;
 inline void storeSprite(Sprite& sprite,const Image& source,Vector2 anchor){
  if(!source.data)return;
- const auto opaque=GetImageAlphaBorder(source,0);
+ const auto opaque=sprite_outline::alphaBounds(source,0);
  if(opaque.width<=0||opaque.height<=0)return;
  constexpr float Margin=5;
  const float x0=std::max(0.f,opaque.x-Margin),y0=std::max(0.f,opaque.y-Margin);
@@ -42,7 +42,8 @@ inline void storeSprite(Sprite& sprite,const Image& source,Vector2 anchor){
  Image image=ImageFromImage(source,{x0,y0,x1-x0,y1-y0});
  sprite.origin={anchor.x-x0/Density,anchor.y-y0/Density};
  sprite.body=LoadTextureFromImage(image);SetTextureFilter(sprite.body,TEXTURE_FILTER_BILINEAR);
- Color* pixels=LoadImageColors(image);sprite.mask.resize(image.width*image.height);
+ ImageFormat(&image,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+ const auto* pixels=static_cast<const Color*>(image.data);sprite.mask.resize(image.width*image.height);
  Image rim=GenImageColor(image.width,image.height,BLANK);
  int left=image.width,right=-1,top=image.height,bottom=-1;
  for(int y=0;y<image.height;y++)for(int x=0;x<image.width;x++){
@@ -55,7 +56,7 @@ inline void storeSprite(Sprite& sprite,const Image& source,Vector2 anchor){
                        sprite_outline::Corpse,[&](int i){return pixels[i].a;});
  if(right>=left)sprite.footprint={float(left)/Density-sprite.origin.x,float(top)/Density-sprite.origin.y,
                                  float(right-left+1)/Density,float(bottom-top+1)/Density};
- sprite.edge=LoadTextureFromImage(rim);SetTextureFilter(sprite.edge,TEXTURE_FILTER_BILINEAR);UnloadImage(rim);UnloadImageColors(pixels);UnloadImage(image);prepared++;
+ sprite.edge=sprite_outline::uploadMask(rim);SetTextureFilter(sprite.edge,TEXTURE_FILTER_BILINEAR);UnloadImage(rim);UnloadImage(image);prepared++;
 }
 inline void buildRestRig(actor_art::Rig& rig,int type,int side){
  if(type>=8)actor_art::buildDesertCorpse(rig,type,side);
@@ -187,13 +188,21 @@ inline bool animatedLegacyCorpse(const Enemy& e,float x,float y,float progress,C
  drawLegacyHandoff(e,rig,{x,y},corpse,outline);return false;
 }
 
+// Ground ash finishes spreading before the last airborne grains settle.
+// Derive its stop from the authored track so that both passes stay aligned.
+constexpr float ashSpreadEnd(){
+ using namespace varkhor_ash_motion;
+ for(int i=Frames;i>0;--i)if(samples[i-1].pile<1.f)return float(i)/Frames;
+ return 1.f;
+}
 inline Vector2 corpseDrawPoint(const Enemy& e,Vector2 anchor){
  // The freed guardian already travels to the roost in world space.
  if(e.type==CopperOwl&&!summonedEnemyId(e.id))return anchor;
  const V impulse=normalized({(e.deathDirection.x-e.deathDirection.y)*2,e.deathDirection.x+e.deathDirection.y});
  // The lamp settles before its thin tendrils finish unfurling. A subpixel
  // drift after that point can make entire tips blink against the ground.
- const float stop=enemy_death::groundContact(e.type)*(e.type==MarshLight?.91f:1.f);
+ const float finish=e.type==MarshLight?.91f:e.type==VolcanoBossType?ashSpreadEnd():1.f;
+ const float stop=enemy_death::groundContact(e.type)*finish;
  const float travel=e.corpseGrounded()?1.f:enemy_death::window(e.deathProgress(),.03f,stop);
  const float slide=(enemyBoss(e.type)?9.f:7.f)*travel;
  return {anchor.x+impulse.x*slide,anchor.y+impulse.y*slide};
@@ -249,6 +258,49 @@ inline bool corpseArt(const Enemy& e,float x,float y,Color outline=BLANK,const V
  return animatedLegacyCorpse(e,x,y,e.deathProgress(),outline,probe);
 }
 
+// Only world poses have terrain. Portraits, loot icons and the source poses
+// used to bake the death atlases are always drawn on their original plane.
+struct CorpseSupport {
+ Vector2 feet,at;
+ ground_support::Plane plane{};
+ bool fragments=false;
+ CorpseSupport(const Enemy& e,Vector2 p):feet(p),at(corpseDrawPoint(e,p)){
+  if(flatGroundProjection||game.inMarsh()||game.inTower()||
+     (e.type==CopperOwl&&!summonedEnemyId(e.id)))return;
+  const float contact=enemy_death::groundContact(e.type);
+  const float phase=e.corpseGrounded()?1.f:std::min(e.deathProgress()/contact,1.f);
+  if(phase<=0)return;
+  if(e.type==ObsidianSentinelType){fragments=true;return;}
+  // Contact precedes the end of several clips. Freeze the fit at contact,
+  // including when a saved body is reloaded without replaying its fall.
+  const float finish=e.type==VolcanoBossType?ashSpreadEnd():1.f;
+  const float weight=enemy_death::window(phase/finish,.32f,1.f);
+  if(weight==0)return;
+  const bool rubble=e.type==StoneGuardianType||e.type==VolcanoBossType;
+  const float width=std::clamp(enemyInfo(e.type).visualHeight*.36f,16.f,54.f);
+  plane=ground_support::Landing(e.pos,p,at).tangent({},at,weight,width,rubble?.86f:.48f);
+ }
+ Rectangle bounds(Rectangle r)const{
+  if(fragments)return {r.x,r.y-55,r.width,r.height+110};
+  return plane.bounds(r);
+ }
+ bool draw(const Enemy& e,Color outline=BLANK,const Vector2* probe=nullptr)const{
+  if(fragments){
+   const ground_support::Landing floor(e.pos,feet,at);
+   const float phase=e.corpseGrounded()?1.f:std::min(e.deathProgress()/enemy_death::groundContact(e.type),1.f);
+   return actor_art::drawLayeredActor(e,at.x,at.y,1,outline,probe,[&](Color rim){
+    return sentinel_death_art::fragmentsAt(e,at.x,at.y,phase,rim,probe,false,1,&floor);
+   });
+  }
+  if(probe){
+   const auto local=plane.inverse(*probe);
+   return corpseArt(e,feet.x,feet.y,outline,&local);
+  }
+  const ground_support::Plane::Scope apply(plane);
+  return corpseArt(e,feet.x,feet.y,outline);
+ }
+};
+
 namespace fallen_art {
 inline int thumbnailType(int type,int side){return type+(side<0?EnemyTypeCount:0);}
 inline Rectangle thumbnailCell(int type,int direction){
@@ -289,16 +341,19 @@ inline void initThumbnails(){
    Enemy body{};body.type=type;body.alive=false;body.animation.direction=Direction(direction);
    body.deathDirection=regionalEnemy(type)?flankImpulse(body.animation,side):normalized(V{1,-1})*float(side);
    BeginTextureMode(sample);ClearBackground(BLANK);
+   // Submit the clear before reusing this target for streamed geometry.
+   // Otherwise some GL drivers retain pixels of the preceding corpse,
+   // distorting both the alpha bounds and the scale of the next icon.
+   native_world::submitLayer();
    native_world::beginOpaqueFrame();restingCorpseArt(body,224,139);native_world::finishOpaqueBackground();
    EndTextureMode();
    Image im=LoadImageFromTexture(sample.texture);
+   // The readback already uses texture coordinates. Flip at draw time.
    if(im.data){
-    ImageFlipVertical(&im);
-    source=GetImageAlphaBorder(im,.11f);
+    source=sprite_outline::alphaBounds(im,.11f);
     UnloadImage(im);
    }
    texture=sample.texture;
-   source.y=texture.height-source.y-source.height;
    source.height=-source.height;
   }
   const float height=std::abs(source.height);

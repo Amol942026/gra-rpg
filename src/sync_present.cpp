@@ -38,6 +38,7 @@ struct Presenter {
     GLuint renderbuffer=0,fbo=0;
     int width=0,height=0,interval=0;
     bool ready=false,disabled=false,locked=false;
+    bool waitForSharedPixels=false;
     unsigned int frames=0,swaps=0,occluded=0;
     char reason[160]{};
     PFNWGLDXOPENDEVICENVPROC openDevice=nullptr;
@@ -148,14 +149,21 @@ void drawFrame(){
     state.context->PSSetShaderResources(0,1,&state.source);state.context->PSSetSamplers(0,1,&state.sampler);state.context->Draw(3,0);
     ID3D11ShaderResourceView* empty=nullptr;state.context->PSSetShaderResources(0,1,&empty);state.context->OMSetRenderTargets(0,nullptr,nullptr);
 }
-bool validateSurface(){
+void submitSharedSurface(){
+    // Some interop drivers complete the GL writes only after the unlock,
+    // leaving D3D with black data or a previous frame. Only wait on drivers
+    // where the actual swap-chain readback demonstrated this condition.
+    if(state.waitForSharedPixels)glFinish();
+    else glFlush();
+}
+bool validatePixel(int r,int g,int b){
     // Some drivers advertise interop and accept every registration call, but
     // deliver black pixels to DirectX. Verify the actual destination before
     // giving DXGI ownership of the visible window (also after F11/resize).
     GLfloat clearColor[4];glGetFloatv(GL_COLOR_CLEAR_VALUE,clearColor);
     if(!state.lockObjects(state.bridge,1,&state.object))return fail("Validation surface lock",HRESULT_FROM_WIN32(GetLastError()));
     state.locked=true;state.bindFramebuffer(GL_FRAMEBUFFER,state.fbo);
-    glClearColor(51.f/255,102.f/255,153.f/255,1);glClear(GL_COLOR_BUFFER_BIT);glFlush();
+    glClearColor(r/255.f,g/255.f,b/255.f,1);glClear(GL_COLOR_BUFFER_BIT);submitSharedSurface();
     glClearColor(clearColor[0],clearColor[1],clearColor[2],clearColor[3]);state.bindFramebuffer(GL_FRAMEBUFFER,0);
     if(!state.unlockObjects(state.bridge,1,&state.object))return fail("Validation surface unlock",HRESULT_FROM_WIN32(GetLastError()));
     state.locked=false;drawFrame();
@@ -170,9 +178,20 @@ bool validateSurface(){
     D3D11_MAPPED_SUBRESOURCE mapped{};hr=state.context->Map(sample,0,D3D11_MAP_READ,0,&mapped);
     if(FAILED(hr)){release(sample);return fail("Validation readback",hr);}
     const auto* color=static_cast<const unsigned char*>(mapped.pData);
-    bool matches=std::abs(int(color[0])-51)<=1&&std::abs(int(color[1])-102)<=1&&std::abs(int(color[2])-153)<=1&&color[3]==255;
+    bool matches=std::abs(int(color[0])-r)<=1&&std::abs(int(color[1])-g)<=1&&std::abs(int(color[2])-b)<=1&&color[3]==255;
     state.context->Unmap(sample,0);release(sample);
-    return matches||fail("GPU sharing pixel validation failed");
+    return matches;
+}
+bool validateSurface(){
+    // Two different writes catch a stale image as well as a black one.
+    if(validatePixel(51,102,153)&&validatePixel(205,83,27))return true;
+    if(state.disabled)return false;
+    if(!state.waitForSharedPixels){
+        state.waitForSharedPixels=true;
+        if(validatePixel(81,195,36)&&validatePixel(47,32,211))return true;
+        if(state.disabled)return false;
+    }
+    return fail("GPU sharing pixel validation failed");
 }
 bool initialize(HWND window,int width,int height){
     if(!glfwExtensionSupported("WGL_NV_DX_interop2"))return fail("GPU sharing extension is unavailable");
@@ -221,8 +240,9 @@ bool initialize(HWND window,int width,int height){
 }
 void useOpenGL(){state.disabled=true;std::snprintf(state.reason,sizeof(state.reason),"Native OpenGL presentation");}
 bool begin(void* window,int width,int height,int interval){
-    if(state.disabled||width<=0||height<=0)return false;
+    // Record the configured interval even when GLFW owns the swap.
     state.interval=interval<1?1:interval>4?4:interval;
+    if(state.disabled||width<=0||height<=0)return false;
     if(!state.ready&&!initialize(static_cast<HWND>(window),width,height))return false;
     if((state.width!=width||state.height!=height)&&!surface(width,height))return false;
     if(state.locked)return true;
@@ -232,7 +252,7 @@ bool begin(void* window,int width,int height,int interval){
 unsigned int framebuffer(){return state.fbo;}
 bool end(){
     if(!state.ready||!state.locked)return false;
-    glFlush();
+    submitSharedSurface();
     if(!state.unlockObjects(state.bridge,1,&state.object))return fail("Frame unlock",HRESULT_FROM_WIN32(GetLastError()));
     state.locked=false;drawFrame();return true;
 }
@@ -269,7 +289,7 @@ void shutdown(){
     release(state.chain);dropShaders();release(state.context);release(state.device);
     restoreDrawable();
 }
-const char* name(){return state.ready?"DXGI flip / V-sync":"OpenGL V-sync";}
+const char* name(){return !state.ready?"OpenGL V-sync":state.waitForSharedPixels?"DXGI flip / V-sync (synchronous transfer)":"DXGI flip / V-sync";}
 const char* error(){return state.reason;}
 unsigned int presentCount(){return state.frames;}
 unsigned int suppressedSwaps(){return state.swaps;}

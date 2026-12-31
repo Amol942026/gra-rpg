@@ -88,7 +88,21 @@ inline void ground(){
    if(warning||active)cone(e.pos,e.abilityDirection,4.8f,.610865f,Fade(tint,alpha),Fade(tint,warning?.8f:.45f));
    if(breathBehind(e))drakeBreath(e);
   }
-  if(warning&&showCastNames){std::string name=spec.name;float width=textWidth(name,15);rect(at.x-width/2-7,at.y-enemyInfo(e.type).visualHeight-35,width+14,23,rgb(15,20,28,220));txt(name,at.x-width/2,at.y-enemyInfo(e.type).visualHeight-32,15,tint);}
+ }
+}
+// Draw warnings after all world sprites and lighting, including tall shrines.
+inline void castNames(){
+ if(!showCastNames)return;
+ for(const auto& e:game.enemies){
+  if(!e.alive||!e.abilityBusy()||e.keeperRootsCasting||!game.enemyAbilityAvailable(e))continue;
+  const auto& spec=enemyAbilityProfile(e.type);
+  if(e.abilityAge>=spec.windup)continue;
+  const auto at=screen(e.pos);
+  const float y=at.y-enemyInfo(e.type).visualHeight-35;
+  if(at.x<-110||at.x>WorldW+110||y<-24||y>WorldH)continue;
+  const float width=textWidth(spec.name,15);
+  rect(at.x-width/2-7,y,width+14,23,rgb(15,20,28,234));
+  txt(spec.name,at.x-width/2,y+3,15,color(enemyAbility(e.type)));
  }
 }
 inline void glob(const VenomGlob& value){
@@ -141,7 +155,7 @@ inline void air(){
  using caldera_attack_art::Clip;
  for(const auto& e:game.enemies){
   if(!e.alive)continue;
-  if(e.type==VolcanoBossType&&e.eruptionWindup>0){
+  if(e.type==VolcanoBossType&&e.eruptionWindup>0&&!volcano_actors::basalt::art.id){
    Vector2 at=screen(e.pos);float charge=1-e.eruptionWindup/.95f;
    if(at.x>-140&&at.x<WorldW+140&&at.y>-100&&at.y<WorldH+200){
     at.y-=enemyInfo(e.type).visualHeight*.56f;

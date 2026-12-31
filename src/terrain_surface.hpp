@@ -9,6 +9,169 @@ struct Cell{int index;Rectangle bounds;};
 struct Surface{std::vector<Vertex> vertices;std::vector<Cell> cells;unsigned texture=0;float maxRise=0;};
 inline std::array<Surface,int(WorldLocation::Ridge)+1> surfaces;
 inline Shader lighting{};
+inline Texture2D turf{};
+inline int turfMapping=-1;
+
+// Empty corners in one half of the diamond can store the other half.
+// Keep a duplicate row at each end for bilinear taps across the fold.
+// The separation in projected Y must exceed two radii of the *whole*
+// shadow receiver (also the cells extending past the walkable area).
+constexpr int FoldPadding=144;
+constexpr int FoldRows=((TerrainCacheHeight+1)/2+FoldPadding+15)/16*16;
+constexpr bool FoldFits=TerrainCacheWidth%2==0&&FoldRows+2<TerrainCacheHeight&&
+ TerrainWidth*.25f+float(FoldRows)*TerrainHeight/TerrainCacheHeight>Cells*Step*40+16;
+inline bool folded(Texture2D t){
+ return FoldFits&&t.width==TerrainCacheWidth&&t.height==FoldRows+2;
+}
+inline Vector4 groundMapping(Texture2D t,bool flat=false){
+ return folded(t)?Vector4{float(TerrainCacheHeight),.5f/t.width,flat?-2.f:-1.f,float(FoldRows)}:Vector4{};
+}
+// Both the indexed batch and the fallback use identical coordinates.
+// sampling.z > 0 selects a live shadow, 0 an ordinary cache, negative
+// values a folded cache. The flat map export uses the unlit variant.
+constexpr const char* SurfaceFragment=R"GLSL(#version 330
+in vec2 fragTexCoord;
+in vec4 fragColor;
+uniform vec4 sampling;
+uniform vec4 exportArea;
+uniform sampler2D texture0;
+uniform sampler2D blades;
+uniform vec4 bladeUV;
+out vec4 finalColor;
+void main(){
+ vec2 uv=fragTexCoord;
+ // Only a rectangular map overview can see the unused corners.
+ if(sampling.z< -1.5){
+  vec2 radius=abs(vec2(uv.x-.5,1.-uv.y)*exportArea.xy-vec2(0.,exportArea.z));
+  if(radius.x+radius.y>exportArea.w){finalColor=vec4(0.);return;}
+ }
+ if(sampling.z<0.){
+  // Preserve the sampler's bilinear tap weights on both sides of
+  // the fold. Use integral texel phases to avoid losing the low bits
+  // when shifting U or rescaling V in normalized coordinates.
+  uvec2 fixedUV=uvec2(clamp(uv,vec2(sampling.y,0.),vec2(1.-sampling.y,1.))*4194304.);
+  uint rows=uint(sampling.x);
+  uint phase=(fixedUV.y>>14u)*rows+(((fixedUV.y&16383u)*rows+8192u)>>14u);
+  float y=clamp(float(phase)*(1./256.),.5,sampling.x-.5);
+  float upper=step(sampling.w,y);
+  uv.x=float(fixedUV.x^(uint(upper)<<21u))*(1./4194304.);
+  uv.y=(y-upper*sampling.w+1.00048828125)/(sampling.w+2.);
+ }
+ vec4 c=texture(texture0,uv);
+ // Recover the painted strands at display resolution, before lighting.
+ // The unwrapped UV is continuous across the cache fold and all slopes.
+ if(bladeUV.x>0. && sampling.z>=-1. && sampling.z<=0.){
+  vec2 p=fragTexCoord*bladeUV.xy+bladeUV.zw;
+  vec4 blade=texture(blades,p,-.40);
+  vec4 broad=textureLod(blades,p,2.1);
+  vec4 flank=texture(blades,p+vec2(.0016,.0023),-.22);
+  float mask=smoothstep(.002,.047,c.g-c.r)*smoothstep(.0,.032,c.g-c.b);
+  // Vary strand contrast between clearings without shifting the roots.
+  float cover=textureLod(blades,mat2(.91,-.41,.41,.91)*p*.67+vec2(.34,.48),3.7).a;
+  vec3 fiber=(blade.rgb-broad.rgb)*vec3(1.32,1.42,1.19);
+  float relief=clamp(.24*(blade.a-broad.a)+.40*(blade.a-flank.a),-.072,.097);
+  vec3 detail=fiber+vec3(1.,1.,.51)*relief;
+  c.rgb+=mask*mix(.60,1.,smoothstep(.21,.56,cover))*clamp(detail,-.46*c.rgb,vec3(.133,.145,.075));
+ }
+ finalColor=sampling.z>0.||sampling.z< -1.5?c:vec4(c.rgb*fragColor.rgb*1.3,c.a*fragColor.a);
+}
+)GLSL";
+inline int lightingMapping=-1;
+// Material slots 0..3 are also used by the immediate-mode renderer.
+// Keep the original turf bound across any number of terrain batch flushes.
+struct TurfPass {
+ static constexpr int Slot=7;
+ Shader shader;
+ int mapping;
+ static int configure(Shader shader){
+  if(!shader.id||shader.id==rlGetShaderIdDefault())return -1;
+  const int unit=Slot;
+  SetShaderValue(shader,GetShaderLocation(shader,"blades"),&unit,SHADER_UNIFORM_INT);
+  return GetShaderLocation(shader,"bladeUV");
+ }
+ TurfPass(Shader program,int loc,bool forest):shader(program),mapping(forest&&turf.id?loc:-1){
+  if(mapping<0)return;
+  constexpr float tile=40*11.25f;
+  const Vector4 uv={TerrainWidth/tile,-TerrainHeight/tile,-TerrainOriginX/tile,(TerrainHeight-90)/tile};
+  SetShaderValue(shader,mapping,&uv,SHADER_UNIFORM_VEC4);
+  rlActiveTextureSlot(Slot);rlEnableTexture(turf.id);rlActiveTextureSlot(0);
+ }
+ ~TurfPass(){
+  if(mapping<0)return;
+  rlActiveTextureSlot(Slot);rlDisableTexture();rlActiveTextureSlot(0);
+  const Vector4 off{};
+  SetShaderValue(shader,mapping,&off,SHADER_UNIFORM_VEC4);
+ }
+};
+
+inline void foldTerrain(RenderTexture2D& target){
+ if(!FoldFits||lightingMapping<0||!target.id||target.texture.width!=TerrainCacheWidth||
+    target.texture.height!=TerrainCacheHeight)return;
+ Shader fold=LoadShaderFromMemory(nullptr,R"GLSL(#version 330
+uniform sampler2D texture0;
+uniform int offsetY;
+out vec4 finalColor;
+void main(){
+ ivec2 size=textureSize(texture0,0);
+ ivec2 low=ivec2(gl_FragCoord.xy)-ivec2(0,1);
+ ivec2 high=ivec2((low.x+size.x/2)%size.x,low.y+offsetY);
+ vec4 a=low.y>=0?texelFetch(texture0,low,0):vec4(0.);
+ vec4 b=high.y<size.y?texelFetch(texture0,high,0):vec4(0.);
+ finalColor=max(a,b);
+}
+)GLSL");
+ if(!fold.id||fold.id==rlGetShaderIdDefault())return;
+ const int offsetLoc=GetShaderLocation(fold,"offsetY");
+ if(offsetLoc<0){UnloadShader(fold);return;}
+ auto result=render_targets::colorOnly(TerrainCacheWidth,FoldRows+2);
+ if(result.id&&result.texture.id){
+  BeginTextureMode(result);
+  rlSetBlendFactors(RL_ONE,RL_ZERO,RL_FUNC_ADD);
+  BeginBlendMode(BLEND_CUSTOM);BeginShaderMode(fold);
+  SetShaderValue(fold,offsetLoc,&FoldRows,SHADER_UNIFORM_INT);
+  DrawTextureRec(target.texture,{0,0,float(TerrainCacheWidth),float(FoldRows+2)},{0,0},WHITE);
+  EndShaderMode();EndBlendMode();EndTextureMode();
+  UnloadRenderTexture(target);target=result;
+  SetTextureFilter(target.texture,TEXTURE_FILTER_BILINEAR);
+ }else if(result.id)UnloadRenderTexture(result);
+ UnloadShader(fold);
+}
+
+// CPU readback is reserved for full-map exports and QA. Copy exact
+// source texels inside the receiver and clear unused corners.
+inline Image flatImage(Texture2D texture){
+ Image rows=LoadImageFromTexture(texture);
+ if(!rows.data||!folded(texture))return rows;
+ Image flat=GenImageColor(TerrainCacheWidth,TerrainCacheHeight,BLANK);
+ if(!flat.data){UnloadImage(rows);return {};}
+ const auto* src=static_cast<const Color*>(rows.data);auto* dst=static_cast<Color*>(flat.data);
+ constexpr int w=TerrainCacheWidth,h=TerrainCacheHeight;
+ for(int y=0;y<h;y++){
+  float flatY=(h-y-.5f)*TerrainHeight/h;
+  float radius=Cells*Step*20+5-std::abs(flatY-(90+MapSize*20));
+  if(radius<=0)continue;
+  const int span=std::min(w/2,int(std::ceil(radius*2*w/TerrainWidth)));
+  const int shift=y<FoldRows?0:w/2;
+  const auto* from=src+(1+y%FoldRows)*w+w/2;
+  auto* to=dst+y*w+w/2;
+  std::copy_n(from+shift-span,span,to-span);
+  std::copy_n(from-shift,span,to);
+ }
+ UnloadImage(rows);
+ return flat;
+}
+inline void flatMap(Texture2D texture,Rectangle dst){
+ if(folded(texture)){
+  BeginShaderMode(lighting);
+  const auto mapping=groundMapping(texture,true);
+  const Vector4 clip={TerrainWidth*.5f,float(TerrainHeight),90.f+MapSize*20,Cells*Step*20+5};
+  SetShaderValue(lighting,GetShaderLocation(lighting,"exportArea"),&clip,SHADER_UNIFORM_VEC4);
+  SetShaderValue(lighting,lightingMapping,&mapping,SHADER_UNIFORM_VEC4);
+ }
+ DrawTexturePro(texture,{0,0,float(texture.width),-float(texture.height)},dst,{0,0},0,WHITE);
+ if(folded(texture))EndShaderMode();
+}
+
 
 // Keep a slightly oversized patch of static triangles resident on the GPU.
 // The terrain and the live shadow mask share those vertices. Only projection
@@ -19,7 +182,7 @@ struct GroundBatch {
  Mesh mesh{};
  Material material{};
  Shader projection{};
- int originLoc=-1,samplingLoc=-1;
+ int originLoc=-1,samplingLoc=-1,turfLoc=-1;
  const Surface* cached=nullptr;
  Vector2 anchor{};
  int width=0,height=0;
@@ -54,17 +217,8 @@ void main(){
  }
  gl_Position=mvp*vec4(vertexPosition.xy+origin,0.,1.);
 }
-)GLSL",R"GLSL(#version 330
-in vec2 fragTexCoord;
-in vec4 fragColor;
-uniform vec4 sampling;
-uniform sampler2D texture0;
-out vec4 finalColor;
-void main(){
- vec4 c=texture(texture0,fragTexCoord);
- finalColor=sampling.z>0.?c:vec4(c.rgb*fragColor.rgb*1.3,c.a*fragColor.a);
-}
-)GLSL");
+)GLSL",SurfaceFragment);
+  turfLoc=TurfPass::configure(projection);
   originLoc=GetShaderLocation(projection,"origin");
   samplingLoc=GetShaderLocation(projection,"sampling");
   active=mesh.vaoId&&mesh.vboId&&mesh.vboId[0]&&mesh.vboId[1]&&mesh.vboId[3]&&mesh.vboId[6]&&material.maps&&
@@ -125,19 +279,18 @@ inline void ring(V center,float radius,Color color){
 inline void init(){
  if(lighting.id)return;
  batch.init();
- lighting=LoadShaderFromMemory(nullptr,R"GLSL(#version 330
-in vec2 fragTexCoord;
-in vec4 fragColor;
-uniform sampler2D texture0;
-out vec4 finalColor;
-void main(){vec4 c=texture(texture0,fragTexCoord);finalColor=vec4(c.rgb*fragColor.rgb*1.3,c.a*fragColor.a);}
-)GLSL");
+ lighting=LoadShaderFromMemory(nullptr,SurfaceFragment);
+ lightingMapping=GetShaderLocation(lighting,"sampling");
+ turfMapping=TurfPass::configure(lighting);
 }
-inline void prepare(WorldLocation realm,Texture2D texture){
- init();batch.cached=nullptr;auto& surface=surfaces[int(realm)];surface.texture=texture.id;
- // The raised mesh extends past the terrain cache. Its transparent border
- // must not wrap to the opposite shore when UVs leave the painted texture.
- SetTextureWrap(texture,TEXTURE_WRAP_CLAMP);
+inline void prepare(WorldLocation realm,RenderTexture2D& target){
+ init();batch.cached=nullptr;
+ foldTerrain(target);
+ const Texture2D texture=target.texture;
+ auto& surface=surfaces[int(realm)];surface.texture=texture.id;
+ // Folded UVs clamp the original map first. After the horizontal
+ // translation the sampler must filter through the middle of the map.
+ SetTextureWrap(texture,folded(texture)?TEXTURE_WRAP_REPEAT:TEXTURE_WRAP_CLAMP);
  surface.maxRise=0;surface.vertices.clear();surface.cells.clear();surface.vertices.reserve(Nodes*Nodes);surface.cells.reserve(Cells*Cells);
  for(int y=0;y<Nodes;y++)for(int x=0;x<Nodes;x++){
   V p{Min+x*Step,Min+y*Step};Vector2 flat{TerrainOriginX+(p.x-p.y)*40,90+(p.x+p.y)*20};
@@ -160,14 +313,19 @@ inline void draw(Texture2D texture,bool shadow=false,float maskScale=1,Vector2 m
  // Precompute the same projection for both paths. Invert Y before
  // multiplying so the shader and the fallback round at the same step.
  const Vector4 sampling=shadow?Vector4{offset.x+maskOffset.x,texture.height/maskScale-(offset.y+maskOffset.y),
-                                      maskScale/texture.width,maskScale/texture.height}:Vector4{};
+                                      maskScale/texture.width,maskScale/texture.height}:groundMapping(texture);
+ const TurfPass detail(batch.active?batch.projection:lighting,batch.active?batch.turfLoc:turfMapping,
+                       !shadow&&game.location==WorldLocation::Forest);
  const float padding=batch.active?GroundBatch::Border:0;
  bool split=false;
  if(batch.active){
   if(batch.covers(surface,offset)){batch.draw(texture,offset,sampling);return;}
   batch.cached=nullptr;batch.reset();
  }
- else if(!shadow)BeginShaderMode(lighting);
+ else if(!shadow){
+  BeginShaderMode(lighting);
+  SetShaderValue(lighting,lightingMapping,&sampling,SHADER_UNIFORM_VEC4);
+ }
  int remaining=0;
  // The raised quads project within this flat screen interval before the
  // exact bounds check. Traversal retains the original back-to-front order.
@@ -207,5 +365,8 @@ inline void draw(Texture2D texture,bool shadow=false,float maskScale=1,Vector2 m
  }
  if(remaining)rlEnd();rlSetTexture(0);if(!shadow)EndShaderMode();
 }
-inline void unload(){batch.unload();if(lighting.id)UnloadShader(lighting);lighting={};for(auto& s:surfaces){s.vertices.clear();s.cells.clear();s.texture=0;}}
+inline void unload(){
+ if(turf.id)UnloadTexture(turf);
+ turf={};turfMapping=-1;
+ batch.unload();if(lighting.id)UnloadShader(lighting);lighting={};lightingMapping=-1;for(auto& s:surfaces){s.vertices.clear();s.cells.clear();s.texture=0;}}
 }

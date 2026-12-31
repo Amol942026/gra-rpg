@@ -157,7 +157,7 @@ inline void chargeBar(const Game& game,Vector2 feet){
  const Rectangle frame=chargeBarRect(style,feet);
  DrawRectangleRounded({frame.x-2,frame.y-2,frame.width+4,frame.height+4},.42f,5,Fade(Ink,.87f));
  DrawRectangleRec(frame,rgb(21,34,37));
- DrawRectangleLinesEx(frame,1,Fade(charge>=1?tint:Gold,charge>=1?1.f:.63f));
+ uiFrameBorder(frame,1,Fade(charge>=1?tint:Gold,charge>=1?1.f:.63f));
  const int fill=int((frame.width-4)*charge);
  if(fill>0)DrawRectangleGradientV(int(frame.x)+2,int(frame.y)+2,fill,int(frame.height)-4,
                                  charge>=1?WHITE:tint,shade(tint,.61f));

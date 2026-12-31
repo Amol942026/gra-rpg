@@ -12,7 +12,7 @@ void openWeaponWheel(bool leftDown=false){
  game.cancelBow();weaponWheelOpen=true;game.say("Przeciągnij broń z plecaka do koła.");audioSystem.play(Cue::Ui);
 }
 void clickWeaponWheel(){
- if(clickBagPage())return;
+ if(bagScroll.last()&&inside(bagScroll.track(false)))return;
  int sector=weaponWheelHit(mouse);
  if(sector>=0){if(game.weaponWheel[sector].kind==Kind::None){game.say("Przeciągnij broń z plecaka na puste pole.");return;}
   if(game.selectWeapon(sector))closeWeaponWheel();return;}
@@ -22,6 +22,8 @@ bool weaponWheelInput(){
  if(weaponWheelOpen){
   if(!IsWindowFocused()||game.dead()||game.allocationRequired){closeWeaponWheel();if(!IsWindowFocused())paused=true;return true;}
   if(IsKeyPressed(KEY_Q)||IsKeyPressed(KEY_ESCAPE)){closeWeaponWheel();return true;}
+  if(bagScroll.pointer(false,GetMouseWheelMove(),IsMouseButtonPressed(MOUSE_BUTTON_LEFT),
+                       IsMouseButtonDown(MOUSE_BUTTON_LEFT),IsMouseButtonReleased(MOUSE_BUTTON_LEFT)))return true;
   if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT)&&dragging.place==Place::None){
    clickWeaponWheel();
    if(!weaponWheelOpen)return true;

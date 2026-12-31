@@ -73,6 +73,9 @@ inline OwlPose owlLivePose(const Enemy& e,const AnimationState& motion,float fla
   if(e.owlWhistled&&e.owlCooldown>ridge::OwlCooldown-ridge::OwlRecovery){
    const float k=(ridge::OwlCooldown-e.owlCooldown)/ridge::OwlRecovery;
    p=owlBlend(owlSample(Recover,k),beat,enemy_death::window(k,.48f,1.f));
+   const float thrust=observatory_motion::at(observatory_motion::thrust,k);
+   p.height*=1-ridge::reboundWeight(k);
+   p.stroke-=12.f*thrust;p.pitch-=5.f*thrust;p.tail+=8.f*thrust;
   }
   break;
  case Flight::StormRise:p=owlBlend(beat,owlSample(Rise,t),enemy_death::window(t,0,.34f));p.lookAside=beat.lookAside*(1-.30f*enemy_death::window(t,0,.78f));break;
@@ -84,10 +87,18 @@ inline OwlPose owlLivePose(const Enemy& e,const AnimationState& motion,float fla
  case Flight::Settle:p=owlBlend(owlSample(Settle,t),beat,enemy_death::window(t,.56f,1.f));p.lookAside=beat.lookAside*(.7f+.3f*enemy_death::window(t,0,1));break;
  case Flight::Rise:p=owlBlend(beat,owlSample(Rise,t),enemy_death::window(t,0,.34f));p.lookAside=beat.lookAside;break;
  case Flight::Above:p=owlSample(High,t);p.lookAside=beat.lookAside*(1-enemy_death::window(t,.66f,1));break;
- case Flight::Dive:p=owlSample(Dive,ridge::divePose(t));break;
+ case Flight::Dive:{
+  p=owlSample(Dive,ridge::divePose(t));
+  const float brace=observatory_motion::at(observatory_motion::brace,t);
+  p.height*=1-ridge::plungeWeight(t);
+  p.pitch+=7*brace;p.tail-=9*brace;p.stroke+=9*brace;p.headNod-=5*brace;
+  break;
+ }
  case Flight::Exposed:{
   const auto stunned=owlSample(Exposed,t);
-  p=owlBlend(owlSample(Dive,ridge::divePose(intercepted)),stunned,enemy_death::window(e.owlClock,0,.26f));
+  auto cut=owlSample(Dive,ridge::divePose(intercepted));
+  cut.height*=1-ridge::plungeWeight(intercepted);
+  p=owlBlend(cut,stunned,enemy_death::window(e.owlClock,0,ridge::StaggerLanding));
   p=owlBlend(p,beat,enemy_death::window(t,.85f,1.f));break;
  }
  }
@@ -107,21 +118,45 @@ inline OwlPose owlLivePose(const Enemy& e,const AnimationState& motion,float fla
  }
  return p;
 }
-struct OwlState {OwlPose pose;float yaw,ground,fallSide;float hovering=0;};
+struct OwlState {OwlPose pose;float yaw,ground,fallSide;float hovering=0,clawSupport=0;};
+// The ground bearing controls collision and steering. The neck and breast
+// in the flat artwork must also look down the projected path from the
+// dive apex. On the near side of the arena the target can be north of the
+// shadow, yet well below the airborne bird on screen.
+inline float owlTalonView(const Enemy& e,float yaw){
+ using ridge::Flight;
+ if(!e.alive)return yaw;
+ const bool lining=e.owlFlight==Flight::Above;
+ const bool recovering=e.owlFlight==Flight::Watch&&e.owlWhistled&&e.owlCooldown>ridge::OwlCooldown-ridge::OwlRecovery;
+ if(!lining&&!recovering&&e.owlFlight!=Flight::Dive)return yaw;
+ const V start=lining?e.pos:e.owlFrom;
+ const V path=ridge::projection(e.owlTarget)-ridge::projection(start);
+ const float rise=copper_owl_motion::Dive.front().height;
+ const float projected=std::atan2(path.x*ActorGroundSquash,path.y+rise);
+ // Freeze the reference at takeoff. Reprojecting from the sinking body
+ // would flip the final exposure as the two ground positions coincide.
+ if(lining)return owlTurn(yaw,projected,enemy_death::window(e.owlClock,0,ridge::OwlWhistleTime));
+ if(recovering)return owlTurn(projected,yaw,enemy_death::window(
+   float(ridge::OwlCooldown-e.owlCooldown)/ridge::OwlRecovery,.28f,1.f));
+ return projected;
+}
 inline OwlState owlState(const Enemy& e){
  using namespace copper_owl_motion;
  const bool replica=summonedEnemyId(e.id);
  const auto& motion=e.dying()?e.deathMotion:e.animation;
- float yaw=owlYaw(motion);
+ float yaw=owlTalonView(e,owlYaw(motion));
  const float elapsed=e.deathProgress();
  const float hover=e.owlFlight==ridge::Flight::Storm?1.f:
                    e.owlFlight==ridge::Flight::StormRise?enemy_death::window(e.owlClock,.33f,ridge::Lift):
                    e.owlFlight==ridge::Flight::Settle?1-enemy_death::window(e.owlClock,0,.4f):0.f;
  float ground=e.owlFlight==ridge::Flight::Exposed?
-    enemy_death::window(e.owlClock,.12f,.29f)*(1-enemy_death::window(e.owlClock/ridge::Land,.85f,1.f)):0;
+    enemy_death::window(e.owlClock,.12f,ridge::StaggerLanding)*(1-enemy_death::window(e.owlClock/ridge::Land,.85f,1.f)):0;
  if(e.alive){
   const float at=e.owlFlight==ridge::Flight::Exposed?ridge::diveFraction(e.pos,e.owlFrom,e.owlTarget):0;
-  return {owlLivePose(e,motion,e.flash,at),yaw,ground,0,hover};
+  const float planted=e.owlFlight==ridge::Flight::Dive?ridge::plungeWeight(e.owlClock/ridge::Dive):
+     e.owlFlight==ridge::Flight::Watch&&e.owlWhistled&&e.owlCooldown>ridge::OwlCooldown-ridge::OwlRecovery?
+       ridge::reboundWeight((ridge::OwlCooldown-e.owlCooldown)/ridge::OwlRecovery):0.f;
+  return {owlLivePose(e,motion,e.flash,at),yaw,ground,0,hover,planted};
  }
  const float contact=enemy_death::groundContact(CopperOwl);
  auto p=replica&&e.corpseGrounded()?Fall.back():owlSample(replica?Fall:Release,elapsed);
@@ -443,6 +478,23 @@ inline OwlDrawing owlDrawing(OwlState state){
    support=std::max(support,owlPoint(drawing.parts[i],uv).y);
  }
  drawing.anchorY=owlMix(65.f,support,state.ground)+p.height;
+ if(state.clawSupport>0){
+  float toe=0,left=1e5f,right=-1e5f;
+  for(int i=0;i<drawing.count;++i){
+   const auto& part=drawing.parts[i];
+   if(part.cut->body||part.cut->y!=600+OwlKnuckleRow)continue;
+   for(auto uv:part.cut->hull){
+    const auto at=owlPoint(part,uv);
+    toe=std::max(toe,at.y);left=std::min(left,at.x);right=std::max(right,at.x);
+   }
+  }
+  // Bank the breast back as both feet reach forward. Without this step
+  // a side-on strike lands a full talon width beyond the marked point.
+  const float offset=.5f*(left+right)*state.clawSupport;
+  for(int i=0;i<drawing.count;++i)for(auto& pt:drawing.parts[i].xy)pt.x-=offset;
+  drawing.breast.x-=offset;
+  drawing.anchorY+=state.clawSupport*(toe-65.f);
+ }
  return drawing;
 }
 

@@ -17,7 +17,9 @@ int main(int argc,char** argv){
  menuSaveRoot=output/fs::u8path(u8"zapisy-żółć");
  SetTraceLogLevel(LOG_ERROR);SetConfigFlags(FLAG_WINDOW_HIDDEN|FLAG_WINDOW_RESIZABLE);sync_present::useOpenGL();InitWindow(W,H,"Emberfall menu QA --no-audio");if(!IsWindowReady())return 5;SetExitKey(KEY_NULL);
  audioSystem.init(false,false);makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();prepareCanvas(1);
+ dialogue_portraits::load();
  int checks=0,failures=0;std::ofstream report(output/"checks.txt");auto check=[&](bool ok,const std::string& label){checks++;if(!ok)failures++;report<<(ok?"PASS ":"FAIL ")<<label<<'\n';report.flush();};
+ check(dialogue_portraits::ready(),"difficulty selection can lead into a prologue with loaded dialogue portraits");
  auto shot=[&](const std::string& name){renderScene();Image im=LoadImageFromTexture(canvas.texture);ImageFlipVertical(&im);check(ExportImage(im,(output/(name+".png")).string().c_str()),"screenshot "+name);Color* colors=LoadImageColors(im);int visible=0,transparent=0;for(int n=0;n<im.width*im.height;n++){visible+=colors[n].r>50||colors[n].g>50||colors[n].b>50;transparent+=colors[n].a!=255;}check(visible>im.width*im.height/500,"nonempty rendered menu "+name);check(transparent==0,"opaque final menu without double blending "+name);check(!native_world::drawingWorld,"menu restores render blending "+name);UnloadImageColors(colors);UnloadImage(im);};
  auto click=[&](int row){Rectangle r=menuRowRect(row);mouse={r.x+r.width*.5f,r.y+r.height*.5f};gameMenuEvent(false,0,false,true);};
  auto key=[&](int vertical=0,bool accept=false,bool escape=false,int horizontal=0){gameMenuEvent(escape,vertical,accept,false,horizontal);};
@@ -74,7 +76,17 @@ int main(int argc,char** argv){
  for(float factor:{.8f,1.f,1.2f}){prepareCanvas(factor);mouse={0,0};shot("main-"+std::to_string(int(factor*100)));for(int row=0;row<menuRowCount();row++){Rectangle r=menuRowRect(row);check(r.x>=0&&r.y>=0&&r.x+r.width<=W&&r.y+r.height<=H,"home hit target inside canvas");check(textWidth(std::array<const char*,6>{"Nowa gra","Wczytaj grę","Opcje","Twórcy","Wyjdź z gry","Tryb deweloperski"}[row],22)<r.width-50,"full Polish home label fits");}}
  prepareCanvas(1);key(-1);check(menuSelection==5,"keyboard wraps upward");key(1);check(menuSelection==0,"keyboard wraps downward");key(1);key(0,true);check(menuPage==MenuPage::Load&&welcome,"keyboard opens load at startup");check(!menuSaves[0].exists,"empty save slot metadata");click(0);check(welcome&&menuPage==MenuPage::Load&&!menuNotice.empty(),"empty load preserves startup and gives feedback");shot("load-empty");key(0,false,true);check(menuPage==MenuPage::Home,"Escape returns from submenu");key(0,false,true);check(welcome,"Escape cannot bypass startup menu");
  click(2);check(menuPage==MenuPage::Options,"mouse opens options");float m=audioSystem.musicVolume,e=audioSystem.effectsVolume;bool mute=audioSystem.muted,mm=audioSystem.musicMuted,em=audioSystem.effectsMuted;
- menuSelection=0;key(0,false,false,1);check(audioSystem.musicVolume>m,"keyboard volume adjustment");Rectangle slider=menuOption(0);mouse={800,slider.y+25};gameMenuEvent(false,0,false,true);check(std::abs(audioSystem.musicVolume-.5f)<.001f,"mouse music slider");mouse={410,menuOption(0).y+25};gameMenuEvent(false,0,false,true);check(audioSystem.musicMuted!=mm,"mouse toggles music separately");mouse={410,menuOption(1).y+25};gameMenuEvent(false,0,false,true);check(audioSystem.effectsMuted!=em,"mouse toggles effects separately");click(3);check(audioSystem.muted!=mute,"master mute works");auto windowChoice=menuScreenChoice(false),fullChoice=menuScreenChoice(true);
+ menuSelection=0;key(0,false,false,1);check(audioSystem.musicVolume>m,"keyboard volume adjustment");Rectangle slider=menuOption(0);mouse={800,slider.y+25};gameMenuEvent(false,0,false,true);check(std::abs(audioSystem.musicVolume-.5f)<.001f,"mouse music slider");
+ mouse={730,menuOption(1).y+25};dragMenuVolume(true);
+ check(audioSystem.musicVolume==.25f&&audioSystem.effectsVolume==e,"drag across the second slider retains music only");
+ mouse.x=980;dragMenuVolume(true);
+ check(audioSystem.musicVolume==1.f&&audioSystem.effectsVolume==e,"captured slider clamps outside its track");
+ dragMenuVolume(false);mouse.x=800;dragMenuVolume(true);
+ check(audioSystem.musicVolume==1.f&&audioSystem.effectsVolume==e,"a held mouse without a captured slider does nothing");
+ gameMenuEvent(false,0,false,true);key(0,false,true);
+ check(audioDragging<0&&menuPage==MenuPage::Home,"leaving Options releases the captured effects slider");
+ click(2);
+ mouse={410,menuOption(0).y+25};gameMenuEvent(false,0,false,true);check(audioSystem.musicMuted!=mm,"mouse toggles music separately");mouse={410,menuOption(1).y+25};gameMenuEvent(false,0,false,true);check(audioSystem.effectsMuted!=em,"mouse toggles effects separately");click(3);check(audioSystem.muted!=mute,"master mute works");auto windowChoice=menuScreenChoice(false),fullChoice=menuScreenChoice(true);
  check(!fullScreen()&&!CheckCollisionRecs(windowChoice,fullChoice),"hidden test stays windowed and both screen choices are separate");
  mouse={windowChoice.x+windowChoice.width/2,windowChoice.y+windowChoice.height/2};gameMenuEvent(false,0,false,true);
  check(!fullScreen()&&menuPage==MenuPage::Options&&menuSelection==2,"clicking current windowed mode preserves mode and menu");
@@ -145,6 +157,7 @@ int main(int argc,char** argv){
  graphicsQualityChecks(output,check,click,key,shot,start);
  displayLayoutChecks(output,check,start);
  forestMenuChecks(output,check);
+ dialogue_portraits::unload();
  menu_scene::unload();
  report<<"Checks: "<<checks<<"\nFailures: "<<failures<<"\nAudio device opened: no\nIntegrated developer mode: yes\n";report.close();
  audioSystem.shutdown();world_shadows::unload();actor_art::finishShadowFrame();fallen_art::unload();unloadHoverArt();unloadSkillArt();unloadTowerRoomArt();tower_stairs::unload();tower_furniture::unload();desert_art::unload();sand_prison::unload();treasure_art::unload();actor_art::unloadCreatureBatch();hero_paint::unload();creature_paint::unload();for(auto& t:propArt)UnloadRenderTexture(t);UnloadRenderTexture(terrain);UnloadTexture(minimapTerrain);if(canvas.id)UnloadRenderTexture(canvas);if(worldCanvas.id)UnloadRenderTexture(worldCanvas);typography.clear();CloseWindow();std::cout<<"Menu QA: "<<checks<<" checks, "<<failures<<" failures\n";return failures?2:0;

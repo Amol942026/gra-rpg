@@ -73,21 +73,24 @@ inline void bakeGrassClumps(Image route){
  const auto* roads=static_cast<const Color*>(route.data);
  if(!roads){UnloadTexture(blades);return;}
  native_world::beginSourceOver();
- for(int y=4;y<MapSize-4;y+=2)for(int x=4;x<MapSize-4;x+=2){
+ for(int y=3;y<MapSize-3;++y)for(int x=3;x<MapSize-3;++x){
   const unsigned scatter=Game::hash(x+412,y+704);
   const float patch=.5f+.24f*std::sin(x*.27f+y*.19f)+.23f*std::sin(y*.42f-x*.14f);
-  if((scatter%100)*.01f>.22f+.34f*patch)continue;
+  if((scatter%100)*.01f>.095f+.39f*patch)continue;
   const V p{float(x)+(int((scatter>>7)%154)-76)*.01f,float(y)+(int((scatter>>16)%154)-76)*.01f};
   const float track=roads[int(p.y*Samples)*MaskSize+int(p.x*Samples)].r/255.f;
   if(track>=.40f)continue;
-  const float size=.24f+.00225f*float((scatter>>12)%86);
+  const float size=.235f+.0042f*float((scatter>>12)%86);
   const Vector2 at{TerrainOriginX+(p.x-p.y)*40,90+(p.x+p.y)*20};
   const float airy=(1.f-.95f*track);
   const float w=cellWidth*size,h=cellHeight*size;
-  const unsigned char tone=static_cast<unsigned char>(184+(scatter>>7)%49);
+  const unsigned char tone=static_cast<unsigned char>(196+(scatter>>7)%46);
   const auto tint=Fade(Color{tone,static_cast<unsigned char>(tone+9),tone,255},airy);
   ellipse(at.x+2*size,at.y,w*.29f,w*.083f,Fade(Color{21,32,26,255},.16f*airy));
   const Rectangle source{float((scatter>>23)%3*cellWidth),0,(scatter&32)?-float(cellWidth):float(cellWidth),cellHeight};
+  // A low shadow follows the outline of each tuft, sharing its roots.
+  DrawTexturePro(blades,source,{at.x,at.y,w,h*.48f},{w*.5f,79*size*.48f},122.f,
+                 Fade(Color{21,30,18,255},.32f*airy));
   DrawTexturePro(blades,source,{at.x,at.y,w,h},{w*.5f,79*size},0,tint);
  }
  native_world::endBlendMode();
@@ -119,20 +122,28 @@ uniform int hasTurf;
 out vec4 finalColor;
 )GLSL")+GroundMaterial+forest_shore::Material+R"GLSL(
 vec3 grassyUndergrowth(vec2 p,vec3 earth,float variation){
- vec2 uv=vec2(p.x-p.y,(p.x+p.y)*.65)/7.6;
- vec4 growth=texture(turfDetail,uv);
- vec4 mat=texture(turfDetail,mat2(.91,-.41,.41,.91)*uv*.56+vec2(.34,.48));
+ // Project the painted tufts at the same aspect as the isometric ground.
+ vec2 uv=vec2(p.x-p.y,(p.x+p.y)*.50)/11.25;
+ vec4 growth=texture(turfDetail,uv,-.95);
+ vec4 mat=texture(turfDetail,mat2(.91,-.41,.41,.91)*uv*.67+vec2(.34,.48),-.75);
  float cover=smoothstep(.22,.80,.58*mat.a+.42*variation);
  vec3 grass=mix(growth.rgb,mat.rgb,.22)*vec3(1.17,1.18,1.27)+vec3(.035,.035,.038);
  // Height is baked from the same painted blades. Their rooted hollows and
  // upper left tips catch different light without editing the walkable mesh.
- vec2 sun=vec2(.0060,.0090);
+ vec2 sun=vec2(.0038,.0058);
  float bevel=texture(turfDetail,uv+sun).a-texture(turfDetail,uv-sun).a;
  float shadows=smoothstep(.12,.47,growth.a);
- grass*=.84+.25*shadows-.46*bevel;
+ // Two scales of lateral occlusion. Light catches the raised tips,
+ // taller blades cast short, directional shadows into the surrounding tufts.
+ float crest=texture(turfDetail,uv-sun*.54).a;
+ float canopy=max(texture(turfDetail,uv-sun*2.15).a,texture(turfDetail,uv-sun*3.40).a-.08);
+ float occ=smoothstep(.03,.38,canopy-growth.a);
+ float rim=smoothstep(.04,.31,growth.a-crest);
+ grass*=.84+.27*shadows-.65*bevel-.28*occ;
+ grass+=vec3(.147,.149,.061)*rim*(1.-occ*.42);
  vec3 neighborhood=(texture(turfDetail,uv+vec2(.007,0.)).rgb+texture(turfDetail,uv-vec2(.007,0.)).rgb+
                     texture(turfDetail,uv+vec2(0.,.007)).rgb+texture(turfDetail,uv-vec2(0.,.007)).rgb)*.25;
- grass+=.73*(growth.rgb-neighborhood);
+ grass+=.88*(growth.rgb-neighborhood);
  grass+=vec3(.015,.018,.005)*smoothstep(.59,.92,growth.a);
  return mix(earth,grass,mix(.59,.94,cover));
 }
@@ -190,7 +201,11 @@ void main(){
  if(IsShaderValid(material)&&material.id!=rlGetShaderIdDefault())UnloadShader(material);
  if(coverage.id)UnloadTexture(coverage);
  UnloadImage(mask);
- UnloadTexture(ground);UnloadTexture(path);if(grass.id)UnloadTexture(grass);
+ UnloadTexture(ground);UnloadTexture(path);
+ if(grass.id){
+  if(baked&&!terrain_surface::turf.id)terrain_surface::turf=grass;
+  else UnloadTexture(grass);
+ }
  ready[forest]=baked;
  return baked;
 }

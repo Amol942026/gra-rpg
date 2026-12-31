@@ -13,6 +13,68 @@ inline std::vector<Face> faces;
 inline Texture2D rock{};
 inline Shader material{};
 
+// The cliff is opaque and depends only on the camera. Keep the exact shaded
+// pixels for a stationary view. Replay the geometry to preserve the depth mask,
+// so that the river behind the rocks can keep animating independently.
+struct RockView {
+ Shader copyShader{};
+ Texture2D copy{};
+ Vector2 anchor{};
+ float zoom=0;
+ int frames=0,w=0,h=0,projectionWidth=0;
+ const RenderTexture2D* target=nullptr;
+ bool ready=false,writing=false;
+ using Copy=void(*)(unsigned,int,int,int,int,int,int,int);
+ Copy capture=nullptr;
+ void init(){
+  capture=reinterpret_cast<Copy>(glfwGetProcAddress("glCopyTexSubImage2D"));
+  if(!capture)return;
+  copyShader=LoadShaderFromMemory(nullptr,R"GLSL(#version 330
+uniform sampler2D texture0;
+out vec4 finalColor;
+void main(){finalColor=texelFetch(texture0,ivec2(gl_FragCoord.xy),0);}
+)GLSL");
+ }
+ bool begin(Vector2 origin){
+  writing=false;
+  if(!target||!capture||!IsShaderValid(copyShader)||copyShader.id==rlGetShaderIdDefault())return false;
+  const int width=std::min(target->texture.width,int(std::round(WorldW*renderScale)));
+  const int height=target->texture.height;
+  if(width<1||height<1||width>2048||height>2048)return false;
+  if(origin.x!=anchor.x||origin.y!=anchor.y||zoom!=renderScale||
+     w!=width||h!=height||projectionWidth!=target->texture.width){
+   projectionWidth=target->texture.width;
+   anchor=origin;zoom=renderScale;w=width;h=height;
+   frames=1;ready=false;
+   return false;
+  }
+  if(ready)return true;
+  if(frames>=5)return false;
+  if(++frames<5)return false;
+  // Do not pay for a copy during movement or repeated short stops.
+  if(copy.width<w||copy.height<h){
+   if(copy.id)UnloadTexture(copy);
+   constexpr int format=PIXELFORMAT_UNCOMPRESSED_R8G8B8A8;
+   copy={rlLoadTexture(nullptr,w,h,format,1),w,h,1,format};
+  }
+  writing=copy.id!=0;
+  return false;
+ }
+ void finish(){
+  if(!writing)return;
+  rlDrawRenderBatchActive();
+  rlEnableTexture(copy.id);capture(0x0DE1,0,0,0,0,0,w,h);rlDisableTexture();
+  writing=false;ready=true;
+ }
+ void unload(){
+  if(copy.id)UnloadTexture(copy);
+  if(IsShaderValid(copyShader)&&copyShader.id!=rlGetShaderIdDefault())UnloadShader(copyShader);
+  *this={};
+ }
+};
+inline RockView view;
+
+
 inline Vertex vertex(float along,int side,size_t ledge){
  const auto& spreads=side<2?BackSpread:FrontSpread;
  const bool corner=along==MapWalkMin||along==MapWalkMax;
@@ -43,6 +105,7 @@ inline Vertex vertex(float along,int side,size_t ledge){
 }
 
 inline void init(){
+ view.init();
  constexpr int segments=192;
  const float span=MapWalkMax-MapWalkMin;
  faces.clear();faces.reserve(4*segments*(Drop.size()-1));
@@ -96,9 +159,10 @@ inline void draw(bool occluder=false){
  const V p=game.player;
  if(std::min({p.x-MapWalkMin,p.y-MapWalkMin,MapWalkMax-p.x,MapWalkMax-p.y})>margin)return;
  const bool textured=rock.id&&IsShaderValid(material)&&material.id!=rlGetShaderIdDefault();
- if(textured)BeginShaderMode(material);
  const Vector2 origin=screenFlat({0,0});
- rlSetTexture(textured?rock.id:rlGetTextureIdDefault());rlBegin(RL_QUADS);
+ const bool cached=textured&&occluder&&view.begin(origin);
+ if(textured)BeginShaderMode(cached?view.copyShader:material);
+ rlSetTexture(cached?view.copy.id:textured?rock.id:rlGetTextureIdDefault());rlBegin(RL_QUADS);
  for(const auto& face:faces){
   const auto& box=face.bounds;
   if(box.x+origin.x>WorldW||box.x+box.width+origin.x<0||box.y+origin.y>WorldH||box.y+box.height+origin.y<0)continue;
@@ -112,9 +176,11 @@ inline void draw(bool occluder=false){
   }
  }
  rlEnd();rlSetTexture(0);if(textured)EndShaderMode();
+ if(textured&&occluder)view.finish();
 }
 
 inline void unload(){
+ view.unload();
  if(rock.id)UnloadTexture(rock);
  if(IsShaderValid(material)&&material.id!=rlGetShaderIdDefault())UnloadShader(material);
 }

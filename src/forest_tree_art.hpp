@@ -33,7 +33,7 @@ inline bool draw(int type,float x,float y,float size,Shader palette,int litterLo
 }
 // Root collars are part of the ground, not the hover mask or the crown.
 // They stay still under wind and when the canopy fades over a character.
-inline void ground(int type,Vector2 base,float size,unsigned seed){
+inline void ground(int type,V pos,Vector2 base,float size,unsigned seed){
  const int i=slot(type);
  if(i<0||!litter.id||!baked[i])return;
  const float x=base.x-(i==2?4.f:0.f)*size,y=base.y-3*size;
@@ -41,8 +41,8 @@ inline void ground(int type,Vector2 base,float size,unsigned seed){
  if(x+w*.5f<0||x-w*.5f>WorldW||y+h*.5f<0||y-h*.5f>WorldH)return;
  const float flip=seed&1?-1.f:1.f;
  const float opacity=.59f+.035f*((seed>>3)&3);
- DrawTexturePro(litter,{0,(2-i)*128.f+1,512.f*flip,126},{x-w*.5f,y-h*.5f,w,h},
-                {},0,Fade({229,247,237,255},opacity));
+ ground_support::decal(pos,base,litter,{0,(2-i)*128.f+1,512.f*flip,126},{x-w*.5f,y-h*.5f,w,h},
+                Fade({229,247,237,255},opacity));
 }
 inline void unloadLitter(){if(litter.id)UnloadTexture(litter);litter={};}
 inline void unload(){for(auto& source:sources){if(source.id)UnloadTexture(source);source={};}}

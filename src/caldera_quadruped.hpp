@@ -312,7 +312,7 @@ struct Mesh {
    if(!count||batch.submit(texture,shader,count))return;
   }
   rlCheckRenderBatchLimit(int(triangles.size()*3)+3);
-  rlBegin(RL_TRIANGLES);rlSetTexture(texture);
+  sprite_stream::beginTriangles(texture);
   visit([&](const auto& v){
    rlColor4ub(v.color.r,v.color.g,v.color.b,v.color.a);rlTexCoord2f(v.uv.x,v.uv.y);
    if(depthBand.y>0)rlVertex3f(v.position.x,v.position.y,v.position.z);

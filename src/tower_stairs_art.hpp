@@ -125,7 +125,7 @@ std::array<RenderTexture2D,2> art{};std::array<Texture2D,2> outlines{};
 std::array<std::vector<unsigned char>,2> masks{};
 int index(int direction){return direction==1?0:1;}
 void make(){
- for(int dir:{1,-1}){int i=index(dir);art[i]=LoadRenderTexture(ArtWidth,ArtHeight);
+ for(int dir:{1,-1}){int i=index(dir);art[i]=render_targets::colorOnly(ArtWidth,ArtHeight);
   BeginTextureMode(art[i]);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,ArtScale});model(dir,OriginX,OriginY);EndMode2D();EndTextureMode();
   groundShadows[i]=shadow_geometry::bake(shadowMeshes[i]);shadowMeshes[i].clear();
   SetTextureFilter(art[i].texture,TEXTURE_FILTER_BILINEAR);
@@ -148,7 +148,7 @@ void make(){
   masks[i].resize(ArtWidth*ArtHeight);for(int n=0;n<ArtWidth*ArtHeight;n++)masks[i][n]=pixels[n].a>=210?255:0;UnloadImageColors(pixels);UnloadImage(source);
   Image border=GenImageColor(ArtWidth,ArtHeight,BLANK);auto* out=static_cast<Color*>(border.data);
   sprite_outline::paint(out,ArtWidth,ArtWidth,ArtHeight,sprite_outline::Tower,[&](int n){return masks[i][n];});
-  outlines[i]=LoadTextureFromImage(border);SetTextureFilter(outlines[i],TEXTURE_FILTER_BILINEAR);UnloadImage(border);
+  outlines[i]=sprite_outline::uploadMask(border);SetTextureFilter(outlines[i],TEXTURE_FILTER_BILINEAR);UnloadImage(border);
  }
 }
 void unload(){for(int i=0;i<2;i++){shadow_geometry::unload(groundShadows[i]);if(art[i].id)UnloadRenderTexture(art[i]);if(outlines[i].id)UnloadTexture(outlines[i]);art[i]={};outlines[i]={};masks[i].clear();}}

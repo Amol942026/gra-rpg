@@ -165,6 +165,7 @@ int main(int argc,char** argv){
     sync_present::useOpenGL();InitWindow(Width,Height,"Emberfall Caldera QA");
     if(!IsWindowReady()||!IsWindowHidden()||IsAudioDeviceReady())return 3;
     volcano_actors::load();
+    volcano_actors::loadBaseSheets(true);
     caldera_attack_art::load();
     spell_art::load();
     world_shadows::init();

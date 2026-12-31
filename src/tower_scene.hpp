@@ -1,4 +1,8 @@
 #pragma once
+#include "tower_chamber_pose.hpp"
+
+void completeCampaign();
+namespace end_credits {inline Rectangle skipButton();}
 
 void clearStoryMenus(){
     quickPickerSlot=-1;spellLessonOpen=false;spellBookNotice.clear();
@@ -20,7 +24,10 @@ void towerAction(bool advance,bool skip,float dt,bool focused=true){
         if(towerStory.travelRidge?game.travelToRidge():towerStory.travelMarsh?game.travelToMarsh():towerStory.travelVolcano?game.travelToVolcano():game.travelToDesert()){dragging={};nearbyPage=0;mouse={0,0};startupLog.write("Eldrin dialogue choice: hero teleported to the chosen realm");}
         else towerStory.enter(TowerPhase::Finished);
     }
-    if(towerStory.takeCompletion())game.finishTowerReturn();
+    if(towerStory.takeCompletion()){
+        game.finishTowerReturn();
+        if(towerStory.finale())completeCampaign();
+    }
 }
 Rectangle ridgeTravelButton(){return {395,320,650,44};}
 Rectangle marshTravelButton(){return {395,374,650,46};}
@@ -42,6 +49,10 @@ bool clickMageTravelChoice(){
 }
 void towerInput(float dt){
  bool pressed=IsMouseButtonPressed(MOUSE_BUTTON_LEFT),focused=IsWindowFocused();
+ if(towerStory.credits()){
+  const bool skip=IsKeyPressed(KEY_SPACE)||IsKeyPressed(KEY_ENTER)||(pressed&&inside(end_credits::skipButton()));
+  towerAction(false,skip,dt,focused);return;
+ }
  if(towerStory.phase==TowerPhase::Choice){if(focused&&pressed)clickMageTravelChoice();towerAction(false,false,dt,focused);return;}
  towerAction(IsKeyPressed(KEY_ENTER)||IsKeyPressed(KEY_SPACE)||pressed,pressed&&inside(introSkipButton()),dt,focused);
 }
@@ -50,13 +61,13 @@ void drawMageTravelChoice(){
  dialogue_portraits::draw(dialogue_portraits::Speaker::Eldrin,{347,212,83,83},rgb(191,148,243));
  center("ELDRIN — NASTĘPNA WYPRAWA",720,223,27,Text,true);
  center(towerStory.fragments>=5?"DROGI Z WIEŻY":towerStory.missingDesertShard?"MORZE PIASKÓW":towerStory.offerRidge?"GRAŃ ZAĆMIENIA":towerStory.offerMarsh?"MOKRADŁA CICHYCH DZWONÓW":towerStory.offerVolcano?"KALDERA POPIOŁU":"MORZE PIASKÓW",720,272,24,Gold,true);
- if(towerStory.offerRidge){Rectangle r=ridgeTravelButton();panel(r,inside(r)?rgb(65,70,80):rgb(40,47,63));DrawRectangleLinesEx(r,1.5f,Gold);center("Przenieś mnie na Grań Zaćmienia.",720,r.y+10,20,Gold);}
+ if(towerStory.offerRidge){Rectangle r=ridgeTravelButton();panel(r,inside(r)?rgb(65,70,80):rgb(40,47,63));uiFrameBorder(r,1.5f,Gold);center("Przenieś mnie na Grań Zaćmienia.",720,r.y+10,20,Gold);}
  else storyWrappedText(mageTravelDescription(game,towerStory.offerVolcano),380,towerStory.offerMarsh?306:321,680,20,Text);
- if(towerStory.offerMarsh){Rectangle r=marshTravelButton();panel(r,inside(r)?rgb(57,77,63):rgb(35,52,45));DrawRectangleLinesEx(r,1.5f,Gold);center("Przenieś mnie na mokradła.",720,r.y+12,20,Gold);}
+ if(towerStory.offerMarsh){Rectangle r=marshTravelButton();panel(r,inside(r)?rgb(57,77,63):rgb(35,52,45));uiFrameBorder(r,1.5f,Gold);center("Przenieś mnie na mokradła.",720,r.y+12,20,Gold);}
  else center(TextFormat("Odzyskane części Serca Świtu: %d / 5",game.recoveredDawnFragments()),720,towerStory.offerVolcano?402:443,17,Muted);
- if(towerStory.offerVolcano){Rectangle next=volcanoTravelButton();panel(next,inside(next)?rgb(87,57,48):rgb(56,37,39));DrawRectangleLinesEx(next,1.5f,Gold);center("Przenieś mnie do Kaldery Popiołu.",720,next.y+12,20,Gold);}
- if(towerStory.offerDesert){Rectangle travel=desertTravelButton();panel(travel,inside(travel)?rgb(74,61,41):rgb(49,42,34));DrawRectangleLinesEx(travel,1.5f,Gold);center("Przenieś mnie na pustynię.",720,travel.y+12,20,Gold);}
- if(game.spellLessonsUnlocked()){Rectangle lesson=mageLessonButton();panel(lesson,inside(lesson)?rgb(46,50,71):rgb(30,35,49));DrawRectangleLinesEx(lesson,1.5f,Gold);center("Pomówmy o zaklęciach.",720,lesson.y+12,20,Gold);}
+ if(towerStory.offerVolcano){Rectangle next=volcanoTravelButton();panel(next,inside(next)?rgb(87,57,48):rgb(56,37,39));uiFrameBorder(next,1.5f,Gold);center("Przenieś mnie do Kaldery Popiołu.",720,next.y+12,20,Gold);}
+ if(towerStory.offerDesert){Rectangle travel=desertTravelButton();panel(travel,inside(travel)?rgb(74,61,41):rgb(49,42,34));uiFrameBorder(travel,1.5f,Gold);center("Przenieś mnie na pustynię.",720,travel.y+12,20,Gold);}
+ if(game.spellLessonsUnlocked()){Rectangle lesson=mageLessonButton();panel(lesson,inside(lesson)?rgb(46,50,71):rgb(30,35,49));uiFrameBorder(lesson,1.5f,Gold);center("Pomówmy o zaklęciach.",720,lesson.y+12,20,Gold);}
  Rectangle stay=desertStayButton();panel(stay,inside(stay)?Card:Panel);center("Jeszcze zostanę w wieży.",720,stay.y+12,18,Muted);
  center("Wybierz odpowiedź myszą · ESC — menu pauzy",720,652,15,Muted);
 }
@@ -64,7 +75,17 @@ void drawTowerDialogue(){
     if(towerStory.phase!=TowerPhase::Dialogue)return;
     drawStoryDialogue(towerStory.current(),towerStory.line,towerStory.lineCount(),towerStory.visibleText(),towerStory.textComplete(),true,towerStory.age);
 }
+void drawTowerActors(const ChamberCast& cast,float casting){
+    actor_art::shadowCacheKey=0;
+    actor_art::draw(0,cast.hero.x,cast.hero.y,cast.heroSize,cast.pose,0,!game.equipment[1].empty(),!game.equipment[2].empty(),archetype(game.equipment[0].kind),false,BLANK,nullptr,-1,-1,-1,game.ammoCount(),false,&game.equipment);
+    actor_art::shadowCacheKey=-1;
+    eldrin_art::draw(cast.mage,cast.mageSize,cast.pose.idleTime,casting);
+}
+#include "dawn_finale.hpp"
+#include "end_credits.hpp"
 void drawTowerChamber(){
+    if(towerStory.credits()){end_credits::draw();return;}
+    if(towerStory.finale()){dawn_finale::draw();return;}
     float t=towerStory.time;
     const bool balcony=towerStory.fragments==4&&towerStory.line>=2;
     if(balcony){
@@ -83,20 +104,13 @@ void drawTowerChamber(){
             line(1216,83,1232,83,Fade(Gold,glow),1.2f);line(1224,78,1224,88,Fade(Gold,glow),1);
         }
     }else{intro_art::observatory(t,false);world_shadows::draw();intro_art::observatoryObjects(t);}
-    const float reunion=towerStory.fragments>=5&&towerStory.line>=2?
-                        (towerStory.line>2?1.f:storyEase(towerStory.age/1.6f)):0.f;
     if(!balcony)
     for(int i=0;i<5;i++){
-        float a=-PI*.5f+i*2*PI/5+t*.12f,x=720+std::cos(a)*83*(1-reunion),y=337+(std::sin(a)*28+std::sin(t*2+i)*5)*(1-reunion);
+        float a=-PI*.5f+i*2*PI/5+t*.12f,x=720+std::cos(a)*83,y=337+std::sin(a)*28+std::sin(t*2+i)*5;
         Color c=game.recoveredDawnPart(i)?Gold:rgb(115,114,147,110);line(720,351,x,y,Fade(c,.24f));diamond(x,y,8,18,c);
         if(game.recoveredDawnPart(i)){intro_art::glow(x,y,29,29,Fade(Gold,.18f));diamond(x-2,y-3,3,9,rgb(255,240,188));}
     }
-    if(reunion>0){intro_art::glow(720,337,60,55,Fade(Gold,.43f*reunion));diamond(720,337,13*reunion,25*reunion,rgb(255,230,151));}
-    AnimationState pose;pose.direction=Direction::E;pose.idleTime=t;
-    actor_art::shadowCacheKey=0;
-    actor_art::draw(0,510,532,2.5f,pose,0,!game.equipment[1].empty(),!game.equipment[2].empty(),archetype(game.equipment[0].kind),false,BLANK,nullptr,-1,-1,-1,game.ammoCount(),false,&game.equipment);
-    actor_art::shadowCacheKey=-1;
-    eldrin_art::draw({930,505},2.7f,t,0);
+    drawTowerActors(ChamberCast(t),0);
     if(towerStory.phase==TowerPhase::Opening)intro_art::column({510,539},t,1-storyEase(towerStory.age/TowerSequence::OpeningTime));
     rect(-panelOrigin().x,-panelOrigin().y,viewWidth(),55,rgb(5,8,16));rect(-panelOrigin().x,860+panelOrigin().y,viewWidth(),40,rgb(5,8,16));
     const auto caption=dawnReturnCaption(game);

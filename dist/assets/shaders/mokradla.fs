@@ -192,6 +192,47 @@ vec3 breakingWave(vec2 s,vec2 p,float depth,float aa,vec2 slope,vec3 fine){
  return vec3(crest,foam,wake);
 }
 
+// Shade mist only once the visible surface is known. Carrying its color
+// and intermediate values across both the soil and wave passes is costly.
+vec4 finishSurface(vec3 pigment,vec2 light,vec2 s,vec2 p,float basin,float boundary){
+ vec4 vapor=floatingMist(s,p,basin,boundary);
+ return vec4(mix(litGround(pigment,light),vapor.rgb,vapor.a),1.);
+}
+
+// A few loose tufts between the painted moss tussocks. Work in the same
+// projected world pixels as the peat cache, even when only a strip is dirty.
+vec3 sedge(vec3 under,vec2 s,float strength,float light){
+ vec2 cell=vec2(19.,15.);
+ vec2 site=s/cell;
+ site.x+=.39*floor(site.y);
+ vec2 id=floor(site);
+ vec3 h=fract(id.xyx*vec3(.1031,.1030,.0973));
+ h+=dot(h,h.yzx+33.33);
+ vec3 rnd=fract((h.xxy+h.yzz)*h.zyx);
+ if(rnd.x>strength)return under;
+ vec2 p=(fract(site)-vec2(.5,.71))*cell;
+ p-=(rnd.yz-.5)*vec2(6.7,2.4);
+ float len=4.5+4.4*rnd.z;
+ float lean=(rnd.y-.5)*4.2;
+ vec2 q=vec2((p.x-1.6)*.27,(p.y-.35)*.63);
+ vec3 color=under*(1.-.33*max(0.,1.-dot(q,q)));
+ float opacity=0.;
+ float shine=0.;
+ for(int i=-2;i<=2;++i){
+  float n=float(i);
+  float blade=len*(1.-.146*abs(n))*(.81+.21*fract(17.3*rnd.y+n*.63));
+  float t=clamp(-p.y/blade,0.,1.);
+  float x=p.x-t*lean-n*(.51+1.24*t*t);
+  float edge=(1.-smoothstep(.14,1.02,abs(x)+t*.33))
+           *smoothstep(-.4,.85,-p.y)*(1.-smoothstep(blade-1.04,blade,-p.y));
+  opacity=max(opacity,edge);
+  shine=max(shine,edge*t*(1.-n*.11));
+ }
+ vec3 tips=mix(vec3(.34,.44,.185),vec3(.64,.59,.276),rnd.z)*(.79+.31*light);
+ color=mix(color,vec3(.085,.116,.048),opacity*.91)+tips*shine;
+ return mix(under,color,smoothstep(0.,.16,strength-rnd.x));
+}
+
 void main(){
  if(lanternReceiverPass!=0){
   vec4 pigment=texture(texture0,fragTexCoord);
@@ -241,11 +282,10 @@ void main(){
  vec2 crossDx=dFdx(crossPaint),crossDy=dFdy(crossPaint);
  vec2 grainDx=dFdx(grainUV)*4.,grainDy=dFdy(grainUV)*4.;
  vec3 haze=vec3(0.);
- vec4 vapor=vec4(0.),soil=vec4(0.);
+ vec4 soil=vec4(0.);
  vec2 lamp=vec2(0.);
  if(soilLayer!=1){
   haze=vec3(.65,.92,.80)*(.010+.007*sin((p.x+p.y)*.51+sin(p.y*.25)+waterMotion.w*.44));
-  vapor=floatingMist(s,p,basin,boundary);
   lamp=lanternLight(s)*smoothstep(.34,.54,m.x);
  }
  if(soilLayer==2){
@@ -257,7 +297,7 @@ void main(){
   if(uv.y>=size.y)uv.y-=size.y;
   soil=texelFetch(roadDetail,ivec2(uv.x,size.y-1-uv.y),0);
   if(soil.a>0.){
-   finalColor=vec4(mix(litGround(soil.rgb+haze,lamp),vapor.rgb,vapor.a),1.);
+   finalColor=finishSurface(soil.rgb+haze,lamp,s,p,basin,boundary);
    return;
   }
  }
@@ -327,7 +367,18 @@ void main(){
   moss+=vec3(.063,.075,.034)*smoothstep(.72,.95,tips);
   moss+=intactEdge*vec3(.058,.063,.029);
   float litter=mix(.49,.87,smoothstep(.12,.83,broad));
-  land=mix(land,moss,density*max(litter,.91*intactEdge));
+  // Light from the upper left catches the crests. Taller fibres occlude
+  // neighbours at two depths, leaving a soft wet shadow between clumps.
+  float overhang=textureGrad(peat,paint-3.1*bevel,bladeDx*1.6,bladeDy*1.6).a/matHeight;
+  float shelter=clamp(.65*(nearEdge-height)+.86*(overhang-height)-.032,0.,.70);
+  float light=clamp(.56*canopy+.44*broad,0.,1.);
+  moss*=1.-shelter*.67;
+  moss+=vec3(.073,.075,.032)*(max(face,0.)+intactEdge*.58)*light;
+  vec3 turf=mix(land,moss,density*max(litter,.91*intactEdge));
+  float cover=density*smoothstep(.11,.64,broad*.58+grain*.89+mottling*.39);
+  // A second pitch breaks up the rows on lush, well-lit patches only.
+  turf=sedge(turf,s,.87*cover,light);
+  land=cover>.46?sedge(turf,s*.83+vec2(.31*s.y,76.),.71*(cover-.46),light):turf;
  }
  vec3 wetSoil=land*vec3(.79,.85,.82)+vec3(.010,.012,.010);
  vec3 shoreSoil=mix(land,wetSoil,wetness);
@@ -336,7 +387,7 @@ void main(){
   return;
  }
  if(bank>=1.){
-  finalColor=vec4(mix(litGround(shoreSoil+haze,lamp),vapor.rgb,vapor.a),1.);
+  finalColor=finishSurface(shoreSoil+haze,lamp,s,p,basin,boundary);
   return;
  }
  vec2 swell=vec2(sin(s.y*.018-waterMotion.x),cos(s.x*.012+s.y*.021-waterMotion.x));
@@ -380,5 +431,5 @@ void main(){
    shore=mix(shore,mix(vec3(.21,.27,.14),vec3(.36,.39,.19),cluster),pad*.88*(1.-bank));
   }
  }
- finalColor=vec4(mix(litGround(shore+haze,lamp),vapor.rgb,vapor.a),1.);
+ finalColor=finishSurface(shore+haze,lamp,s,p,basin,boundary);
 }

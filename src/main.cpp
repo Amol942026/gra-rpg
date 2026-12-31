@@ -5,6 +5,7 @@
 #include "native_world.hpp"
 #include "minimap_marker.hpp"
 #include "game.hpp"
+#include "play_clock.hpp"
 #include "story_context.hpp"
 #include "inventory_click.hpp"
 #include "intro_story.hpp"
@@ -33,6 +34,7 @@ namespace fs=std::filesystem;
 #include "display_layout.hpp"
 const Color Ink{15,23,25,255},Panel{20,29,31,255},Card{27,38,40,255},Line{52,65,63,255},Gold{224,192,128,255},Text{239,241,230,255},Muted{175,195,188,255},Green{105,176,136,255},Blue{104,167,202,255};
 Typography typography;float renderScale=1;RenderTexture2D canvas{},terrain,worldCanvas{};Texture2D minimapTerrain{};std::array<RenderTexture2D,PropTypeCount> propArt;Game game;
+PlayClock playClock;
 constexpr int TerrainWidth=MapSize*80+200,TerrainHeight=MapSize*40+300,TerrainOriginX=TerrainWidth/2;
 // Keep the enlarged maps within an 8192 texture limit and near the old cache
 // budget. Geometry, hit tests and UVs retain full world coordinates.
@@ -74,7 +76,12 @@ float textWidth(std::string s,float size,bool title=false){return typography.wid
 void clip(float x,float y,float w,float h){BeginScissorMode(int(std::round(x*renderScale)),int(std::round(y*renderScale)),int(std::round(w*renderScale)),int(std::round(h*renderScale)));}
 void center(std::string s,float x,float y,float size,Color c=Text,bool title=false){txt(s,x-textWidth(s,size,title)/2,y,size,c,title);}
 bool inside(Rectangle r){return CheckCollisionPointRec(mouse,r);}
-void panel(Rectangle r,Color c=Panel){DrawRectangleRec(r,c);DrawRectangleLinesEx(r,1,Line);}
+// A one-unit stroke can miss every pixel centre at 720p. Cover at
+// least one physical pixel while keeping the control and hit box fixed.
+void uiFrameBorder(Rectangle r,float width,Color color){
+ DrawRectangleLinesEx(r,std::max(width,1.f/renderScale),color);
+}
+void panel(Rectangle r,Color c=Panel){DrawRectangleRec(r,c);uiFrameBorder(r,1,Line);}
 Color rarity(Rarity r){switch(r){case Rarity::Common:return WHITE;case Rarity::Rare:return rgb(88,170,255);case Rarity::VeryRare:return rgb(255,220,76);case Rarity::ExtremelyRare:return rgb(194,112,255);}return WHITE;}
 Color rarity(Item value){return rarity(itemRarity(value));}
 Vector2 cameraPixels(){
@@ -152,15 +159,18 @@ V toWorld(Vector2 p){
 // The cursor can straddle the bank and the pickup radius. If its centre
 // misses, find a legal point in the same rendered pixel, only on release.
 V dropPositionAt(Vector2 pointer){
- const V center=toWorld(pointer);
+ // Decode the release at the camera that drew the ground. Leave that
+ // view before testing range and obstacles against the live player.
+ V center;
+ { PlayClock::View view(playClock,game,PlayClock::Pass::Pointer);center=toWorld(pointer); }
  if(game.canDropAt(center))return center;
  const Vector2 pixel=screen(center);
  const float edge=.5f/renderScale;
  const V corners[]={toWorld({pixel.x-edge,pixel.y-edge}),toWorld({pixel.x+edge,pixel.y-edge}),
                     toWorld({pixel.x+edge,pixel.y+edge}),toWorld({pixel.x-edge,pixel.y+edge})};
- // Clip each edge to the reach circle before sampling it. Leave enough
- // margin for a float world coordinate near the far corner of the map.
- constexpr float radius=Game::DropRange-.00002f;
+ // Clip against the same circle as canDropAt. Shrinking it can discard
+ // the only accessible sliver of a pixel tangent to the drop range.
+ constexpr float radius=Game::DropRange;
  for(int side=0;side<4;side++){
   const V a=corners[side],b=corners[(side+1)%4];
   const float first=segmentCircle(a,b-a,game.player,radius);
@@ -168,11 +178,22 @@ V dropPositionAt(Vector2 pointer){
   if(first>last)continue;
   for(int n=0;n<=16;n++){
    V at=a+(b-a)*(first+(last-first)*(n/16.f));
+   // A clipped endpoint may round to the outside of the circle. Search
+   // inward along this edge before skipping a narrow gap by an obstacle.
+   if((n==0||n==16)&&distance(at,game.player)>radius){
+    V inside=a+(b-a)*((first+last)*.5f);
+    for(int k=0;k<12;k++){
+     const V mid=(at+inside)*.5f;
+     if(distance(mid,game.player)<=radius)inside=mid;else at=mid;
+    }
+    at=inside;
+   }
    if(!game.canDropAt(at))continue;
    // Refine toward the cursor. Reproject to check the curved terrain.
    V blocked=center;
-   for(int i=0;i<10;i++){
+   for(int i=0;i<16;i++){
     const V mid=(blocked+at)*.5f;
+    if((mid.x==at.x&&mid.y==at.y)||(mid.x==blocked.x&&mid.y==blocked.y))break;
     if(game.canDropAt(mid))at=mid;else blocked=mid;
    }
    const auto projected=screen(at);
@@ -181,23 +202,10 @@ V dropPositionAt(Vector2 pointer){
  }
  return center;
 }
-int bagPage=0;
-int bagPages(){return game.developerSession?int(game.bag.size()+BagSize-1)/BagSize:1;}
-int bagIndex(int slot){return std::clamp(bagPage,0,bagPages()-1)*BagSize+slot;}
-Rectangle bagRect(int i){return {extraWidth()+1080.f+(i%5)*65,366.f+(i/5)*(bagPages()>1?40:44),57,bagPages()>1?36.f:40.f};}
-Rectangle bagPageRect(bool next){return {next?extraWidth()+1363.f:extraWidth()+1080.f,564,37,18};}
-bool clickBagPage(){
- if(bagPages()<=1)return false;
- for(bool next:{false,true})if(inside(bagPageRect(next))){
-  bagPage=std::clamp(bagPage+(next?1:-1),0,bagPages()-1);
-  inventoryClicks.clear();
-  return true;
- }
- return false;
-}
-constexpr float ProfileRise=34.f;
+#include "bag_scroll.hpp"
+constexpr float ProfileRise=57.f;
 Rectangle portraitRect(){return {extraWidth()+1080,68-ProfileRise,63,68};}
-Rectangle equipRect(int i){return{extraWidth()+1080.f+(i%3)*109,237.f-ProfileRise+(i/3)*51,98,44};}
+Rectangle equipRect(int i){return{extraWidth()+1080.f+(i%3)*109,211.f+(i/3)*50,98,44};}
 std::vector<int> nearby(){std::vector<int> a;for(auto&g:game.ground)if(game.groundVisible(g)&&!g.value.empty()&&distance(g.pos,game.player)<=2.5f)a.push_back(g.id);return a;}
 constexpr int LootWidth=57,LootHeight=44;
 Rectangle lootRect(int i){return{extraWidth()+1080.f+(i%5)*65,620,LootWidth,LootHeight};}
@@ -227,21 +235,54 @@ CorpseRows syncCorpsePage(){
  return rows;
 }
 Rectangle lootPageRect(){return {extraWidth()+1286,668,117,25};}
+float lootPageMid(){
+ const auto r=lootPageRect();
+ return r.x+r.width*.5f;
+}
 Rectangle corpseCloseRect(){return{extraWidth()+1375,590,27,25};}
 Rectangle takeAllLootRect(){return{extraWidth()+1080,668,154,27};}
-Rectangle skillActionRect(int i){return {167.f+extraWidth()*.5f+i*72,WorldH-101.f,65,63};}
-constexpr float ProgressionButtonsY=310.f;
+constexpr float JournalPadding=21.f;
+Rectangle journalRect(){return {16,WorldH-147.f,314,131};}
+float actionBarLeft(){
+ const auto journal=journalRect();
+ constexpr float span=225+4*72+65;
+ return (journal.x+journal.width+WorldW-span)*.5f;
+}
+Rectangle skillActionRect(int i){return {actionBarLeft()+i*72,WorldH-101.f,65,63};}
+constexpr float ProgressionButtonsY=315.f;
 Rectangle skillsButton(){return {extraWidth()+1080,ProgressionButtonsY,146,29};}
-Rectangle actionRect(int i){return{392.f+extraWidth()*.5f+i*72,WorldH-101.f,65,63};}
-Rectangle journalRect(){return {WorldW-285.f,WorldH-119.f,270,104};}
+Rectangle actionRect(int i){return{actionBarLeft()+225+i*72,WorldH-101.f,65,63};}
+Rectangle messageRect(){
+ const float width=std::min(760.f,textWidth(game.message,13)+32);
+ return {(WorldW-width)*.5f,journalRect().y-39,width,29};
+}
 #include "audio_ui.hpp"
 #include "display_ui.hpp"
+constexpr float MinimapRadius=13.f;
 Rectangle minimapRect(){return {WorldW-198.f,16,180,155};}
+bool overMinimap(Vector2 p){
+ const Rectangle r=minimapRect();
+ if(!CheckCollisionPointRec(p,r))return false;
+ const float dx=p.x-std::clamp(p.x,r.x+MinimapRadius,r.x+r.width-MinimapRadius);
+ const float dy=p.y-std::clamp(p.y,r.y+MinimapRadius,r.y+r.height-MinimapRadius);
+ return dx*dx+dy*dy<=MinimapRadius*MinimapRadius;
+}
+struct MinimapPan {
+ bool held=false,moved=false,manual=false;
+ Vector2 press{},previous{},offset{};
+ WorldLocation realm=WorldLocation::Forest;
+ int floor=0;
+ V player{};
+ bool current()const{return realm==game.location&&floor==game.towerFloor;}
+} minimapPan;
 int weaponWheelHit(Vector2 point);
 enum class HoverKind { None, Enemy, Prop, Ground, Corpse, Forage, Mage, TowerObject, TowerStair, Chest, Fountain, Shrine };
 struct WorldHover { bool tileValid=false; V tile{}; HoverKind kind=HoverKind::None; int index=-1; };
 struct NearbyEntry {Slot slot{};WorldHover target{};};
 std::vector<NearbyEntry> nearbyEntries(){
+ // Keep the order and page count the player saw, including while rolling.
+ // Transfers still check reach against the completed simulation tick.
+ PlayClock::View view(playClock,game,PlayClock::Pass::Pointer);
  std::vector<NearbyEntry> entries;
  for(int id:nearby())entries.push_back({{Place::Ground,id},{}});
  if(game.inTower())return entries;
@@ -249,8 +290,9 @@ std::vector<NearbyEntry> nearbyEntries(){
   entries.push_back({{Place::Forage,plant.id},{}});
  for(const auto& chest:game.chests)if(chest.location==game.location&&distance(chest.pos,game.player)<=ChestUseRange)
   entries.push_back({{},{false,chest.pos,HoverKind::Chest,chest.id}});
- for(const auto& enemy:game.enemies)if(!enemy.alive&&distance(enemy.pos,game.player)<=2.5f)
-  entries.push_back({{},{false,enemy.pos,HoverKind::Corpse,enemy.id}});
+ // One stable slot per creature. A killing blow changes the card in place.
+ for(const auto& enemy:game.enemies)if(distance(enemy.pos,game.player)<=2.5f)
+  entries.push_back({{},{false,enemy.pos,enemy.alive?HoverKind::Enemy:HoverKind::Corpse,enemy.id}});
  return entries;
 }
 int nearbyPages(size_t count){return std::max(1,(int(count)+4)/5);}
@@ -303,8 +345,10 @@ void finishDrag(){
  if(weaponWheelOpen&&weaponWheelHit(mouse)>=0){game.bindWeapon(dragging,weaponWheelHit(mouse));dragging={};return;}
  Slot dest=hoverSlot();
  if(dest.place!=dragging.place||dest.index!=dragging.index||dest.owner!=dragging.owner)inventoryClicks.clear();
- if(dest.place!=Place::None)game.transfer(dragging,dest);
- else if(worldPointerAllowed(mouse)){
+ if(dest.place!=Place::None){
+  // The wheel leaves the backpack and equipped items interactive.
+  if(game.transfer(dragging,dest)&&weaponWheelOpen)invalidatePausedWorld();
+ }else if(worldPointerAllowed(mouse)){
   if(dragging.place==Place::Corpse||dragging.place==Place::Forage||dragging.place==Place::Chest)game.say("Przeciągnij łup do plecaka.");
   else game.drop(dragging,dropPositionAt(mouse));
  }
@@ -318,7 +362,7 @@ void icon(Item i,float x,float y,float s=1,float alpha=1){
  auto L=[&](float a,float b,float d,float e,Color c,float w){line(x+a*s,y+b*s,x+d*s,y+e*s,c,w*s);};
  auto P=[&](std::initializer_list<Vector2> vs,Color c){std::vector<Vector2> p;for(auto v:vs)p.push_back({x+v.x*s,y+v.y*s});for(size_t j=1;j+1<p.size();j++){Vector2 a=p[0],b=p[j],d=p[j+1];if((b.x-a.x)*(d.y-a.y)-(b.y-a.y)*(d.x-a.x)>0)std::swap(b,d);DrawTriangle(a,b,d,c);}};
  if(i.empty())return;
- if(inventory_icons::draw(i,x,y,s,alpha)){
+ if(inventory_icons::draw(i,x,y,s,alpha,renderScale)){
   if(itemRarity(i)!=Rarity::Common&&!specialArrow(i.kind))DrawCircleV({x+18*s,y-17*s},2.5f*s,tint);
   return;
  }
@@ -341,6 +385,19 @@ void icon(Item i,float x,float y,float s=1,float alpha=1){
  case Kind::Ring:DrawRing({x,y+2*s},9*s,14*s,0,360,32,gold);diamond(x,y-11*s,7*s,9*s,C(equipment_art::color(gearLook.paint.accent)));break;
  case Kind::Health:case Kind::Mana:{Color liquid=C(i.kind==Kind::Health?rgb(195,71,83):rgb(69,134,197));R(-7,-20,14,7,edge);R(-5,-19,10,6,wood);R(-6,-13,12,10,steel);ellipse(x,y+5*s,14*s,17*s,edge);ellipse(x,y+5*s,11*s,14*s,C(rgb(144,181,182)));ellipse(x,y+8*s,9*s,10*s,liquid);R(-9,0,3,9,light);L(-4,-9,3,-9,light,2);break;}
  case Kind::Crystal:P({{0,-21},{12,-6},{8,14},{-1,21},{-12,5},{-9,-13}},C(rgb(66,142,156)));P({{0,-21},{2,-4},{-1,21},{-12,5},{-9,-13}},C(rgb(137,224,212)));L(0,-18,8,-6,light,2);break;
+ case Kind::DawnHeart:{
+  // Five joined facets and the two rings of Eldrin's seal.
+  ellipse(x,y,18*s,18*s,C(rgb(91,48,18)));
+  for(float radius:{16.f,19.f})ellipseOutline(x,y,radius*s,radius*s,gold);
+  for(int n=0;n<5;++n){
+   const float a=n*2*PI/5-PI*.5f;
+   const auto at=[&](float d,float w){return Vector2{d*std::cos(a)-w*std::sin(a),d*std::sin(a)+w*std::cos(a)};};
+   const auto top=at(21,0),left=at(8,-6),right=at(8,6),heart=at(1,0);
+   P({top,left,heart},C(rgb(255,230,123)));P({top,heart,right},C(rgb(222,120,28)));
+   L(heart.x,heart.y,top.x,top.y,C(rgb(255,252,205)),1.45f);
+  }
+  ellipse(x,y,4*s,4*s,C(rgb(255,254,214)));break;
+ }
  case Kind::DawnShard:
   ellipse(x,y,20*s,20*s,C(rgb(225,177,87,30)));DrawRing({x,y},15*s,17*s,20,315,32,gold);
   P({{-2,-21},{12,-8},{8,12},{-1,20},{-13,4},{-9,-13}},C(rgb(221,156,62)));
@@ -405,6 +462,8 @@ void icon(Item i,float x,float y,float s=1,float alpha=1){
  if(gearLook.present()&&beastGear(i.kind))equipment_art::iconInlay(i,x+9*s,y+9*s,13*s,alpha);
  if(itemRarity(i)!=Rarity::Common){DrawCircleV({x+18*s,y-17*s},2.5f*s,tint);}
 }
+#include "ornament_art.hpp"
+#include "ground_support.hpp"
 #include "scenery_art.hpp"
 #include "caldera_tree_fit.hpp"
 #include "forest_shore.hpp"
@@ -413,6 +472,7 @@ void icon(Item i,float x,float y,float s=1,float alpha=1){
 #include "backdrop_visibility.hpp"
 #include "forest_cliff.hpp"
 #include "prop_coverage.hpp"
+#include "terrain_masks.hpp"
 #include "desert_art.hpp"
 #include "caldera_attack_art.hpp"
 #include "caldera_magma.hpp"
@@ -458,6 +518,8 @@ bool wildMushroomContains(Vector2 base,Vector2 p){
  return x>=0&&x<112&&y>=0&&y<90&&wildMushroomAlpha[y*112+x]>=128;
 }
 void makeArt(){
+ auto ridgePixels=terrain_masks::prepare(ridge_art::buildMasks);
+ auto marshPixels=terrain_masks::prepare(marsh_art::buildMasks);
  power_fx::load();
  arrow_impact_art::load();
  inventory_icons::load();
@@ -470,13 +532,13 @@ void makeArt(){
   UnloadImageColors(pixels);
  }
  if(plants.data)UnloadImage(plants);
- tree_wind::init();forest_water::init();wind_post::load();minimap_marker::load();
+ tree_wind::init();forest_water::init();wind_post::load();minimap_marker::load();ornament_art::load();
  world_shadows::init();
  hero_paint::load();eldrin_art::load();creature_paint::load();actor_art::prepareCreatureBatch();actor_art::initEdgeCoverage();menu_scene::load();
  inventory_icons::bakeWeapons();
  inventory_icons::bakeGear();
  forest_bush_art::load();forest_tree_art::load();desert_plant_art::load();guardian_art::load();
- ridge_art::load();marsh_art::load();marsh_art::prepareFloor();marsh_lantern::load();marsh_ducks::load();marsh_roots_art::load();forest_squirrels::load();
+ ridge_art::load(ridgePixels);marsh_art::load();marsh_art::prepareFloor(marshPixels);marsh_lantern::load();marsh_ducks::load();marsh_roots_art::load();forest_squirrels::load();
  marsh_pond_life::load();
  desert_tumbleweeds::load();
  treasure_art::make();fountain_art::load();shrine_art::load();volcano_art::make();volcano_actors::load();regional_enemy_art::load();caldera_attack_art::load();scarab_wave_art::load();
@@ -505,16 +567,11 @@ void makeArt(){
  }
  EndMode2D();EndTextureMode();
  SetTextureFilter(terrain.texture,TEXTURE_FILTER_BILINEAR);
- terrain_surface::prepare(WorldLocation::Forest,terrain.texture);
+ terrain_surface::prepare(WorldLocation::Forest,terrain);
  forest_cliff::init();
  // Roads never change during a run; baking their minimap avoids thousands of
  // path-distance calculations and tiny draw calls every frame on the larger map.
- Image mini=GenImageColor(180,112,BLANK);float mx=78.f/(MapSize-2),my=48.f/(MapSize-2);
- for(bool paths:{false,true})for(int x=1;x<MapSize-1;x++)for(int y=1;y<MapSize-1;y++){
-  if(Game::onPath(x,y)!=paths)continue;
-  ImageDrawPixel(&mini,int(90+(x-y)*mx),int(6+(x+y-2)*my),paths?rgb(126,132,100):rgb(61,87,69));
- }
- minimapTerrain=LoadTextureFromImage(mini);UnloadImage(mini);SetTextureFilter(minimapTerrain,TEXTURE_FILTER_POINT);
+ minimapTerrain=terrain_masks::Field.bake([](V p){return forestPath(p)?rgb(126,132,100):rgb(61,87,69);});
  // Trees and the forest shrub have their own sources. The shared atlas adds
  // surface paint to the other forest and desert props at their cache sizes.
  const Texture2D sceneryPaint=FileExists("assets/sprites/forest-desert-props.png")
@@ -570,7 +627,8 @@ void main(){
   const bool highResolution=forest_tree_art::slot(i)>=0||desertPlant;
   const int density=i==MarshFishingHut||i==RidgeRefuge||i==RidgeDome?4:highResolution?3:(i>=ForestPropTypeCount||i==2||(paintedScenery&&slot>=0))?2:1;
   const int width=180*density,height=230*density;
-  propArt[i]=LoadRenderTexture(width,height);
+  // These are flat sprite caches. Keep alpha for outlines and picking.
+  propArt[i]=render_targets::colorOnly(width,height);
   BeginTextureMode(propArt[i]);
   ClearBackground(BLANK);
   const int decoration=i>=ForestDecorationStart&&i<VolcanoLandmarkStart?i-ForestDecorationStart:-1;
@@ -625,7 +683,7 @@ void main(){
  forest_bush_art::unload();forest_tree_art::unload();desert_plant_art::unload();
  for(auto& art:propArt)SetTextureFilter(art.texture,TEXTURE_FILTER_BILINEAR);
  fs::create_directories("assets/generated");
- if(!FileExists("assets/generated/terrain-v21.png")){Image im=LoadImageFromTexture(terrain.texture);ImageFlipVertical(&im);ExportImage(im,"assets/generated/terrain-v21.png");UnloadImage(im);}
+ if(!FileExists("assets/generated/terrain-v21.png")){Image im=terrain_surface::flatImage(terrain.texture);ImageFlipVertical(&im);ExportImage(im,"assets/generated/terrain-v21.png");UnloadImage(im);}
  for(int i=0;i<ForestPropTypeCount;i++){const char* path=TextFormat("assets/generated/prop-v21-%d.png",i);if(!FileExists(path)){Image im=LoadImageFromTexture(propArt[i].texture);ImageFlipVertical(&im);ExportImage(im,path);UnloadImage(im);}}
  if(!FileExists("assets/generated/items-v38.png")){RenderTexture2D icons=LoadRenderTexture(832,64*((ItemKindCount-1+12)/13));BeginTextureMode(icons);ClearBackground(BLANK);for(int i=1;i<ItemKindCount;i++)icon(item(static_cast<Kind>(i)),((i-1)%13)*64.f+32,((i-1)/13)*64.f+32);EndTextureMode();Image im=LoadImageFromTexture(icons.texture);ImageFlipVertical(&im);ExportImage(im,"assets/generated/items-v38.png");UnloadImage(im);UnloadRenderTexture(icons);}
  if(!FileExists("assets/generated/characters-v21.png")){RenderTexture2D actors=LoadRenderTexture((EnemyTypeCount+1)*144,170);BeginTextureMode(actors);ClearBackground(BLANK);hero(72,153,1);for(int i=0;i<EnemyTypeCount;i++){Enemy e{i,i,{},{},100,100};monster(e,216.f+i*144,153);}EndTextureMode();Image im=LoadImageFromTexture(actors.texture);ImageFlipVertical(&im);ExportImage(im,"assets/generated/characters-v21.png");UnloadImage(im);UnloadRenderTexture(actors);}
@@ -638,6 +696,7 @@ void main(){
 #include "merchant_art.hpp"
 #include "tower_furniture_art.hpp"
 #include "treasure_ui.hpp"
+#include "nearby_portraits.hpp"
 #include "world_hover.hpp"
 #include "magic_art.hpp"
 #include "advanced_magic_art.hpp"
@@ -695,28 +754,54 @@ void drawWorld(bool backgroundReady=false){
  if(backgroundReady)native_world::submitLayer();
  if(game.inTower()){drawTowerForeground();return;}
  const WorldView viewBounds;
- if(game.location==WorldLocation::Forest){
+ // The contact pass precedes the sorted actors, so a nearby player never
+ // gets a dark patch painted over their feet by a deeper piece of scenery.
+ for(int i=0;i<Game::ShrineCount;i++)if(const auto* shrine=game.shrine(i))
+  ground_support::contact(shrine->pos,screen(shrine->pos),49,18,176);
+ if(game.hasFountains())for(V pos:game.fountains()){
+  const auto p=screen(pos);
+  ground_support::contact(pos,p,68,31,190);
+  ground_support::contact(pos,p,57,25,196);
+ }
+ if(game.location==WorldLocation::Forest||game.inDesert()||game.inVolcano()){
+  for(const auto& chest:game.chests)if(chest.location==game.location)
+   ground_support::contact(chest.pos,screen(chest.pos),49,22,187);
   for(const auto& prop:game.props){
-   if(forest_tree_art::slot(prop.type)<0||!viewBounds.prop(prop))continue;
-   forest_tree_art::ground(prop.type,screen(prop.pos),propArtSize(prop),
-                           Game::hash(int(prop.pos.x*10),int(prop.pos.y*10)));
+   if(!viewBounds.prop(prop))continue;
+   if(game.inVolcano()&&prop.type!=13){volcano_art::drawPropContact(prop);continue;}
+   const auto at=screen(prop.pos);const float size=propArtSize(prop);
+   const int type=prop.type;
+   const bool tree=forest_tree_art::slot(type)>=0;
+   if(tree)forest_tree_art::ground(type,prop.pos,at,size,Game::hash(int(prop.pos.x*10),int(prop.pos.y*10)));
+   if(type==ForestDecorationStart){caldera_tree_fit::logContact(prop,at);continue;}
+   if(type==ForestDecorationStart+2){
+    const auto arch=caldera_tree_fit::mount(prop,at);
+    for(float foot:{52.f,131.f}){
+     const auto p=arch.vertex(foot,arch.foot.y);
+     const float side=(foot-90)*size/80;
+     ground_support::contact(prop.pos+V{side,-side},p,33*size,13*size,175);
+    }
+    continue;
+   }
+   const float width=tree?36.f:type==13?60.f:type==12?23.f:tree_wind::moves(type)?27.f:type==6?30.f:51.f;
+   ground_support::contact(prop.pos,at,width*size,width*.42f*size,tree?161:174);
   }
  }
  if(game.inRidge()){
   for(const auto& prop:game.props){
    if(!viewBounds.prop(prop))continue;
    const int slot=prop.type==RidgeRefuge?0:prop.type==RidgeJuniper?1:prop.type==RidgeMeridian?2:-1;
-   if(slot>=0)ridge_art::contact(slot,screen(prop.pos),propArtSize(prop));
+   if(slot>=0)ridge_art::contact(slot,prop.pos,screen(prop.pos),propArtSize(prop));
    const int natural=ridge_art::supportIndex(prop.type);
    if(natural>=0&&ridge_art::ridgeContacts.id){
     const auto at=screen(prop.pos);const float size=propArtSize(prop);
     if(at.x+90*size>=0&&at.x-90*size<WorldW&&at.y+35*size>=0&&at.y-28*size<WorldH)
-     DrawTexturePro(ridge_art::ridgeContacts,{float(natural*360),0,360,128},
-                    {at.x-90*size,at.y-28*size,180*size,64*size},{},0,WHITE);
+     ground_support::decal(prop.pos,at,ridge_art::ridgeContacts,{float(natural*360),0,360,128},
+                    {at.x-90*size,at.y-28*size,180*size,64*size},WHITE);
    }
   }
   for(const auto& chest:game.chests)if(chest.location==game.location)
-   ridge_art::contact(3,screen(chest.pos),2*treasure_art::Scale);
+   ridge_art::contact(3,chest.pos,screen(chest.pos),2*treasure_art::Scale);
  }
  if(game.inRidge()||game.developerSession){ridge_art::owlWarnings();ridge_art::owlStorms(false);}
  desert_tumbleweeds::drawShadows();
@@ -728,7 +813,7 @@ void drawWorld(bool backgroundReady=false){
   for(const auto& chest:game.chests)if(chest.location==game.location)
    marsh_art::drawContact(treasure_art::frame(chest)?marsh_footprints::OpenChest:marsh_footprints::ClosedChest,chest.pos,treasure_art::Scale);
  }
- if(game.inVolcano())for(const auto& prop:game.props)if(viewBounds.prop(prop))volcano_art::drawPropContact(prop);
+ if(!game.talonImpacts.empty())ridge_art::talonDebris(false);
  Vector2 pp=screen(game.player);terrain_surface::ring(game.player,.44f,Fade(Gold,.7f));
  guardian_art::ground();if(game.inVolcano()||game.developerSession||!game.fissures.empty())volcano_art::groundAttacks();
  enemy_ability_art::ground();
@@ -782,7 +867,7 @@ void drawWorld(bool backgroundReady=false){
   }
   if(obj.type==12){
    const auto p=screen(game.fountains()[obj.index]);
-   const Rectangle area{p.x-65,p.y-150,130,176};
+   const Rectangle area{p.x-65,p.y-150,130,210};
    if(!CheckCollisionRecs(viewportBounds,area))continue;
    foliage.finish();
    marsh_lantern::draw(p,area,[&]{fountain_art::draw(obj.index);});
@@ -831,7 +916,8 @@ void drawWorld(bool backgroundReady=false){
   else if(obj.type==ridge_art::BridgePostDrawType)ridge_art::paintBridgePost(obj.index);
   else if(obj.type==4){
    const auto& e=game.enemies[obj.index];const auto q=screen(e.pos);
-   const auto bounds=fallenEnemyBounds(e,q);
+   const CorpseSupport support(e,q);
+   const auto bounds=support.bounds(fallenEnemyBounds(e,q));
    const Rectangle view{-12,-12,WorldW+24,WorldH+24};
    if(!CheckCollisionRecs(bounds,view)){
     if(e.dying()&&e.type==StoneGuardianType){
@@ -841,7 +927,7 @@ void drawWorld(bool backgroundReady=false){
     continue;
    }
    marsh_lantern::draw(q,bounds,[&]{
-    corpseArt(e,q.x,q.y,hovered.kind==HoverKind::Corpse&&hovered.index==e.id?Gold:game.openedCorpse==e.id?Green:BLANK);
+    support.draw(e,hovered.kind==HoverKind::Corpse&&hovered.index==e.id?Gold:game.openedCorpse==e.id?Green:BLANK);
    });
    if(e.dying())enemy_death_fx::draw(e,corpseDrawPoint(e,q));
   }
@@ -888,6 +974,7 @@ void drawWorld(bool backgroundReady=false){
  marsh_lantern::endScene();
  if(game.inVolcano()||game.developerSession)enemy_ability_art::air();
  if(game.inRidge()||game.developerSession)ridge_art::owlStorms(true);
+ if(!game.talonImpacts.empty())ridge_art::talonDebris(true);
  if(!game.fissures.empty())volcano_art::eruptionPlumes();
  // Composite the regional wind over the world. Combat flashes and HUD follow.
  wind_post::draw();
@@ -900,6 +987,7 @@ void drawWorld(bool backgroundReady=false){
  DrawRectangleGradientV(0,0,WorldW,170,game.inDesert()?rgb(52,34,24,215):rgb(9,20,23,238),game.inDesert()?rgb(52,34,24,0):rgb(9,20,23,0));DrawRectangleGradientV(0,WorldH-220,WorldW,220,game.inDesert()?rgb(52,34,24,0):rgb(9,20,23,0),game.inDesert()?rgb(52,34,24,230):rgb(9,20,23,250));
  if(game.hurt>0)rect(0,0,WorldW,WorldH,Fade(rgb(154,47,40),game.hurt*.3f));
  power_fx::chargeBar(game,pp);
+ enemy_ability_art::castNames();
  EndScissorMode();
 }
 void bar(float x,float y,float w,float h,float value,float max,Color c){rect(x,y,w,h,rgb(9,19,21));rect(x+1,y+1,(w-2)*std::clamp(value/max,0.f,1.f),h-2,c);line(x+1,y+1,x+std::max(1.f,(w-2)*std::clamp(value/max,0.f,1.f)),y+1,shade(c,1.2f));}
@@ -908,18 +996,37 @@ void bar(float x,float y,float w,float h,float value,float max,Color c){rect(x,y
 #include "input_actions.hpp"
 #include "weapon_wheel_ui.hpp"
 #include "skills_ui.hpp"
+void drawLootPages(int page,int count){
+ if(count<=1)return;
+ panel(lootPageRect(),Panel);
+ center(TextFormat("<  %d / %d  >",page+1,count),lootPageMid(),674,14,Gold);
+}
+
+float slotCountX(Rectangle r,const std::string& count){
+ // Monety bossa mogą przekroczyć dwucyfrowy limit stosu w plecaku.
+ const float inset=count.size()>2?std::max(20.f,textWidth(count,12)+4):20.f;
+ return r.x+r.width-inset;
+}
+
 void slotDraw(Slot s,Rectangle r,std::string label=""){
  Item* p=game.get(s);bool hot=inventoryInputAllowed()&&inside(r);Color border=hot?Gold:Line;bool same=dragging.place==s.place&&dragging.index==s.index&&dragging.owner==s.owner;Color bg=Card;
  if(dragging.place!=Place::None&&hot&&!same)
   border=game.planTransfer(dragging,s).allowed()?Green:rgb(186,83,76);
- DrawRectangleRec(r,bg);DrawRectangleLinesEx(r,1,border);line(r.x+4,r.y+4,r.x+12,r.y+4,Fade(border,.6f));line(r.x+4,r.y+4,r.x+4,r.y+12,Fade(border,.6f));
+ DrawRectangleRec(r,bg);uiFrameBorder(r,1,border);line(r.x+4,r.y+4,r.x+12,r.y+4,Fade(border,.6f));line(r.x+4,r.y+4,r.x+4,r.y+12,Fade(border,.6f));
  if(p&&!p->empty()&&!same&&s.place==Place::Bag&&isAmmo(p->kind)&&game.activeAmmo().kind==p->kind){
   line(r.x+5,r.y+8,r.x+8,r.y+11,Gold,2);line(r.x+8,r.y+11,r.x+14,r.y+5,Gold,2);
  }
- if(p&&!p->empty()&&!same){rect(r.x+1,r.y+r.height-3,r.width-2,2,Fade(rarity(*p),.85f));icon(*p,r.x+r.width*.5f,r.y+r.height*.48f,.78f);if(p->count>1)txt(std::to_string(p->count),r.x+r.width-20,r.y+r.height-18,12,Text);}
+ if(p&&!p->empty()&&!same){
+  rect(r.x+1,r.y+r.height-3,r.width-2,2,Fade(rarity(*p),.85f));
+  icon(*p,r.x+r.width*.5f,r.y+r.height*.48f,.78f);
+  if(p->count>1){
+   const auto count=std::to_string(p->count);
+   txt(count,slotCountX(r,count),r.y+r.height-18,12,Text);
+  }
+ }
  else if(!label.empty())center(label,r.x+r.width/2,r.y+r.height/2-7,11,Muted);
  if(s.place==Place::Equip&&s.index==2&&p&&!p->empty()&&!same){
-  if(game.guarding())DrawRectangleLinesEx(r,2,Gold);
+  if(game.guarding())uiFrameBorder(r,2,Gold);
   if(p->shieldWear>0){
    const float fraction=float(shieldDurability(*p))/shieldCapacity(p->kind);
    const float h=r.height-14;
@@ -928,17 +1035,96 @@ void slotDraw(Slot s,Rectangle r,std::string label=""){
   }
  }
 }
-Vector2 fieldMinimapPoint(Rectangle map,V p,WorldLocation realm=game.location){
- if(realm==WorldLocation::Ridge){const auto q=ridge_art::mapPoint(p);return {map.x+q.x,map.y+37+q.y};}
- return {map.x+90+(p.x-p.y)*(78.f/(MapSize-2)),map.y+43+(p.x+p.y-2)*(48.f/(MapSize-2))};
+// One transform for terrain, icons, tooltips and DEV double-clicks. The
+// player stays centred until the viewport reaches an edge of the chart.
+int minimapZoom=1;
+void zoomMinimap(float wheel){
+ if(wheel==0||minimapPan.held||!overMinimap(mouse)||!gameplayInputAllowed()||dragging.place!=Place::None)return;
+ minimapPan={};
+ minimapZoom=std::clamp(minimapZoom+(wheel>0?1:-1),1,3);
+ waypointClicks.site=nullptr;
 }
+constexpr Vector2 FieldChartSize{180,112},TowerChartSize{180,100};
+Vector2 followOffset(Vector2 extent,Vector2 hero){
+ auto axis=[](float focus,float span){return -std::clamp(minimapZoom*focus-span*.5f,0.f,span*(minimapZoom-1));};
+ return {axis(hero.x,extent.x),axis(hero.y,extent.y)};
+}
+struct MapViewport {
+ Vector2 origin;
+ float zoom;
+ MapViewport(Vector2 corner,Vector2 extent,Vector2 hero):zoom(float(minimapZoom)){
+  const auto shift=minimapPan.manual&&minimapPan.current()?minimapPan.offset:followOffset(extent,hero);
+  origin={corner.x+shift.x,corner.y+shift.y};
+ }
+ Vector2 project(Vector2 p)const{return {origin.x+p.x*zoom,origin.y+p.y*zoom};}
+};
+Vector2 fieldChartPoint(V p,WorldLocation realm){
+ if(realm==WorldLocation::Ridge)return ridge_art::mapPoint(p);
+ return terrain_masks::Field.point(p);
+}
+MapViewport fieldViewport(Rectangle map,WorldLocation realm){
+ return {{map.x,map.y+37},FieldChartSize,fieldChartPoint(game.player,realm)};
+}
+Vector2 towerChartPoint(V p){
+ const bool balcony=game.towerFloor==TowerBalconyFloor;
+ const float sx=balcony?5.5f:6.5f;
+ return {(balcony?73.f:90.f)+(p.x-p.y)*sx,51+(p.x+p.y-24)*sx*.5f};
+}
+// Capture the whole gesture, even outside the HUD. A DEV double-click only
+// counts after the second release, when we know it wasn't the start of a pan.
+bool minimapPointer(bool pressed,bool down,bool released,double now,float dt){
+ auto& pan=minimapPan;
+ if(!pan.current()||!gameplayInputAllowed()||dragging.place!=Place::None)pan={};
+ if(!gameplayInputAllowed()||dragging.place!=Place::None)return false;
+ const Vector2 extent=game.inTower()?TowerChartSize:FieldChartSize;
+ auto follow=[&]{return followOffset(extent,game.inTower()?towerChartPoint(game.player):fieldChartPoint(game.player,game.location));};
+ if(pressed&&overMinimap(mouse)){
+  inventoryClicks.clear();
+  pan.held=true;pan.moved=false;pan.press=pan.previous=mouse;
+  pan.realm=game.location;pan.floor=game.towerFloor;
+  if(!pan.manual)pan.offset=follow();
+ }
+ if(!pan.held){
+  if(pan.manual&&distance(game.player,pan.player)>.05f){
+   const auto target=follow();
+   const float k=1-std::exp(-16.f*dt);
+   pan.offset.x+=(target.x-pan.offset.x)*k;pan.offset.y+=(target.y-pan.offset.y)*k;
+   if(std::hypot(target.x-pan.offset.x,target.y-pan.offset.y)<.25f)pan={};
+  }
+  return false;
+ }
+ if(pan.moved||std::hypot(mouse.x-pan.press.x,mouse.y-pan.press.y)>3.f){
+  waypointClicks.site=nullptr;
+  pan.moved=pan.manual=true;
+  auto axis=[](float value,float span){
+   const float margin=minimapZoom==1?span*.35f:10.f;
+   return std::clamp(value,span*(1-minimapZoom)-margin,margin);
+  };
+  pan.offset={axis(pan.offset.x+mouse.x-pan.previous.x,extent.x),
+              axis(pan.offset.y+mouse.y-pan.previous.y,extent.y)};
+  pan.previous=mouse;
+ }
+ if(released||!down){
+  const bool click=released&&!pan.moved&&overMinimap(mouse);
+  pan.held=pan.moved=false;pan.player=game.player;
+  if(click)leftClickGameplay({},now);
+  else waypointClicks.site=nullptr;
+ }
+ return true;
+}
+Vector2 fieldMinimapPoint(Rectangle map,V p,WorldLocation realm=game.location){
+ return fieldViewport(map,realm).project(fieldChartPoint(p,realm));
+}
+Rectangle fieldMapClip(Rectangle map){return {map.x+5,map.y+36,map.width-10,112};}
 const FieldSite* hoveredFieldSite(WorldLocation realm,Vector2 pointer){
  const Rectangle map=minimapRect();
- if(!CheckCollisionPointRec(pointer,map))return nullptr;
+ const auto area=fieldMapClip(map);
+ if(!CheckCollisionPointRec(pointer,area))return nullptr;
  const FieldSite* closest=nullptr;
  float best=5.f*5.f;
  for(const auto& site:FieldSites)if(site.realm==realm){
   const Vector2 p=fieldMinimapPoint(map,site.position,realm);
+  if(!CheckCollisionPointRec(p,area))continue;
   const float dx=p.x-pointer.x,dy=p.y-pointer.y,distance=dx*dx+dy*dy;
   if(distance<best){best=distance;closest=&site;}
  }
@@ -946,6 +1132,7 @@ const FieldSite* hoveredFieldSite(WorldLocation realm,Vector2 pointer){
   static FieldSite markers[Game::ShrineCount];
   for(int k=0;k<Game::ShrineCount;k++)if(const auto* s=game.shrine(k);s&&!s->spent){
    const auto p=fieldMinimapPoint(map,s->pos,realm);
+   if(!CheckCollisionPointRec(p,area))continue;
    const float dx=p.x-pointer.x,dy=p.y-pointer.y,d2=dx*dx+dy*dy;
    if(d2<best){
     const auto& desc=Game::ShrineTypes[k];
@@ -957,14 +1144,16 @@ const FieldSite* hoveredFieldSite(WorldLocation realm,Vector2 pointer){
  return closest;
 }
 void drawFieldSiteMarkers(Rectangle map,WorldLocation realm){
+ std::array<Vector2,minimap_marker::BatchSize> centers;
+ int count=0;
  for(const auto& site:FieldSites)if(site.realm==realm){
-  const Vector2 p=fieldMinimapPoint(map,site.position,realm);
-  DrawCircleV(p,3,Ink);
-  DrawCircleV(p,1.7f,rgb(231,219,186));
+  centers[count++]=fieldMinimapPoint(map,site.position,realm);
+  if(count==int(centers.size())){minimap_marker::markers(centers.data(),count,true);count=0;}
  }
+ minimap_marker::markers(centers.data(),count,true);
 }
 void drawFieldSiteTooltip(){
- if(!gameplayInputAllowed()||game.inTower()||dragging.place!=Place::None)return;
+ if(minimapPan.held||!gameplayInputAllowed()||game.inTower()||dragging.place!=Place::None)return;
  const auto* site=hoveredFieldSite(game.location,mouse);
  if(!site)return;
  const Vector2 p=fieldMinimapPoint(minimapRect(),site->position);
@@ -988,21 +1177,41 @@ Vector2 minimapHeroHeading(const AnimationState& animation,float mapSquash){
 void drawMinimapHero(Vector2 position,float mapSquash){
  minimap_marker::draw(position,minimapHeroHeading(game.animation,mapSquash));
 }
+// Use the camera and the height of the live body, not the much larger
+// culling bounds (which also include particle trails and attack effects).
+bool enemyOnMinimap(const Enemy& e,const WorldView& view){
+ if(!e.alive||game.inTower()||!view.actor(e))return false;
+ const auto p=livingEnemyScreen(e);
+ const float h=enemyInfo(e.type).visualHeight,half=enemyBoss(e.type)?55.f:24.f;
+ const float feet=p.y-(e.type==CopperOwl?e.owlFlightHeight():0.f);
+ return p.x+half>0&&p.x-half<WorldW&&feet>0&&feet-h<WorldH;
+}
 void drawEnemyMarkers(Rectangle map){
+ const WorldView view;
  std::array<Vector2,minimap_marker::BatchSize> centers;
  int count=0;
- for(const auto& e:game.enemies)if(e.alive&&!enemyBoss(e.type)){
-  centers[count++]=fieldMinimapPoint(map,e.pos);
-  if(count==int(centers.size())){minimap_marker::enemies(centers.data(),count);count=0;}
+ for(const auto& e:game.enemies)if(enemyOnMinimap(e,view)){
+  const Vector2 p=fieldMinimapPoint(map,e.pos);
+  if(enemyBoss(e.type))diamond(p.x,p.y,3,3,Gold);
+  centers[count++]=p;
+  if(count==int(centers.size())){minimap_marker::markers(centers.data(),count);count=0;}
  }
- minimap_marker::enemies(centers.data(),count);
+ minimap_marker::markers(centers.data(),count);
 }
-void minimap(){const Rectangle r=minimapRect();panel(r,Fade(Panel,.92f));
+void minimap(){
+ const Rectangle r=minimapRect();
+ minimap_marker::frame(r,MinimapRadius,game.inTower()?rgb(24,23,40):Fade(Panel,.92f),Line);
+ if(minimapZoom>1||overMinimap(mouse))
+  txt(TextFormat("%d×",minimapZoom),r.x+r.width-29,r.y+11,12,Muted);
  if(game.inTower()){
-  rect(r.x+1,r.y+1,r.width-2,r.height-2,rgb(24,23,40));txt("WIEŻA ELDRINA",r.x+14,r.y+11,11,Gold);
-  bool balcony=game.towerFloor==TowerBalconyFloor;float cx=r.x+(balcony?73.f:90.f),cy=r.y+87,sx=balcony?5.5f:6.5f,rx=balcony?57.f:68.f,ry=balcony?35.f:42.f;
-  ellipse(cx,cy,rx,ry,rgb(67,58,85));ellipseOutline(cx,cy,rx,ry,Fade(Gold,.5f));
-  auto point=[=](V p){return Vector2{cx+(p.x-p.y)*sx,cy+(p.x+p.y-24)*sx*.5f};};
+  txt("WIEŻA ELDRINA",r.x+14,r.y+11,11,Gold);
+  const bool balcony=game.towerFloor==TowerBalconyFloor;
+  const MapViewport view{{r.x,r.y+36},TowerChartSize,towerChartPoint(game.player)};
+  auto point=[&](V p){return view.project(towerChartPoint(p));};
+  const Vector2 c=point({12,12});
+  const float rx=(balcony?57.f:68.f)*view.zoom,ry=(balcony?35.f:42.f)*view.zoom;
+  clip(r.x+5,r.y+32,r.width-10,101);
+  ellipse(c.x,c.y,rx,ry,rgb(67,58,85));ellipseOutline(c.x,c.y,rx,ry,Fade(Gold,.5f));
   if(balcony){
    std::array<V,6> outline={{{6.1f,-2.4f},{10.5f,-2.4f},{11.4f,-1.5f},{11.4f,1.5f},{10.5f,2.4f},{6.1f,2.4f}}};
    Vector2 a=point(towerBalconyPoint(outline[0].x,outline[0].y));
@@ -1013,55 +1222,61 @@ void minimap(){const Rectangle r=minimapRect();panel(r,Fade(Panel,.92f));
   if(game.towerFloor==0)DrawCircleV(point(MagePosition),3,rgb(198,150,250));
   if(game.stairPresent(1))DrawCircleV(point(TowerStairUp),3,Gold);if(game.stairPresent(-1))DrawCircleV(point(TowerStairDown),3,Blue);
   drawMinimapHero(point(game.player),.5f);
+  EndScissorMode();
   txt(TextFormat("PIĘTRO %d / 5",game.towerFloor+1),r.x+45,r.y+135,14,Gold);return;
  }
  if(game.inMarsh()){txt("MOKRADŁA",r.x+14,r.y+4,11,Gold);txt("CICHYCH DZWONÓW",r.x+14,r.y+19,11,Gold);}
  else txt(game.inRidge()?"GRAŃ ZAĆMIENIA":game.inVolcano()?"KALDERA POPIOŁU":game.inDesert()?"MORZE PIASKÓW":"WIELKA KNIEJA",r.x+14,r.y+11,11,Gold);
- auto point=[&](V p){return fieldMinimapPoint(r,p);};
- DrawTexture(game.inRidge()?ridge_art::mini:game.inMarsh()?marsh_art::mini:game.inVolcano()?volcano_art::minimap:game.inDesert()?desert_art::minimap:minimapTerrain,int(r.x),int(r.y+37),WHITE);
- drawEnemyMarkers(r);
+ const auto area=fieldMapClip(r);
+ const auto view=fieldViewport(r,game.location);
+ auto point=[&](V p){return view.project(fieldChartPoint(p,game.location));};
+ clip(area.x,area.y,area.width,area.height);
+ const auto terrainMap=game.inRidge()?ridge_art::mini:game.inMarsh()?marsh_art::mini:game.inVolcano()?volcano_art::minimap:game.inDesert()?desert_art::minimap:minimapTerrain;
+ DrawTexturePro(terrainMap,{0,0,float(terrainMap.width),float(terrainMap.height)},
+                {view.origin.x,view.origin.y,180*view.zoom,112*view.zoom},{},0,WHITE);
  drawFieldSiteMarkers(r,game.location);
- for(const auto& c:game.chests)if(c.location==game.location){
-  const Vector2 p=point(c.pos);diamond(p.x,p.y,1.7f,1.7f,c.opened?Muted:Gold);
- }
- for(const auto& e:game.enemies)if(e.alive&&enemyBoss(e.type)){
-  const Vector2 p=point(e.pos);diamond(p.x,p.y,3,3,Gold);
- }
- if(game.inVolcano()){DrawCircleV(point(VolcanoPortal),2.45f,rgb(192,153,240));for(int i=0;i<2;i++)DrawCircleV(point(VolcanoFountains[i]),2,i==0?Blue:rgb(238,123,123));}
- if(game.inRidge()){DrawCircleV(point(ridge::Portal),2.45f,rgb(192,153,240));for(V m:ridge::Mirrors)DrawCircleV(point(m),1.75f,rgb(208,187,115));}
- if(game.inMarsh()){
-  DrawCircleV(point(marsh::Portal),2.45f,rgb(192,153,240));
-  for(int id=0;id<FountainCount;id++)DrawCircleV(point(marsh::Fountains[id]),2.f,game.fountainSpent(id)?Muted:id==0?Blue:rgb(238,123,123));
- }
- if(game.inDesert()){DrawCircleV(point(DesertPortal),2.45f,rgb(192,153,240));DrawCircleV(point(DesertOasis),2,Blue);}
+ // The dark discs under shrine glyphs can eclipse smaller markers in isometric projection.
  for(int k=0;k<Game::ShrineCount;k++)if(const auto* s=game.shrine(k);s&&!s->spent){
   const Vector2 p=point(s->pos);
   DrawCircleV(p,5.f,Ink);
   shrine_art::marker(k,p,2.7f);
  }
+ for(const auto& c:game.chests)if(c.location==game.location){
+  const Vector2 p=point(c.pos);diamond(p.x,p.y,1.7f,1.7f,c.opened?Muted:Gold);
+ }
+ if(game.inVolcano())DrawCircleV(point(VolcanoPortal),2.45f,rgb(192,153,240));
+ if(game.inRidge()){DrawCircleV(point(ridge::Portal),2.45f,rgb(192,153,240));for(V m:ridge::Mirrors)DrawCircleV(point(m),1.75f,rgb(208,187,115));}
+ if(game.inMarsh())DrawCircleV(point(marsh::Portal),2.45f,rgb(192,153,240));
+ if(game.inDesert()){DrawCircleV(point(DesertPortal),2.45f,rgb(192,153,240));DrawCircleV(point(DesertOasis),2,Blue);}
+ if(game.hasFountains())for(int id=0;id<FountainCount;id++){
+  const auto tint=game.fountainSpent(id)?Muted:id==0?Blue:rgb(238,123,123);
+  DrawCircleV(point(game.fountains()[id]),2.f,tint);
+ }
  drawMinimapHero(point(game.player),48.f/78.f);
+ // A nearby attacker fits under the hero arrow. Keep its red centre visible.
+ drawEnemyMarkers(r);
+ EndScissorMode();
 }
 void drawUI(){
  sand_prison::drawStatus();
  txt("EMBERFALL",28,22,34,Text,true);txt("ECHA ZAPOMNIANYCH RUIN",31,66,10,Gold);line(29,92,308,92,Fade(Gold,.35f));
  shrine_art::timer();
  txt(game.inTower()?TowerFloors[game.towerFloor].name:game.currentRegion(),335,29,20,Text);txt(game.inTower()?TowerFloors[game.towerFloor].theme:game.inRidge()?"PIĄTA KRAINA / SZLAK ASTRONOMÓW":game.inMarsh()?"CZWARTA KRAINA / SZLAK DZWONNIKA":game.inVolcano()?"TRZECIA KRAINA / PIEŚŃ KALDERY":game.inDesert()?"DRUGA KRAINA / SZLAK ŻYWEJ WYDMY":"POGRANICZE  /  STREFA DZIKICH",336,56,10,Muted);
- DrawCircle(WorldW-295,39,3,Green);txt(TextFormat("%d FPS",GetFPS()),WorldW-284,30,13,Green);
  minimap();
  drawDeveloperSummonHud();
  const Rectangle journal=journalRect();
  panel(journal,Fade(Panel,.91f));
- const float journalLeft=journal.x+13;
- txt("DZIENNIK WYPRAWY",journalLeft,journal.y+9,10,Gold);
- line(journalLeft,journal.y+28,journal.x+journal.width-13,journal.y+28,Fade(Gold,.3f));
- diamond(journalLeft+5,journal.y+46,5,5,game.dawnFragments()?Green:Gold);
- txt("Serce Świtu",journalLeft+18,journal.y+34,20,Text,true);
- const std::string hint=dawnQuestHint(game);
- const float hintSize=textWidth(hint,13)<=journal.width-26?13.f:11.f;
- txt(hint,journalLeft,journal.y+64,hintSize,Muted);
+ const float journalLeft=journal.x+JournalPadding;
+ txt("DZIENNIK WYPRAWY",journalLeft,journal.y+14,15,Gold);
+ line(journalLeft,journal.y+35,journal.x+journal.width-JournalPadding,journal.y+35,Fade(Gold,.3f));
+ diamond(journalLeft+5,journal.y+53,5,5,game.dawnFragments()?Green:Gold);
+ txt("Serce Świtu",journalLeft+18,journal.y+41,20,Text,true);
+ txt(dawnQuestHint(game),journalLeft,journal.y+72,15,Muted);
  txt(TextFormat("Odzyskane części: %d / 5",game.recoveredDawnFragments()),
-     journalLeft,journal.y+84,12,game.recoveredDawnFragments()?Green:Muted);
- if(game.messageTime>0&&!weaponWheelOpen){float tw=textWidth(game.message,13);float width=std::min(760.f,tw+32);rect(WorldW/2.f-width/2,WorldH-156.f,width,29,Fade(Panel,.94f));center(game.message,WorldW/2.f,WorldH-150,13,Text);}
+     journalLeft,journal.y+98,15,game.recoveredDawnFragments()?Green:Muted);
+ if(game.messageTime>0&&!weaponWheelOpen){
+  const auto box=messageRect();DrawRectangleRec(box,Fade(Panel,.94f));center(game.message,WorldW*.5f,box.y+6,13,Text);
+ }
  for(int i=0;i<5;i++){
   Rectangle r=actionRect(i);panel(r,i>0&&gameplayInputAllowed()&&inside(r)?rgb(40,52,50):Panel);
   if(i==0)icon(game.equipment[0],r.x+33,r.y+26,.8f);
@@ -1070,10 +1285,14 @@ void drawUI(){
    const Kind kind=game.potionAssigned[i-2];
    if(kind!=Kind::None)icon(item(kind),r.x+33,r.y+26,.7f);
    else line(r.x+24,r.y+26,r.x+42,r.y+26,Muted,2);
-   if(quickPickerSlot==SkillSlotCount+i-2||(gameplayInputAllowed()&&inside(r)))DrawRectangleLinesEx(r,1,Gold);
+   if(quickPickerSlot==SkillSlotCount+i-2||(gameplayInputAllowed()&&inside(r)))uiFrameBorder(r,1,Gold);
   }
-  if(i==4){DrawRing({r.x+33,r.y+25},11,14,40,320,24,Gold);poly({{r.x+42,r.y+10},{r.x+52,r.y+12},{r.x+45,r.y+21}},Gold);}
-  float cd=i==0?game.attackCd/.46f:i==1?game.cooldownFraction(game.selectedSpell):i==4?game.rollCd/RollCooldown:game.potionCd/.65f;
+  if(i==4){
+   if(rollArt.id)actionIllustration(rollArt,{0,0,256,256},r);
+   else icon(item(Kind::Boots),r.x+32,r.y+25,.9f);
+   uiFrameBorder(r,1,gameplayInputAllowed()&&inside(r)?Gold:Line);
+  }
+  float cd=i==0?game.attackCooldownFraction():i==1?game.cooldownFraction(game.selectedSpell):i==4?game.rollCd/RollCooldown:game.potionCd/.65f;
   if(cd>0)rect(r.x+1,r.y+1,r.width-2,(r.height-2)*std::clamp(cd,0.f,1.f),Fade(Ink,.65f));
   if(i==1&&cd>0&&!projectileSpell(game.selectedSpell)){
    rect(r.x+12,r.y+16,42,19,Fade(Ink,.87f));
@@ -1088,51 +1307,54 @@ void drawUI(){
    center(TextFormat("%d",int(game.selectedSpell)),r.x+11,r.y+4,12,Gold);
   }
   const char* keys[]={"LPM","C",potionBindings[0].label,potionBindings[1].label,"SPACJA"};
+  if(i==4)center(keys[i],r.x+32,r.y+49,9,Ink);
   center(keys[i],r.x+32,r.y+48,9,Gold);
  }
  const Kind actionWeapon=archetype(game.equipment[0].kind);
  const char* attackLabel=actionWeapon==Kind::Spear||actionWeapon==Kind::Dagger?"PCHNIĘCIE":"ATAK";
  const char* labels[]={attackLabel,"CZAR · K","ZDROWIE","MANA","UNIK"};for(int i=0;i<5;i++){Rectangle button=actionRect(i);center(labels[i],button.x+button.width/2,WorldH-30,14,Muted);}
+ const std::string fps=TextFormat("%d FPS",GetFPS());
+ const float fpsX=WorldW-12-textWidth(fps,15);
+ txt(fps,fpsX+1,WorldH-29,15,Ink);
+ txt(fps,fpsX,WorldH-30,15,Green);
  const float sx=extraWidth();
  rect(WorldW,0,SidebarWidth,WorldH,Panel);line(WorldW,0,WorldW,WorldH,Gold);rect(WorldW+1,0,4,WorldH,rgb(32,42,41));
  const Rectangle portrait=portraitRect();
  panel(portrait,rgb(37,54,51));
  hero_portrait::draw();
- txt("Wędrowiec",sx+1158,70-ProfileRise,25,Text,true);txt(TextFormat("POZIOM %d",game.level),sx+1159,105-ProfileRise,10,Gold);
- txt(TextFormat("ZŁOTO  %lld",static_cast<long long>(game.goldBalance())),sx+1159,125-ProfileRise,14,Gold);
- txt("ŻYCIE",sx+1080,151-ProfileRise,10,Muted);txt(TextFormat("%d / %d",game.displayedHp(),game.maxHp()),sx+1328,148-ProfileRise,12,Text);bar(sx+1139,153-ProfileRise,173,9,game.displayedHp(),float(game.maxHp()),rgb(153,73,73));
- txt("MANA",sx+1080,175-ProfileRise,10,Muted);txt(TextFormat("%d / %d",int(game.mana),game.maxMana()),sx+1328,172-ProfileRise,12,Text);bar(sx+1139,177-ProfileRise,173,9,game.mana,float(game.maxMana()),rgb(66,127,161));
+ uiFrameBorder(portrait,1,Fade(Gold,.62f));
+ txt("Wędrowiec",sx+1158,portrait.y+19,25,Text,true);
+ txt("ŻYCIE",sx+1080,147-ProfileRise,10,Muted);txt(TextFormat("%d / %d",game.displayedHp(),game.maxHp()),sx+1328,144-ProfileRise,12,Text);bar(sx+1139,149-ProfileRise,173,9,game.displayedHp(),float(game.maxHp()),rgb(153,73,73));
+ txt("MANA",sx+1080,171-ProfileRise,10,Muted);txt(TextFormat("%d / %d",int(game.mana),game.maxMana()),sx+1328,168-ProfileRise,12,Text);bar(sx+1139,173-ProfileRise,173,9,game.mana,float(game.maxMana()),rgb(66,127,161));
  const auto nextLevelExperience=experienceForLevel(game.level);
  const std::string experience=TextFormat("%lld / %lld",static_cast<long long>(game.xp),static_cast<long long>(nextLevelExperience));
  const float experienceX=std::min(sx+1320.f,sx+1400.f-textWidth(experience,12));
- txt("PD",sx+1080,197-ProfileRise,10,Muted);
- bar(sx+1139,200-ProfileRise,std::min(173.f,experienceX-(sx+1147.f)),9,float(game.xp),float(nextLevelExperience),rgb(38,91,56));
- txt(experience,experienceX,195-ProfileRise,12,Text);
- icon(item(Kind::Sword),sx+1089,224-ProfileRise,.43f);
- icon(item(Kind::Armor),sx+1251,224-ProfileRise,.43f);
+ txt("PD",sx+1080,193-ProfileRise,10,Muted);
+ bar(sx+1139,196-ProfileRise,std::min(173.f,experienceX-(sx+1147.f)),9,float(game.xp),float(nextLevelExperience),rgb(38,91,56));
+ txt(experience,experienceX,191-ProfileRise,12,Text);
+ icon(item(Kind::Sword),sx+1089,227-ProfileRise,.43f);
+ ornament_art::badge(ornament_art::Cuirass,sx+1251,227-ProfileRise);
  const Color attackColor=game.enchantmentTime(Spell::Fury)>0?spell_art::tint(Spell::Fury):Gold;
  const Color armorColor=game.enchantmentTime(Spell::StoneSkin)>0?spell_art::tint(Spell::StoneSkin):
                         game.defenseSeconds>0?shrine_art::accent(Game::DefenseGift):Muted;
- txt(TextFormat("ATAK  %d",game.displayedAttack()),sx+1101,217-ProfileRise,11,attackColor);
- txt("PANCERZ  "+statValueText(game.defense()),sx+1263,217-ProfileRise,11,armorColor);
+ txt(TextFormat("ATAK  %d",game.displayedAttack()),sx+1101,220-ProfileRise,11,attackColor);
+ txt("PANCERZ  "+statValueText(game.defense()),sx+1263,220-ProfileRise,11,armorColor);
+ ornament_art::badge(ornament_art::Rank,sx+1089,190);
+ txt(TextFormat("POZIOM  %d",game.level),sx+1101,183,15,Gold);
+ const std::string gold=TextFormat("ZŁOTO  %lld",static_cast<long long>(game.goldBalance()));
+ const float goldX=sx+std::min(1263.f,1400.f-textWidth(gold,15));
+ ornament_art::badge(ornament_art::Coins,goldX-12,190);
+ txt(gold,goldX,183,15,Gold);
  const char* names[]={"BROŃ","HEŁM","TARCZA","ZBROJA","BUTY","PIERŚCIEŃ"};for(int i=0;i<EquipSize;i++)slotDraw({Place::Equip,i},equipRect(i),names[i]);
  const Rectangle skills=skillsButton(),stats=statsButton();
  panel(skills,inventoryInputAllowed()&&inside(skills)?Card:Panel);center("UMIEJĘTNOŚCI",skills.x+skills.width*.5f,skills.y+7,13,Gold);
  panel(stats,inventoryInputAllowed()&&inside(stats)?Card:Panel);center("STATYSTYKI",stats.x+stats.width*.5f,stats.y+7,13,Gold);
- line(sx+1080,342,sx+1400,342,Line);txt("PLECAK",sx+1080,350,11,Gold);
+ txt("PLECAK",sx+1080,350,11,Gold);
  const int occupied=int(std::count_if(game.bag.begin(),game.bag.end(),[](const Item& value){return !value.empty();}));
  const char* capacity=TextFormat("%02d / %d",occupied,int(game.bag.size()));
  txt(capacity,sx+1400-textWidth(capacity,11),350,11,Muted);
  for(int i=0;i<BagSize;i++)slotDraw({Place::Bag,bagIndex(i)},bagRect(i));
- if(bagPages()>1){
-  for(bool next:{false,true}){
-   const Rectangle button=bagPageRect(next);
-   const bool enabled=next?bagIndex(0)/BagSize+1<bagPages():bagIndex(0)>0;
-   panel(button,enabled&&inventoryInputAllowed()&&inside(button)?Card:Panel);DrawRectangleLinesEx(button,1,Line);
-   center(next?">":"<",button.x+button.width/2,button.y+1,14,enabled?Gold:Muted);
-  }
-  center(TextFormat("%d / %d",bagIndex(0)/BagSize+1,bagPages()),sx+1240,565,14,Muted);
- }
+ bagScroll.draw(false);
  line(sx+1080,612,sx+1400,612,Line);
  if(auto* chest=game.findChest(game.openedChest)){
   panel({sx+1076,584,328,116},rgb(17,29,30));
@@ -1141,21 +1363,24 @@ void drawUI(){
   const int count=Game::lootCount(chest->loot);
   for(int i=0;i<ChestLootSize;i++)slotDraw({Place::Chest,i,chest->id},lootRect(i));
   for(int i=ChestLootSize;i<5;i++)panel(lootRect(i),rgb(19,29,31));
-  panel(takeAllLootRect(),count&&gameplayInputAllowed()&&inside(takeAllLootRect())?Card:Panel);DrawRectangleLinesEx(takeAllLootRect(),1,count?Gold:Line);
+  panel(takeAllLootRect(),count&&gameplayInputAllowed()&&inside(takeAllLootRect())?Card:Panel);uiFrameBorder(takeAllLootRect(),1,count?Gold:Line);
   center("WEŹ WSZYSTKO",sx+1157,675,13,count?Gold:Muted);
   if(!count)txt("Skrzynia jest pusta.",sx+1240,677,11,Green);
  }else if(Enemy* corpse=game.findCorpse(game.openedCorpse)){
-  panel({sx+1076,584,328,116},rgb(17,29,30));DrawRectangleLinesEx({sx+1076,584,328,116},1,Fade(Green,.6f));
+  panel({sx+1076,584,328,116},rgb(17,29,30));uiFrameBorder({sx+1076,584,328,116},1,Fade(Green,.6f));
   txt(std::string("ŁUP: ")+enemyInfo(corpse->type).name,sx+1080,594,14,Gold);
   panel(corpseCloseRect(),gameplayInputAllowed()&&inside(corpseCloseRect())?Card:Panel);center("X",sx+1388,594,14,Gold);
   const auto rows=syncCorpsePage();const int count=Game::lootCount(corpse->loot);
   for(int i=0;i<5;i++)slotDraw({Place::Corpse,rows.first[corpsePage]+i,corpse->id},lootRect(i));
-  if(rows.count>1){panel(lootPageRect(),Panel);center(TextFormat("<  %d / %d  >",corpsePage+1,rows.count),sx+1344,674,14,Gold);}
-  panel(takeAllLootRect(),count&&gameplayInputAllowed()&&inside(takeAllLootRect())?Card:Panel);DrawRectangleLinesEx(takeAllLootRect(),1,count?Gold:Line);
+  drawLootPages(corpsePage,rows.count);
+  panel(takeAllLootRect(),count&&gameplayInputAllowed()&&inside(takeAllLootRect())?Card:Panel);uiFrameBorder(takeAllLootRect(),1,count?Gold:Line);
   center("WEŹ WSZYSTKO",sx+1157,675,13,count?Gold:Muted);
   if(!count)txt(corpse->type==CopperOwl?"Sowa odpoczywa.":"Ciało jest puste.",sx+1240,677,11,Green);
  }else{
-  txt("W ZASIĘGU",sx+1080,595,10,Gold);auto n=nearbyEntries();int pages=nearbyPages(n.size());nearbyPage=std::clamp(nearbyPage,0,pages-1);txt(TextFormat("%d  W ZASIĘGU",int(n.size())),sx+1270,595,10,Muted);
+  txt("W ZASIĘGU",sx+1080,595,15,Gold);
+  const auto n=nearbyEntries();
+  const int pages=nearbyPages(n.size());
+  nearbyPage=std::clamp(nearbyPage,0,pages-1);
   for(int i=0;i<5;i++){
    const int j=nearbyPage*5+i;const Rectangle r=lootRect(i);
    if(j>=int(n.size())){panel(r,rgb(19,29,31));continue;}
@@ -1164,24 +1389,25 @@ void drawUI(){
    panel(r,gameplayInputAllowed()&&inside(r)?Card:Panel);
    if(entry.target.kind==HoverKind::Chest){
     if(const auto* c=game.findChest(entry.target.index))treasure_art::drawScaled(*c,{r.x+28.5f,r.y+25},.39f);
-    center("SKRZYNIA",r.x+r.width*.5f,r.y+28,10,gameplayInputAllowed()&&inside(r)?Gold:Muted);
+    center("Skrzynia",r.x+r.width*.5f,r.y+28,15,gameplayInputAllowed()&&inside(r)?Gold:Muted);
+   }else if(entry.target.kind==HoverKind::Enemy){
+    if(const auto* e=game.findEnemy(entry.target.index))
+     nearby_portraits::draw(*e,r,(gameplayInputAllowed()&&inside(r))||(hovered.kind==HoverKind::Enemy&&hovered.index==e->id));
    }else if(const auto* e=game.findCorpse(entry.target.index))
     drawCorpseThumbnail(*e,r);
   }
-  if(pages>1){panel(lootPageRect(),Panel);txt(TextFormat("<  %d / %d  >",nearbyPage+1,pages),sx+1300,673,11,Gold);}
+  drawLootPages(nearbyPage,pages);
  }
  drawInspectionHud();
  line(sx+1080,WorldH-20,sx+1400,WorldH-20,Line);
- if(game.inTower()||game.inRidge()||game.inVolcano()||game.inDesert()||game.inMarsh()){
-  DrawCircle(sx+1085,WorldH-6,3,Green);txt(game.inTower()?"SCHRONIENIE ELDRINA":game.inRidge()?"WYPRAWA NA GRAŃ":game.inMarsh()?"WYPRAWA NA MOKRADŁA":game.inVolcano()?"WYPRAWA DO KALDERY":"WYPRAWA NA PUSTYNIĘ",sx+1096,WorldH-15,10,Muted);
- }
  txt("v0.47",sx+1370,WorldH-15,10,Muted);
 }
 struct ItemTooltipText {std::string label,name,stat,description,instruction,value;Color color;};
 ItemTooltipText itemTooltipText(Item value,Slot source){
  ItemTooltipText text;Kind shape=archetype(value.kind);int slot=gearSlot(value.kind);
  text.color=rarity(value);text.label=rarityName(itemRarity(value));text.name=itemName(value);
- if(value.kind==Kind::DawnShard)text.stat="Artefakt fabularny · część "+std::to_string(std::clamp(value.tier-1,1,5))+" z 5";
+ if(value.kind==Kind::DawnHeart)text.stat="Kompletny artefakt · pięć połączonych odłamków";
+ else if(value.kind==Kind::DawnShard)text.stat="Artefakt fabularny · część "+std::to_string(std::clamp(value.tier-1,1,5))+" z 5";
  else if(slot>=0)text.stat=(slot==0||slot==5?"Atak +":"Pancerz +")+std::to_string(power(value));
  else if(isAmmo(value.kind)){
   const int bonus=ammoType(value.kind).bonus;
@@ -1246,7 +1472,7 @@ bool centeredPanelOpen(){
  return welcome||paused||developerMenuOpen||intro.active()||towerStory.active()||help||game.dead()||
         audioOpen||towerPanelOpen||statsOpen||skillsOpen||spellBookOpen||game.allocationRequired;
 }
-void finishGameplayFrame(float dt,V move,bool running,bool leftReleased,bool leftDown,bool trackAim=true){
+void finishGameplayFrame(double dt,V move,bool running,bool leftReleased,bool leftDown,bool trackAim=true){
  // Press and release already aim from the current pointer. Only an
  // ongoing hold needs a fresh pick between those two events.
  if(leftReleased){if(dragging.place!=Place::None)finishDrag();else releaseWorldAttack();}
@@ -1257,14 +1483,23 @@ void finishGameplayFrame(float dt,V move,bool running,bool leftReleased,bool lef
  startTowerReturn();if(towerStory.active()||towerPanelOpen)return;
  if(game.bowDrawing&&!game.bowReleaseQueued&&!leftDown)game.cancelBow();
  if(game.holdingMelee()&&!leftDown)game.cancelMeleeHold();
- if(!statsOpen&&!skillsOpen&&!spellBookOpen)game.update(dt,move,false,running);
+ if(!statsOpen&&!skillsOpen&&!spellBookOpen)playClock.advance(game,dt,move,running);
+ // A lethal strike or a kill by a projectile can open a blocking panel
+ // during this tick. Its input handler will consume the next release.
+ if(game.dead()||game.allocationRequired){
+  dragging={};inventoryClicks.clear();waypointClicks.site=nullptr;
+  return;
+ }
  if(dragging.place==Place::Corpse&&game.openedCorpse!=dragging.owner)dragging={};
  if(dragging.place==Place::Chest&&game.openedChest!=dragging.owner)dragging={};
 }
-void input(float dt){
+void input(double elapsed){
+ const float dt=float(elapsed);
+ playClock.beginInput();
  PanelPointer pointer(mouse,centeredPanelOpen());
+ if(!IsWindowFocused()||(bagScroll.held&&(bagScroll.shop?!towerPanelOpen:!inventoryInputAllowed())))bagScroll.held=false;
  updateShieldInput(IsMouseButtonDown(MOUSE_BUTTON_RIGHT),IsWindowFocused());
- if(!gameplayInputAllowed()||!IsWindowFocused()){inventoryClicks.clear();waypointClicks.site=nullptr;game.cancelMeleeHold();}
+ if(!gameplayInputAllowed()||!IsWindowFocused()){inventoryClicks.clear();waypointClicks.site=nullptr;minimapPan={};game.cancelMeleeHold();}
  else {inventoryClicks.moved(mouse.x,mouse.y);waypointClicks.moved(mouse);}
  if(!welcome&&IsWindowFocused()&&IsKeyPressed(KEY_F5)){
   developerMenuOpen=false;openSaveMenu();return;
@@ -1308,23 +1543,33 @@ void input(float dt){
  }
  V move{};if(IsKeyDown(KEY_D))move=move+V{1,-1};if(IsKeyDown(KEY_A))move=move+V{-1,1};if(IsKeyDown(KEY_S))move=move+V{1,1};if(IsKeyDown(KEY_W))move=move+V{-1,-1};
  const bool running=gameplayShiftDown();
+ playClock.sampleAttackHold(game,elapsed);
  const bool trackingAim=game.bowDrawing||game.holdingMelee();
+ const bool leftPressed=IsMouseButtonPressed(MOUSE_BUTTON_LEFT),leftDown=IsMouseButtonDown(MOUSE_BUTTON_LEFT);
+ const bool leftReleased=IsMouseButtonReleased(MOUSE_BUTTON_LEFT);
+ const float wheel=GetMouseWheelMove();
+ const bool scrolling=!minimapPan.held&&bagScroll.pointer(false,wheel,!interacted&&leftPressed,leftDown,leftReleased);
+ const bool mapGesture=scrolling||minimapPointer(!interacted&&leftPressed,leftDown,leftReleased,GetTime(),dt);
  if(!interacted){
   if(IsKeyPressed(KEY_SPACE))game.startRoll(move);
   gameplayShortcuts(IsKeyPressed);
   // A single frame can contain both presses. A successful interaction
   // must not toggle the same rune twice or act again on a different floor.
-  const bool rightUsed=IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)&&rightClickWorldOrInventory();
+  const bool rightUsed=!mapGesture&&IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)&&rightClickWorldOrInventory();
   if(towerStory.active()||towerPanelOpen)return;
   if(IsKeyPressed(KEY_C))castGameplaySpell();
   if(IsKeyPressed(KEY_Z))activateSkillSlot(Skill::StrongCut);
   if(IsKeyPressed(KEY_X))activateSkillSlot(Skill::PiercingArrow);
   if(IsKeyPressed(KEY_V))activateSkillSlot(Skill::Healing);
-  if(mouse.x>WorldW&&mouse.y>=594&&mouse.y<702){float wheel=GetMouseWheelMove();if(wheel!=0)changeLootPage(wheel<0?1:-1);}
-  if(!rightUsed&&IsMouseButtonPressed(MOUSE_BUTTON_LEFT))leftClickGameplay(move);
+  // The backpack handles the wheel over its own bounds.
+  if(!mapGesture){
+   if(overMinimap(mouse))zoomMinimap(wheel);
+   else if(wheel!=0&&mouse.x>WorldW&&mouse.y>=594&&mouse.y<702)changeLootPage(wheel<0?1:-1);
+   if(!rightUsed&&leftPressed)leftClickGameplay(move);
+  }
   if(developerMenuOpen||towerStory.active()||towerPanelOpen||quickPickerSlot>=0)return;
  }
- finishGameplayFrame(dt,move,running,IsMouseButtonReleased(MOUSE_BUTTON_LEFT),IsMouseButtonDown(MOUSE_BUTTON_LEFT),trackingAim);
+ finishGameplayFrame(elapsed,move,running,!mapGesture&&leftReleased,!mapGesture&&leftDown,trackingAim);
 }
 void integrationTests(){
  std::ofstream out("interaction-test-v43.txt");int count=0;
@@ -1423,7 +1668,7 @@ int main(int argc,char**argv) {
     bool performanceQA=false,performancePassed=true;
     int qualityOverride=-1;
     bool refreshQA=false,refreshPassed=true;
-    bool ridgeQA=false,forestQA=false,squirrelQA=false,forestPassed=true,graphicsQA=false,graphicsPassed=true,mushroomQA=false,mushroomPassed=true,bowQA=false,bowPassed=true,skillsQA=false,skillsPassed=true;
+    bool keeperQA=false,ridgeQA=false,forestQA=false,squirrelQA=false,forestPassed=true,graphicsQA=false,graphicsPassed=true,mushroomQA=false,mushroomPassed=true,bowQA=false,bowPassed=true,skillsQA=false,skillsPassed=true;
     bool desertQA=false,tumbleweedQA=false,sceneryQA=false,bordersQA=false,desertPassed=true;
     bool shadowQA=false,shadowPassed=true,tradeQA=false,tradePassed=true,labelsQA=false,labelsPassed=true,worldMotionQA=false,worldMotionPassed=true;
     bool stairsQA=false,stairsPassed=true,towerArtQA=false,towerArtPassed=true,towerSceneryQA=false;
@@ -1481,6 +1726,7 @@ int main(int argc,char**argv) {
         if(arg=="--forest-squirrels-qa"){forestQA=true;squirrelQA=true;}
         if(arg=="--graphics-qa")graphicsQA=true;
         if(arg=="--ridge-qa"){ridgeQA=true;graphicsQA=true;}
+        if(arg=="--keeper-qa"){keeperQA=true;graphicsQA=true;}
         if(arg=="--marsh-mist-qa"){mistQA=true;graphicsQA=true;}
         if(arg=="--marsh-ducks-qa"){duckQA=true;graphicsQA=true;}
         if(arg=="--mushroom-qa")mushroomQA=true;
@@ -1584,9 +1830,11 @@ int main(int argc,char**argv) {
     if(mushroomQA)mushroomPassed=runMushroomQA();
     if(graphicsQA){
         const char* review=backgroundTest&&noAudio?std::getenv("EMBERFALL_MARSH_REVIEW"):nullptr;
-        if(ridgeQA)graphicsPassed=runRidgeQA(backgroundTest&&noAudio?std::getenv("EMBERFALL_RIDGE_REVIEW"):nullptr);
-        else if(duckQA)graphicsPassed=runMarshDucksQA(review);
-        else graphicsPassed=mistQA?runMarshMistQA(review):runGraphicsQA(review);
+        if(keeperQA)graphicsPassed=runKeeperQA(review);
+        if(ridgeQA)graphicsPassed=runRidgeQA(backgroundTest&&noAudio?std::getenv("EMBERFALL_RIDGE_REVIEW"):nullptr)&&graphicsPassed;
+        else if(duckQA)graphicsPassed=runMarshDucksQA(review)&&graphicsPassed;
+        else if(mistQA)graphicsPassed=runMarshMistQA(review)&&graphicsPassed;
+        else if(!keeperQA)graphicsPassed=runGraphicsQA(review);
     }
     if(forestQA)forestPassed=squirrelQA?runForestSquirrelsQA(backgroundTest&&noAudio?std::getenv("EMBERFALL_SQUIRREL_REVIEW"):nullptr):runForestQA();
     if(refreshQA)refreshPassed=runRefreshQA();
@@ -1627,7 +1875,8 @@ int main(int argc,char**argv) {
     while(!exitRequested&&!deathQA&&!worldMotionQA&&!labelsQA&&!tradeQA&&!shadowQA&&!desertQA&&!towerArtQA&&!stairsQA&&!combatQA&&!developerQA&&!towerFloorsQA&&!towerQA&&!introQA&&!visualQA&&!hoverQA&&!rollQA&&!audioQA&&!inspectionQA&&!swingQA&&!crowdQA&&!progressionQA&&!controlsQA&&!corpseQA&&!patrolQA&&!environmentQA&&!presentationQA&&!motionQA&&!pointerQA&&!performanceQA&&!refreshQA&&!forestQA&&!graphicsQA&&!mushroomQA&&!bowQA&&!skillsQA&&!WindowShouldClose()){
         double begin=GetTime();double elapsed=begin-previous;previous=begin;
         performance.begin();
-        float dt=float(std::clamp(elapsed,0.0,.05));
+        const double frameSeconds=std::clamp(elapsed,0.0,.05);
+        const float dt=float(frameSeconds);
         updateWindowPlacement();
         updateFramePacing();
         refreshDisplayLayout();
@@ -1635,7 +1884,7 @@ int main(int argc,char**argv) {
         if(displayChanged)refreshDisplayLayout();
         if(smoke||benchmark){
             if(benchmark&&game.allocationRequired){Attributes points{};points[int(Attribute::MagicPower)]=game.attributePoints;game.distribute(points);SkillRanks learned{};learned[0]=game.skillPoints;game.trainSkills(learned);statsOpen=skillsOpen=false;}
-            game.update(1.f/60,{},false);game.hp=game.maxHp();
+            playClock.beginInput();playClock.advance(game,1./60,{});game.hp=game.maxHp();
             if(towerBenchmark){
                 int floor=std::min(4,frame/180);if(game.towerFloor!=floor){game.towerFloor=floor;game.effects.clear();}
                 V next=TowerCenter+V{std::cos(frame*.012f)*2.8f,std::sin(frame*.012f)*2.8f};
@@ -1675,14 +1924,16 @@ int main(int argc,char**argv) {
             const bool fullscreen=fullScreen();
             const float uiScale=renderScale;
             if(lastWorldScale>0&&!welcome&&!paused)renderScale=lastWorldScale;
-            input(dt);
+            input(frameSeconds);
             renderScale=uiScale;
             if(fullscreen!=fullScreen())refreshDisplayLayout();
         }
         const bool storyPlaying=intro.active()||towerStory.active();
         const bool menuBlocking=developerMenuOpen||welcome||help||paused||audioOpen||statsOpen||skillsOpen||spellBookOpen||weaponWheelOpen||quickPickerSlot>=0;
         audioSystem.update(dt,game,menuBlocking||towerPanelOpen||storyPlaying,smoke||benchmark||IsWindowFocused(),
-                           storyPlaying&&!menuBlocking,towerPanelOpen&&!menuBlocking&&game.merchantReachable());
+                           storyPlaying&&!menuBlocking,towerPanelOpen&&!menuBlocking&&game.merchantReachable(),&towerStory,
+                           towerPanelOpen&&!menuBlocking&&game.inTower()&&towerPanelObject>=0&&
+                           towerFurnishings(game.towerFloor)[towerPanelObject].type==7);
         const bool measure=graphicsQuality.adaptive()&&(!controlledRun||qualityOverride==0)&&
             (IsWindowFocused()||benchmark)&&!IsWindowMinimized()&&!displayChanged&&!welcome&&!paused&&!help&&
             !statsOpen&&!skillsOpen&&!developerMenuOpen&&!towerPanelOpen&&!intro.active()&&!towerStory.active()&&
@@ -1771,7 +2022,7 @@ int main(int argc,char**argv) {
     arrow_impact_art::unload();spell_art::unload();inventory_icons::unload();world_shadows::unload();actor_art::finishShadowFrame();fallen_art::unload();unloadHoverArt();unloadSkillArt();unloadTowerRoomArt();tower_stairs::unload();tower_furniture::unload();desert_art::unload();sand_prison::unload();treasure_art::unload();
     forest_tree_art::unloadLitter();
     ridge_art::unload();marsh_pond_life::unload();desert_tumbleweeds::unload();forest_squirrels::unload();marsh_ducks::unload();marsh_lantern::unload();marsh_art::unload();marsh_roots_art::unload();hero_portrait::unload();regional_enemy_art::unload();volcano_actors::unload();volcano_art::unload();caldera_attack_art::unload();scarab_wave_art::unload();fountain_art::unload();shrine_art::unload();guardian_art::unload();menu_scene::unload();actor_art::unloadCreatureBatch();hero_paint::unload();creature_paint::unload();for(auto& t:propArt)UnloadRenderTexture(t);
-    eldrin_art::unload();caldera_magma::unload();minimap_marker::unload();actor_art::unloadEdgeCoverage();power_fx::unload();wind_post::unload();forest_water::unload();forest_cliff::unload();terrain_surface::unload();unloadPausedWorld();UnloadRenderTexture(terrain);UnloadTexture(minimapTerrain);if(canvas.id)UnloadRenderTexture(canvas);if(worldCanvas.id)UnloadRenderTexture(worldCanvas);
+    eldrin_art::unload();caldera_magma::unload();minimap_marker::unload();ornament_art::unload();actor_art::unloadEdgeCoverage();power_fx::unload();wind_post::unload();forest_water::unload();forest_cliff::unload();terrain_surface::unload();unloadPausedWorld();UnloadRenderTexture(terrain);UnloadTexture(minimapTerrain);if(canvas.id)UnloadRenderTexture(canvas);if(worldCanvas.id)UnloadRenderTexture(worldCanvas);
     if(wildMushrooms.id)UnloadTexture(wildMushrooms);
     plant_filter::unload();
     typography.clear();CloseWindow();return visualPassed&&hoverPassed&&deathPassed&&worldMotionPassed&&labelsPassed&&swingPassed&&tradePassed&&shadowPassed&&desertPassed&&towerArtPassed&&stairsPassed&&combatPassed&&developerPassed&&towerFloorsPassed&&towerPassed&&introPassed&&audioPassed&&inspectionPassed&&crowdPassed&&progressionPassed&&controlsPassed&&corpsePassed&&patrolPassed&&environmentPassed&&presentationPassed&&motionPassed&&pointerPassed&&performancePassed&&refreshPassed&&forestPassed&&graphicsPassed&&mushroomPassed&&bowPassed&&skillsPassed&&(!controlledRun||screenshotsSaved)?0:2;

@@ -57,16 +57,14 @@ inline Vector2 contactPoint(Vector2 foot,float size,Vector2 source){
  const float scale=size*Scale;
  return {foot.x+(source.x-Pivot.x)*scale,foot.y+(source.y-Pivot.y)*scale};
 }
-inline void drawContact(Vector2 foot,float size,float time=0){
+inline void drawContact(Vector2 foot,float size){
  if(!paint.id)return;
- const float tap=tower_idle::pose(tower_idle_data::Eldrin,time).weights[3];
  intro_art::glow(foot.x,foot.y,23.f*size,9.f*size,rgb(24,16,19,108));
  for(size_t i=0;i<Contacts.size();++i){
   const auto point=contactPoint(foot,size,Contacts[i]);
   const bool staff=i==2;
-  const float lifted=i==0?tap:0.f;
-  intro_art::glow(point.x+lifted*1.1f*size,point.y+.4f*size,(staff?4.5f:10.4f-lifted)*size,
-                  (staff?2.2f:3.7f+.55f*lifted)*size,rgb(22,16,18,staff?167:int(212-63*lifted)));
+  intro_art::glow(point.x,point.y+.4f*size,(staff?4.5f:10.4f)*size,
+                  (staff?2.2f:3.7f)*size,rgb(22,16,18,staff?167:212));
  }
 }
 inline void draw(Vector2 foot,float size,float time,float casting,bool light=true){

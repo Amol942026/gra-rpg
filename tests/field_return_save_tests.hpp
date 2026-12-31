@@ -63,8 +63,8 @@ void patrolReturnSaveTests(const Game& hub){
   {WorldLocation::Forest,60244,124,{126.020813f,96.1048813f}},
   {WorldLocation::Volcano,429215,2079,{141.198456f,73.7289658f}}
  };
- for(auto test:pockets)for(int hz:{20,60,144}){
-  Game g(test.seed);g.activateField(test.field);g.player=test.at;
+ for(auto test:pockets)for(int hz:{20,60,144})for(auto mode:{Difficulty::Easy,Difficulty::Normal,Difficulty::Hard}){
+  Game g(test.seed,mode);g.activateField(test.field);g.player=test.at;
   const auto* resident=g.findEnemy(test.id);
   check(resident!=nullptr,"the resident of the corner exists");
   if(!resident)continue;
@@ -73,7 +73,17 @@ void patrolReturnSaveTests(const Game& hub){
   check(g.walkable(g.player)&&g.beginBow(initial.pos-g.player),"draw from a legal narrow firing position");
   for(int n=0;n<80;++n)g.update(.025f,{},false);
   g.aimBow(g.enemies[0].pos-g.player);
-  check(g.releaseBow(true),"fire at the patrol outside its sight");
+  // At full draw the forest spider survives only on Hard. Verify the kill,
+  // then replay the same shot without the power bonus to test pursuit.
+  const bool lethalDraw=test.id==124&&mode!=Difficulty::Hard;
+  if(lethalDraw){
+   auto lethal=g;
+   check(lethal.releaseBow(true),"the fully drawn arrow can fire into the pocket");
+   for(int n=0;n<hz&&lethal.enemies.front().alive;n++)lethal.update(1.f/hz,{},false);
+   check(!lethal.enemies.front().alive&&lethal.kills==1&&lethal.hp==g.hp,
+         "a lethal hit stops the spider before it can retaliate");
+  }
+  check(g.releaseBow(!lethalDraw),"fire at the patrol outside its sight");
   const float hp=g.hp;
   bool clear=true,attack=false;
   for(int n=0;n<15*hz&&g.hp==hp;++n){

@@ -1,4 +1,6 @@
 #pragma once
+#include "sprite_outline.hpp"
+#include "startup_images.hpp"
 #include "enemy_death_settle.hpp"
 
 namespace regional_enemy_art {
@@ -15,12 +17,12 @@ struct Atlas {
  std::vector<Rectangle> cellExtents;
 };
 inline std::array<Atlas,RegionalEnemyTypeCount> atlases{};
-inline Atlas sporekinBack{},cinderhornBack{};
+inline Atlas sporekinBack{},sporekinProfile{},cinderhornBack{};
 constexpr int DuneEyeFallFrames=16;
 inline Atlas duneEyeFall{};
-inline std::array<Atlas,2> sporekinFalls{};
-inline std::array<std::array<Rectangle,2>,2> sporekinRestBounds{};
-inline std::array<std::array<Rectangle,2>,2> sporekinGroundPatches{};
+inline std::array<Atlas,3> sporekinFalls{};
+inline std::array<std::array<Rectangle,2>,3> sporekinRestBounds{};
+inline std::array<std::array<Rectangle,2>,3> sporekinGroundPatches{};
 inline Atlas cinderhornRest{};
 inline std::array<Rectangle,16> cinderhornRestBounds{};
 inline std::array<Rectangle,16> cinderhornGroundPatches{};
@@ -28,7 +30,7 @@ inline std::array<Atlas,5> cinderhornWalk{};
 inline std::array<Atlas,5> cinderhornRush{};
 inline std::array<Atlas,2> cinderhornChargePose{};
 inline constexpr int CinderhornWalkView[]={0,1,2,1,0,4,3,4};
-inline constexpr const char* Names[]={"sporekin","dune-eye","cinderhorn"};
+inline constexpr const char* Names[]={"sporekin-front","dune-eye","cinderhorn"};
 static_assert(cinderhorn_gait::Frames%Columns==0);
 
 inline Rectangle cellBounds(const Atlas& atlas,int frame,unsigned char cutoff=110){
@@ -73,20 +75,14 @@ inline Rectangle cinderhornGroundPatch(const Atlas& atlas,int frame){
  return {left+.06f*width,float(AnchorY-6),width*.88f,12};
 }
 
-inline void loadAtlas(Atlas& atlas,const char* name,int rows=Rows,bool calibrateAll=false){
-  if(atlas.art.id)return;
-  std::string path=std::string("assets/sprites/region-enemies/")+name+".png";
-  Image image=LoadImage(path.c_str());
+inline void loadAtlas(Atlas& atlas,Image image,int rows,bool calibrateAll){
   if(!image.data)return;
   if(image.width==Columns*Stride&&image.height==rows*Stride){
    ImageFormat(&image,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
    atlas.art=LoadTextureFromImage(image);
    auto* pixels=static_cast<Color*>(image.data);
    atlas.alpha.resize(image.width*image.height);
-   for(size_t p=0;p<atlas.alpha.size();p++){
-    atlas.alpha[p]=pixels[p].a;
-    pixels[p]={255,255,255,pixels[p].a};
-   }
+   for(size_t p=0;p<atlas.alpha.size();p++)atlas.alpha[p]=pixels[p].a;
    if(rows==Rows)for(int i=0;i<FallFrames;i++)atlas.fallBounds[i]=cellBounds(atlas,FallStart+i);
    if(calibrateAll||rows==Rows){
     atlas.cellExtents.resize(Columns*rows);
@@ -94,37 +90,55 @@ inline void loadAtlas(Atlas& atlas,const char* name,int rows=Rows,bool calibrate
     // antialiasing pass must also retain faint pixels on the live sprite.
     for(int i=0;i<Columns*rows;i++)atlas.cellExtents[i]=cellBounds(atlas,i,calibrateAll?110:1);
    }
-   atlas.silhouette=LoadTextureFromImage(image);
+   atlas.silhouette=sprite_outline::uploadWhite(atlas.alpha,image.width,image.height);
    SetTextureFilter(atlas.art,TEXTURE_FILTER_BILINEAR);
    SetTextureFilter(atlas.silhouette,TEXTURE_FILTER_BILINEAR);
   }
   UnloadImage(image);
 }
 
+#include "sporekin_turn.hpp"
+
 inline void load(){
- loadAtlas(duneEyeFall,"dune-eye-fall",2*DuneEyeFallFrames/Columns);
- for(int i=0;i<RegionalEnemyTypeCount;i++)loadAtlas(atlases[i],Names[i],Rows,i==CinderhornType-SporekinType);
- loadAtlas(sporekinBack,"sporekin-back");
- loadAtlas(sporekinFalls[0],"sporekin-fall-front",2);
- loadAtlas(sporekinFalls[1],"sporekin-fall-back",2);
- for(int view=0;view<2;view++)for(int flank=0;flank<2;flank++){
+ struct Job {Atlas& atlas;std::string path;int rows;bool calibrateAll;};
+ startup_images::Batch batch;
+ std::vector<Job> jobs;
+ auto queue=[&](Atlas& atlas,const char* name,int rows=Rows,bool all=false){
+  if(atlas.art.id)return;
+  const std::string file=std::string(name)+".png";
+  const std::string path=file.rfind("sporekin",0)==0?"assets/media/iskry-kniei/":"assets/sprites/region-enemies/";
+  jobs.push_back({atlas,path+file,rows,all});
+  batch.queue(jobs.back().path.c_str());
+ };
+ if(!sporekin::rig.art.id)batch.queue(sporekin::Path);
+ queue(duneEyeFall,"dune-eye-fall",2*DuneEyeFallFrames/Columns);
+ for(int i=0;i<RegionalEnemyTypeCount;i++)queue(atlases[i],Names[i],Rows,i==CinderhornType-SporekinType);
+ queue(sporekinBack,"sporekin-back");
+ queue(sporekinProfile,"sporekin-side");
+ queue(sporekinFalls[2],"sporekin-fall-side",2);
+ queue(sporekinFalls[0],"sporekin-fall-front",2);
+ queue(sporekinFalls[1],"sporekin-fall-back",2);
+ queue(cinderhornBack,"cinderhorn-back",Rows,true);
+ queue(cinderhornRest,"cinderhorn-rest",2);
+ for(int i=0;i<int(cinderhornWalk.size());i++)
+  queue(cinderhornWalk[i],TextFormat("cinderhorn-walk-%d",i),cinderhorn_gait::Frames/Columns,true);
+ for(int i=0;i<int(cinderhornRush.size());i++)
+  queue(cinderhornRush[i],TextFormat("cinderhorn-charge-%d",i),cinderhorn_gait::ChargeFrames/Columns,true);
+ queue(cinderhornChargePose[0],"cinderhorn-charge-front",4,true);
+ queue(cinderhornChargePose[1],"cinderhorn-charge-back",4,true);
+ batch.during();
+ if(!sporekin::rig.art.id)sporekin::load(batch.take(sporekin::Path));
+ for(const auto& j:jobs)loadAtlas(j.atlas,batch.take(j.path.c_str()),j.rows,j.calibrateAll);
+ for(int view=0;view<int(sporekinFalls.size());view++)for(int flank=0;flank<2;flank++){
   const int frame=flank*Columns+FallFrames-1;
   const auto bounds=cellBounds(sporekinFalls[view],frame);
   sporekinRestBounds[view][flank]=bounds;
   sporekinGroundPatches[view][flank]=sporekinGroundPatch(sporekinFalls[view],frame,bounds);
  }
- loadAtlas(cinderhornBack,"cinderhorn-back",Rows,true);
- loadAtlas(cinderhornRest,"cinderhorn-rest",2);
  for(int i=0;i<int(cinderhornRestBounds.size());i++){
   cinderhornRestBounds[i]=cellBounds(cinderhornRest,i);
   cinderhornGroundPatches[i]=cinderhornGroundPatch(cinderhornRest,i);
  }
- for(int i=0;i<int(cinderhornWalk.size());i++)
-  loadAtlas(cinderhornWalk[i],TextFormat("cinderhorn-walk-%d",i),cinderhorn_gait::Frames/Columns,true);
- for(int i=0;i<int(cinderhornRush.size());i++)
-  loadAtlas(cinderhornRush[i],TextFormat("cinderhorn-charge-%d",i),cinderhorn_gait::ChargeFrames/Columns,true);
- loadAtlas(cinderhornChargePose[0],"cinderhorn-charge-front",4,true);
- loadAtlas(cinderhornChargePose[1],"cinderhorn-charge-back",4,true);
 }
 inline void unloadAtlas(Atlas& atlas){
  if(atlas.art.id)UnloadTexture(atlas.art);
@@ -134,7 +148,9 @@ inline void unloadAtlas(Atlas& atlas){
 inline void unload(){
  unloadAtlas(duneEyeFall);
  for(auto& atlas:atlases)unloadAtlas(atlas);
+ unloadAtlas(sporekin::rig);
  unloadAtlas(sporekinBack);
+ unloadAtlas(sporekinProfile);
  for(auto& atlas:sporekinFalls)unloadAtlas(atlas);
  sporekinRestBounds={};
  sporekinGroundPatches={};
@@ -147,6 +163,9 @@ inline void unload(){
 
 inline bool northFacing(Direction direction){
  return direction==Direction::NW||direction==Direction::N||direction==Direction::NE;
+}
+inline int sporeView(Direction d){
+ return d==Direction::W||d==Direction::E?2:int(northFacing(d));
 }
 inline bool mirrored(int type,Direction direction){
  if(type==SporekinType)return direction==Direction::E||direction==Direction::SE||direction==Direction::NE;
@@ -179,6 +198,7 @@ inline SpriteFrame spriteFrame(const Enemy& e){
  }
  const Atlas* alternate=e.type==SporekinType?&sporekinBack:e.type==CinderhornType?&cinderhornBack:nullptr;
  const int pose=frame(e);
+ if(e.type==SporekinType&&sporeView(direction)==2&&sporekinProfile.art.id)return {sporekinProfile,pose};
  const auto& walk=cinderhornWalk[view];
  const bool walking=e.type==CinderhornType&&pose>=MoveStart&&pose<AttackStart&&walk.art.id;
  if(walking)return {walk,sample(e.animation.phase,cinderhorn_gait::Frames)};
@@ -220,6 +240,12 @@ inline bool draw(const Enemy& e,float x,float y,Color outline=BLANK,
   return volcano_actors::desert_enemy_art::draw(e,x,y,outline,probe,shadow,scale,1,e.alive?-1.f:1.f);
  if(e.type==CinderhornType&&e.alive&&volcano_actors::cinderhorn_turn::ready())
   return volcano_actors::cinderhorn_turn::draw(e,x,y,outline,probe,shadow,scale,1);
+ if(e.type==SporekinType&&e.alive&&sporekin::rig.art.id){
+  const sporekin::Pose pose(e);
+  if(probe)return pose.alpha({(probe->x-x)/scale,(probe->y-y)/scale})>=110;
+  pose.paint(x,y,scale,shadow?BLANK:outline,1);
+  return false;
+ }
  return drawFrame(spriteFrame(e),e.type,e.animation.direction,x,y,outline,probe,shadow,scale);
 }
 
@@ -242,7 +268,7 @@ inline Enemy finalHitPose(const Enemy& e);
 
 inline Rectangle paintedRestBounds(const Enemy& e){
  if(e.type==SporekinType){
-  const int view=northFacing(e.animation.direction);
+  const int view=sporeView(e.animation.direction);
   auto bounds=sporekinRestBounds[view][sporekinFallRow(e)];
   bounds.y+=SporekinGroundDrop;
   return worldBounds(bounds,e.type,e.animation.direction);
@@ -251,7 +277,7 @@ inline Rectangle paintedRestBounds(const Enemy& e){
  return worldBounds(cinderhornRestBounds[paintedRestCell(e)],e.type,e.animation.direction,false);
 }
 inline Rectangle sporekinFootprint(const Enemy& e){
- return worldBounds(sporekinGroundPatches[northFacing(e.animation.direction)][sporekinFallRow(e)],
+ return worldBounds(sporekinGroundPatches[sporeView(e.animation.direction)][sporekinFallRow(e)],
                     e.type,e.animation.direction);
 }
 inline Rectangle cinderhornFootprint(const Enemy& e){
@@ -264,7 +290,7 @@ inline bool rest(const Enemy& e,float x,float y,Color outline=BLANK,const Vector
  if(e.type==DuneEyeType&&duneEyeFall.art.id)
   return drawFrame({duneEyeFall,duneEyeFallStart(e)+DuneEyeFallFrames-1},e.type,e.animation.direction,x,y,outline,probe,shadow,1,opacity);
  if(e.type==SporekinType){
-  const auto& atlas=sporekinFalls[northFacing(e.animation.direction)];
+  const auto& atlas=sporekinFalls[sporeView(e.animation.direction)];
   if(atlas.art.id)
    return drawFrame({atlas,sporekinFallRow(e)*Columns+FallFrames-1},e.type,e.animation.direction,
                     x,y+SporekinGroundDrop,outline,probe,shadow,1,opacity);
@@ -413,7 +439,7 @@ inline bool death(const Enemy& e,float x,float y,float progress,Color outline=BL
  const auto originalRest=spriteFrame(e);
  const auto direction=e.animation.direction;
  if(progress>=enemy_death::groundContact(e.type))return rest(e,x,y,outline,probe,shadow,opacity);
- const auto& sporekinFall=sporekinFalls[northFacing(direction)];
+ const auto& sporekinFall=sporekinFalls[sporeView(direction)];
  const bool layeredFall=e.type==SporekinType&&sporekinFall.art.id;
  const auto key=enemy_death::sample(e.type,progress);
  const auto& style=Falls[e.type-SporekinType];
@@ -431,6 +457,7 @@ inline bool death(const Enemy& e,float x,float y,float progress,Color outline=BL
  const float offset=key.collapse*(FallFrames-1);
  const int clipFrame=std::min(FallFrames-1,int(offset));
  const float split=offset-clipFrame;
+ const bool turning=e.type==SporekinType&&sporekin::rig.art.id&&e.deathMotion.facingInitialized;
  const auto start=handoff<1?finalHitFrame(e):originalRest;
  const auto& fallAtlas=layeredFall?sporekinFall:originalRest.atlas;
  const int fallStart=layeredFall?sporekinFallRow(e)*Columns:FallStart;
@@ -460,7 +487,8 @@ inline bool death(const Enemy& e,float x,float y,float progress,Color outline=BL
   for(int i=0;i<3;i++)if(weights[i]>0){
    const auto& match=fits[i];
    const Vector2 point{(local.x-match.x)/match.sx,(local.y-match.y)/match.sy};
-   transmission*=1-weights[i]*frameAlpha(frames[i],e.type,direction,point,1)/255.f;
+   const int alpha=i==0&&turning?sporekin::Pose(finalHitPose(e)).alpha(point):frameAlpha(frames[i],e.type,direction,point,1);
+   transmission*=1-weights[i]*alpha/255.f;
   }
   return transmission<=1-110.f/255;
  }
@@ -470,7 +498,8 @@ inline bool death(const Enemy& e,float x,float y,float progress,Color outline=BL
  for(int i=0;i<3;i++)if(weights[i]>0){
   const auto& match=fits[i];
   rlPushMatrix();rlTranslatef(match.x,match.y,0);rlScalef(match.sx,match.sy,1);
-  drawFrame(frames[i],e.type,direction,0,0,outline,nullptr,shadow,1,weights[i]);
+  if(i==0&&turning)sporekin::Pose(finalHitPose(e)).paint(0,0,1,shadow?BLANK:outline,weights[i]);
+  else drawFrame(frames[i],e.type,direction,0,0,outline,nullptr,shadow,1,weights[i]);
   rlPopMatrix();
  }
  rlPopMatrix();

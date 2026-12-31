@@ -31,8 +31,8 @@ inline bool loadPage(volcano_actors::Atlas& p,const std::string& artwork,const s
  p.art=LoadTextureFromImage(im);
  auto* c=static_cast<Color*>(im.data);
  p.alpha.resize(im.width*im.height);
- for(size_t n=0;n<p.alpha.size();n++){p.alpha[n]=c[n].a;c[n]={255,255,255,c[n].a};}
- p.silhouette=LoadTextureFromImage(im);
+ for(size_t n=0;n<p.alpha.size();n++)p.alpha[n]=c[n].a;
+ p.silhouette=sprite_outline::uploadWhite(p.alpha,im.width,im.height);
  UnloadImage(im);
  p.relief=LoadTexture(material.c_str());
  p.authoredRest=p.relief.id!=0;

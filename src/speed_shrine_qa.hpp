@@ -1,4 +1,5 @@
 #pragma once
+#include "ground_support_qa.hpp"
 // Capture native gameplay frames in the same process as the inspection suite.
 bool runShrineQA(const fs::path& output){
  fs::create_directories(output);
@@ -139,6 +140,7 @@ bool runShrineQA(const fs::path& output){
    }
   }
  }
+ reviewFoundations(output,log,check,capture);
  check(ExportImage(chests,(output/"skrzynie.png").string().c_str()),"export all lids");
  check(ExportImage(gifts,(output/"dary.png").string().c_str()),"export blessing stages");
  UnloadImage(chests);UnloadImage(gifts);

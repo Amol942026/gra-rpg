@@ -1,4 +1,7 @@
 #pragma once
+#include "sprite_outline.hpp"
+#include "coverage_mask.hpp"
+#include "startup_images.hpp"
 #include <cstring>
 #include <optional>
 #include "generated/ember_drake_turn_atlas.hpp"
@@ -36,18 +39,20 @@
 #include "caldera_puppets.hpp"
 #include "caldera_quadruped.hpp"
 namespace varkhor_death_art {
+inline bool beginArmor(const AnimationState& state,const float* wear=nullptr);
+inline void bindTorso(Vector4 view);
 inline void init();
 inline void unload();
 }
-namespace volcano_actors::turn_art {inline void load();inline void unload();}
+namespace volcano_actors::turn_art {inline void loadProgram();inline void load();inline void unload();}
 namespace volcano_actors::cinderhorn_turn {inline void load();inline void unload();}
-namespace volcano_actors::salamander_art {inline void load();inline void unload();}
+namespace volcano_actors::salamander_art {inline bool ready();inline void load();inline void unload();}
 namespace volcano_actors::desert_enemy_art {inline void load();inline void unload();}
 namespace volcano_actors::jackal_puppet {inline bool ready();inline void load();inline void unload();}
 namespace volcano_actors::jackal_skin {inline bool ready();inline void load();inline void unload();}
 namespace volcano_actors::jackal_cels {inline bool ready();inline void load();inline void unload();}
 namespace volcano_actors::jackal_rig {inline bool ready();inline void load();inline void unload();}
-namespace volcano_actors::jackal_blender {inline bool ready();inline void load();inline void unload();}
+namespace volcano_actors::jackal_blender {inline bool ready();inline void load(void (*compile)());inline void unload();}
 namespace world_shadows {extern Shader maskShader;}
 namespace actor_art {inline Vector2 reserveSpriteDepth();}
 extern "C" void (*glfwGetProcAddress(const char*))(void);
@@ -58,6 +63,7 @@ inline bool living(float,float,float,const AnimationState&,float,Color,const Vec
 }
 // The original cutouts retain their walk cycles. Special gestures add Blender pose curves.
 namespace volcano_actors {
+namespace basalt { inline void load();inline void unload(); }
 inline constexpr const char* names[]={"slag-crawler","lava-salamander","fire-imp","ash-wraith","obsidian-sentinel","ember-drake","varkhor"};
 inline constexpr auto& facingAngles=desert_motion::PaintedFacings;
 struct GroundPose {float lift=0;Rectangle footprint{};};
@@ -70,27 +76,41 @@ struct Atlas {
 };
 inline std::array<Atlas,7> atlases{};
 inline void calibrateContact(Atlas& atlas,int species);
+// These species use dedicated graphics for the entire life cycle,
+// including the corpse, shadow and hit mask. Keep the original material
+// only if needed as a fallback or for explicit asset validation.
+inline bool dedicatedSheets(int type){
+ if(caldera_quadruped::handles(type))return true;
+ if(type==LavaSalamanderType)return salamander_art::ready();
+ if(type==FireImpType)return caldera_puppets::ready(caldera_puppets::Imp);
+ if(type==AshWraithType)return caldera_puppets::ready(caldera_puppets::Wraith);
+ return false;
+}
+inline void loadBaseSheets(bool references){
+ for(int i=0;i<7;i++){
+  if(!references&&dedicatedSheets(VolcanoFirstType+i))continue;
+  auto& a=atlases[i];if(a.art.id)continue;Image im=LoadImage((std::string("assets/volcano/")+names[i]+".png").c_str());if(!im.data)continue;
+  if(im.width<8||im.width%8||im.height!=im.width/8*6){UnloadImage(im);continue;}
+  ImageFormat(&im,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+  a.cell=im.width/8;a.art=LoadTextureFromImage(im);auto* pixels=static_cast<Color*>(im.data);a.alpha.resize(im.width*im.height);
+  for(int n=0;n<im.width*im.height;n++)a.alpha[n]=pixels[n].a;
+  calibrateContact(a,i);
+  a.relief=volcano_corpse_material::loadPainted(names[i]);
+  a.authoredRest=a.relief.id!=0;
+  if(!a.authoredRest)a.relief=volcano_corpse_material::buildGuide(a.alpha,a.cell,im.width,im.height);
+  a.silhouette=sprite_outline::uploadWhite(a.alpha,im.width,im.height);UnloadImage(im);SetTextureFilter(a.art,TEXTURE_FILTER_BILINEAR);SetTextureFilter(a.silhouette,TEXTURE_FILTER_BILINEAR);
+ }
+}
 inline void load(){
  if(!volcano_corpse_material::shader.id)volcano_corpse_material::init();
- for(int i=0;i<7;i++){
- auto& a=atlases[i];if(a.art.id)continue;Image im=LoadImage((std::string("assets/volcano/")+names[i]+".png").c_str());if(!im.data)continue;
- if(im.width<8||im.width%8||im.height!=im.width/8*6){UnloadImage(im);continue;}
- ImageFormat(&im,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
- a.cell=im.width/8;a.art=LoadTextureFromImage(im);auto* pixels=static_cast<Color*>(im.data);a.alpha.resize(im.width*im.height);
- for(int n=0;n<im.width*im.height;n++){a.alpha[n]=pixels[n].a;pixels[n]={255,255,255,pixels[n].a};}
- calibrateContact(a,i);
- a.relief=volcano_corpse_material::loadPainted(names[i]);
- a.authoredRest=a.relief.id!=0;
- if(!a.authoredRest)a.relief=volcano_corpse_material::buildGuide(a.alpha,a.cell,im.width,im.height);
- a.silhouette=LoadTextureFromImage(im);UnloadImage(im);SetTextureFilter(a.art,TEXTURE_FILTER_BILINEAR);SetTextureFilter(a.silhouette,TEXTURE_FILTER_BILINEAR);
-}
  varkhor_death_art::init();
  drake_mouth::load();
  caldera_puppets::load();
  caldera_quadruped::load();
  cinderhorn_turn::load();
  salamander_art::load();
- jackal_blender::load();
+ loadBaseSheets(false);
+ jackal_blender::load(turn_art::loadProgram);
  if(!jackal_blender::ready()){
   jackal_rig::load();
   if(!jackal_rig::ready())jackal_cels::load();
@@ -99,11 +119,13 @@ inline void load(){
    if(!jackal_skin::ready())jackal_puppet::load();
   }
  }
+ basalt::load();
  turn_art::load();
  desert_enemy_art::load();
  if(!caldera_puppets::ready(caldera_puppets::Wraith))wraith_death_art::load();
 }
 inline void unload(){
+ basalt::unload();
  for(auto& a:atlases){
   if(a.art.id)UnloadTexture(a.art);
   if(a.silhouette.id)UnloadTexture(a.silhouette);
@@ -200,7 +222,7 @@ inline Vector2 restPivot(int species,int part,int direction=0){
  return {64,90};
 }
 
-inline float bodyScale(int species){return species==6?1.85f:species==5?1.15f:species==3?1.12f:species==4?1.1f:1.f;}
+inline float bodyScale(int species){return species==6?1.85f:species==5?1.15f:species==3?1.12f:species==4?1.1f*SentinelArtScale:1.f;}
 inline int flank(int direction,int impact){return impact?impact<0:direction>3;}
 
 // Project the chest edge and the deepest extremity once, using the same
@@ -278,7 +300,7 @@ inline fire_imp_fall::Key impFall(float phase){
          sample(a.farKnee,b.farKnee),sample(a.nearArm,b.nearArm),sample(a.farArm,b.farArm),sample(a.tail,b.tail)};
 }
 
-struct BrokenPart {Vector2 offset{};float turn=0,visibility=1;};
+struct BrokenPart {Vector2 offset{};float turn=0,visibility=1,wear=0;};
 using BrokenParts=std::array<BrokenPart,6>;
 
 inline fire_imp_motion::Key impMotion(const fire_imp_motion::Key* keys,float phase){
@@ -527,8 +549,11 @@ inline bool puppetAlive(caldera_puppets::Species species,float x,float y,float s
  return hit;
 }
 
+#include "varkhor_rig.hpp"
 inline bool draw(int type,float x,float y,float size,const AnimationState& state,float action=-1,Color outline=BLANK,const Vector2* probe=nullptr,bool shadow=false,bool dead=false,bool flash=false,float special=-1,const enemy_death::Key* deathPose=nullptr,int deathScreenSide=0,float opacity=1,float deathPhase=0,const BrokenParts* broken=nullptr,std::optional<varkhor_punch::Target> target={},Rectangle* boundsOnly=nullptr){
  if(boundsOnly&&(type!=ObsidianSentinelType||dead||deathPose))return false;
+ if(type==VolcanoBossType&&basalt::art.id&&!dead&&!deathPose)
+  return basalt::draw(x,y,size,state,action,special,outline,probe,shadow,flash,opacity,broken,target);
  if(type==LavaSalamanderType&&salamander_art::ready())
   return salamander_art::draw(x,y,size,state,action,dead?1.f:deathPose?deathPhase:0.f,
                              deathScreenSide,outline,probe,shadow,flash,opacity);

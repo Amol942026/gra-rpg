@@ -57,7 +57,37 @@ void rushEdgeTests(){
  }
 }
 
+// An impact between moving bodies has one contact time in world space.
+// Reversing the enemy list must not let one runner cross the midpoint.
+void simultaneousRushTests(){
+ auto field=boarArena();
+ field.shrines={};field.enemies.clear();field.player={60,48};
+ for(int type:{BoarType,CinderhornType,SlateIbex,FrostLynx})
+ for(bool reverse:{false,true})for(int hz:{20,32,60,144,240}){
+  Game g=field;
+  const auto& spec=chargeProfile(type);
+  const float half=g.makeEnemy(70,type,{}).radius()+Game::EnemySeparation*.5f;
+  constexpr float contact=.0732f;
+  for(int id:{70,71}){
+   const float sign=id==70?1.f:-1.f;
+   auto foe=g.makeEnemy(id,type,{60-sign*(half+spec.speed*contact),40});
+   foe.boarDirection={sign,0};foe.boarRush=spec.duration;
+   g.enemies.push_back(foe);
+  }
+  if(reverse)std::reverse(g.enemies.begin(),g.enemies.end());
+  std::vector<V> idle(g.enemies.size());
+  for(int i=0;i<hz/5;++i)g.moveEnemies(1.f/hz,idle);
+  for(auto& e:g.enemies){
+   const float target=e.id==70?60-half:60+half;
+   check(std::abs(e.pos.x-target)<.00004f&&std::abs(e.pos.y-40)<.00004f,
+         "two rushes stop at shared contact independently of order and frame length");
+   check(e.boarRush==0&&std::abs(e.boarRecovery-(spec.recovery+contact-float(hz/5)/hz))<.00004f,
+         "both runners spend the same part of the frame recovering");
+  }
+ }
+}
 void boarChargeTests(){
+ simultaneousRushTests();
  rushEdgeTests();
  for(int type:{SlateIbex,FrostLynx}){
   auto g=boarArena();g.location=WorldLocation::Ridge;g.player=ridge::Arena;

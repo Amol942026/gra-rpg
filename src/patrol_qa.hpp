@@ -33,8 +33,8 @@ bool runPatrolQA(){
             if(hit.kind==HoverKind::Enemy&&hit.index==e.id){mouse=point;picked=true;}
         }
         check(picked,"patrolling monster remains selectable by its animated silhouette");
-        check(picked&&inspectWorld(pickWorld(mouse)).source==HoverKind::None,
-              "hovered enemies use overhead name and health without a duplicate inspection card");
+        check(picked&&inspectWorld(pickWorld(mouse)).name==enemyInfo(type).name,
+              "the patrol inspection card follows the hovered species");
         game.say("Potwór patroluje okolicę respawnu, gdy nie widzi bohatera.");renderScene();saveTexture(canvas,TextFormat("qa-v13/patrol-species-%d.png",type));
     }
     reset();

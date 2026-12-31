@@ -8,7 +8,8 @@ namespace inventory_icons {
 inline Texture2D atlas{},lootAtlas{},ammoAtlas{},trophyAtlas{};
 inline constexpr int TrophyColumns=6,TrophyRows=4;
 static_assert(TrophyColumns*TrophyRows==ember::TrophyIconCount);
-inline constexpr int AmmoCell=192;
+inline constexpr int AmmoCell=256,AmmoColumns=2,AmmoRows=2;
+static_assert(AmmoColumns*AmmoRows==ember::AmmoTypes.size());
 inline RenderTexture2D weaponAtlas{},gearAtlas{};
 inline constexpr int WeaponCell=96,WeaponColumns=8;
 inline const auto weaponCells=[](){
@@ -68,16 +69,39 @@ inline void load(){
             SetTextureFilter(trophyAtlas,TEXTURE_FILTER_TRILINEAR);
         }
     }
-    loadAtlas(ammoAtlas,"assets/media/enchanted-arrows/arrows.png",AmmoCell*(int(ember::AmmoTypes.size())-1),AmmoCell);
-    if(ammoAtlas.id){GenTextureMipmaps(&ammoAtlas);SetTextureFilter(ammoAtlas,TEXTURE_FILTER_TRILINEAR);}
+    if(!ammoAtlas.id){
+        // Filter feather tips and thin shafts against transparent pixels, including at merchant size.
+        Image arrows=LoadImage("assets/media/hud-wedrowca/strzaly.png");
+        if(arrows.data&&arrows.width==AmmoColumns*AmmoCell&&arrows.height==AmmoRows*AmmoCell){
+            ImageAlphaPremultiply(&arrows);
+            ammoAtlas=LoadTextureFromImage(arrows);
+        }
+        if(arrows.data)UnloadImage(arrows);
+        if(ammoAtlas.id){
+            GenTextureMipmaps(&ammoAtlas);
+            SetTextureFilter(ammoAtlas,TEXTURE_FILTER_TRILINEAR);
+            SetTextureWrap(ammoAtlas,TEXTURE_WRAP_CLAMP);
+        }
+    }
 }
-inline bool draw(ember::Item value,float x,float y,float scale,float alpha){
+inline bool draw(ember::Item value,float x,float y,float scale,float alpha,float pixelsPerUnit=1){
     if(value.empty())return false;
-    if(ember::specialArrow(value.kind)){
+    if(ember::isAmmo(value.kind)){
         if(!ammoAtlas.id)return false;
-        const float side=52*scale;
-        const Rectangle source={float(ember::ammoIndex(value.kind)-1)*AmmoCell,0,AmmoCell,AmmoCell};
-        DrawTexturePro(ammoAtlas,source,{x,y,side,side},{side*.5f,side*.5f},30,Fade(WHITE,alpha));
+        const int index=ember::ammoIndex(value.kind);
+        // Most arrows sample the 32-pixel mip exactly in the bag. Give the
+        // phoenix a longer, shallower flight so its two wings read separately
+        // from the upright crescent, even without the red and blue colours.
+        const bool phoenix=value.kind==ember::Kind::PhoenixArrow;
+        const float side=std::round((phoenix?44:41)*scale*pixelsPerUnit)/pixelsPerUnit;
+        const float left=std::round((x-side*.5f)*pixelsPerUnit)/pixelsPerUnit;
+        const float top=std::round((y-side*.5f)*pixelsPerUnit)/pixelsPerUnit;
+        const Rectangle source{float(index%AmmoColumns*AmmoCell),float(index/AmmoColumns*AmmoCell),AmmoCell,AmmoCell};
+        const auto opacity=Fade(WHITE,alpha).a;
+        BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
+        DrawTexturePro(ammoAtlas,source,{left+side*.5f,top+side*.5f,side,side},{side*.5f,side*.5f},
+                       phoenix?13.f:0.f,{opacity,opacity,opacity,opacity});
+        native_world::endBlendMode();
         return true;
     }
     const int gear=gearCell(value.kind);
@@ -102,7 +126,9 @@ inline bool draw(ember::Item value,float x,float y,float scale,float alpha){
     }else if(index<0){index=lootCell(value.kind);columns=LootColumns;texture=lootAtlas;}
     if(!texture.id||index<0)return false;
     Rectangle source{float(index%columns*Cell),float(index/columns*Cell),float(Cell),float(Cell)};
-    DrawTexturePro(texture,source,{x-24*scale,y-24*scale,48*scale,48*scale},{0,0},0,Fade(WHITE,alpha));
+    const bool vial=ember::potionSlotFor(value.kind)>=0;
+    const float halfW=(vial?14.f:24.f)*scale,halfH=(vial?18.f:24.f)*scale;
+    DrawTexturePro(texture,source,{x-halfW,y-halfH,2*halfW,2*halfH},{0,0},0,Fade(WHITE,alpha));
     return true;
 }
 inline void unload(){

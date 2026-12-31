@@ -74,8 +74,12 @@ void main(){
   vec2 s=pixel;
   vec2 tile=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
   float inset=min(min(tile.x,tile.y),marshProjection.z-1.-max(tile.x,tile.y));
+  // Strengthen the wispy edges of the sand without raising the
+  // maximum opacity or changing streak spacing, speed or direction.
+  veil+=.34*veil*(1.-veil);
   veil*=smoothstep(1.38,4.7,inset);
  }
+ if(veil==0.)discard;
  float shelter=mix(.24,1.0,smoothstep(.42,1.37,length((uv-actor.xy)*actor.zw)));
  float edges=smoothstep(.01,.13,uv.y)*(1.0-smoothstep(.90,.995,uv.y));
  float height=mix(1.0-shape.w,1.0,smoothstep(.15,.77,uv.y));

@@ -10,7 +10,7 @@
 #include <cmath>
 namespace offline {
 struct Voice {Wave wave{};bool alias=false,playing=false;float volume=0,pitch=1,pan=.5f;};
-struct Score {Wave wave{};bool playing=false;float volume=0;};
+struct Score {Wave wave{};bool playing=false;float volume=0,offset=0;int starts=0;};
 std::vector<Voice*> voices;std::vector<Score*> scores;double clock=0;bool device=false;int starts=0,plays=0,loads=0,updates=0;float masterGain=0;
 Voice* voice(Sound s){return reinterpret_cast<Voice*>(s.stream.buffer);}
 Score* score(Music m){return static_cast<Score*>(m.ctxData);}
@@ -25,7 +25,11 @@ void volume(Sound s,float f){voice(s)->volume=f;}void pitch(Sound s,float f){voi
 Music loadMusic(const char* path){Wave w=LoadWave(path);if(!w.data)return {};auto* s=new Score;s->wave=w;scores.push_back(s);Music m{};m.ctxData=s;m.frameCount=w.frameCount;return m;}
 bool validMusic(Music m){return m.ctxData&&m.frameCount;}
 void unloadMusic(Music m){auto* s=score(m);UnloadWave(s->wave);scores.erase(std::find(scores.begin(),scores.end(),s));delete s;}
-void playMusic(Music m){score(m)->playing=true;}void stopMusic(Music m){score(m)->playing=false;}
+void playMusic(Music m){auto s=score(m);s->playing=true;s->offset=0;++s->starts;}
+void stopMusic(Music m){score(m)->playing=false;}
+void resumeMusic(Music m){score(m)->playing=true;}
+void seekMusic(Music m,float t){score(m)->offset=t;}
+float duration(Music m){Wave w=score(m)->wave;return float(w.frameCount)/w.sampleRate;}
 bool playing(Music m){return score(m)->playing;}void musicVolume(Music m,float f){score(m)->volume=f;}
 void updateMusic(Music){updates++;}double time(){return clock;}
 }
@@ -51,7 +55,9 @@ void updateMusic(Music){updates++;}double time(){return clock;}
 #define PlayMusicStream offline::playMusic
 #define StopMusicStream offline::stopMusic
 #define PauseMusicStream offline::stopMusic
-#define ResumeMusicStream offline::playMusic
+#define ResumeMusicStream offline::resumeMusic
+#define SeekMusicStream offline::seekMusic
+#define GetMusicTimeLength offline::duration
 #define IsMusicStreamPlaying offline::playing
 #define SetMusicVolume offline::musicVolume
 #define UpdateMusicStream offline::updateMusic
@@ -67,15 +73,23 @@ int main(int argc,char** argv){
  AudioSystem audio;audio.init(true,false);ember::Game world;
  check(!IsAudioDeviceReady(),"real raylib hardware output stays closed");
  check(audio.loadedEffects==AudioSystem::CueCount&&audio.loadedVariations==AudioSystem::CueCount*3&&audio.loadedScores==AudioSystem::ScoreCount,"real AudioSystem preloads every effect, variation and regional score through the offline sink");
- check(offline::loads==AudioSystem::CueCount*3&&offline::voices.size()==size_t(AudioSystem::CueCount*6)&&offline::scores.size()==AudioSystem::ScoreCount,"source and alias ownership is bounded");
+ check(offline::loads==AudioSystem::CueCount*3&&offline::voices.size()==size_t(AudioSystem::CueCount*6)&&offline::scores.size()==AudioSystem::ScoreCount+4,"source and alias ownership includes four non-looping finale tracks");
  check(audio.musicEnabled()&&audio.effectsEnabled()&&audio.musicVolume==.85f&&audio.effectsVolume==.95f&&offline::masterGain==.9f,"fresh defaults enable both channels with louder music, effects and master gain");
  for(auto* v:offline::voices)if(!v->alias){
   Wave w=v->wave;check(w.channels==2&&w.sampleRate==48000&&w.sampleSize==16&&w.frameCount>4000,"raylib fully decodes each PCM16 stereo effect");
   auto* samples=static_cast<short*>(w.data);int peak=0;for(unsigned i=0;i<w.frameCount*2;i++)peak=std::max(peak,std::abs(int(samples[i])));
   check(peak>100&&peak<32000,"decoded effect is non-silent with headroom");
  }
- for(auto* s:offline::scores){
+ for(int i=0;i<int(offline::scores.size());++i){
+  auto* s=offline::scores[i];
   Wave m=s->wave;
+  if(i>=AudioSystem::ScoreCount){
+   constexpr float lengths[]={53,4.24f,6.53f,ember::dawn_finale::CreditsTime};
+   check(i-AudioSystem::ScoreCount<int(std::size(lengths))&&m.channels==2&&m.sampleRate==48000&&m.sampleSize==16&&
+         std::abs(m.frameCount/48000.f-lengths[i-AudioSystem::ScoreCount])<.01f,
+         "raylib decodes the complete finale master at 48 kHz in stereo");
+   continue;
+  }
   bool decoded=m.channels==2&&m.sampleRate==48000&&m.sampleSize==16&&m.frameCount>48000*80;
   check(decoded,"raylib decodes every actual Vorbis track and complete musical phrase");
   if(!decoded)continue;
@@ -209,6 +223,17 @@ int main(int argc,char** argv){
  world.sound(ember::Cue::Swing,world.player);audio.update(.05f,world,true,true);check(audio.playedEffects==played&&world.sounds.empty(),"pause drains queued combat without replay");
  world.sound(ember::Cue::LandStone,world.player);audio.update(.05f,world,true,true);
  check(audio.playedEffects==played&&world.sounds.empty(),"pause drops queued landings while the world is frozen");
+ offline::clock+=1;
+ world.sound(ember::Cue::Ui,world.player);world.sound(ember::Cue::Swing,world.player);
+ audio.update(.05f,world,true,true,true);
+ check(audio.playedEffects==played+1,"opening Eldrin dialogue plays the interaction but suppresses combat");
+ world.sound(ember::Cue::Pickup,world.player);
+ audio.update(.05f,world,true,true);
+ check(audio.playedEffects==played+1,"a regular pause still discards world pickups");
+ world.sound(ember::Cue::Pickup,world.player);world.sound(ember::Cue::Swing,world.player);
+ audio.update(.05f,world,true,true,false,false,nullptr,true);
+ check(audio.playedEffects==played+2,"brewing plays the acquired potion sound in the tower panel only");
+ played=audio.playedEffects;
  world.allocationRequired=true;
  world.sound(ember::Cue::LandStone,world.player);world.sound(ember::Cue::LandStone,world.player+ember::V{1,0});
  world.sound(ember::Cue::Swing,world.player);audio.update(.05f,world,false,true);
@@ -271,6 +296,59 @@ int main(int argc,char** argv){
   check(audio.playedEffects==before+2,"the next distinct hover can tick while the game is paused");
   audio.toggleEffects();emit(true,false,true,0);emit(true,true,false,0);
   audio.play(Cue::PauseHover);check(audio.playedEffects==before+2,"effects mute covers paused UI as well");
+ }
+ if(offline::scores.size()==AudioSystem::ScoreCount+4){
+  using namespace ember;
+  if(!audio.musicEnabled())audio.toggleMusic();
+  if(!audio.effectsEnabled())audio.toggleEffects();
+  auto* song=offline::scores[AudioSystem::ScoreCount];
+  auto* glass=offline::scores[AudioSystem::ScoreCount+1];
+  auto* seal=offline::scores[AudioSystem::ScoreCount+2];
+  auto* ending=offline::scores[AudioSystem::ScoreCount+3];
+  TowerSequence t;
+  auto tick=[&](bool focus=true,bool cinematic=true){audio.update(.05f,world,true,focus,cinematic,false,&t);};
+  t.beginReturn(4);tick();
+  check(!song->starts&&!glass->starts&&!seal->starts,"earlier returns do not play the finale");
+  t.beginReturn(5);
+  bool joined=false,healed=false,credits=true;
+  for(int n=0;n<2400&&t.active();++n){
+   tick();
+   if(t.credits())credits&=ending->playing&&ending->volume>0&&!song->playing&&!glass->playing&&!seal->playing&&offline::score(audio.music)->volume==0;
+   else credits&=!ending->playing;
+   if(t.phase==TowerPhase::Dialogue&&t.line==dawn_finale::Join&&t.age>=dawn_finale::Contact)
+    joined=song->playing&&glass->playing&&glass->volume>0&&!seal->playing&&offline::score(audio.music)->volume==0;
+   if(t.phase==TowerPhase::Dialogue&&t.line==dawn_finale::Window&&t.age>=dawn_finale::SealClosed)
+    healed=song->playing&&!glass->playing&&seal->playing&&seal->volume>0;
+   t.update(.05f);
+  }
+  tick();
+  check(joined&&healed&&song->starts==1&&glass->starts==1&&seal->starts==1,"one score, five shard contacts and the seal cue follow their shots once");
+  check(credits&&ending->starts==1&&!ending->playing,"the ending score plays once, alone, and stops when the title returns");
+  check(!song->playing&&!glass->playing&&!seal->playing&&offline::score(audio.music)->volume>0,"regional music returns after the finale");
+  t.beginReturn(5);t.enter(TowerPhase::Dialogue);t.line=dawn_finale::Join;t.age=1.2f;t.time=16.9f;tick();
+  check(song->offset==t.time&&glass->offset==t.age&&!seal->playing,"a loaded assembly seeks the score and glass track independently");
+  tick(false);check(!song->playing&&!glass->playing,"loss of focus pauses the finale");
+  tick();tick(true,false);check(!song->playing&&!glass->playing,"the pause menu freezes music and glass together");
+  tick();check(song->playing&&glass->playing&&song->starts==2&&glass->starts==2,"resume does not retrigger the cues");
+  audio.toggleMusic();tick();check(song->volume==0&&glass->volume>0,"music mute preserves the glass");
+  audio.toggleMusic();audio.toggleEffects();tick();check(song->volume>0&&glass->volume==0,"effects mute preserves the score");
+  audio.toggleEffects();t.nextLine();tick();
+  const auto synced=[](float a,float b){return std::abs(a-b)*48000.f<1;};
+  check(synced(glass->offset,dawn_finale::Contact)&&seal->playing&&seal->offset==0,"fast dialogue resolves the heart on the cut to the valley");
+  t.nextLine();tick();
+  check(synced(seal->offset,dawn_finale::SealClosed),"advancing to the village resolves the last fracture");
+  t.enter(TowerPhase::Dialogue);t.line=dawn_finale::Window;t.age=2.1f;t.time=21.8f;tick();
+  check(!glass->playing&&seal->playing&&synced(seal->offset,t.age)&&synced(song->offset,t.time),
+        "loading at the valley seeks the seal without replaying the glass");
+  t.skip();for(int i=0;i<17;i++){t.update(.05f);tick();}
+  check(!song->playing&&!glass->playing&&!seal->playing&&ending->playing,"skipping the finale clears its cues before the credits");
+  tick(false);check(!ending->playing,"unfocused credits pause their music");
+  tick();audio.toggleMusic();tick();check(ending->playing&&ending->volume==0,"music mute silences the credits");
+  audio.toggleMusic();tick();
+  check(ending->volume>0&&ending->starts==2,"resume and unmute do not restart the music");
+  t.time+=18;t.age+=18;tick();
+  check(synced(ending->offset,t.age)&&ending->starts==3,"restoring credits seeks the independent music clock");
+  t.skip();tick();check(!ending->playing&&offline::score(audio.music)->volume>0,"skipping credits restores the menu score");
  }
  AudioSystem disabled;int starts=offline::starts;disabled.init(false,false);world.sound(ember::Cue::Roll,world.player);disabled.update(.05f,world,false,true);disabled.shutdown();check(offline::starts==starts&&!disabled.available&&world.sounds.empty(),"no-audio mode skips the output sink and all preloading");
  audio.shutdown();check(!IsAudioDeviceReady()&&!offline::device&&offline::voices.empty()&&offline::scores.empty(),"shutdown releases all sources and aliases once with real hardware still closed");

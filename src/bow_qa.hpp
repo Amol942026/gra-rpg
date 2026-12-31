@@ -27,8 +27,8 @@ bool runBowQA(const char* review=nullptr){
  game.attackCd=0;mouse={720,425};leftClickGameplay({});openWeaponWheel();
  check(!game.bowDrawing&&game.ammoCount()==19,"opening wheel cancels drawn shot without ammo loss");closeWeaponWheel();
  pointAt(bagRect(5));leftClickGameplay({});check(dragging.place==Place::Bag&&!game.bowDrawing,"LPM on ammunition starts inventory drag instead of drawing bow");finishDrag();
- reset();game.selectWeapon(1);inventoryClicks.clear();bagPage=0;
- check(inventory_icons::ammoAtlas.id!=0,"the three illustrated ammo cells are available in the running game");
+ reset();game.selectWeapon(1);inventoryClicks.clear();bagScroll={};
+ check(inventory_icons::ammoAtlas.id!=0&&inventory_icons::ammoAtlas.mipmaps>1,"the four illustrated ammo cells are available in the running game");
  for(int n=1;n<=SpecialAmmoCount;n++)game.bag[n+5]=item(AmmoTypes[n].kind,0,AmmoTypes[n].bundle);
  for(int n=1;n<=SpecialAmmoCount;n++){
   const auto& ammo=AmmoTypes[n];

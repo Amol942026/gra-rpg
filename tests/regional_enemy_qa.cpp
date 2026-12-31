@@ -43,6 +43,17 @@ int main(int argc,char** argv){
  for(const auto& charge:regional_enemy_art::cinderhornChargePose)
   check(charge.art.id&&charge.silhouette.id,"Cinderhorn windup, horn impact and recovery atlas");
 
+ // The impact, dying voice and floor contact are distinct recordings.
+ // Validate the actual decoded stereo data as well as cue-specific timing.
+ auto waveOK=[](Wave wave,float minimum,float maximum){
+  if(!IsWaveValid(wave)||wave.sampleRate!=48000||wave.sampleSize!=16||wave.channels!=2)return false;
+  const float seconds=float(wave.frameCount)/wave.sampleRate;
+  if(seconds<minimum||seconds>maximum)return false;
+  const auto* samples=static_cast<const short*>(wave.data);
+  int peak=0;
+  for(unsigned j=0;j<wave.frameCount*wave.channels;j++)peak=std::max(peak,std::abs(int(samples[j])));
+  return peak>512&&peak<32767;
+ };
  for(int i=0;i<RegionalEnemyTypeCount;i++){
   const int type=SporekinType+i;
   const auto& atlas=regional_enemy_art::atlases[i];
@@ -58,8 +69,21 @@ int main(int argc,char** argv){
    for(size_t a=0;a<homes.size();a++)for(size_t b=0;b<a;b++)
     check(distance(homes[a],homes[b])>=27,"Cinderhorn patrol sites are separated");
   }
+  // The desert also has one jackal and one reaper in each of six sectors.
+  // Check each actual body, including both reinforcements, for clearance.
+  if(realm==WorldLocation::Desert){
+   for(int sector=0;sector<6;sector++){
+    const auto* a=game.findEnemy(Game::DesertReinforcementStart+2*sector);
+    const auto* b=game.findEnemy(Game::DesertReinforcementStart+2*sector+1);
+    check(a&&b&&a->type!=b->type&&(a->type==DuneJackalType||a->type==GlassReaperType)&&
+          (b->type==DuneJackalType||b->type==GlassReaperType),"reinforcement pair "+std::to_string(sector));
+   }
+  }
   for(const auto& e:game.enemies)if(regionalEnemy(e.type)){
-   check(e.type==type&&game.enemyPositionClear(e.pos,e.radius()),"safe spawn "+std::to_string(e.id));
+   const bool reinforcement=realm==WorldLocation::Desert&&e.id>=Game::DesertReinforcementStart&&
+     e.id<Game::DesertReinforcementStart+12&&(e.type==DuneJackalType||e.type==GlassReaperType);
+   check((e.type==type||reinforcement)&&enemyInfo(e.type).realm==realm&&
+         game.enemyPositionClear(e.pos,e.radius()),"safe spawn "+std::to_string(e.id));
   }
   auto first=std::find_if(game.enemies.begin(),game.enemies.end(),[type](const Enemy& e){return e.type==type;});
   if(first==game.enemies.end())continue;
@@ -113,12 +137,14 @@ int main(int argc,char** argv){
   for(int step=0;step<50;step++)game.update(.02f,{},false);
   check(!e->dying()&&regional_enemy_art::frame(*e)==regional_enemy_art::FallStart+regional_enemy_art::FallFrames-1,"fall settles "+slug);
   check(playCount(game,enemyFallCue(type))==1,"ground contact emits one fall sound "+slug);
-  for(Cue cue:{enemyAttackCue(type),enemyHitCue(type),enemyFallCue(type)}){
+  for(Cue cue:{enemyAttackCue(type),enemyHitCue(type),enemyDyingCue(type),enemyFallCue(type)}){
    for(int variant=1;variant<=3;variant++){
     const std::string stem=AudioSystem::Names[int(cue)];
     const std::string path="assets/audio/"+stem+(variant==1?"":"-v"+std::to_string(variant))+".wav";
     Wave wave=LoadWave(path.c_str());
-    check(IsWaveValid(wave)&&wave.sampleRate==48000&&wave.sampleSize==16&&wave.channels==2&&wave.frameCount>9600,"real raylib WAV decode "+path);
+    const bool dying=cue==enemyDyingCue(type);
+    const float minimum=dying?.8f:cue==enemyHitCue(type)?.16f:.2f;
+    check(waveOK(wave,minimum,dying?2.f:1.f),"real raylib WAV decode "+path);
     UnloadWave(wave);
    }
   }
@@ -177,7 +203,9 @@ int main(int argc,char** argv){
  for(int v=1;v<=3;v++){
   std::string path=std::string("assets/audio/cinderhorn-charge")+(v==1?"":"-v"+std::to_string(v))+".wav";
   Wave wave=LoadWave(path.c_str());
-  check(IsWaveValid(wave)&&wave.sampleRate==48000&&wave.channels==2&&wave.frameCount==34560,"Cinderhorn charge WAV decodes");
+  // Each take follows the rush, with a different lead-out.
+  const float rush=chargeProfile(CinderhornType).duration;
+  check(waveOK(wave,rush-.1f,rush+.1f),"Cinderhorn charge matches rush "+path);
   UnloadWave(wave);
  }
  game.enemies.clear();

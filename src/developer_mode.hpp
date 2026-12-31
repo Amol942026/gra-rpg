@@ -59,6 +59,8 @@ inline void replenishDeveloperItems(Game& game){
  std::array<bool,ItemKindCount> owned{};
  for(const auto& value:game.bag)if(!value.empty())owned[int(value.kind)]=true;
  for(const auto& value:game.equipment)if(!value.empty())owned[int(value.kind)]=true;
+ // A complete test copy never changes the quest flags or consumes a shard.
+ if(!owned[int(Kind::DawnHeart)])developerBagSlot(game)=item(Kind::DawnHeart);
  for(int slot=0;slot<EquipSize;slot++)for(int id=1;id<ItemKindCount;id++){
   const Kind kind=Kind(id);
   if(!owned[id]&&gearSlot(kind)==slot)developerBagSlot(game)=item(kind);
@@ -66,7 +68,7 @@ inline void replenishDeveloperItems(Game& game){
  for(int id=1;id<ItemKindCount;id++){
   const Kind kind=Kind(id);
   // Fragments must still be collected from their guardians to test the quest.
-  if(!owned[id]&&gearSlot(kind)<0&&kind!=Kind::DawnShard&&!isAmmo(kind)&&potionSlotFor(kind)<0)
+  if(!owned[id]&&gearSlot(kind)<0&&!dawnArtifact(kind)&&!isAmmo(kind)&&potionSlotFor(kind)<0)
    developerBagSlot(game)=item(kind);
  }
  // Leave room to test picking up loot even when the catalogue fills a page.

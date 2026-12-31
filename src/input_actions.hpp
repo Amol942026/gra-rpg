@@ -164,17 +164,18 @@ Rectangle quickPickerTile(int slot){
 }
 void leftClickGameplay(V movement,double now=GetTime()){
     if(!gameplayInputAllowed()||dragging.place!=Place::None){inventoryClicks.clear();waypointClicks.site=nullptr;return;}
-#ifndef EMBERFALL_PLAYER_BUILD
-    if(game.developerSession&&inside(minimapRect())){
+    if(overMinimap(mouse)){
         inventoryClicks.clear();
+#ifndef EMBERFALL_PLAYER_BUILD
+        if(!game.developerSession||game.inTower()){waypointClicks.site=nullptr;return;}
         const auto* site=hoveredFieldSite(game.location,mouse);
-        if(waypointClicks.press(site,mouse,now)&&jumpToDeveloperSite(game,*site)){nearbyPage=0;hovered={};}
+        if(waypointClicks.press(site,mouse,now)&&jumpToDeveloperSite(game,*site)){nearbyPage=0;hovered={};minimapPan={};}
+#endif
         return;
     }
-#endif
     waypointClicks.site=nullptr;
     if(clickDeveloperSummonHud())return;
-    if(clickBagPage())return;
+    if(bagScroll.last()&&inside(bagScroll.track(false)))return;
     for(int i=0;i<QuickPickerSlotCount;i++)if(inside(quickPickerTile(i))){
         inventoryClicks.clear();game.cancelBow();quickPickerSlot=i;return;
     }
@@ -183,6 +184,6 @@ void leftClickGameplay(V movement,double now=GetTime()){
         inventoryClicks.clear();game.cancelBow();game.takeAllLoot();syncCorpsePage();return;
     }
     for(int i=0;i<5;i++)if(inside(actionRect(i))){activateMouseAction(i,movement);return;}
-    if(inside(lootPageRect())){changeLootPage(mouse.x<extraWidth()+1344?-1:1);return;}
+    if(inside(lootPageRect())){changeLootPage(mouse.x<lootPageMid()?-1:1);return;}
     clickWorldOrInventory(now);
 }

@@ -36,10 +36,36 @@ bool clickSkills(){
  }
  if(inside(skillsConfirm()))confirmSkills();return true;
 }
-std::array<RenderTexture2D,SkillCount> skillIconArt{};
+constexpr int SkillCell=256,SkillColumns=3,SkillRows=2;
+static_assert(SkillColumns*SkillRows==SkillCount);
+Texture2D skillIconArt{},rollArt{};
+Rectangle skillSource(Skill skill){
+ const int i=int(skill);
+ return {float(i%SkillColumns*SkillCell),float(i/SkillColumns*SkillCell),SkillCell,SkillCell};
+}
+// Fill the same hit area that the player clicks. The caption sits on the art.
+void actionIllustration(Texture2D art,Rectangle src,Rectangle slot,float opacity=1){
+ const Rectangle area{slot.x+1,slot.y+1,slot.width-2,slot.height-2};
+ const float inset=src.width*.012f; // keep adjacent cells out of the mip footprint
+ src.x+=inset;src.y+=inset;src.width-=2*inset;src.height-=2*inset;
+ DrawTexturePro(art,src,area,{},0,Fade(WHITE,opacity));
+ DrawRectangleGradientV(int(area.x),int(area.y+area.height-26),int(area.width),16,
+                        Fade(Ink,0),Fade(Ink,.83f));
+ DrawRectangleGradientV(int(area.x),int(area.y+area.height-10),int(area.width),10,
+                        Fade(Ink,.83f),Fade(Ink,.97f));
+}
+// A logical pixel can be narrower than a screen pixel at 80% UI scale.
 void skillIcon(Skill skill,float x,float y,float size=1,float alpha=1){
- const auto& art=skillIconArt[int(skill)];
- if(art.id){DrawTexturePro(art.texture,{0,0,128,-128},{x-32*size,y-32*size,64*size,64*size},{0,0},0,Fade(WHITE,alpha));return;}
+ if(skillIconArt.id){
+  const Rectangle source=skillSource(skill);
+  const float side=std::round(60*size);
+  const Rectangle area{std::round(x-side*.5f),std::round(y-side*.5f),side,side};
+  DrawTexturePro(skillIconArt,source,area,{},0,Fade(WHITE,alpha));
+  uiFrameBorder(area,1,Fade(Gold,.5f*alpha));
+  if(side>=80)for(float dx:{0.f,side-4})for(float dy:{0.f,side-4})
+   rect(area.x+dx,area.y+dy,4,4,Fade(Gold,.76f*alpha));
+  return;
+ }
  if(skill==Skill::Healing){
   Color c=Fade(rgb(129,235,161),alpha);ellipse(x,y,23*size,23*size,Fade(rgb(38,94,63),alpha));
   ellipseOutline(x,y,23*size,23*size,c);rect(x-5*size,y-16*size,10*size,32*size,c);rect(x-16*size,y-5*size,32*size,10*size,c);
@@ -52,15 +78,26 @@ void skillIcon(Skill skill,float x,float y,float size=1,float alpha=1){
  else{for(int i=0;i<3;i++)line(x+(-19+i*6)*size,y+(9+i*3)*size,x+(8+i*6)*size,y+(-18+i*3)*size,Fade(color,alpha*.7f),2*size);}
 }
 void makeSkillArt(){
- // Rasterize the new HUD icons once; attacks and projectiles remain animated geometry.
- for(int i=0;i<SkillCount;i++){
-  RenderTexture2D art=LoadRenderTexture(128,128);if(!art.id)continue;
-  BeginTextureMode(art);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,2});
-  skillIcon(static_cast<Skill>(i),32,32);EndMode2D();EndTextureMode();
-  SetTextureFilter(art.texture,TEXTURE_FILTER_BILINEAR);skillIconArt[i]=art;
+ if(!rollArt.id){
+  inventory_icons::loadAtlas(rollArt,"assets/media/unik-wedrowca/unik.png",256,256);
+  if(rollArt.id){
+   GenTextureMipmaps(&rollArt);
+   SetTextureFilter(rollArt,TEXTURE_FILTER_TRILINEAR);
+   SetTextureWrap(rollArt,TEXTURE_WRAP_CLAMP);
+  }
  }
+ if(skillIconArt.id)return;
+ inventory_icons::loadAtlas(skillIconArt,"assets/media/hud-wedrowca/umiejetnosci.png",SkillColumns*SkillCell,SkillRows*SkillCell);
+ if(!skillIconArt.id)return;
+ GenTextureMipmaps(&skillIconArt);
+ SetTextureFilter(skillIconArt,TEXTURE_FILTER_TRILINEAR);
+ SetTextureWrap(skillIconArt,TEXTURE_WRAP_CLAMP);
 }
-void unloadSkillArt(){for(auto& art:skillIconArt){if(art.id)UnloadRenderTexture(art);art={};}}
+void unloadSkillArt(){
+ if(skillIconArt.id)UnloadTexture(skillIconArt);
+ if(rollArt.id)UnloadTexture(rollArt);
+ skillIconArt={};rollArt={};
+}
 void drawSkillsMenu(){
  shadeScreen(rgb(6,15,18,215));panel({225,100,990,682},Panel);line(250,121,1190,121,Gold);
  center(game.skillAllocationPending()?TextFormat("UMIEJĘTNOŚCI — POZIOM %d",game.level):"UMIEJĘTNOŚCI BOHATERA",720,147,28,Text,true);
@@ -70,9 +107,10 @@ void drawSkillsMenu(){
   Skill skill=static_cast<Skill>(i);Rectangle card=skillCard(i);int rank=game.skillRank(skill)+skillDraft[i];
   const auto& profile=skillProfile(skill);
   const char* key=skill==Skill::Healing?"V":skill==Skill::PiercingArrow?"X":"Z";
-  const float x=card.x+76,y=card.y;
-  panel(card,inside(card)?Card:Panel);DrawRectangleLinesEx(card,1,skillDraft[i]?Green:Line);
-  skillIcon(skill,card.x+38,y+52,.94f);txt(profile.name,x,y+8,21,Text,true);
+  const float x=card.x+116,y=card.y;
+  DrawRectangleRec(card,inside(card)?Card:Panel);
+  uiFrameBorder(card,1,skillDraft[i]?Green:Line);
+  skillIcon(skill,card.x+58,y+61,1.5f);txt(profile.name,x,y+8,21,Text,true);
   txt(TextFormat("%s · %d many%s · %s",profile.weaponName,profile.mana,skill==Skill::PiercingArrow?" + 1 strzała":"",key),x,y+35,14,Gold);
   txt(profile.effect,x,y+57,14,Muted);
   txt(skill==Skill::Healing?(rank?"POZNANE":"NIEZNANE"):TextFormat("RANGA %d",rank),x,y+89,14,skillDraft[i]?Green:rank?Gold:Muted);
@@ -100,7 +138,7 @@ PotionPickerChoices potionPickerChoices(int slot){
 }
 Rectangle quickPickerBounds(int slot,int rowCount){
  const float height=78.f+57.f*rowCount;
- return {quickPickerTile(slot).x,WorldH-108.f-height,350,height};
+ return {std::min(quickPickerTile(slot).x,WorldW-362.f),WorldH-108.f-height,350,height};
 }
 Rectangle quickPickerOption(Rectangle bounds,int row){
  return {bounds.x+12,bounds.y+52.f+57.f*row,bounds.width-24,49};
@@ -136,7 +174,7 @@ void drawQuickPicker(){
  const auto potions=potionPickerChoices(potionSlot);
  const int count=isSkill?2:potions.count;
  const auto bounds=quickPickerBounds(slot,count);
- panel(bounds,rgb(14,23,28,252));DrawRectangleLinesEx(bounds,1,Fade(Gold,.8f));
+ panel(bounds,rgb(14,23,28,252));uiFrameBorder(bounds,1,Fade(Gold,.8f));
  const char* category=isSkill?skillSlotCategories[slot]:potionSlot==0?"MIKSTURY ZDROWIA":"MIKSTURY MANY";
  const char* key=isSkill?skillSlotKeys[slot]:potionBindings[potionSlot].label;
  txt(category,bounds.x+16,bounds.y+13,17,Gold,true);
@@ -149,7 +187,7 @@ void drawQuickPicker(){
   const bool enabled=!isSkill||!hasItem||game.skillRank(skill)>0;
   const bool selected=isSkill?game.skillAssigned[slot]==hasItem:game.potionAssigned[potionSlot]==potion;
   panel(row,enabled&&inside(row)?rgb(45,56,52):Card);
-  DrawRectangleLinesEx(row,1,selected?Gold:Line);
+  uiFrameBorder(row,1,selected?Gold:Line);
   if(!hasItem)line(row.x+15,row.y+25,row.x+29,row.y+25,Muted,2);
   else if(isSkill)skillIcon(skill,row.x+22,row.y+25,.53f,enabled?1.f:.42f);
   else icon(item(potion),row.x+22,row.y+25,.62f);
@@ -168,19 +206,23 @@ void drawSkillHud(){
   bool armed=assigned&&skill==Skill::PiercingArrow&&game.piercingArrowArmed;
   const bool highlighted=quickPickerSlot==i||(gameplayInputAllowed()&&inside(button));
   panel(button,armed?rgb(31,62,66):highlighted?Card:Panel);
-  DrawRectangleLinesEx(button,1,armed?rgb(126,215,232):highlighted?Gold:Line);
+  uiFrameBorder(button,1,armed?rgb(126,215,232):highlighted?Gold:Line);
   if(assigned){
-   skillIcon(skill,button.x+33,button.y+23,.72f,learned&&weapon?1.f:.3f);
+   const float opacity=learned&&weapon?1.f:.41f;
+   if(skillIconArt.id)actionIllustration(skillIconArt,skillSource(skill),button,opacity);
+   else skillIcon(skill,button.x+32,button.y+26,.93f,opacity);
    if(!learned){
     float x=button.x+33,y=button.y+23;
     ellipseOutline(x,y-4,5,6,Muted);
-    rect(x-8,y-3,16,13,Panel);DrawRectangleLinesEx({x-8,y-3,16,13},1,Muted);
+    rect(x-8,y-3,16,13,Panel);uiFrameBorder({x-8,y-3,16,13},1,Muted);
     rect(x-1,y,2,5,Muted);
    }
    float cooldown=game.skillCooldown(skill)/profile.cooldown;
    if(cooldown>0)rect(button.x+1,button.y+1,button.width-2,(button.height-2)*std::clamp(cooldown,0.f,1.f),Fade(Ink,.65f));
   }else line(button.x+24,button.y+23,button.x+42,button.y+23,Muted,2);
-  center(assigned?TextFormat("%s · %d MP",skillSlotKeys[i],profile.mana):skillSlotKeys[i],button.x+32,button.y+46,14,assigned&&learned&&weapon?Gold:Muted);
+  const char* caption=assigned?TextFormat("%s · %d MP",skillSlotKeys[i],profile.mana):skillSlotKeys[i];
+  center(caption,button.x+32,button.y+47,14,Ink);
+  center(caption,button.x+32,button.y+46,14,assigned&&learned&&weapon?Gold:Muted);
   center(assigned?(learned?profile.label:"ZABLOK."):"PUSTY",button.x+32,WorldH-30,14,Muted);
   if(!inside(button)||!gameplayInputAllowed())continue;
   const float x=button.x,y=WorldH-292;

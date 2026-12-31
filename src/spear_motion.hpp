@@ -6,6 +6,7 @@
 #include "spear_timing.hpp"
 #include "weapon_profiles.hpp"
 #include "generated/spear_motion_data.hpp"
+#include "generated/spear_push.hpp"
 
 namespace ember::spear_motion {
 inline data::Key sample(Kind kind,float progress){
@@ -22,7 +23,15 @@ inline data::Key sample(Kind kind,float progress){
 inline float apply(hero_motion::Pose& pose,Kind kind,float progress,float gait,float stride){
  using namespace hero_motion;
  namespace bone=hero_motion::data;
- const auto key=sample(kind,progress);
+ auto key=sample(kind,progress);
+ static_assert(std::size(data::push)==SpearFrames+1);
+ const float frame=std::clamp(progress,0.f,1.f)*SpearFrames;
+ const int i=std::min(int(frame),SpearFrames-1);
+ const float thrust=data::push[i]+(data::push[i+1]-data::push[i])*(frame-i);
+ // Both IK grips advance with the shoulder. Keep the butt behind the rear hand.
+ key.lean+=5.f*thrust;
+ key.rearF+=1.5f*thrust;
+ key.slide=std::min(key.slide+10.5f*thrust,-weapon_profiles::SpearHeel-2.5f);
  const float carry=gait*stride*(1-ease(std::min(progress,1-progress)/.14f));
  // Tip the upper body from the hips so the lunge keeps both feet anchored.
  bend(pose,bone::Spine,mul(axisAngle({0,0,1},key.yaw),axisAngle({1,0,0},-key.lean)),
