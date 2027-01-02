@@ -257,7 +257,7 @@ inline void marker(int kind,Vector2 p,float size){
   line(p.x-d*.9f,p.y+size*.22f,p.x-d*.22f,p.y+size*.9f,Gold,1.2f);
  }
 }
-inline Rectangle timerArea(int row){return {30,103.f+row*32,173,28};}
+inline Rectangle timerArea(int row){return {30,156.f+row*32,173,28};}
 inline bool overTimer(Vector2 point){
  int row=0;
  for(int k=0;k<Rows;k++)if(game.shrineSeconds(k)>0&&CheckCollisionPointRec(point,timerArea(row++)))return true;

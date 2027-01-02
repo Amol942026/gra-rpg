@@ -40,8 +40,8 @@ inline void uproot(const Enemy& e){
 inline void target(V position,float progress){
  Vector2 p=screen(position);float w=BoulderImpactRadius*56.568543f,h=w*.5f;
  Color amber=rgb(237,150,83);ellipse(p.x,p.y,w,h,Fade(amber,.10f));
- ellipseOutline(p.x,p.y,w,h,Fade(amber,.65f));ellipseOutline(p.x,p.y,w*(.36f+.62f*progress),h*(.36f+.62f*progress),Fade(Gold,.8f));
- line(p.x-5,p.y,p.x+5,p.y,amber,1);line(p.x,p.y-3,p.x,p.y+3,amber,1);
+ combat_markers::oval(p.x,p.y,w,h,Fade(amber,.65f));combat_markers::oval(p.x,p.y,w*(.36f+.62f*progress),h*(.36f+.62f*progress),Fade(Gold,.8f));
+ combat_markers::strokeLine({p.x-5,p.y},{p.x+5,p.y},1,amber);combat_markers::strokeLine({p.x,p.y-3},{p.x,p.y+3},1,amber);
 }
 inline void ground(){
  if(game.location!=WorldLocation::Forest&&!game.developerSession)return;

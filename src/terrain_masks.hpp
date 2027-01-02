@@ -18,7 +18,7 @@ struct Chart {
   return {(sum+diff)*.5f,(sum-diff)*.5f};
  }
  template<class Paint> Texture2D bake(Paint paint)const{
-  constexpr int detail=3,w=180*detail,h=112*detail;
+  constexpr int detail=6,w=180*detail,h=112*detail;
   std::vector<Color> data(w*h);
   for(int y=0;y<h;y++)for(int x=0;x<w;x++){
    const V p=world((x+.5f)/detail,(y+.5f)/detail);

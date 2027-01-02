@@ -128,6 +128,41 @@ struct Funnel {
   }
  }
 };
+// A travelling pulse leaves each wing on its power stroke. Anchor the
+// stream in world space so it follows the owl's aim, including on slopes.
+inline void fan(const Enemy& e,bool front){
+ const float age=e.owlClock,fade=sun_wind::at(sun_wind::sit,age/ridge::GustDuration);
+ if(fade<=.001f)return;
+ const V aim=normalized(game.player-e.pos),side{-aim.y,aim.x};
+ const auto start=screen(e.pos),end=screen(e.pos+aim*ridge::GustReach);
+ const V dir=normalized({end.x-start.x,end.y-start.y}),normal{-dir.y,dir.x};
+ if(length(dir)<.01f)return;
+ rlCheckRenderBatchLimit(8800);
+ rlBegin(RL_TRIANGLES);
+ for(int i=0;i<24;i++){
+  const float seed=i*2.39996f,sign=i%2==0?1.f:-1.f;
+  const bool mist=i<4,flake=i>=16;
+  const float span=mist?1.f:flake?.045f:.24f+.11f*std::sin(seed);
+  const float speed=mist?1.f:1.45f+.21f*std::cos(seed);
+  const float lead=mist?1.f:unit(age*speed+unit(i*.377f))*(1+span);
+  const float phase=seed+age*3;
+  const Color tint=mist?rgb(146,211,242,48):flake?rgb(233,250,255,225):rgb(204,239,255,186);
+  Strip strip{};
+  for(int j=0;j<=24;j++){
+   const float k=j/24.f,u=std::clamp(lead-(1-k)*span,0.f,1.f);
+   const float pulse=.5f+.5f*std::cos((3*age-u*1.72f)*Tau);
+   const float swirl=phase+u*7.7f+(front?1.52f:0);
+   const float z=(front?1:-1)*.13f+std::sin(swirl)*(.14f+.45f*u);
+   const float off=sign*(.94f-.76f*std::sin(PI*.82f*u))+.42f*std::cos(swirl)*(1+u)+z;
+   const auto at=screen(e.pos+aim*(ridge::GustReach*u)+side*off);
+   const V center{at.x,at.y-27-12*std::cos(swirl)-9*pulse+12*u};
+   const float alpha=fade*std::sin(PI*k)*enemy_death::window(u,0,.14f)*(1-enemy_death::window(u,.70f,1.f));
+   const float width=mist?17+9*pulse:flake?1.7f:1.7f+1.7f*pulse;
+   strip.sample(center,normal*width,alpha*(.55f+.45f*pulse),tint,j==0);
+  }
+ }
+ rlEnd();
+}
 inline void draw(const Enemy& e,bool front){
  const bool rising=e.owlFlight==ridge::Flight::StormRise,settling=e.owlFlight==ridge::Flight::Settle;
  const float age=rising?e.owlClock-ridge::Lift:settling?ridge::StormDuration+e.owlClock:e.owlClock;
@@ -153,6 +188,9 @@ inline void draw(const Enemy& e,bool front){
 }
 inline void owlStorms(bool front){
  for(const auto& e:game.enemies)
-  if(e.alive&&e.type==CopperOwl&&ridge::stormPhase(e.owlFlight))owl_wind::draw(e,front);
+  if(e.alive&&e.type==CopperOwl){
+   if(e.owlFlight==ridge::Flight::Gust)owl_wind::fan(e,front);
+   else if(ridge::stormPhase(e.owlFlight))owl_wind::draw(e,front);
+  }
 }
 }

@@ -30,11 +30,29 @@ static bool checkCoverageMask(){
 static bool checkOutlines(){
  size_t pixels=0,errors=0;
  int textures=0;
+ auto sample=[](Texture2D tex)->Image{
+  // Reading R8 back directly bypasses the swizzle. Exercise real shader
+  // sampling with blending disabled to check even zero-alpha texels.
+  auto sampled=render_targets::colorOnly(tex.width,tex.height);
+  if(!sampled.id)return {};
+  BeginTextureMode(sampled);
+  ClearBackground(BLANK);
+  rlDisableColorBlend();
+  DrawTexture(tex,0,0,WHITE);
+  rlDrawRenderBatchActive();
+  rlEnableColorBlend();
+  EndTextureMode();
+  Image mask=LoadImageFromTexture(sampled.texture);
+  UnloadRenderTexture(sampled);
+  if(mask.data)ImageFlipVertical(&mask);
+  return mask;
+ };
  auto check=[&](Texture2D texture,const auto& alpha,int w,int h,int radius,int seed,int inner,
                 int inset=0,int extra=0,int ink=255){
-  if(!texture.id||texture.format!=PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA||w<=0||h<=0||texture.width%w||texture.height%h||
+  if(!texture.id||(texture.format!=PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA&&
+     texture.format!=PIXELFORMAT_UNCOMPRESSED_GRAYSCALE)||w<=0||h<=0||texture.width%w||texture.height%h||
      alpha.size()!=size_t(texture.width*texture.height)){++errors;return;}
-  Image captured=LoadImageFromTexture(texture);
+  Image captured=sample(texture);
   if(!captured.data){++errors;return;}
   Color* actual=LoadImageColors(captured);
   if(!actual){UnloadImage(captured);++errors;return;}
@@ -48,17 +66,30 @@ static bool checkOutlines(){
       if(dx*dx+dy*dy<=radius*radius+extra&&x+dx>=0&&x+dx<w&&y+dy>=0&&y+dy<h&&
          alpha[n+dy*texture.width+dx]>=seed){edge=true;break;}
      }
-    if(actual[n].a!=(edge?ink:0)||(edge&&(actual[n].r!=255||actual[n].g!=255||actual[n].b!=255)))++errors;
+    const int gray=edge?255:0;
+    if(actual[n].a!=(edge?ink:0)||actual[n].r!=gray||actual[n].g!=gray||actual[n].b!=gray)++errors;
    }
   }
   if(before!=errors)std::cerr<<"Rim texture "<<texture.id<<" ("<<w<<'x'<<h<<") mismatches "<<errors-before<<'\n';
   pixels+=alpha.size();++textures;
   UnloadImageColors(actual);UnloadImage(captured);
  };
+ size_t movingBytes=0;
  for(int i=0;i<PropTypeCount;++i){
   const Texture2D edge=propOutlines[i];
-  check(edge,propMasks[i],edge.width,edge.height,int(3*edge.width/(180*propArtScale(i))),1,1,0,1);
+  Image source=LoadImageFromTexture(propArt[i].texture);
+  if(!source.data){++errors;continue;}
+  ImageFlipVertical(&source);
+  Color* rgba=LoadImageColors(source);
+  const size_t count=size_t(source.width)*source.height;
+  if(!rgba||count!=propMasks[i].size()||source.width!=edge.width||source.height!=edge.height)++errors;
+  else for(size_t n=0;n<count;++n)errors+=rgba[n].a!=propMasks[i][n];
+  if(tree_wind::moves(i))movingBytes+=count;
+  if(rgba)UnloadImageColors(rgba);
+  UnloadImage(source);
+  check(edge,propMasks[i],edge.width,edge.height,int(3*edge.width/(180*propArtScale(i))),160,160,0,1);
  }
+ std::cout<<"Moving plant alpha bytes shared="<<movingBytes<<'\n';
  for(const auto& part:tower_furniture::sprites)check(part.outline,part.mask,part.w,part.h,4,1,1,4);
  for(int i=0;i<2;++i)check(tower_stairs::outlines[i],tower_stairs::masks[i],tower_stairs::ArtWidth,tower_stairs::ArtHeight,4,1,1,4);
  check(treasure_art::outline,treasure_art::alpha,treasure_art::Cell,treasure_art::Cell,5,97,97);
@@ -82,21 +113,8 @@ static bool checkOutlines(){
   const auto tex=atlas.silhouette;
   if(!tex.id||(tex.format!=PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA&&tex.format!=PIXELFORMAT_UNCOMPRESSED_GRAYSCALE)||
      atlas.alpha.size()!=size_t(tex.width)*tex.height){++errors;return;}
-  // Reading R8 back directly bypasses the swizzle. Exercise real shader
-  // sampling with blending disabled to check even zero-alpha texels.
-  auto sampled=render_targets::colorOnly(tex.width,tex.height);
-  if(!sampled.id){++errors;return;}
-  BeginTextureMode(sampled);
-  ClearBackground(BLANK);
-  rlDisableColorBlend();
-  DrawTexture(tex,0,0,WHITE);
-  rlDrawRenderBatchActive();
-  rlEnableColorBlend();
-  EndTextureMode();
-  Image mask=LoadImageFromTexture(sampled.texture);
-  UnloadRenderTexture(sampled);
+  Image mask=sample(tex);
   if(!mask.data){++errors;return;}
-  ImageFlipVertical(&mask);
   Color* actual=LoadImageColors(mask);
   if(!actual){UnloadImage(mask);++errors;return;}
   const auto before=errors;
@@ -109,6 +127,7 @@ static bool checkOutlines(){
   UnloadImageColors(actual);UnloadImage(mask);
  };
  volcano_actors::loadBaseSheets(true);
+ regional_enemy_art::loadBaseSheets(true);
  for(const auto& atlas:volcano_actors::atlases)filled(atlas);
  for(const auto& atlas:regional_enemy_art::atlases)filled(atlas);
  filled(regional_enemy_art::duneEyeFall);filled(regional_enemy_art::sporekinBack);

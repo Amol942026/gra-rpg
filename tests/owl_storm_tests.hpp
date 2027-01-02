@@ -3,6 +3,81 @@
 // Start the encounter from normal surveillance, including a patrol at the
 // edge of sight and a wounded bird recovering just outside dive range.
 void owlTakeoffTests(){
+ for(int hz:{30,60,144}){
+  Game arena(12593);arena.activateField(WorldLocation::Ridge);
+  arena.props.clear();arena.ridgeLight={true,true,true};
+  const V perch=ridge::Arena;
+  arena.enemies={arena.makeEnemy(1220,CopperOwl,perch)};
+  auto& caster=arena.enemies.front();
+  arena.player=perch+V{2.6f,0};caster.owlGustCd=0;
+  const auto hp=arena.hp;float furthest=0;
+  bool steady=true;int rolls=0;
+  for(int i=0;i<hz*5;i++){
+   const V toward=normalized(caster.pos-arena.player);
+   if(i%hz==0&&arena.startRoll(toward))++rolls;
+   arena.update(1.f/hz,toward,false,true);
+   const float d=distance(caster.pos,arena.player);
+   furthest=std::max(furthest,d);
+   steady&=(i==hz*5-1||caster.owlFlight==ridge::Flight::Gust)&&d>2.58f&&distance(caster.pos,perch)<.001f&&arena.walkable(arena.player);
+  }
+  check(steady&&rolls>=2&&furthest>6&&arena.hp==hp,"gust pushes a sprinting, rolling hero without damage");
+  check(caster.owlFlight==ridge::Flight::Watch&&caster.owlGustCd>20,"gust releases the hero after exactly five seconds");
+ }
+ for(int type:{int(EclipseMoth),int(ShardHedgehog),int(SlateIbex),int(FrostLynx)}){
+  Game arena(12593);arena.activateField(WorldLocation::Ridge);
+  const V perch=ridge::Arena;
+  arena.props.clear();arena.ridgeLight={true,true,true};
+  arena.enemies={arena.makeEnemy(1220,CopperOwl,perch),arena.makeEnemy(1221,type,perch+V{2.8f,0})};
+  arena.player=perch+V{5,0};arena.enemies[0].owlGustCd=0;
+  auto& mob=arena.enemies[1];const auto hp=mob.hp;
+  if(type==FrostLynx){mob.boarRush=.2f;mob.boarDirection={-1,0};}
+  arena.update(.05f,{},false);
+  check(mob.pos.x>perch.x+2.94f&&mob.hp==hp&&mob.boarRush==0,"gust moves every ridge species, including a pouncing lynx, without damage");
+  std::vector<V> intent(2);
+  Game::StrideStart states[2]{};
+  for(V offset:{V{-3,0},V{3,3},V{10,0}}){
+   mob.pos=perch+offset;
+   arena.blowEnemies(arena.enemies[0],.05f,intent,states);
+   check(length(intent[1])==0&&!states[1].windDriven,"gust excludes opponents behind the bird, to its side and past its reach");
+  }
+ }
+ for(int hz:{20,60,144}){
+  Game arena(12593);arena.activateField(WorldLocation::Ridge);
+  arena.props.clear();arena.ridgeLight={true,true,true};
+  const V at=ridge::StairHead;
+  arena.enemies={arena.makeEnemy(1,CopperOwl,at),arena.makeEnemy(2,ShardHedgehog,at+V{3,0}),
+                 arena.makeEnemy(3,FrostLynx,at+V{4.52f,0}),arena.makeEnemy(4,SlateIbex,at+V{6.14f,0})};
+  arena.player=at+V{1.75f,0};arena.enemies.front().owlGustCd=0;
+  for(auto& e:arena.enemies)e.attack=e.abilityCd=e.boarChargeCd=20;
+  bool clear=true;
+  for(int frame=0;frame<5*hz-1;++frame){
+   if(frame%hz==0)arena.startRoll({-1,0});
+   arena.update(1.f/hz,{-1,0},false,true);
+   clear&=arena.walkable(arena.player);
+   for(const auto& e:arena.enemies){
+    clear&=arena.enemyPositionClear(e.pos,e.radius(),0)&&distance(e.pos,arena.player)>=e.radius()+HeroBodyRadius-.00001f;
+    for(const auto& other:arena.enemies)if(other.id>e.id)
+     clear&=distance(e.pos,other.pos)>=e.radius()+other.radius()-.00001f;
+   }
+  }
+  check(clear&&arena.enemies[1].pos.x>at.x+5,"gust keeps a rolling hero and the entire pack separated against a cliff");
+ }
+ {Game arena(12593);arena.activateField(WorldLocation::Ridge);arena.player=ridge::Mirrors[0]+V{0,1};
+  check(arena.useRidgeMirror(0)&&!arena.ridgeLight.steps,"the mirror starts a timed thaw");
+  arena.update(.05f,{},false);
+  const float remaining=arena.ridgeMelt[0];
+  check(remaining>0&&remaining<ridge::MeltDuration&&arena.useRidgeMirror(0)&&arena.ridgeMelt[0]==remaining,"repeated clicks cannot restart thaw");
+  for(int i=0;i<36;i++)arena.update(.05f,{},false);
+  check(arena.ridgeLight.steps&&arena.ridgeMelt[0]==0,"thaw opens staircase after the animation");
+ }
+ {
+  Enemy bird{};bird.type=CopperOwl;bird.owlWhistled=true;bird.owlCooldown=ridge::OwlCooldown;
+  const float contact=bird.owlFlightHeight();
+  bird.owlCooldown-=.16;
+  check(contact<1&&bird.owlFlightHeight()>contact+12,"owl is already airborne 160 ms after the dive");
+  bird.owlFlight=ridge::Flight::Exposed;bird.owlClock=1.84f;
+  check(bird.owlFlightHeight()>10,"the staggered owl recovers before the next approach");
+ }
  using ridge::Flight;
  for(int route=0;route<6;++route){
   Game arena(route>=3?12593:147931);
@@ -555,7 +630,39 @@ void owlHeadingTests(){
   check(aligned&&samples>2&&landed,"the owl faces the locked dive from takeoff to impact even when the hero slips behind it");
  }
 }
+// Follow the moving bird until the signal. Continuing the same sidestep
+// must not be a free dodge. After the signal the marked spot is final.
+void owlStrafeTests(){
+ using ridge::Flight;
+ enum class Response { Continue, Reverse, Roll };
+ for(int hz:{20,24,27,30,43,60,90,120,144,240})
+  for(auto response:{Response::Continue,Response::Reverse,Response::Roll}){
+   auto g=emptyArena();g.player={87,74};g.chests={};g.shrines={};
+   check(g.quickTransfer({Place::Bag,3}),"equip boots for the banking approach");
+   g.enemies={g.makeEnemy(56,CopperOwl,g.player+V{4.85f,0})};
+   auto& bird=g.enemies.front();
+   bird.behavior=EnemyBehavior::Chase;bird.owlFlight=Flight::Rise;
+   bird.owlFrom=bird.pos;bird.owlTarget=g.player;bird.owlCooldown=0;
+   const float hp=g.hp;
+   V mark{};bool locked=false,rolled=false;
+   for(int n=0;n<2*hz&&bird.owlFlight!=Flight::Watch;++n){
+    const V toward=normalized(bird.pos-g.player);
+    V move{toward.y,-toward.x};
+    if(locked&&response==Response::Reverse)move=move*-1;
+    if(!bird.highOwl())move=distance(g.player,bird.pos)>1.55f?toward:V{};
+    if(response==Response::Roll&&!rolled&&bird.owlFlight==Flight::Dive&&ridge::Dive-bird.owlClock<=.17f)
+     rolled=g.startRoll({0,1});
+    g.update(1.f/hz,move,false);
+    if(bird.owlWhistled&&!locked){mark=bird.owlTarget;locked=true;}
+    if(locked)check(distance(mark,bird.owlTarget)<.00001f,"the whistle fixes the talon mark during sidesteps and rolls");
+   }
+   check(locked&&bird.owlFlight==Flight::Watch&&(response!=Response::Roll||rolled),"complete a marked strike and the requested response");
+   check((g.hp<hp)==(response==Response::Continue),"strafe prediction rewards reacting to the whistle");
+  }
+}
+
 void owlStormTests(){
+ owlStrafeTests();
  owlHeadingTests();
  owlContactTests();
  owlBeamTests();

@@ -48,7 +48,7 @@ void enemyDeathTests(){
         "the fall reaches contact at the authored time and holds the pose for ground particles");
   for(float rate:{30.f,60.f,120.f}){
    Game arena(104);
-   arena.player={20,20};arena.props.clear();arena.enemies.clear();arena.developerSession=true;
+   arena.player={20,20};arena.props.clear();arena.enemies.clear();arena.developerSession=true;arena.level=DeveloperLevel;
    const V anchor{21.25f,20};
    arena.enemies.push_back({42,type,anchor,anchor,100,100});
    Enemy& e=arena.enemies.front();e.animation.phase=.25f;e.animation.moving=true;e.animation.direction=Direction::NW;e.windup=.2f;
@@ -63,7 +63,7 @@ void enemyDeathTests(){
    check(enemyDyingCue(cry)&&cueCount(arena,cry)==1&&enemyLandingCue(landing)&&cueCount(arena,landing)==0,
          "the death voice starts with the lethal pose, before a separate ground contact cue");
    const auto rng=arena.rng;arena.hit(e,10000);
-   check(arena.kills==1&&arena.rng==rng&&e.deathProgress()==0,"dead enemy cannot restart death or reroll loot");
+   check(arena.kills==1&&arena.xp==enemyInfo(type).experience&&arena.rng==rng&&e.deathProgress()==0,"dead enemy cannot restart death or reroll loot");
    const float dt=1/rate;
    float previous=0,elapsed=0,landed=-1;
    bool advancing=true,groundedOnCue=true;

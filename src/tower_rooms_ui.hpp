@@ -1,4 +1,6 @@
 #pragma once
+void towerParagraph(const std::string&,float,float,float,Color);
+#include "charmer_dialogue.hpp"
 Rectangle towerCloseButton(){return {1069,165,53,38};}
 Rectangle towerPageButton(bool next){return {next?960.f:330.f,665,150,43};}
 Rectangle towerRecipeButton(int index){return {351.f+index*405,487,320,44};}
@@ -6,18 +8,18 @@ bool useTowerTarget(WorldHover hit){
  if(!gameplayInputAllowed()||!game.inTower())return false;
  if(hit.kind==HoverKind::TowerStair){if(!game.climbTower(hit.index)){game.say("Podejdź do schodów, aby zmienić piętro.");return false;}dragging={};nearbyPage=0;hovered={};return true;}
  if(hit.kind!=HoverKind::TowerObject)return false;
- const auto& objects=towerFurnishings(game.towerFloor);
+ const auto& objects=game.furnishings();
  if(hit.index<0||hit.index>=int(objects.size())||!towerInteractive(objects[hit.index].type))return false;
  if(!game.towerObjectReachable(hit.index)){game.say("Podejdź bliżej wyposażenia (2,3 pola).");return false;}
  int type=objects[hit.index].type;
  if(type==4)return game.restAtTower(hit.index);if(type==9)return game.toggleTowerRune(hit.index);
- clearStoryMenus();towerPanelObject=hit.index;towerPage=0;towerPanelOpen=true;if(type==MerchantObjectType)openMerchantSelection();game.messageTime=0;game.sound(Cue::Ui,game.player);return true;
+ clearStoryMenus();towerPanelObject=hit.index;towerPage=0;towerPanelOpen=true;if(type==MerchantObjectType)openMerchantSelection();if(type==CharmerObjectType)charmer_dialogue::start();game.messageTime=0;game.sound(Cue::Ui,game.player);return true;
 }
 WorldHover nearestTowerTarget(){
  WorldHover target;float best=999;
  if(game.mageReachable()){best=distance(game.player,MagePosition);target.kind=HoverKind::Mage;}
  for(int direction:{-1,1})if(game.stairReachable(direction)){float d=distance(game.player,direction==1?TowerStairUp:TowerStairDown);if(d<best){best=d;target.kind=HoverKind::TowerStair;target.index=direction;}}
- const auto& objects=towerFurnishings(game.towerFloor);
+ const auto& objects=game.furnishings();
  for(int i=0;i<int(objects.size());i++)if(game.towerObjectReachable(i)){float d=distance(game.player,objects[i].pos);if(d<best){best=d;target.kind=HoverKind::TowerObject;target.index=i;}}
  return target;
 }
@@ -31,7 +33,8 @@ bool nearestTowerInteraction(){
 void closeTowerPanel(){bagScroll.held=false;towerPanelOpen=false;towerPanelObject=-1;game.sound(Cue::Ui,game.player);}
 bool clickTowerPanel(){
  if(!towerPanelOpen)return false;
- int type=towerFurnishings(game.towerFloor)[towerPanelObject].type;
+ int type=game.furnishings()[towerPanelObject].type;
+ if(type==CharmerObjectType)return charmer_dialogue::click();
  if(type==MerchantObjectType)return clickMerchantPanel();
  if(inside(towerCloseButton())){closeTowerPanel();return true;}
  if(type==7){for(int i=0;i<2;i++)if(inside(towerRecipeButton(i)))game.brewTowerPotion(towerPanelObject,i==0?Kind::Health:Kind::Mana);}
@@ -40,10 +43,14 @@ bool clickTowerPanel(){
 }
 bool towerPanelInput(float dt){
  if(!towerPanelOpen)return false;
- if(!game.inTower()||towerPanelObject<0||towerPanelObject>=int(towerFurnishings(game.towerFloor).size())||game.allocationRequired||game.dead()){closeTowerPanel();return false;}
- const bool merchant=towerFurnishings(game.towerFloor)[towerPanelObject].type==MerchantObjectType;
+ if(!game.inTower()||towerPanelObject<0||towerPanelObject>=int(game.furnishings().size())||game.allocationRequired||game.dead()){closeTowerPanel();return false;}
+ const bool merchant=game.furnishings()[towerPanelObject].type==MerchantObjectType;
  if(merchant&&!game.merchantReachable()){closeTowerPanel();return true;}
  if(!IsWindowFocused())return true;
+ if(game.furnishings()[towerPanelObject].type==CharmerObjectType){
+  if(game.charmerReachable())charmer_dialogue::input(dt);else closeTowerPanel();
+  return true;
+ }
  if(merchant){
   if(IsMouseButtonPressed(MOUSE_BUTTON_RIGHT))merchantClicks.clear();
   else merchantClicks.moved(mouse.x,mouse.y);
@@ -54,14 +61,14 @@ bool towerPanelInput(float dt){
                                   IsMouseButtonDown(MOUSE_BUTTON_LEFT),IsMouseButtonReleased(MOUSE_BUTTON_LEFT)))return true;
  if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT))clickTowerPanel();return true;
 }
-void towerParagraph(const char* text,float x,float y,float width,Color color=Muted){
+void towerParagraph(const std::string& text,float x,float y,float width,Color color=Muted){
  std::istringstream words(text);std::string word,row;float yy=y;
  while(words>>word){std::string candidate=row.empty()?word:row+" "+word;if(!row.empty()&&textWidth(candidate,19)>width){txt(row,x,yy,19,color);yy+=30;row=word;}else row=candidate;}
  if(!row.empty())txt(row,x,yy,19,color);
 }
 void drawTowerPanel(){
- if(!towerPanelOpen)return;const auto& objects=towerFurnishings(game.towerFloor);if(towerPanelObject<0||towerPanelObject>=int(objects.size()))return;
- int type=objects[towerPanelObject].type;if(type==MerchantObjectType){drawMerchantPanel();return;}Color accent=towerAccent(game.towerFloor);
+ if(!towerPanelOpen)return;const auto& objects=game.furnishings();if(towerPanelObject<0||towerPanelObject>=int(objects.size()))return;
+ int type=objects[towerPanelObject].type;if(type==CharmerObjectType){charmer_dialogue::draw();return;}if(type==MerchantObjectType){drawMerchantPanel();return;}Color accent=towerAccent(game.towerFloor);
  shadeScreen(rgb(7,12,22,208));panel({290,148,860,622},rgb(22,29,38));line(325,171,1039,171,accent);
  center(type==7?"PRACOWNIA ALCHEMICZNA":type==10?"NIEBO NAD WIEŻĄ":type==12?"PIĘĆ CZĘŚCI SERCA ŚWITU":"KRONIKI ELDRINA",720,196,28,Text,true);
  center(TowerFloors[game.towerFloor].name,720,239,17,accent);panel(towerCloseButton(),inside(towerCloseButton())?Card:Panel);center("X",1095,173,20,Gold);

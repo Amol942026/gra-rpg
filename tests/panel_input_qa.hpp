@@ -20,13 +20,52 @@ template<class Check>void checkGameplayPanels(GLFWwindow* window,MenuKeyCallback
   if(mod)key(window,mod,0,0,0);
   PollInputEvents();
  };
- for(auto [code,name]:{std::pair{KEY_Q,"weapon wheel"},{KEY_K,"book"},{KEY_U,"skills"},{KEY_P,"stats"},{KEY_F2,"audio"}}){
+ for(auto [code,name]:{std::pair{KEY_Q,"weapon wheel"},{KEY_K,"book"},{KEY_U,"skills"},{KEY_P,"stats"},{KEY_O,"expedition journal"},{KEY_F2,"audio"}}){
   reset();press(code);
   check(!gameplayInputAllowed()&&!paused,std::string("open ")+name);
   check(inventoryInputAllowed()==(code==KEY_Q),std::string("inventory hover follows ")+name);
   const float before=game.time;press(KEY_ESCAPE);
   check(!paused&&gameplayInputAllowed()&&game.time==before,std::string("Escape dismisses only ")+name);
   press(KEY_ESCAPE);check(paused&&game.time==before,std::string("next Escape pauses after ")+name);
+ }
+ {
+  namespace j=journal_ui;
+  reset();press(KEY_O);
+  const auto saved=saves::encode({game,intro,towerStory,{}});
+  check(j::active&&!j::limit()&&j::book.current==0&&j::book.parts==0,"a new expedition starts with the forest chapter and an empty side list");
+  auto point=[&](Rectangle r){mouse={r.x+15+panelOrigin().x,r.y+15+panelOrigin().y};};
+  point(j::rowRect(2));press(0,0,MOUSE_BUTTON_LEFT);
+  check(j::book.selected==2,"journal row click selects the chapter in panel coordinates");
+  press(KEY_UP);press(KEY_SPACE);press(KEY_C);press(KEY_E);
+  check(j::book.selected==1&&saved==saves::encode({game,intro,towerStory,{}}),"quest inspection cannot attack, roll or advance the campaign");
+  press(KEY_O);check(gameplayInputAllowed(),"O also dismisses the journal");
+  reset();game.collectedFragments=4;game.dawnQuest=DawnQuest::AtTower;game.enterMageTower();
+  mouse={journalRect().x+23,journalRect().y+38};press(0,0,MOUSE_BUTTON_LEFT);
+  check(j::active&&j::book.parts==4&&j::book.current==4&&j::limit()>0,"HUD journal opens on returning to Eldrin");
+  mouse={j::list.x+40,j::list.y+10};
+  j::event(false,0,-1,false,false);
+  check(j::offset==j::step,"wheel moves by one journal row");
+  auto t=j::thumb();mouse={t.x+8,t.y+1};j::event(false,0,0,true,true);
+  mouse={t.x+125,j::rail.y+j::rail.height};j::event(false,0,0,false,false);
+  check(j::offset==j::limit()&&!j::drag,"dragging outside the rail reaches and releases the last row");
+  point(j::rowRect(int(j::book.rows.size())-1));press(0,0,MOUSE_BUTTON_LEFT);
+  check(j::book.rows[j::book.selected].chapter==0,"the earliest finished stage can be inspected");
+  point(j::dismiss);press(0,0,MOUSE_BUTTON_LEFT);check(!j::active&&gameplayInputAllowed(),"close button returns to the game");
+  reset();game.fieldLocation=game.location=WorldLocation::Desert;game.collectedFragments=2;
+  game.enemies={{42,DesertBossType,{20,20},{20,20},0,100}};
+  game.enemies[0].alive=false;game.enemies[0].loot[0]=item(Kind::DawnShard,2);
+  j::Journal log;log.read(game);
+  check(log.parts==1&&log.current==1&&log.objective==dawnQuestHint(game),"a shard still on its guardian is not a finished task");
+  game.enemies[0].loot[0]={};log.read(game);
+  check(log.parts==2&&log.current==2,"taking the shard advances the objective");
+  reset();game.collectedFragments=4;game.location=game.fieldLocation=WorldLocation::Ridge;
+  for(int phase=0;phase<4;phase++){
+   game.ridgeLight.steps=phase>=1;game.ridgeLight.gate=phase>=2;game.owlFreed=phase==3;
+   log.read(game);
+   check(log.current==4&&log.objective==dawnQuestHint(game),"journal tracks each mirror, the owl and the final shard");
+  }
+  reset();game.collectedFragments=5;game.enterMageTower();log.read(game);
+  check(log.completed()&&log.current==-1&&log.parts==5,"epilogue has no invented sixth task");
  }
  reset();press(KEY_P);press(KEY_F2);press(KEY_ESCAPE);
  check(!audioOpen&&statsOpen&&!paused,"closing audio returns to the previous panel");
@@ -113,12 +152,18 @@ template<class Check>void checkGameplayPanels(GLFWwindow* window,MenuKeyCallback
  check(hit.kind==HoverKind::Prop&&game.props[hit.index].type==RidgeMirror,"pointer is on the fork mirror");
  for(int shift:{0,int(KEY_LEFT_SHIFT),int(KEY_RIGHT_SHIFT)})for(bool click:{false,true}){
   game.ridgeLight={};press(click?0:KEY_E,shift,click?MOUSE_BUTTON_LEFT:-1);
+  check(game.ridgeMelt[shift?2:1]>0&&!game.ridgeLight.vault&&!game.ridgeLight.gate,"only the selected ice starts melting");
+  game.advanceSolarIce(ridge::MeltDuration);
+  check(game.ridgeLight.vault==bool(shift)&&game.ridgeLight.gate==!shift,"the selected passage opens after the thaw");
   check(game.ridgeLight.fork==(shift?2:1),std::string("fork mirror ")+(click?"click ":"E ")+"modifier "+std::to_string(shift));
  }
  game.ridgeLight={};press(0,0,MOUSE_BUTTON_RIGHT);
- check(game.ridgeLight.fork==2,"RMB sends the beam to the vault");
+ check(game.ridgeLight.fork==2&&game.ridgeMelt[2]>0,"RMB sends the beam to the vault");
+ game.advanceSolarIce(ridge::MeltDuration);
  game.ridgeLight={};
  focus(window,1);button(window,0,1,0);button(window,1,1,0);input(.016f);
+ check(game.ridgeMelt[2]>0&&!game.ridgeMelt[1],"simultaneous clicks start exactly one thaw");
+ game.advanceSolarIce(ridge::MeltDuration);
  check(game.ridgeLight.vault&&!game.ridgeLight.gate,"simultaneous mouse clicks cannot open both mirror paths");
  button(window,0,0,0);button(window,1,0,0);PollInputEvents();
  reset();game.enterMageTower();game.dawnQuest=DawnQuest::AtTower;game.towerFloor=3;

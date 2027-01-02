@@ -95,6 +95,19 @@ inline void ring(const Palette& p){
 inline void draw(const GearAppearance& look,Texture2D amulets){
     using equipment_art::color;
     const auto k=look.value.kind;
+    if(k==Kind::ScoutBoots){
+        // Chestnut leather, folded tops and crossed laces like the starter outfit.
+        boots({{134,78,49,255},{98,59,39,255},{195,145,85,255},{243,200,125,255},0,0});
+        for(int i=0;i<2;i++){
+            const float x=i?62.f:29.f,y=i?107.f:95.f;
+            for(int j=0;j<2;j++){
+                const float v=y-46.f+j*6;
+                DrawLineEx({x-8,v},{x+10,v+6},2.4f,{198,139,79,255});
+                DrawLineEx({x+10,v+1},{x-8,v+6},2.4f,{233,177,106,255});
+            }
+        }
+        return;
+    }
     Palette p{color(look.paint.primary),color(look.paint.secondary),color(look.paint.trim),color(look.paint.accent),
               regionalRealm(k),regionalGrade(k)};
     switch(look.shape){

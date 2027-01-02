@@ -3,15 +3,14 @@
 #include "sprite_outline.hpp"
 // Reusable hover outline. Do not spread opacity across atlas cell boundaries.
 inline Texture2D atlasOutline(const unsigned char* alpha,int Width,int Height,int CellW,int CellH,int Radius){
- Image border=GenImageColor(Width,Height,BLANK);
- auto* edge=static_cast<Color*>(border.data);
+ sprite_outline::Rim border(Width,Height);
  constexpr int Opaque=96;
  for(int row=0;row<Height/CellH;row++)for(int col=0;col<Width/CellW;col++){
   const int start=row*CellH*Width+col*CellW;
-  sprite_outline::paint(edge+start,Width,CellW,CellH,{Radius,Opaque+1,Opaque+1},
+  sprite_outline::paint(border.pixels.data()+start,Width,CellW,CellH,{Radius,Opaque+1,Opaque+1},
                         [&](int i){return alpha[start+i];});
  }
- Texture2D outline=sprite_outline::uploadMask(border);UnloadImage(border);
+ Texture2D outline=border.upload();
  SetTextureFilter(outline,TEXTURE_FILTER_BILINEAR);
  return outline;
 }

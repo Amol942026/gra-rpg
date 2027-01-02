@@ -11,13 +11,13 @@ struct Detail {
  int shadowDivisor,plantStep,weatherLayers,particlePercent,waterLayers;
  bool contactShadows;
 };
-// The last row is the original artwork and sampling rate. Gameplay, combat
+// The top two profiles keep silhouettes at the world resolution. Gameplay, combat
 // cues and the animation clock never depend on these budgets.
 inline constexpr Detail presets[]={
- {4,25,1, 35,1,true},
- {3,20,2, 55,2,false},
- {2,10,2, 80,3,false},
- {2, 5,3,100,3,false}
+ {3,25,1, 35,1,true},
+ {2,20,2, 55,2,false},
+ {1,10,2, 80,3,false},
+ {1, 5,3,100,3,false}
 };
 inline constexpr std::array<int,5> scales{100,90,82,75,68};
 struct Settings {

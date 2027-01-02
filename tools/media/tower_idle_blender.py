@@ -33,6 +33,29 @@ ELDRIN = (
     [(0,0),(1.25,0),(2.04,-.35),(3.5,0),(6.46,0),(7.2,.46),(8.25,.39),(9.2,0),(12.1,0),(12.78,.74),(13.35,.72),(14.08,0),(15,0)],
     [(0,0),(2.87,0),(3.85,.97),(4.3,.91),(5.37,0),(9.63,0),(10.5,.84),(10.98,.8),(12.05,0),(15,0)])
 
+# W sali głowa zajmuje zaledwie kilkanaście pikseli. Własny rytm gestów
+# pozwala zachować delikatniejszą animację w zbliżeniach fabularnych.
+def hall_shapes(x, y):
+    free = ease(68, 146, x)
+    chest = free * (1-ease(138, 343, y))
+    head = (1-ease(127, 219, y))*ease(69, 150, x)
+    arm = ease(68, 145, x)*(1-ease(146, 232, x))
+    arm *= ease(62, 194, y)*(1-ease(203, 308, y))
+    dx, dy = x-143, max(y,41)-134
+    # Obrót kaptura razem z twarzą. Dłoń wspartej ręki nie zsuwa się z laski.
+    return ((-1.6*chest, -5.9*chest),
+            (head*(1.75-dy*.058),head*dx*.058),
+            (-.9*head, 2.3*head),
+            (-.45*arm,-6.7*arm))
+
+
+HALL = (
+    [(0,0),(.96,.95),(2.28,-.18),(3.48,1),(4.83,-.20),(6.13,.91),(7.54,-.22),(8.64,.83),(10,0)],
+    [(0,0),(1.2,-.77),(1.88,-.81),(3.38,.26),(4.80,.93),(5.5,.9),(7.1,-.28),(7.85,-.37),(9,.19),(10,0)],
+    [(0,0),(1.10,0),(1.73,.79),(2.3,.44),(3.5,0),(4.83,-.21),(6.35,.8),(6.83,.72),(8.35,0),(10,0)],
+    [(0,0),(.95,.83),(1.44,.92),(2.56,-.19),(3.8,.26),(4.6,-.21),(5.82,.92),(6.33,.98),(7.48,-.17),(8.8,.26),(10,0)])
+
+
 AUTHOR_FPS = 30
 PLAYBACK_FPS = 36
 
@@ -45,7 +68,8 @@ def build(project, header, repo):
         ("Eldrin","Eldrin | oddech, spojrzenie i gest dłoni","assets/media/wieza-eldrina-ruch/eldrin.png",
          [0,42,68,79,91,105,121,139,157,179,204,233,256],
          [0,41,58,77,97,119,145,171,184,197,208,225,249,294,329,353,372,384,395,406,416],eldrin_shapes,ELDRIN)]
-    units = 24
+    configs.append(("HallEldrin","Eldrin | Sala Przybycia",*configs[0][2:5],hall_shapes,HALL))
+    units = 12
     lines = ["#pragma once","","// Baked by tools/media/tower_idle_blender.py. Offsets refer to source-paint pixels.",
              "namespace tower_idle_data {",f"inline constexpr float OffsetUnit=1.f/{units};","struct Shape { signed char xy[8]; };",
              "struct Frame { signed char channel[4]; };",

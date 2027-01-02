@@ -3,6 +3,8 @@
 #include <iostream>
 #undef main
 using MenuKeyCallback=void (*)(GLFWwindow*,int,int,int,int);
+using MenuCharCallback=void (*)(GLFWwindow*,unsigned int);
+extern "C" MenuCharCallback glfwSetCharCallback(GLFWwindow*,MenuCharCallback);
 using MenuFocusCallback=void (*)(GLFWwindow*,int);
 extern "C" MenuKeyCallback glfwSetKeyCallback(GLFWwindow*,MenuKeyCallback);
 extern "C" MenuFocusCallback glfwSetWindowFocusCallback(GLFWwindow*,MenuFocusCallback);
@@ -11,8 +13,10 @@ extern "C" MenuFocusCallback glfwSetWindowFocusCallback(GLFWwindow*,MenuFocusCal
 #include "graphics_quality_qa.hpp"
 #include "display_layout_qa.hpp"
 #include "panel_input_qa.hpp"
+#include "charmer_qa.hpp"
+#include "developer_items_qa.hpp"
 int main(int argc,char** argv){
- if(argc!=3||std::string(argv[1])!="--no-audio")return 3;
+ if((argc!=3&&argc!=4)||std::string(argv[1])!="--no-audio"||(argc==4&&std::string(argv[3])!="--background-test"))return 3;
  fs::current_path(fs::absolute(argv[0]).parent_path());fs::path output=fs::absolute(argv[2]);if(fs::exists(output))return 4;fs::create_directories(output);
  menuSaveRoot=output/fs::u8path(u8"zapisy-żółć");
  SetTraceLogLevel(LOG_ERROR);SetConfigFlags(FLAG_WINDOW_HIDDEN|FLAG_WINDOW_RESIZABLE);sync_present::useOpenGL();InitWindow(W,H,"Emberfall menu QA --no-audio");if(!IsWindowReady())return 5;SetExitKey(KEY_NULL);
@@ -66,7 +70,14 @@ int main(int argc,char** argv){
  check(nativeKey&&nativeFocus,"native raylib keyboard and focus callbacks available");
  if(nativeKey&&nativeFocus){auto release=[&](int code){nativeKey(window,code,0,0,0);BeginDrawing();ClearBackground(BLACK);EndDrawing();nativeFocus(window,1);};
   nativeFocus(window,1);nativeKey(window,KEY_ENTER,0,1,0);input(.016f);check(welcome&&!intro.active()&&menuPage==MenuPage::Difficulty&&menuSelection==1,"real Enter opens difficulty and highlights Normal");release(KEY_ENTER);
-  nativeKey(window,KEY_ENTER,0,1,0);input(.016f);check(intro.active()&&!welcome&&game.difficulty==Difficulty::Normal,"second Enter confirms Normal and starts the prologue");release(KEY_ENTER);
+  nativeKey(window,KEY_ENTER,0,1,0);input(.016f);check(menuPage==MenuPage::Name&&!intro.active()&&welcome,"second Enter opens the name form");release(KEY_ENTER);
+  auto onChar=glfwSetCharCallback(window,nullptr);glfwSetCharCallback(window,onChar);
+  check(onChar!=nullptr,"native Unicode input is installed");
+  if(onChar){
+   for(char32_t cp:std::u32string_view(U"Łukasz"))onChar(window,cp);
+   input(.016f);check(naming::value=="Łukasz","real UTF-8 input including Polish letters");
+  }
+  nativeKey(window,KEY_ENTER,0,1,0);input(.016f);check(intro.active()&&!welcome&&game.difficulty==Difficulty::Normal&&game.heroName=="Łukasz","third Enter confirms a valid name and starts the prologue");release(KEY_ENTER);
   nativeKey(window,KEY_ESCAPE,0,1,0);input(.016f);check(paused&&intro.active(),"real input Escape opens pause during prologue");release(KEY_ESCAPE);
   float frozen=intro.time;nativeKey(window,KEY_DOWN,0,1,0);input(.016f);check(paused&&menuSelection==1&&intro.time==frozen,"real Down navigates without advancing story");release(KEY_DOWN);
   nativeKey(window,KEY_ESCAPE,0,1,0);input(.016f);check(!paused&&intro.time==frozen,"real Escape resumes without advancing same frame");release(KEY_ESCAPE);
@@ -112,12 +123,18 @@ int main(int argc,char** argv){
  check(welcome&&menuPage==MenuPage::Home&&game.gold==123,"Escape cancels without starting");
  click(0);click(3);check(menuPage==MenuPage::Home&&game.gold==123,"mouse back cancels without changes");
  click(0);key(-1);key(0,true);
- check(intro.active()&&game.difficulty==Difficulty::Easy&&game.gold==0,"keyboard selects Easy");
- start();click(0);click(2);
- check(intro.active()&&!welcome&&!paused&&game.difficulty==Difficulty::Hard&&game.gold==0,"mouse starts a clean Hard prologue");intro.phase=IntroPhase::Dialogue;intro.line=4;intro.age=.5f;intro.time=9;
- key(0,false,true);check(paused&&intro.phase==IntroPhase::Dialogue&&intro.line==4,"Escape pauses prologue instead of skipping");auto age=intro.age;for(int i=0;i<20;i++)input(.05f);check(intro.age==age,"dialogue clock frozen under menu");shot("pause-prologue");click(0);check(menuPage==MenuPage::Save,"pause has functioning save action");click(0);check(menuSaves[0].valid&&menuSaves[0].difficulty==Difficulty::Hard&&menuPage==MenuPage::Save,"first slot stores Hard from prologue");shot("save-prologue");
+ check(menuPage==MenuPage::Name&&!intro.active(),"Easy also requires a name");
+ key(0,true);naming::append("Żó");naming::append("1");naming::append("?");
+ check(naming::value=="Żó"&&!naming::error.empty(),"only letters go into the field");
+ key(0,true);check(!intro.active(),"two letters not enough");naming::eraseLast();naming::append("aneta");key(0,true);
+ check(intro.active()&&game.heroName=="Żaneta"&&game.difficulty==Difficulty::Easy&&game.gold==0,"keyboard selects Easy");
+ start();click(0);click(2);naming::append("Łucjan");click(1);
+ check(menuPage==MenuPage::Difficulty&&menuSelection==2,"name back preserves difficulty");
+ click(2);click(0);
+ check(intro.active()&&game.heroName=="Łucjan"&&!welcome&&!paused&&game.difficulty==Difficulty::Hard&&game.gold==0,"mouse starts a clean Hard prologue");intro.phase=IntroPhase::Dialogue;intro.line=4;intro.age=.5f;intro.time=9;
+ key(0,false,true);check(paused&&intro.phase==IntroPhase::Dialogue&&intro.line==4,"Escape pauses prologue instead of skipping");auto age=intro.age;for(int i=0;i<20;i++)input(.05f);check(intro.age==age,"dialogue clock frozen under menu");shot("pause-prologue");click(0);check(menuPage==MenuPage::Save,"pause has functioning save action");click(0);check(menuSaves[0].valid&&menuSaves[0].heroName=="Łucjan"&&menuSaves[0].difficulty==Difficulty::Hard&&menuPage==MenuPage::Save,"first slot stores Hard from prologue");shot("save-prologue");
  click(0);check(menuPage==MenuPage::Overwrite,"overwrite needs confirmation");click(1);check(menuPage==MenuPage::Save,"overwrite cancelled");click(0);game.gold=47;click(0);check(menuSaves[0].valid&&menuStore().load(0).game.gold==47,"confirmed overwrite saved state");
- key(0,false,true);click(1);click(0);check(menuPage==MenuPage::ReplaceSession,"in-game load confirms session replacement");click(1);check(game.gold==47&&menuPage==MenuPage::Load,"load cancel leaves active game untouched");intro.line=8;game=Game(123,Difficulty::Easy);game.gold=999;click(0);click(0);check(paused&&!welcome&&intro.line==4&&game.gold==47&&game.difficulty==Difficulty::Hard,"load restores dialogue and game atomically");key(0,false,true);check(!paused&&intro.active(),"Escape resumes restored prologue");
+ key(0,false,true);click(1);click(0);check(menuPage==MenuPage::ReplaceSession,"in-game load confirms session replacement");click(1);check(game.gold==47&&menuPage==MenuPage::Load,"load cancel leaves active game untouched");intro.line=8;game=Game(123,Difficulty::Easy);game.gold=999;click(0);click(0);check(paused&&!welcome&&intro.line==4&&game.gold==47&&game.difficulty==Difficulty::Hard&&game.heroName=="Łucjan","load restores dialogue and game atomically");key(0,false,true);check(!paused&&intro.active(),"Escape resumes restored prologue");
  intro={};towerStory={};game=Game{};game.player={20,23};game.gold=878;game.chests[0].opened=true;game.chests[0].loot[1]={};game.hit(game.enemies[0],9999);openPauseMenu();click(0);click(1);check(menuSaves[1].valid,"forest saved in second slot");key(0,false,true);shot("pause-forest");
  game.activateField(WorldLocation::Desert);game.player=DesertArrival;game.chests[2].opened=true;game.collectedFragments=1;game.dawnQuest=DawnQuest::AtTower;game.gold=2121;openPauseMenu();click(0);click(2);check(menuSaves[2].valid&&menuStore().load(2).game.inDesert(),"desert saved in third slot");key(0,false,true);shot("pause-desert");
  welcome=true;paused=false;intro={};towerStory={};menuPageTo(MenuPage::Home);click(1);shot("load-populated");click(1);check(!welcome&&paused&&!game.inDesert()&&game.gold==878&&game.player.x==20&&!game.enemies[0].alive&&game.chests[0].loot[1].empty(),"startup load restores actual inventory, enemy, position, chest and gold");
@@ -156,6 +173,8 @@ int main(int argc,char** argv){
  check(!audioSystem.available&&audioSystem.playedEffects==0,"no playback during entire diagnostic");check(!fs::exists(menuSaveRoot/"slot-4.efs"),"only three slots used");
  graphicsQualityChecks(output,check,click,key,shot,start);
  displayLayoutChecks(output,check,start);
+ charmerChecks(check,start);
+ developerItemChecks(check,start);
  forestMenuChecks(output,check);
  dialogue_portraits::unload();
  menu_scene::unload();

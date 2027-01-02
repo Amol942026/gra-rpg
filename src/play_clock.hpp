@@ -73,7 +73,7 @@ class PlayClock {
    static Flight capture(const Arrow& a){return {a.pos,a.velocity,a.remaining,a.travelled,0};}
    static Flight capture(const Fireball& a){return {a.pos,a.velocity,a.remaining,a.age,0};}
    static Flight capture(const CinderBolt& a){return {a.pos,a.velocity,a.remaining,0,a.owner};}
-   static Flight capture(const VenomGlob& a){return {a.pos,a.velocity,a.remaining,0,a.owner};}
+   static Flight capture(const FanBolt& a){return {a.pos,a.velocity,a.remaining,0,a.owner};}
    static Flight capture(const Boulder& b){return {b.pos,b.target,b.age,b.height,b.owner};}
    template<class T>bool follows(const T& shot)const{
     const auto now=capture(shot);
@@ -103,7 +103,7 @@ class PlayClock {
     }
    }
   };
-  std::vector<Flight> arrows,fireballs,cinders,venom,rocks;
+  std::vector<Flight> arrows,fireballs,cinders,venom,shards,rocks;
   template<class T> static void store(const std::vector<T>& list,std::vector<Flight>& poses){
    poses.clear();poses.reserve(list.size());
    for(const auto& item:list)poses.push_back(Flight::capture(item));
@@ -126,11 +126,11 @@ class PlayClock {
      flight.push_back({bodies.size(),e.id,e.owlFlight,e.owlClock,e.owlCooldown,e.owlTarget,e.owlStormVelocity});
     bodies.push_back({e.id,Pose::capture(e.pos,e.animation)});
    }
-   store(g.arrows,arrows);store(g.fireballs,fireballs);store(g.cinders,cinders);store(g.venomGlobs,venom);store(g.boulders,rocks);
+   store(g.arrows,arrows);store(g.fireballs,fireballs);store(g.cinders,cinders);store(g.venomGlobs,venom);store(g.shardBolts,shards);store(g.boulders,rocks);
   }
   void shots(Game& g,float age)const{
    project(g.arrows,arrows,age);project(g.fireballs,fireballs,age);project(g.cinders,cinders,age);
-   project(g.venomGlobs,venom,age);project(g.boulders,rocks,age);
+   project(g.venomGlobs,venom,age);project(g.shardBolts,shards,age);project(g.boulders,rocks,age);
   }
  };
  Frame prior,current;

@@ -32,7 +32,7 @@ bool runDesertQA(){
  // Verify preloaded obstacle masks against every GPU pixel and transparent margins.
  for(int type=ForestPropTypeCount;type<PropTypeCount;type++){
   Image im=LoadImageFromTexture(propArt[type].texture);ImageFlipVertical(&im);Color* pixels=LoadImageColors(im);int solid=0,clipCount=0,mismatch=0;std::vector<unsigned> colors;
-  for(int y=0;y<im.height;y++)for(int x=0;x<im.width;x++){const auto& c=pixels[y*im.width+x];bool p=c.a>=160;solid+=p;clipCount+=p&&(x<3||y<3||x>=im.width-3||y>=im.height-3);mismatch+=(propMasks[type][y*im.width+x]!=0)!=p;if(p&&x%3==0&&y%3==0)colors.push_back((unsigned(c.r)<<16)|(unsigned(c.g)<<8)|c.b);}
+  for(int y=0;y<im.height;y++)for(int x=0;x<im.width;x++){const auto& c=pixels[y*im.width+x];bool p=c.a>=160;solid+=p;clipCount+=p&&(x<3||y<3||x>=im.width-3||y>=im.height-3);mismatch+=propMasks[type][y*im.width+x]!=c.a;if(p&&x%3==0&&y%3==0)colors.push_back((unsigned(c.r)<<16)|(unsigned(c.g)<<8)|c.b);}
   std::sort(colors.begin(),colors.end());int count=std::unique(colors.begin(),colors.end())-colors.begin();
   const int plant=desert_plant_art::slot(type);
   const bool architecturalMaster=type==MarshFishingHut||type==RidgeRefuge||type==RidgeDome;

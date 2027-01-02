@@ -1,0 +1,43 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\pipeline\\runs\\emberfall-dziennik-20270101-0136\\media.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\kronika-kniei",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\kronika-kniei\\pieczec.png",
+      "sha256": "4d60c84a2c3df3a375cbf3439c31a255d633c6232737f796cc1357a1e55ffd2b",
+      "bytes": 4061048,
+      "role": "Menu główne, Wieża Eldrina"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\kronika-kniei\\trawa.png",
+      "sha256": "1572c87caa186a103594299196da2f64949952671add8a45b2c2eb970cdead5c",
+      "bytes": 2450574,
+      "role": "Wielka Knieja, trawa RGBA z wysokością"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\kronika-kniei\\okrywa.png",
+      "sha256": "acdf5f96f4fa28ba1f69beea9ac9923373342f4ebf2d6e565082309209a41b56",
+      "bytes": 850055,
+      "role": "Sierść wilka, szczecina dzika oraz zachowane kość i metal"
+    }
+  ],
+  "provenance": {
+    "art": "Oryginalne ilustracje Emberfall, GPT Image, ComfyUI RealESRGAN x2plus, Krita 5.3.4.1. Zachowane pola 26 i 27 z knieja-futro-kosci.",
+    "master": "C:\\AI2D\\sprites\\emberfall-dziennik-20270101-0136",
+    "projects": {
+      "futro.kra": "ee6a476f396ffaacf0224d25d96bdc6044b006c999d29545198d991e2887c473",
+      "pieczec.kra": "fa8853276aca839b01431f31d2d3d370e4c1bcd5da0e56f6199e14af8012196e",
+      "runo.kra": "b546026eb8ad687384f85aceba48f5771c722f739b8e5955df3a41a4b595a68f"
+    },
+    "sources": {
+      "pieczec.png": "625d6fc641af77e003e998624152968fa248d66b3e075eddf4b2a872258e9dff",
+      "runo.png": "4ac90fc4791397481af8a3ff61713434486c8c1e783e480b8d8dd3b63dc7aac8",
+      "futro.png": "c13605fc057c3cb05b5fd9f6dbfc7df0ed352ae1258b1705c1df09ae2f851fe0",
+      "okrywa.png": "dccc9b40793b4198b33ac080d4665a597bfe44a0d13b343d0cfd3a54c25d2181"
+    },
+    "rgba8": 15507456
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

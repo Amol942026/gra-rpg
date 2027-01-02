@@ -1,10 +1,10 @@
 #pragma once
 #include "sprite_outline.hpp"
 
+// A single alpha plane drives both the filtered wind animation and
+// the solid outline. Test solidity after sampling, never before filtering.
+constexpr int PropSolid=160;
 std::array<std::vector<unsigned char>,PropTypeCount> propMasks;
-// Moving plants need the original fractional coverage, in addition to
-// the binary silhouette from which the gold outline is built.
-std::array<std::vector<unsigned char>,PropTypeCount> movingPropAlpha;
 std::array<Texture2D,PropTypeCount> propOutlines{};
 
 void initHoverArt(){
@@ -17,22 +17,15 @@ void initHoverArt(){
   const auto* pixels=static_cast<const Color*>(source.data);
   const int w=source.width,h=source.height,radius=int(3*w/(180*propArtScale(type)));
   auto& mask=propMasks[type];mask.resize(w*h);
-  auto& alpha=movingPropAlpha[type];
-  if(tree_wind::moves(type)){
-   prop_coverage::profiles[type].prepare(propArt[type].texture,pixels,true);
-   alpha.resize(w*h);
-  }
+  if(tree_wind::moves(type))prop_coverage::profiles[type].prepare(propArt[type].texture,pixels,true);
   for(int y=0;y<h;y++){
    const Color* row=pixels+(h-1-y)*w;
-   for(int x=0;x<w;x++){
-    mask[y*w+x]=row[x].a>=160?255:0;
-    if(!alpha.empty())alpha[y*w+x]=row[x].a;
-   }
+   for(int x=0;x<w;x++)mask[y*w+x]=row[x].a;
   }
   UnloadImage(source);
-  Image border=GenImageColor(w,h,BLANK);auto* out=static_cast<Color*>(border.data);
-  sprite_outline::paint(out,w,w,h,{radius,1,1,0,1},[&](int i){return mask[i];});
-  propOutlines[type]=sprite_outline::uploadMask(border);UnloadImage(border);SetTextureFilter(propArt[type].texture,TEXTURE_FILTER_BILINEAR);SetTextureFilter(propOutlines[type],TEXTURE_FILTER_BILINEAR);
+  sprite_outline::Rim border(w,h);
+  sprite_outline::paint(border.pixels.data(),w,w,h,{radius,PropSolid,PropSolid,0,1},[&](int i){return mask[i];});
+  propOutlines[type]=border.upload();SetTextureFilter(propArt[type].texture,TEXTURE_FILTER_BILINEAR);SetTextureFilter(propOutlines[type],TEXTURE_FILTER_BILINEAR);
  }
 }
 void unloadHoverArt(){nearby_portraits::unload();for(auto texture:propOutlines)if(texture.id)UnloadTexture(texture);}
@@ -86,10 +79,10 @@ inline Rectangle fallenEnemyBounds(const Enemy& e,Vector2 p){
 std::vector<DrawObject> worldDrawOrder(bool includeAmbient=false,const Vector2* pointer=nullptr) {
     std::vector<DrawObject> objects;
     if(game.inTower()){
-        for(int i=0;i<int(towerFurnishings(game.towerFloor).size());i++){V p=towerFurnishings(game.towerFloor)[i].pos;objects.push_back({p.x+p.y,7,i});}
+        for(int i=0;i<int(game.furnishings().size());i++){V p=game.furnishings()[i].pos;objects.push_back({p.x+p.y,7,i});}
         if(game.towerFloor==0)objects.push_back({MagePosition.x+MagePosition.y,6,0});
-        if(game.stairPresent(1))objects.push_back({TowerStairUp.x+TowerStairUp.y,8,1});
-        if(game.stairPresent(-1))objects.push_back({TowerStairDown.x+TowerStairDown.y,8,-1});objects.push_back({game.player.x+game.player.y,2,0});
+        for(int dir:{1,-1})if(game.stairPresent(dir))objects.push_back({towerStairDepth(game.player,dir),8,dir});
+        objects.push_back({game.player.x+game.player.y,2,0});
         std::stable_sort(objects.begin(),objects.end(),[](const auto& a,const auto& b){return a.depth<b.depth;});return objects;
     }
     const WorldView view(pointer);
@@ -109,6 +102,7 @@ std::vector<DrawObject> worldDrawOrder(bool includeAmbient=false,const Vector2* 
     for(int i=0;i<int(game.fireballs.size());i++)objects.push_back({game.fireballs[i].pos.x+game.fireballs[i].pos.y,3,i});
     for(int i=0;i<int(game.cinders.size());i++)objects.push_back({game.cinders[i].pos.x+game.cinders[i].pos.y,14,i});
     for(int i=0;i<int(game.venomGlobs.size());i++)objects.push_back({game.venomGlobs[i].pos.x+game.venomGlobs[i].pos.y,15,i});
+    for(int i=0;i<int(game.shardBolts.size());i++)objects.push_back({game.shardBolts[i].pos.x+game.shardBolts[i].pos.y,ShardBoltDrawType,i});
     for(int i=0;i<int(game.enemies.size());i++)if(marsh_roots_art::visibleMiss(game.enemies[i])){
         const auto at=game.enemies[i].keeperRootsTarget;
         objects.push_back({at.x+at.y+game.elevation(at)*.8f,MarshRootPatchDrawType,i});
@@ -133,6 +127,7 @@ std::vector<DrawObject> worldDrawOrder(bool includeAmbient=false,const Vector2* 
         case 9:p=game.chests[object.index].pos;break;case 12:p=game.fountains()[object.index];break;
         case 3:p=game.fireballs[object.index].pos;break;case 5:p=game.arrows[object.index].pos;break;case 14:p=game.cinders[object.index].pos;break;
         case 15:p=game.venomGlobs[object.index].pos;break;
+    case ShardBoltDrawType:p=game.shardBolts[object.index].pos;break;
         case 10:p=game.boulders[object.index].pos;break;case 11:p=game.boulderImpacts[object.index/guardian_break::Pieces].pos;break;default:grounded=false;}
         if(grounded)object.depth+=game.elevation(p)*.8f;
     }
@@ -150,7 +145,7 @@ std::vector<DrawObject> worldDrawOrder(bool includeAmbient=false,const Vector2* 
 bool worldPointerAllowed(Vector2 p) {
     if(!gameplayInputAllowed())return false;
     if(!CheckCollisionPointRec(p,{0,116,WorldW,WorldH-222.f}))return false;
-    if(archetype(game.equipment[0].kind)==Kind::Bow&&CheckCollisionPointRec(p,{195,112,515,36}))return false;
+    if(CheckCollisionPointRec(p,{25,96,294,53}))return false;
     if(shrine_art::overTimer(p))return false;
     if(minimapPan.held||overMinimap(p))return false;
     if(developerSummonHudHit(p))return false;
@@ -196,7 +191,7 @@ struct PropMaskRow {
         const float top=sample(pixels);
         return int(top+(sample(lower)-top)*fraction+.5f);
     }
-    bool contains(float x)const{return coverage(x)>=160;}
+    bool contains(float x)const{return coverage(x)>=PropSolid;}
 };
 PropMaskRow propMaskRow(const Prop& prop,Vector2 base,float worldY){
     const float size=propArtSize(prop);
@@ -204,8 +199,8 @@ PropMaskRow propMaskRow(const Prop& prop,Vector2 base,float worldY){
     const auto texture=propArt[prop.type].texture;
     const auto& pixels=propMasks[prop.type];
     if(pixels.empty())return {};
-    const auto& alpha=movingPropAlpha[prop.type];
-    if(!alpha.empty()&&plant_filter::shader.id){
+    const bool moving=tree_wind::moves(prop.type);
+    if(moving&&plant_filter::shader.id){
         const int step=graphicsQuality.detail().plantStep;
         const auto view=plant_filter::view;
         const plant_filter::Grid grid(view,base,size,texture,step);
@@ -216,11 +211,11 @@ PropMaskRow propMaskRow(const Prop& prop,Vector2 base,float worldY){
         auto bend=[&](int row){return grid.bend(tree_wind::cached?wind.bends[row/5]:treeBend(prop,float(row),game.time));};
         const int at=std::clamp(v-128,0,(texture.height-1)*256);
         const int i=at>>8,j=std::min(i+1,texture.height-1);
-        PropMaskRow result{alpha.data()+i*texture.width,0,0,texture.width,alpha.data()+j*texture.width,0,
+        PropMaskRow result{pixels.data()+i*texture.width,0,0,texture.width,pixels.data()+j*texture.width,0,
                 grid.x,grid.shift(v,bend(y),bend(end)),at&255,view};
         if(v>176*grid.density*plant_filter::Subtexel){
             result.roots=plant_filter::Roots::at(prop,size,grid.density);
-            result.image=alpha.data();result.v=v;result.height=texture.height;
+            result.image=pixels.data();result.v=v;result.height=texture.height;
         }
         return result;
     }
@@ -233,12 +228,12 @@ PropMaskRow propMaskRow(const Prop& prop,Vector2 base,float worldY){
             return {pixels.data()+row*texture.width,base.x-width*.5f,texture.width/width,texture.width};
         }
     }
-    if(!alpha.empty()){
+    if(moving){
         const float shift=treeShift(prop,sourceY,game.time);
         const float v=std::clamp(sourceY*texture.height/230-.5f,0.f,float(texture.height-1));
         const int first=int(v),second=std::min(first+1,texture.height-1);
-        return {alpha.data()+first*texture.width,base.x+(shift-90)*size,texture.width/(180*size),texture.width,
-                alpha.data()+second*texture.width,v-first};
+        return {pixels.data()+first*texture.width,base.x+(shift-90)*size,texture.width/(180*size),texture.width,
+                pixels.data()+second*texture.width,v-first};
     }
     return {pixels.data()+row*texture.width,base.x-90*size,texture.width/(180*size),texture.width};
 }
@@ -248,7 +243,7 @@ bool calderaTreeContains(const caldera_tree_fit::Mount& mount,Vector2 point){
     const auto& mask=propMasks[mount.type];
     if(pixel.x<0||pixel.x>=180||pixel.y<0||pixel.y>=230||mask.empty())return false;
     const int x=int(pixel.x*texture.width/180),y=int(pixel.y*texture.height/230);
-    return mask[y*texture.width+x];
+    return mask[y*texture.width+x]>=PropSolid;
 }
 bool propContains(const Prop& prop,Vector2 point) {
     if(prop.type==13&&volcano_art::gateFrame().id)return volcano_art::portalContains(prop,point);
@@ -312,7 +307,7 @@ WorldHover pickWorld(Vector2 point) {
     auto objects=worldDrawOrder(false,&point);
     for(auto it=objects.rbegin();it!=objects.rend();++it){
         if(it->type==10||it->type==11||it->type==16||it->type==MarshRootPatchDrawType)continue; // Effects do not obstruct inspection.
-        if(it->type==3||it->type==5||it->type==14||it->type==15)continue; // Projectiles do not obstruct mouse inspection.
+        if(it->type==3||it->type==5||it->type==14||it->type==15||it->type==ShardBoltDrawType)continue; // Projectiles do not obstruct mouse inspection.
         V position{};bool touched=false;HoverKind kind=HoverKind::None;int id=it->index;
         if(it->type==shrine_art::DrawType){
             position=game.shrine(id)->pos;kind=HoverKind::Shrine;
@@ -326,9 +321,9 @@ WorldHover pickWorld(Vector2 point) {
             position=MagePosition;Vector2 p=screen(position);kind=HoverKind::Mage;
             touched=eldrin_art::contains(p,point,game.time);
         }else if(it->type==7){
-            position=towerFurnishings(game.towerFloor)[it->index].pos;Vector2 p=screen(position);int type=towerFurnishings(game.towerFloor)[it->index].type;
+            position=game.furnishings()[it->index].pos;Vector2 p=screen(position);int type=game.furnishings()[it->index].type;
             kind=HoverKind::TowerObject;
-            touched=tower_furniture::contains(type,p,point,game.time,game.towerFloor);
+            touched=type==CharmerObjectType?charmer_art::contains(p,point,game.time):tower_furniture::contains(type,p,point,game.time,game.towerFloor);
         }else if(it->type==8){
             position=it->index==1?TowerStairUp:TowerStairDown;Vector2 p=screen(position);kind=HoverKind::TowerStair;
             touched=tower_stairs::contains(it->index,p,point);
@@ -359,8 +354,7 @@ WorldHover pickWorld(Vector2 point) {
     }
     for(auto it=game.ground.rbegin();it!=game.ground.rend();++it){
         if(!game.groundVisible(*it))continue;
-        Vector2 p=screen(it->pos);
-        if(!it->value.empty()&&CheckCollisionPointRec(point,{p.x-16,p.y-30,32,34})){
+        if(!it->value.empty()&&ground_items::hit(*it,point)){
             hit.kind=HoverKind::Ground;hit.index=it->id;
             hit.tile={std::round(it->pos.x),std::round(it->pos.y)};hit.tileValid=true;return hit;
         }
@@ -433,7 +427,7 @@ void drawHoveredName() {
     }
     else if(hovered.kind==HoverKind::TowerStair||hovered.kind==HoverKind::TowerObject){
         const bool stair=hovered.kind==HoverKind::TowerStair;
-        const auto& room=towerFurnishings(game.towerFloor);
+        const auto& room=game.furnishings();
         if(!game.inTower()||(!stair&&(hovered.index<0||hovered.index>=int(room.size()))))return;
         const int type=stair?-1:room[hovered.index].type;
         name=stair?(hovered.index==1?"Schody w górę":"Schody w dół"):towerObjectName(type);
@@ -454,7 +448,7 @@ void drawHoveredName() {
         name=e->type==CopperOwl?std::string("Miedziana Sowa"):std::string("Ciało: ")+enemyInfo(e->type).name;
         if(e->type==CopperOwl&&e->dying())name+=" · zaczekaj na lądowanie";
         else if(!Game::lootCount(e->loot))name+=e->type==CopperOwl?" · odpoczywa":" · brak łupu";
-        else if(game.canUseFieldObject()&&game.openedCorpse!=e->id)name+=game.corpseReachable(e->id)?" · PPM":" · podejdź bliżej";
+        else if(game.canUseFieldObject()&&game.openedCorpse!=e->id)name+=game.corpseReachable(*e)?" · PPM":" · podejdź bliżej";
     }else if(hovered.kind==HoverKind::Forage){
         name="Borowik · pospolity · +10 HP";color=WHITE;
     }else{

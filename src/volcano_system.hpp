@@ -126,6 +126,19 @@ void refreshVolcanoScenery(){
  if(!volcanoCreated||volcanoSceneryVersion>=VolcanoSceneryRevision)return;
  const bool active=fieldLocation==WorldLocation::Volcano;
  auto& scenery=active?props:volcanoState.props;
+ // Move an idle guardian with his arena, never a body or an active attack.
+ auto& locals=active?enemies:volcanoState.enemies;
+ for(auto& e:locals)if(e.id==VolcanoBossId&&e.type==VolcanoBossType&&distance(e.home,{60,15})<.01f){
+  if(e.alive&&e.behavior!=EnemyBehavior::Chase&&e.windup<=0&&e.strike<=0&&e.eruptionWindup<=0&&
+     distance(e.pos,e.home)<.1f&&(!inVolcano()||distance(player,VolcanoBossHome)>e.radius()+HeroBodyRadius)&&
+     std::none_of(locals.begin(),locals.end(),[&](const Enemy& other){
+      return other.alive&&other.id!=e.id&&distance(other.pos,VolcanoBossHome)<other.radius()+e.radius();
+     }))e.pos=VolcanoBossHome;
+  e.home=VolcanoBossHome;
+ }
+ scenery.erase(std::remove_if(scenery.begin(),scenery.end(),[](const Prop& p){
+  return p.type>=14&&p.type<=17&&distance(p.pos,VolcanoBossHome)<VolcanoSealRadius+propRadius(p.type)+.45f;
+ }),scenery.end());
  if(volcanoSceneryVersion<6)upgradeVolcanoScenery(scenery,active?enemies:volcanoState.enemies,volcanoSceneryVersion>=5,inVolcano());
  else clearVolcanoBridgeProps(scenery);
  addVolcanoLandmarks(scenery,active?enemies:volcanoState.enemies,inVolcano());
@@ -164,7 +177,7 @@ void resetFieldArrival(V arrival){
 }
 bool travelToVolcano(){
  if(!canTravelVolcano())return false;activateField(WorldLocation::Volcano);resetFieldArrival(VolcanoArrival);
- say(volcanoBossDead?"Kaldera Popiołu. Brama Eldrina prowadzi do wieży.":"Kaldera Popiołu. Varkhor strzeże trzeciej części Serca Świtu na północnym wschodzie.");sound(Cue::TeleportArrival,player);return true;
+ say(volcanoBossDead?"Kaldera Popiołu. Brama Eldrina prowadzi do wieży.":"Kaldera Popiołu. Za rzekami lawy, przy Tronie Serca Kaldery, czeka Varkhor.");sound(Cue::TeleportArrival,player);return true;
 }
 bool useVolcanoPortal(){
  if(!inVolcano()||!canUseFieldObject())return false;
@@ -220,6 +233,14 @@ void startEruption(Enemy& e){
   // A roll from the centre used to end inside the next plume. Rotate the
   // flanks around cover while keeping the entire landing circle safe.
   constexpr float gap=RollDuration*RollSpeed+VarkhorFissureReach+.15f;
+  // At range, follow the chord of a circle around the caster. A straight
+  // tangent used to leave both warnings outside a moving archer's path.
+  // Keep the original radius, centre, warning time and safe roll landing.
+  const float range=distance(e.pos,player);
+  const float ranged=std::clamp((range-2.6f)*.8f,0.f,1.f);
+  const float inward=ranged*std::min(.5f,gap/std::max(2*range,1.f));
+  const V flank=side*std::sqrt(1-inward*inward);
+  const V toward=V{side.y,-side.x}*inward;
   V left=player;
   for(int n=-1;n<=1;n++){
    V target=player;
@@ -227,7 +248,7 @@ void startEruption(Enemy& e){
     bool placed=false;
     for(float radius:{gap,gap+.65f}){
      for(int k:{0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6}){
-      const V candidate=player+rotateAbilityDirection(side,k*AnimationPi/12.f)*(n*radius);
+      const V candidate=player+rotateAbilityDirection(flank*n+toward,k*AnimationPi/12.f)*radius;
       if(distance(candidate,left)<gap-.001f||!walkable(candidate)||!clearEnemySegment(player,candidate,0))continue;
       target=candidate;placed=true;break;
      }
@@ -245,18 +266,24 @@ void setCinderLaunch(CinderBolt& b,const Enemy& owner,V aim){
  if(owner.type==FireImpType)b.aimRange=std::clamp(distance(aim,owner.pos),.01f,7.f);
  b.castFacing=owner.animation.facingInitialized?owner.animation.facingAngle:std::atan2(.5f*std::sin(angle),std::cos(angle));
 }
-void launchCinder(const Enemy& e){
- if(cinders.size()>=24)return;
+void launchCinder(const Enemy& e,V velocity={}){
+ if(cinders.size()>=MaxHostileShots)return;
  // Crossing the caster during its windup can put both centres at the same
  // point. Keep the shot live and let the normal contact/roll rules resolve it.
  V aim=player-e.pos;
  const float range=length(aim);
- if(range>0)aim=aim*(1/range);
+ if(range>0){
+  if(range>2.f){
+   const V guided=leadAlongArc(aim,velocity,0.59f*(range/CinderSpeed)*ridge::stairBlend(2.f,3.8f,range),0.36f);
+   if((guided.x!=aim.x||guided.y!=aim.y)&&clearIncomingRay(e.pos,e.pos+guided,CinderSpeed,CinderRadius))aim=guided;
+  }
+  aim=aim*(1/range);
+ }
  else{
   const auto forward=actorFacing(e.animation.facingInitialized?e.animation.facingAngle:int(e.animation.direction)*AnimationPi/4);
   aim=normalized(V{forward.x+forward.y,forward.y-forward.x});
  }
- CinderBolt bolt{e.pos,aim*CinderSpeed,7,float(e.damage()),e.id};
+ CinderBolt bolt{e.pos,aim*CinderSpeed,HostileFlight,float(e.damage()),e.id};
  setCinderLaunch(bolt,e,player);
  cinders.push_back(bolt);sound(enemyAttackCue(e.type),e.pos);
 }
@@ -280,9 +307,14 @@ void updateVolcanoAttacks(float dt,V heroBefore,bool wasRolling,float rollAge,Co
     if(b.aimRange<=0)setCinderLaunch(b,*owner,player);
     explosions.push_back({b.pos,spellDefinition(Spell::Fireball).impactLife,Spell::Fireball,b.handWeight(),b.castFacing});
     sound(Cue::ImpBurst,b.pos);
-   }else if(owner&&owner->type==AshWraithType)sound(Cue::WraithBurst,b.pos);
+   }else if(owner&&owner->type==AshWraithType){
+    // Use the last orb position, including the remaining release animation.
+    const float weight=std::clamp(1.f-b.flown()/2.8f,0.f,1.f);
+    explosions.push_back({b.pos,spellDefinition(Spell::Fireball).impactLife,Spell::Fireball,weight,b.castFacing,true});
+    sound(Cue::WraithBurst,b.pos);
+   }
   }
-  if(hit||obstacle<=1||b.remaining<=.00001f||b.pos.x<MapWalkMin||b.pos.y<MapWalkMin||b.pos.x>MapWalkMax||b.pos.y>MapWalkMax)
+  if(hit||obstacle<=1||step<dt||b.remaining<=.00001f||b.pos.x<MapWalkMin||b.pos.y<MapWalkMin||b.pos.x>MapWalkMax||b.pos.y>MapWalkMax)
    cinders.erase(cinders.begin()+i);
   else ++i;
  }

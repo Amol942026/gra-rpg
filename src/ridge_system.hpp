@@ -3,7 +3,7 @@
 void addHighlandBeasts(std::vector<Enemy>& residents,const std::vector<Prop>& scenery){
  struct Habitat { int type; V home; };
  static constexpr Habitat habitats[]={
-  {FrostLynx,{31,108}},{ShardHedgehog,{39,100}},{FrostLynx,{49,85}},{ShardHedgehog,{56,78}},
+  {FrostLynx,{31,103}},{ShardHedgehog,{39,100}},{FrostLynx,{49,85}},{ShardHedgehog,{56,78}},
   {FrostLynx,{78,62}},{ShardHedgehog,{83,54}},{ShardHedgehog,{100,79}},{FrostLynx,{98,38}}
  };
  for(int i=0;i<int(std::size(habitats));++i){
@@ -12,6 +12,9 @@ void addHighlandBeasts(std::vector<Enemy>& residents,const std::vector<Prop>& sc
   const auto [type,home]=habitats[i];
   const auto& info=enemyInfo(type);
   const auto fits=[&](V at){
+   // A first visit should put the traveler outside every patrol's sight.
+   // Keep the entire patrol clear even when old scenery shifts the home.
+   if(distance(at,ridge::Arrival)<=EnemySightRange+PatrolRadius)return false;
    if(ridge::margin(at)<info.radius+.35f||ridge::Light{}.blocked(at,info.radius))return false;
    for(const auto& prop:scenery)if(distance(at,prop.pos)<info.radius+propRadius(prop.type)+.30f)return false;
    for(const auto& e:residents)if(distance(at,e.home)<info.radius+e.radius()+.55f)return false;
@@ -97,7 +100,7 @@ int ridgeMirrorAt(V p,float range)const{
  return -1;
 }
 float ridgeMirrorAngle(int index)const{
- const float target=index==0?(ridgeLight.steps?.34f:1.04f):
+ const float target=index==0?((ridgeLight.steps||ridgeMelt[0]>0)?.34f:1.04f):
                     index==1?(ridgeLight.fork==1?.24f:ridgeLight.fork==2?1.18f:.79f):
                     ridgeLight.arena*1.57079633f+.23f;
  const float f=std::clamp((time-ridgeMirrorTurnAt[index])/.5f,0.f,1.f);
@@ -107,7 +110,7 @@ float ridgeMirrorAngle(int index)const{
 const Enemy* ridgeShardSource()const{
  if(!inRidge()||!owlFreed||dawnFragments()>=5||!canUseFieldObject())return nullptr;
  for(const auto& e:enemies)if(e.type==CopperOwl&&!testSummon(e.id)&&
-   e.loot[QuestLootSlot].kind==Kind::DawnShard&&corpseReachable(e.id))return &e;
+   e.loot[QuestLootSlot].kind==Kind::DawnShard&&corpseReachable(e))return &e;
  return nullptr;
 }
 bool pickRidgeShard(){
@@ -115,15 +118,40 @@ bool pickRidgeShard(){
  return body&&openCorpse(body->id)&&quickTransfer({Place::Corpse,QuestLootSlot,body->id});
 }
 int reachableRidgeMirror()const{return canUseFieldObject()?ridgeMirrorAt(player,2.9f):-1;}
+void advanceSolarIce(float dt){
+ bool* released[]={&ridgeLight.steps,&ridgeLight.gate,&ridgeLight.vault};
+ for(int i=0;i<3;i++)if(ridgeMelt[i]>0){
+  ridgeMelt[i]=std::max(0.f,ridgeMelt[i]-dt);
+  if(ridgeMelt[i]>.00001f)continue;
+  ridgeMelt[i]=0;*released[i]=true;
+  say(i==0?"Kamienne schody na przełęcz są już wolne.":i==1?
+       "Lód ustąpił. Brama obserwatorium jest otwarta.":"Przejście do Skarbca Kartografów jest otwarte.");
+ }
+}
+// Both targets on the terrace share one beam. Until its current ice
+// has melted neither direction can start another operation.
+int thawingBarrier(int mirror)const{
+ if(mirror==0&&ridgeMelt[0]>0)return 0;
+ if(mirror==1){
+  if(ridgeMelt[1]>0)return 1;
+  if(ridgeMelt[2]>0)return 2;
+ }
+ return -1;
+}
 bool useRidgeMirror(int index,bool alternate=false){
  if(index<0||index>=3||reachableRidgeMirror()!=index)return false;
+ if(thawingBarrier(index)>=0){
+  say("Poczekaj, aż promień roztopi lód.");return true;
+ }
  ridgeMirrorFrom[index]=ridgeMirrorAngle(index);ridgeMirrorTurnAt[index]=time;
- if(index==0){
-  ridgeLight.steps=true;say("Promień roztopił lód. Kamienne schody prowadzą na przełęcz.");
- }else if(index==1){
-  ridgeLight.fork=alternate?2:1;
-  if(alternate){ridgeLight.vault=true;say("Lód puścił. Boczne przejście do Skarbca Kartografów jest otwarte.");}
-  else{ridgeLight.gate=true;say("Słoneczny rygiel ustąpił. Brama obserwatorium jest otwarta.");}
+ if(index<2){
+  const int barrier=index==1&&alternate?2:index;
+  const bool open[]={ridgeLight.steps,ridgeLight.gate,ridgeLight.vault};
+  if(index==1)ridgeLight.fork=barrier;
+  if(!open[barrier]){
+   ridgeMelt[barrier]=ridge::MeltDuration;
+   say("Lód topnieje w świetle zwierciadła.");
+  }else say("To przejście jest już otwarte.");
  }else{
   ridgeLight.arena=(ridgeLight.arena+(alternate?3:1))%4;
   say("Smuga światła przesunęła się po śniegu. Zwab w nią Sowę podczas nalotu.");
@@ -229,12 +257,16 @@ StormStep stormStep(const Enemy& owl,V hero,V travel,float dt,float protectedFor
  const int count=std::max(1,int(std::ceil(dt*120)));
  const float h=dt/count,blend=-std::expm1(-8.f*h);
  const V stride=travel*(1.f/count);
+ // Lead a steady walk, without projecting the full velocity of a short roll.
+ const float speed=length(travel)/dt;
+ const V lead=travel*((ridge::StormLead/dt)*(speed>BootsSpeed?BootsSpeed/speed:1.f));
  V offset{};
  for(int i=0;i<count;++i){
   const V from=origin+offset,at=hero+stride*i;
   const bool clear=owlFlightLane(from,at+stride);
-  const V aim=at-from+(stride-step.velocity*h)*.5f;
-  const V desired=clear?normalized(aim)*std::min(ridge::StormSpeed,length(aim)*5.f):V{};
+  const V aim=at-from+(stride-step.velocity*h)*.5f+lead;
+  const float pace=ridge::stormPace(float(owl.owlClock+owl.owlClockCarry+(i+.5f)*h));
+  const V desired=clear?normalized(aim)*std::min(pace,length(aim)*5.f):V{};
   // Integrate the same exponential acceleration used for steering. Applying
   // the final speed to the whole frame could grant an extra tick of damage.
   const V change=desired-step.velocity;
@@ -364,18 +396,76 @@ static bool owlStriking(const Enemy& owl){
  return owl.owlFlight==ridge::Flight::Dive||
   (owl.owlFlight==ridge::Flight::Watch&&owl.owlWhistled&&owl.owlCooldown>ridge::OwlCooldown-ridge::OwlRecovery);
 }
+// Combine the stream with a body's own motion before terrain and crowd sweeps.
+// The wind cancels motion into the fan, but lets the target escape sideways.
+static V owlWindStep(V stride,V away,float d,float seconds){
+ const float remaining=std::max(0.f,ridge::GustReach-d);
+ const float push=std::min(remaining,seconds*(3.25f+4.4f*std::max(0.f,1-d/5)));
+ const float resisted=std::max(0.f,-ridge::dot(stride,away))*std::min(1.f,remaining*.5f);
+ return stride+away*(push+resisted);
+}
+void blowEnemies(const Enemy& owl,float dt,std::vector<V>& desired,StrideStart* starts){
+ const V axis=normalized(player-owl.pos);
+ if(dt<=0||length(axis)<.5f)return;
+ for(size_t i=0;i<enemies.size();++i){
+  auto& e=enemies[i];
+  if(!e.alive||e.owlOverhead()||&e==&owl)continue;
+  const V offset=e.pos-owl.pos;
+  const float d=ridge::dot(axis,offset);
+  if(d<=0||d>=ridge::GustReach)continue;
+  const float side=std::abs(axis.x*offset.y-axis.y*offset.x);
+  const float width=1.05f+.3f*d/ridge::GustReach;
+  if(side>=width+e.radius()||!owlFlightLane(owl.pos,e.pos))continue;
+  if(e.boarRush>0||e.boarWindup>0)finishCharge(e);
+  starts[i].windDriven=true;
+  const V velocity=desired[i]+e.recoil;
+  desired[i]=owlWindStep(velocity*dt,axis,d,dt)*(1/dt)-e.recoil;
+ }
+}
+// A dash along a bank can slide. Sweep the actual travelled segment against
+// stationary bodies before they take their turn, including during a roll.
+void stopAtWindContact(V from){
+ const V delta=player-from;
+ const float span=length(delta);
+ if(span<=0)return;
+ float first=2;
+ for(const auto& e:enemies)if(e.alive&&!e.owlOverhead()){
+  const V toward=e.pos-from;
+  const float gap=HeroBodyRadius+e.radius();
+  if(outsideCircleBounds(toward,span+gap)||ridge::dot(toward,delta)<=0)continue;
+  // segmentCircle ignores very short steps. Even that last fraction can
+  // invalidate the safe starting pose of a creature pinned at a cliff.
+  const float hit=segmentCircle(from,delta,e.pos,gap);
+  if(hit>1&&distance(player,e.pos)<gap){first=0;break;}
+  first=std::min(first,hit);
+ }
+ if(first>1)return;
+ const V part=delta*std::max(0.f,first-.00004f/span);
+ player=walkable(from+part)&&heroGroundContact(from,part,true)>1&&
+        footprintContact(from,part,HeroBodyRadius,true).fraction>1?from+part:from;
+ travelRemainder={};
+}
+bool canFanWings(const Enemy& owl,V hero)const{
+ if(distance(owl.pos,hero)<HeroBodyRadius+owl.radius())return false;
+ for(const auto& e:enemies)if(&e!=&owl&&e.alive&&!e.owlOverhead()&&
+     distance(owl.pos,e.pos)<owl.radius()+e.radius())return false;
+ return distance(owl.pos,hero)<ridge::GustReach-1&&owlFlightLane(owl.pos,hero)&&
+        enemyPositionClear(owl.pos,owl.radius(),0);
+}
 bool beginOwlFlight(Enemy& owl,V hero)const{
  using ridge::Flight;
  if(owl.owlFlight!=Flight::Watch||owl.flash>0||
     (owl.owlWhistled&&owl.owlCooldown>ridge::OwlCooldown-ridge::OwlRecovery+.00001f))return false;
  const float d=distance(owl.pos,hero);
  const bool storm=owl.owlStormCd<=ContactEpsilon&&d<=ridge::OwlSight;
- if(!storm&&(owl.owlCooldown>0||d>ridge::OwlStrikeRange+.00001f))return false;
+ const bool gust=!storm&&owl.owlGustCd<=ContactEpsilon&&canFanWings(owl,hero);
+ if(!storm&&!gust&&(owl.owlCooldown>0||d>ridge::OwlStrikeRange+.00001f))return false;
  if(!owlFlightLane(owl.pos,hero))return false;
  owl.behavior=EnemyBehavior::Chase;owl.patrolGoalActive=false;
  faceEnemyTowards(owl,hero-owl.pos);
  owl.owlFrom=owl.pos;owl.owlTarget=storm?owl.pos:hero;owl.owlWhistled=false;
- owl.owlFlight=storm?Flight::StormRise:Flight::Rise;
+ owl.owlFlight=storm?Flight::StormRise:gust?Flight::Gust:Flight::Rise;
+ if(gust)aimOwlTalons(owl,hero-owl.pos);
  owl.owlClock=owl.owlClockCarry=0;
  return true;
 }
@@ -390,6 +480,17 @@ bool updateRidgeOwl(Enemy& owl,float dt,bool wasRolling,float rollAge=0,V motion
   owl.owlClockCarry=float(next-owl.owlClock);
  };
  const V toward=player-owl.pos;const float range=length(toward);
+ if(owl.owlFlight==Flight::Gust){
+  aimOwlTalons(owl,toward);
+  owl.owlTarget=player;
+  const int pulse=int(owl.owlClock+.000001f);
+  if(owl.owlClock==0||(int(owl.owlClock+dt+.000001f)>pulse&&pulse<4))sound(Cue::OwlVortex,owl.pos);
+  advanceClock();
+  if(owl.owlClock+.000001f>=ridge::GustDuration){
+   phase(Flight::Watch);owl.owlGustCd=ridge::GustCooldown;owl.owlCooldown=.6;
+  }
+  return true;
+ }
  if(ridge::stormPhase(owl.owlFlight)){
   const float frameTime=dt;
   // Carry fractional frames across both boundaries of the damaging interval.
@@ -425,7 +526,7 @@ bool updateRidgeOwl(Enemy& owl,float dt,bool wasRolling,float rollAge=0,V motion
  }
  const bool engaged=owlEngaged(owl,player);
  const bool tracking=owl.owlFlight==Flight::Watch?owlEngaged(owl,player-motion):engaged;
- if(tracking)tickActionTimer(owl.owlStormCd,dt);
+ if(tracking){tickActionTimer(owl.owlStormCd,dt);tickActionTimer(owl.owlGustCd,dt);}
  if(owl.owlFlight==Flight::Watch){
   const double cooling=owl.owlCooldown;
   tickActionTimer(owl.owlCooldown,dt);
@@ -478,6 +579,14 @@ bool updateRidgeOwl(Enemy& owl,float dt,bool wasRolling,float rollAge=0,V motion
    if(dt>0&&!wasRolling&&!wasKnockedBack)velocity=locking?walkVelocity:motion*(1.f/dt);
    const float leadTime=current==Flight::Rise?0.f:(ridge::Dive+ridge::High*(1-t))*ridge::stairBlend(0,ridge::OwlWhistlePhase,t);
    V lead=velocity*leadTime;
+   // At close range the runner's tangent overshoots a sidestep as the bird
+   // banks. Ease off the lateral lead before the whistle, never after it.
+   if(current==Flight::Above&&length(lead)>.02f){
+    const V ahead=normalized(player-owl.pos),run=normalized(lead);
+    const float sideways=std::abs(ahead.x*run.y-ahead.y*run.x);
+    const float walk=1-ridge::stairBlend(BootsSpeed,BootsSpeed*RunMultiplier,length(velocity));
+    lead=lead*(1-.095f*ridge::stairBlend(.7f,1.f,sideways)*walk);
+   }
    if(length(lead)>3.15f)lead=normalized(lead)*3.15f;
    owl.owlTarget=player;
    if(locking&&length(lead)>.02f){

@@ -143,7 +143,7 @@ void renderScene() {
         if(paused)native_world::beginOpaqueFrame();
         drawTowerChamber();drawGameMenu();drawDeveloperUi();if(paused)native_world::finishOpaqueBackground();EndMode2D();EndTextureMode();actor_art::finishShadowFrame();performance.end(RenderStage::Hud,true);return;
     }
-    const bool freeze=(statsOpen||skillsOpen||spellBookOpen||paused||help||audioOpen||
+    const bool freeze=(stack_picker::active()||journal_ui::active||statsOpen||skillsOpen||spellBookOpen||paused||help||audioOpen||
                        weaponWheelOpen||quickPickerSlot>=0||towerPanelOpen||developerMenuOpen)&&
                       !intro.active()&&!towerStory.active();
     const float nativeScale=renderScale;
@@ -237,6 +237,8 @@ void renderScene() {
         // F2 temporarily owns input. Keep the underlying panel and its
         // draft intact for the return, without painting both sets of controls.
         else if(audioOpen)drawAudioPanel();
+        else if(stack_picker::active())stack_picker::draw();
+        else if(journal_ui::active)journal_ui::draw();
         else{overlay();drawProgression();drawTowerPanel();}
         drawGameMenu();drawDeveloperUi();drawAttributeTooltip();
     }

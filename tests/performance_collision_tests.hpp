@@ -1,5 +1,76 @@
 #pragma once
+void indexedTerrainTests(){
+ for(size_t i=0;i<VolcanoBridges.size();i++){
+  const int river=VolcanoBridgeRivers[i];
+  for(float pad:{0.f,HeroBodyRadius,1.3f})for(float sign:{-1.f,1.f}){
+   const float y=VolcanoBridges[i].y+sign*(VolcanoBridgeHalfDepth-pad);
+   const float edge=std::nextafter(y,VolcanoBridges[i].y);
+   const float x=lavaCenter(river,edge);
+   const V a{x-5,edge},b{x+5,edge};
+   check(!lavaStepPossible(a,b,pad)&&!lavaStepPossible(b,a,pad),"a stride along the inside edge fits the bridge in both directions");
+   for(int k=0;k<=40;k++)check(!volcanoLava(a+(b-a)*(k/40.f),pad),"the bridge shortcut never crosses lava");
+   const V d{0,.001f*sign};
+   check(lavaStepPossible(a+d,b+d,pad)&&volcanoLava({x,edge+d.y},pad),"a body one millitile outside the deck may touch lava");
+   check(lavaStepPossible(a,b+d,pad),"a diagonal step cannot skip the bank sweep");
+   const V across{b.x,VolcanoBridges[i].y-.5f*sign};
+   check(!lavaStepPossible(a,across,pad)&&!lavaStepPossible(across,a,pad),
+         "a diagonal stride entirely on the same deck can skip the sweep");
+   check(lavaStepPossible(a+d,across,pad),"the first foot must also be on the bridge");
+  }
+ }
+ // A conservative river bound must include each real bank, including
+ // sampling midpoints, broad creatures and the ends of the map.
+ for(int river=0;river<2;river++)for(int j=0;j<=MapSize*8;j++){
+  const float y=j*.125f,pad=j%2==0?HeroBodyRadius:1.45f;
+  const float at=lavaCenter(river,y);
+  for(float sign:{-1.f,1.f}){
+   const V p{at+sign*(LavaHalfWidth+pad-.0002f),y};
+   const bool uncovered=!volcanoBridge(p,pad)&&y>=1-pad&&y<=MapSize-1+pad;
+   check(volcanoLava(p,pad)==uncovered,"a bank point is tested against the actual river centre");
+   const V outside=p+V{sign,.72f};
+   check(!uncovered||lavaStepPossible(outside,p,pad),"a stride reaching either bank always gets a narrow sweep");
+  }
+ }
+ // The outline itself remains the reference for points very close to a lip.
+ for(const auto& lip:caldera_rifts::outlines){
+  for(float pad:{0.f,HeroBodyRadius,1.3f,2.f}){
+   for(V point:lip.points)for(V off:{V{1,0},V{-1,0},V{0,1},V{0,-1}}){
+    V p=point+off*pad;
+    bool inside=false,near=false;
+    V a=lip.points.back();
+    for(V b:lip.points){
+     near|=desertSegmentDistance(p,a,b)<=pad;
+     if((a.y>p.y)!=(b.y>p.y)&&p.x<a.x+(b.x-a.x)*(p.y-a.y)/(b.y-a.y))inside=!inside;
+     a=b;
+    }
+    check(lip.blocks(p,pad)==(near||inside),"indexed rift matches the polygon including float tangencies");
+   }
+  }
+ }
+ // Check the corners and the center of every cell, including ties on a road junction.
+ for(int y=0;y<MapSize;y+=2)for(int x=0;x<MapSize;x+=2){
+  for(V off:{V{0,0},V{1,1},V{1.999f,0},V{0,1.999f},V{1.999f,1.999f}}){
+   const V p=V{float(x),float(y)}+off;
+   float gap=10000;
+   V expected{},actual{};
+   for(const auto& path:marsh::Routes){
+    const V d=marsh::roadOffset(p,path);
+    if(d.x*d.x+d.y*d.y<gap){gap=d.x*d.x+d.y*d.y;expected=d*-1.f;}
+   }
+   check(marsh::road(p,&actual)==std::sqrt(gap)&&actual.x==expected.x&&actual.y==expected.y,
+         "marsh road index preserves the distance and exact gradient");
+   const auto& cell=*marsh::shoreCell(p);
+   for(size_t i=0;i<std::size(marsh::Pools);i++){
+    const auto& pool=marsh::Pools[i];
+    if(std::abs(p.x-pool.center.x)>pool.extent.x+6||std::abs(p.y-pool.center.y)>pool.extent.y+6)continue;
+    check(std::find(cell.pools,cell.pools+cell.poolCount,i)!=cell.pools+cell.poolCount,
+          "marsh shore index keeps every pool within reach");
+   }
+  }
+ }
+}
 void performanceCollisionTests(){
+ indexedTerrainTests();
  auto compareElevation=[](const auto& hills,V p,float sampled){
   float expected=0;
   for(const auto& hill:hills){

@@ -68,6 +68,30 @@ void calderaChasmTests(){
 }
 void volcanoTests(){
  calderaChasmTests();
+ // At range both flanks cover the orbit, without clipping any roll
+ // started at the centre or tracking the hero after the warning.
+ for(int i=0;i<8;i++){
+  Game field=volcanoArena();
+  auto& boss=field.enemies.front();
+  const V dir=rotateAbilityDirection({1,0},i*AnimationPi/4);
+  constexpr float orbit=4.5f;
+  field.player=boss.pos+dir*orbit;
+  const V marked=field.player;
+  field.startEruption(boss);
+  check(field.fissures.size()==3,"all three telegraphs fit the open crater");
+  const auto warnings=field.fissures;
+  check(distance(marked,warnings[1].pos)<.001f&&warnings[1].delay<warnings[0].delay,
+        "the first eruption marks the hero, then both flanks follow");
+  for(int n:{0,2}){
+   const V flank=warnings[n].pos;
+   check(std::abs(distance(flank,boss.pos)-orbit)<.001f,"a flank intercepts a steady circular firing path");
+   check(distance(flank,marked)>RollDuration*RollSpeed+VarkhorFissureReach,
+         "an ordinary roll from the mark still clears all three explosions");
+  }
+  field.player=marked+dir*(RollDuration*RollSpeed);
+  for(int k=0;k<26;k++)field.updateVolcanoAttacks(.05f,field.player,false,0);
+  check(field.hp==field.maxHp(),"leaving a warned spot evades all three blasts");
+ }
  {
   // The rocky western approach previously stacked two warnings at the hero's feet.
   Game field;field.activateField(WorldLocation::Volcano);
@@ -188,19 +212,22 @@ void volcanoTests(){
  constexpr int N=MapSize*2;std::vector<unsigned char> visited(N*N);std::vector<int> queue;int start=int(g.player.y*2)*N+int(g.player.x*2);queue.push_back(start);visited[start]=1;
  for(size_t at=0;at<queue.size();at++){int cell=queue[at],x=cell%N,y=cell/N;for(V offset:{V{1,0},V{-1,0},V{0,1},V{0,-1}}){int a=x+int(offset.x),b=y+int(offset.y);if(a<0||b<0||a>=N||b>=N||visited[b*N+a])continue;V p{a*.5f,b*.5f};if(g.walkable(p)){visited[b*N+a]=1;queue.push_back(b*N+a);}}}
  auto reachable=[&](V target,float range){for(int cell:queue)if(distance({(cell%N)*.5f,(cell/N)*.5f},target)<=range)return true;return false;};
+ bool flat=true;
+ for(int ray=0;ray<360;++ray)for(int shell=0;shell<=35;++shell){
+  const float a=AnimationPi*ray/180;
+  const V at=VolcanoBossHome+V{std::cos(a),std::sin(a)}*(shell*.1f);
+  flat&=terrain_height::height(WorldLocation::Volcano,at)==0&&!volcanoLava(at)&&!caldera_rifts::blocked(at,0);
+ }
+ check(flat,"the whole engraved circle is on level, dry ground clear of fissures");
  check(queue.size()>9000,"large connected walkable third level");check(reachable(VolcanoBossHome,1.7f),"actual bridges lead from arrival to the boss arena");
  for(const auto& e:g.enemies)check(reachable(e.home,1.6f),"all encounters are reachable from the safe arrival");
  int chestCount=0;
  for(const auto& c:g.chests)if(c.location==WorldLocation::Volcano){
   chestCount++;check(reachable(c.pos,ChestUseRange),"both new chests have reachable approaches");
-  for(int n=0;n<LegacyChestSlots;n++){
-   const Item i=c.loot[n];
-   check(!i.empty()&&gearSlot(i.kind)>=0&&(itemRarity(i.kind)==Rarity::Common||itemRarity(i.kind)==Rarity::Rare),
-         "the first three volcanic chest slots yield ordinary or rare equipment");
-  }
-  const auto local=c.loot[RegionalChestSlot],ammo=c.loot[AmmoChestSlot];
-  check(regionalGear(local.kind)&&regionalRealm(local.kind)==regionIndex(c.location),"the fourth slot is Caldera gear");
-  check(ammo.empty()||(specialArrow(ammo.kind)&&ammo.count==ammoType(ammo.kind).bundle),"the optional fifth slot holds ammunition");
+  check(regionalGear(c.loot[0].kind)&&regionalRealm(c.loot[0].kind)==regionIndex(c.location),"Caldera chest has local gear");
+  for(auto i:c.loot)if(!i.empty()&&!regionalGear(i.kind))
+   check((specialArrow(i.kind)&&i.count==ammoType(i.kind).bundle)||(gearSlot(i.kind)>=0&&
+          (itemRarity(i)==Rarity::Common||itemRarity(i)==Rarity::Rare||isGrimoire(i.kind))),"Caldera equipment and ammunition");
  }
  check(chestCount==2,"exactly two third-realm treasure chests");
  for(int id=0;id<2;id++){
@@ -226,13 +253,26 @@ void volcanoTests(){
  for(const int caster:{FireImpType,AshWraithType}){
   g=volcanoArena(caster);const auto origin=g.enemies[0].pos;
   g.launchCinder(g.enemies[0]);g.updateVolcanoAttacks(1.6f,g.player,false,0);
-  check(g.hp<g.maxHp()&&g.cinders.empty()&&g.explosions.size()==size_t(caster==FireImpType),"only the imp fireball bursts on swept contact");
+  check(g.hp<g.maxHp()&&g.cinders.empty()&&g.explosions.size()==1&&g.explosions[0].wraith==(caster==AshWraithType),"each caster bursts on swept contact");
   if(!g.explosions.empty()){
    check(std::abs(distance(g.explosions.front().pos,g.player)-.42f)<.001f,"fireball burst appears at the near surface of the hero");
    const float after=g.hp;g.updateVolcanoAttacks(.1f,g.player,false,0);check(g.hp==after&&g.explosions.size()==1,"impact and visual fireburst happen exactly once");
   }
+  g=volcanoArena(caster);g.props.push_back({{14,50},14,1});g.launchCinder(g.enemies[0]);g.updateVolcanoAttacks(1.f,g.player,false,0);
+  check(g.hp==g.maxHp()&&g.explosions.size()==1&&g.explosions[0].wraith==(caster==AshWraithType)&&g.explosions[0].pos.x<14,"orb bursts once at cover, never damages behind it");
+  g=volcanoArena(caster);g.player={13,50};g.launchCinder(g.enemies[0]);g.updateVolcanoAttacks(.2f,g.player,true,0);
+  check(g.hp==g.maxHp()&&g.explosions.empty()&&g.cinders.empty(),"no false explosion on dodge");
   g=volcanoArena(caster);g.player=origin+V{10,0};g.launchCinder(g.enemies[0]);g.updateVolcanoAttacks(2,g.player,false,0);
-  check(g.hp==g.maxHp()&&g.explosions.empty()&&g.cinders.empty(),"large time step cannot carry a hostile fireball past maximum range");
+  check(g.hp<g.maxHp()&&g.explosions.size()==1&&g.cinders.empty(),"large time step preserves a distant fireball hit");
+  g=volcanoArena(caster);g.player=origin+V{24,0};g.launchCinder(g.enemies.front());
+  g.enemies.push_back(g.makeEnemy(713,BoarType,origin+V{13,0}));
+  g.updateVolcanoAttacks(1.25f,g.player,false,0);
+  check(g.cinders.size()==1&&g.explosions.empty(),"the bolt passes seven tiles without bursting");
+  g.updateVolcanoAttacks(3,g.player,false,0);
+  check(g.hp==g.maxHp()&&g.cinders.empty()&&g.explosions.size()==1&&g.explosions.front().pos.x<origin.x+13,"intervening monster stops a bolt at its near edge");
+  g=volcanoArena(caster);g.player=origin+V{2,0};g.launchCinder(g.enemies.front());g.player.y+=3;
+  g.updateVolcanoAttacks(40,g.player,false,0);
+  check(g.cinders.empty()&&g.explosions.empty(),"a miss exits the map without a phantom impact");
  }
  g=volcanoArena(FireImpType);g.props.push_back({{14,50},14,1});g.launchCinder(g.enemies[0]);g.updateVolcanoAttacks(1.f,g.player,false,0);
  check(g.hp==g.maxHp()&&g.explosions.size()==1&&g.explosions[0].pos.x<14&&g.explosions[0].pos.x>12,"imp fireball bursts on the first physical obstruction");

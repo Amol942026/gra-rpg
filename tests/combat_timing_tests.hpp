@@ -3,6 +3,42 @@
 // The same 50 ms of combat at multiple update rates. Use contacts on both
 // sides of a single expiry, including two sources in one update.
 void combatTimingTests(){
+ // A slide along the lava bank ends a fraction of a tile earlier
+ // or later depending on the subdivision of the curved path. A punch
+ // landing on the input boundary must not spill into the next roll.
+ {
+  Game arena(47563,Difficulty::Easy);
+  arena.activateField(WorldLocation::Volcano);
+  arena.enemies.clear();arena.props.clear();arena.forage.clear();arena.shrines={};
+  arena.level=100;arena.hp=arena.maxHp();arena.mana=arena.maxMana();
+  arena.combatRng.seed(71933+VolcanoBossType);
+  arena.learnedSpells=AllSpells;arena.selectedSpell=Spell::Fireball;
+  const float angle=11*.3926990817f;
+  const V towardBank{std::cos(angle),std::sin(angle)},side{-towardBank.y,towardBank.x};
+  // Replay the original timed approach on this exact incline, independently of the throne marker.
+  constexpr V slope{60,15};
+  arena.player=slope+towardBank*4.7f;
+  arena.enemies.push_back(arena.makeEnemy(VolcanoBossId,VolcanoBossType,slope));
+  for(int hz:{20,30,50,60,90,120,144,240})for(double offset:{-.001,0.,.001}){
+   auto g=arena;
+   auto& boss=g.enemies.front();
+   double now=0;
+   for(int k=0;k<=81;k++){
+    if(k%24==0)g.spell(boss.pos-g.player);
+    if(k%24==9)check(g.startRoll((k/24)%2?side:side*-1),"lava bank roll is ready");
+    const V step=k%24>=14&&k%24<18?towardBank:V{};
+    const double end=(k+1)*.101+(k==80?offset:0.);
+    while(now<end-.000001){
+     const float dt=float(std::min(1./hz,end-now));
+     g.update(dt,step,false);now+=dt;
+    }
+    if(k==79)check(g.hp==arena.hp&&boss.windup>.100f&&boss.windup<.102f,
+                   "the punch is still signaled before the last step along the lava bank");
+   }
+   check(boss.strike>0&&(offset<0?g.hp==arena.hp:g.hp<arena.hp),
+         "a dodge before the punch works, a new input after the contact cannot cancel it");
+  }
+ }
  Game base;
  base.enemies.clear();base.props.clear();base.forage.clear();base.ground.clear();base.shrines={};
  base.player={30,30};base.facing={1,0};base.equipment[2]=item(Kind::Shield);
@@ -198,7 +234,7 @@ void combatTimingTests(){
   for(int n=0;n<1+int(.05f*hz);n++)g.update(1.f/hz,{},false);
   const Cue event=type==StoneGuardianType?Cue::GuardianThrow:enemyAttackCue(type);
   const auto fired=std::count_if(g.sounds.begin(),g.sounds.end(),[&](const auto& s){return s.cue==event;});
-  check(!caster.alive&&fired==(after>0?1:0)&&g.boulders.empty()&&g.cinders.empty()&&
+  check(!caster.alive&&fired==(after>0?1:0)&&g.boulders.empty()&&g.cinders.size()==size_t(type==FireImpType&&after>0)&&
         ((g.hp<hp)==(type==1&&after>0)),"death only interrupts a release that has not happened yet");
  }
  // A wolf crossing the tip or arc during a windup must see the same hit
@@ -284,6 +320,77 @@ void combatTimingTests(){
    }
   }
  };
+ // Identical movement inputs at intervals deliberately unrelated to
+ // the frame duration. Compare contacts, not the frame that shows them.
+ struct OpeningCase{int type;WorldLocation realm;int seed,mode;V home;int bearing;float start;int ticks,hits;};
+ for(const auto& row:{
+     OpeningCase{1,WorldLocation::Forest,47563,0,{21,5},14,4.7f,56,2},
+     OpeningCase{BoarType,WorldLocation::Forest,208389,2,{21,5},5,4.7f,116,1},
+     OpeningCase{VolcanoBossType,WorldLocation::Volcano,47563,0,{60,15},11,1.7f,84,2},
+     OpeningCase{MarshLight,WorldLocation::Swamp,127976,1,{114,27},8,2.f,68,0},
+     OpeningCase{BellKeeper,WorldLocation::Swamp,127976,1,{114,27},8,1.7f,50,2}}){
+  Game arena(row.seed,Difficulty(row.mode));
+  if(row.realm!=WorldLocation::Forest)check(arena.activateField(row.realm),"open timing arena");
+  arena.enemies.clear();arena.props.clear();arena.forage.clear();arena.shrines={};
+  if(row.type==BoarType)arena.equipment[4]=item(Kind::Boots);
+  if(row.type==MarshLight)arena.equipment[2]=item(Kind::Shield);
+  const float angle=row.bearing*AnimationPi/8;
+  const V axis={std::cos(angle),std::sin(angle)},side={-axis.y,axis.x};
+  arena.player=row.home+axis*row.start;
+  arena.enemies.push_back(arena.makeEnemy(410+row.type,row.type,row.home));
+  check(arena.walkable(arena.player)&&arena.canSeePlayer(arena.enemies.front()),"opening has clear footing and sight");
+  for(int hz:{20,30,50,60,90,120,144,240,0}){
+   auto g=arena;
+   CombatTimeline clock{g,hz};
+   int contacts=0;
+   for(int k=0;k<row.ticks&&!g.dead();k++){
+    int phase=k%32;V step{};bool sprint=false;
+    if(row.type==1){
+     // The wolf can reach the hero's edge before it fits at the centre.
+     if(k>=5&&k<29)step=axis;
+     if(k>=46)step=axis*-1;
+    }else if(row.type==BoarType){
+     // Break sight during recovery, then cross back into range.
+     phase=k%48;
+     step=phase<12?side:phase<24?axis*-1:phase<36?side*-1:axis;sprint=phase>=36;
+    }else if(row.type==MarshLight){
+     g.holdShield(g.enemies.front().pos-g.player);
+     if(phase==0||phase==14)check(g.startRoll(phase==0?side:side*-1),"start scheduled evasion");
+    }else{
+     // Step out of the boss's initial attack range in the first frame.
+     step=phase<8?axis:phase<24?axis*-1:axis;
+     sprint=phase>=4&&phase<12;
+    }
+    const float hp=g.hp;
+    clock.advance((k+1)*.101,step,sprint);
+    if(k==0&&row.start<=2)check(g.enemies.front().windup>0&&g.hp==hp,"opening swing is still warning, never an instant hit");
+    if(g.hp<hp)++contacts;
+   }
+   check(contacts==row.hits,"same hit count through an opening, retreat and re-entry");
+  }
+ }
+ // From the end of the first roll, crossing the wet bank and losing
+ // sight happen in the same frame. The first loss of sight must win.
+ {
+  Game arena(1736236,Difficulty::Easy);
+  check(arena.activateField(WorldLocation::Swamp),"open the reed bank");
+  arena.enemies.clear();arena.props.clear();arena.forage.clear();arena.shrines={};
+  arena.player={116.592285f,22.011593f};
+  arena.enemies.push_back(arena.makeEnemy(803,MarshLight,{114.699486f,24.836008f}));
+  auto& light=arena.enemies[0];
+  light.attack=1.403626;arena.rememberPursuitTarget(light,arena.player);
+  for(int hz:{20,24,26,27,30,50,60,90,120,144,240,0}){
+   auto g=arena;
+   check(g.startRoll({1,0}),"roll across the shallow edge");
+   CombatTimeline clock{g,hz};
+   clock.advance(1.51);
+   auto& actor=g.enemies.front();
+   check(actor.windup==0&&actor.attack<=.001,"the earlier bank turn has not yet brought the light into range");
+   clock.advance(1.56);
+   check(actor.windup>0&&std::abs(actor.windup+.016f-meleeWindup(MarshLight))<.003f,
+         "the light winds up on the same side of the bank at all update rates");
+  }
+ }
  // A ranged hit outside sight range ends the patrol at contact. Only
  // the rest of the interval is available for chasing the shooter.
  for(bool arrow:{false,true})for(int parts:{1,3,12}){
@@ -588,13 +695,15 @@ void combatTimingTests(){
  // Area attacks have their own width. The bell bypasses the shield
  // but should still cross the hero at the same instant.
  besideCover(12593,CopperScarabType,{57.67622757f,93.54730225f},{58.46052933f,96.39113617f},
-             {.9640104175f,-.2658644319f},false,1.339f);
+             {.9640104175f,-.2658644319f},false,1.257f);
  besideCover(12593,ObsidianSentinelType,{36.54203415f,51.16868973f},{36.99664688f,55.99733734f},
              {.9955972433f,-.09373445809f},false,1.07233f);
  besideCover(12593,EmberDrakeType,{36.59851456f,51.33145905f},{36.90460968f,55.7709198f},
              {.9976314902f,-.06878526509f},false,.96817f);
+ // Cover clears at 33 ms. The bell needs 1.15 s of warning and 403.5 ms
+ // for the wave to reach the near edge of a hero at 3.06 tiles.
  besideCover(12593,BellKeeper,{86.85306549f,21.91321373f},{84.871521f,19.59459496f},
-             {-.7602028847f,.6496857405f},false,1.79317f);
+             {-.7602028847f,.6496857405f},false,1.587f);
  besideCover(12593,EclipseMoth,{36.6202507f,113.2173996f},{32.51941681f,115.8069305f},
              {.5339232683f,.8455329537f},false,.84108f);
  besideCover(12593,ShardHedgehog,{33.92938232f,108.4188004f},{32.55588913f,112.756546f},
@@ -602,9 +711,9 @@ void combatTimingTests(){
  // The scarab finishes recharging as it turns a tight corner. Skipping
  // the end of the leg used to send it all the way around the obstacle.
  besideCover(16653,CopperScarabType,{103.3653641f,19.48792076f},{101.3836136f,17.39128494f},
-             {.726737082f,-.6869156957f},true,2.70775f,.119f);
+             {.726737082f,-.6869156957f},true,2.627f,.119f);
  besideCover(1739561,CopperScarabType,{72.05028534f,83.09018707f},{71.64126587f,85.68312836f},
-             {-.9877860546f,-.1558163911f},false,2.68692f,.213f,false,true);
+             {-.9877860546f,-.1558163911f},false,2.628f,.213f,false,true);
  // Both actors round the same rock. The hero's new position is visible
  // from the drake's old feet only. That ray must not advance its cooldown.
  {
@@ -856,6 +965,8 @@ void combatTimingTests(){
   int owner=-1;
   for(const auto& e:arena.enemies)if(e.type==(row.fire?FireImpType:10)){owner=e.id;break;}
   check(owner>=0,"grazing shot has a real owner");
+  arena.enemies.erase(std::remove_if(arena.enemies.begin(),arena.enemies.end(),
+      [&](const Enemy& e){return e.id!=owner;}),arena.enemies.end());
   if(row.fire)arena.cinders.push_back({row.origin,row.velocity,7,28,owner});
   else arena.venomGlobs.push_back({row.origin,row.velocity,7,28,owner});
   for(int rate:{20,24,30,60,90,144,240}){
@@ -900,13 +1011,39 @@ void combatTimingTests(){
    }
   }
  }
+ // After the first cast, run just beyond the sight radius, then return
+ // along the same route. A late turn on the last known position delays
+ // the next shot even if both parties end up taking the same damage.
+ for(int i:{5,7,13,15}){
+  const int seed=47563+i*80413;
+  Game arena(seed,Difficulty(i%3));
+  check(arena.activateField(WorldLocation::Volcano),"open pursuit arena");
+  arena.enemies.clear();arena.props.clear();arena.forage.clear();arena.shrines={};
+  const float angle=(seed%16)*AnimationPi/8;
+  const V axis={std::cos(angle),std::sin(angle)};
+  arena.player=VolcanoBossHome+axis*4.7f;
+  arena.enemies.push_back(arena.makeEnemy(9014,FireImpType,VolcanoBossHome));
+  float cooldown=0;V place{};
+  for(int hz:{240,144,120,90,60,50,30,20,0}){
+   auto g=arena;CombatTimeline clock{g,hz};
+   for(int k=0;k<69;k++){
+    clock.advance((k+1)*.101,k>=46?axis*-1:k>=5&&k<29?axis:V{});
+    if(k==28)check(!g.canSeePlayer(g.enemies.front()),"hero escaped beyond sight during recovery");
+   }
+   const auto& imp=g.enemies.front();
+   check(g.canSeePlayer(imp)&&imp.attack>1.f,"imp found the returning hero and began a second cast");
+   if(hz==240){cooldown=imp.attack;place=imp.pos;}
+   else check(std::abs(cooldown-imp.attack)<.002f&&distance(place,imp.pos)<.008f,
+              "last sighting and turn preserve the next cast across update rates");
+  }
+ }
  // A wave can still be touching the hero when they step back
  // out from behind cover. Both creatures start a real attack.
- struct WaveEscape{int type;V from,hero,exit;double sprint;bool sameStep;};
+ struct WaveEscape{int type;V from,hero,exit;double sprint;bool sameStep;double lateExit=0;};
  for(auto row:{
-  WaveEscape{9,{39.0723915f,13.8497696f},{40.8979683f,13.1808472f},{0,1},1.179451,true},
-  WaveEscape{BellKeeper,{8.8075619f,11.0120182f},{8.2665663f,13.4387398f},{-1,-1},1.807582,true},
-  WaveEscape{BellKeeper,{103.7901993f,22.8694572f},{101.6556931f,21.3108311f},{1,-1},1.796017,false}
+  WaveEscape{9,{39.0723915f,13.8497696f},{40.8979683f,13.1808472f},{0,1},1.104,true,1.179451},
+  WaveEscape{BellKeeper,{8.8075619f,11.0120182f},{8.2665663f,13.4387398f},{-1,-1},1.578,true,1.807582},
+  WaveEscape{BellKeeper,{103.7901993f,22.8694572f},{101.6556931f,21.3108311f},{1,-1},1.541,false,1.796017}
  }){
   Game initial(147931);
   initial.activateField(enemyInfo(row.type).realm);
@@ -923,6 +1060,14 @@ void combatTimingTests(){
   prepare.advance(spec.windup-.28,row.exit*-1,true);
   check(!initial.clearEnemySegment(caster.pos,initial.player,AreaCoverPadding),
         "the hero reaches solid cover during the warning");
+  // At the old timings the faster wave must already have passed.
+  if(row.lateExit>0)for(int hz:{20,30,45,60,90,144,360,0})for(double wait:{-.04,0.,.10}){
+   Game g=initial;
+   CombatTimeline clock{g,hz};
+   clock.advance(row.lateExit+wait-prepare.time);
+   clock.advance(clock.time+.25,row.exit,true);
+   check(g.hp==initial.hp&&!g.enemies[0].abilityMask,"late exit after the full wave front is safe");
+  }
   for(int hz:{20,30,45,60,90,144,360,0})for(double wait:{-.04,0.,.10}){
    Game g=initial;
    CombatTimeline clock{g,hz};
@@ -1253,18 +1398,21 @@ void combatTimingTests(){
          "the last approach stride counts exact contact at the minimum charge or throw radius");
   }
  }
- // The first eruption coincides with the second punch. On the ridge
- // the first storm competes with the third dive, after two full flights.
- for(int type:{VolcanoBossType,CopperOwl}){
-  const bool owl=type==CopperOwl;
+ // The first eruption competes with the second punch. Test the first
+ // storm after one full dive and a saved countdown spanning two dives.
+ for(int flights:{0,1,2}){
+  const bool owl=flights>0;
+  const int type=owl?CopperOwl:VolcanoBossType;
   Game arena(21673);arena.activateField(enemyInfo(type).realm);
   if(owl)arena.ridgeLight={true,true,true};
   arena.attributes[int(Attribute::Vitality)]=20;arena.hp=arena.maxHp();
   arena.player=owl?V{115.1f,28}:V{112.91f,119.576164f};
   arena.enemies={arena.makeEnemy(1220,type,owl?V{111,28}:V{112,118})};
-  const auto& boss=arena.enemies.front();
+  auto& boss=arena.enemies.front();
+  if(flights==2)boss.owlStormCd=7.5; // Countdown stored by earlier saves.
   const double cd=owl?boss.owlStormCd:boss.eruptionCd;
-  const double elapsed=owl?2.*(ridge::Lift+ridge::High+ridge::Dive+ridge::OwlCooldown):enemyInfo(type).cooldown;
+  const double elapsed=owl?flights*(ridge::Lift+ridge::High+ridge::Dive+ridge::OwlCooldown):enemyInfo(type).cooldown;
+  check(cd>elapsed+.0006,"a timing fixture cannot start with a negative action timer");
   for(int hz:{20,60,115,240,480,0})for(double edge:{-.0006,0.,.0006}){
    auto g=arena;auto& e=g.enemies.front();
    (owl?e.owlCooldown:e.attack)=cd-elapsed+edge;
@@ -1516,6 +1664,9 @@ void combatTimingTests(){
    check(distance(leech.pos,turn)<.001f&&!leech.detour.unreachable&&g.walkable(g.player),
          "the leech picks the same route when the roll closes the direct approach");
    clock.advance(2.2);
+   check(distance(g.player,{116.592f,22.012f})<.005f&&leech.windup==0&&leech.attack<=.001f,
+         "the roll continues along the bank, still beyond the leech's reach");
+   clock.advance(2.5);
    if(hz==240)windup=leech.windup;
    check(windup>0&&std::abs(leech.windup-windup)<.002f,
          "no part of the pursuit step is lost at the last waypoint");
@@ -1580,6 +1731,9 @@ void combatTimingTests(){
    clock.advance(2.25);
    check(g.startRoll({-away.y,away.x}),"reverse the dodge on the same slope");
    clock.advance(3.);
+   check(g.hp==start.hp-2*g.enemies.front().damage()&&g.enemies.front().windup>0.f,
+         "the third bite winds up after the reverse roll without dealing damage early");
+   clock.advance(3.25);
    check(g.hp==start.hp-3*g.enemies.front().damage(),
          "the same three salamander bites connect at the edge of reach");
   }
@@ -1735,10 +1889,10 @@ void combatTimingTests(){
   if(close){
    check(g.hp<100&&near(g.hp,split.hp),"a newly launched shot can hit during the remainder of the same frame");
   }else if(type==SandCobraType){
-   check(g.venomGlobs.size()==3&&split.venomGlobs.size()==3&&near(g.venomGlobs.front().remaining,6.76f)&&
+   check(g.venomGlobs.size()==3&&split.venomGlobs.size()==3&&near(g.venomGlobs.front().remaining,HostileFlight-.24f)&&
          distance(g.venomGlobs.front().pos,split.venomGlobs.front().pos)<.001f,"venom travels for exactly the time since release");
   }else{
-   check(g.cinders.size()==1&&split.cinders.size()==1&&near(g.cinders.front().remaining,6.7f)&&
+   check(g.cinders.size()==1&&split.cinders.size()==1&&near(g.cinders.front().remaining,HostileFlight-.3f)&&
          distance(g.cinders.front().velocity,split.cinders.front().velocity)<.001f,"fire uses the target at release and travels for the rest of the frame");
   }
  }
@@ -2101,8 +2255,8 @@ void combatOrderTests(){
    else g.venomGlobs.push_back({g.player+V{.42f+6*when,0},{-6,0},7,23,target.id});
    g.arrows.push_back({target.pos-V{target.radius()+.09f+.035f*12,0},{12,0},7,50});
    play(g);
-   check(!target.alive&&g.hp==(early?77:100)&&g.venomGlobs.empty()&&g.cinders.empty(),
-         "killing a caster cancels only bolts that were still flying at death");
+   check(!target.alive&&g.hp==77&&g.venomGlobs.empty()&&g.cinders.empty(),
+         "a missile in flight survives the death of its caster");
   }
   // Two independent casters, the slower shot stored first. A lethal
   // second hit must neither erase the first nor reverse the recoil.
@@ -2129,7 +2283,7 @@ void combatOrderTests(){
    const float counter=at+(early?-.0004f:.0004f);
    g.arrows.push_back({caster.pos-V{caster.radius()+.09f+counter*16,0},{16,0},6,320});
    for(int i=0;i<steps;i++)g.update(.05f/steps,retreat,false,true);
-   check(!caster.alive&&g.hp==(early?100:77),"a sprinting retreat uses the speed up to the bolt, not the rest of the frame");
+   check(!caster.alive&&g.hp==77&&g.cinders.empty(),"the bolt reaches a sprinting target even if the countershot kills its caster first");
   }
   {
    auto g=base;g.location=g.fieldLocation=WorldLocation::Forest;

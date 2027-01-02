@@ -146,9 +146,9 @@ void make(){
   }
   Color* pixels=LoadImageColors(source);
   masks[i].resize(ArtWidth*ArtHeight);for(int n=0;n<ArtWidth*ArtHeight;n++)masks[i][n]=pixels[n].a>=210?255:0;UnloadImageColors(pixels);UnloadImage(source);
-  Image border=GenImageColor(ArtWidth,ArtHeight,BLANK);auto* out=static_cast<Color*>(border.data);
-  sprite_outline::paint(out,ArtWidth,ArtWidth,ArtHeight,sprite_outline::Tower,[&](int n){return masks[i][n];});
-  outlines[i]=sprite_outline::uploadMask(border);SetTextureFilter(outlines[i],TEXTURE_FILTER_BILINEAR);UnloadImage(border);
+  sprite_outline::Rim border(ArtWidth,ArtHeight);
+  sprite_outline::paint(border.pixels.data(),ArtWidth,ArtWidth,ArtHeight,sprite_outline::Tower,[&](int n){return masks[i][n];});
+  outlines[i]=border.upload();SetTextureFilter(outlines[i],TEXTURE_FILTER_BILINEAR);
  }
 }
 void unload(){for(int i=0;i<2;i++){shadow_geometry::unload(groundShadows[i]);if(art[i].id)UnloadRenderTexture(art[i]);if(outlines[i].id)UnloadTexture(outlines[i]);art[i]={};outlines[i]={};masks[i].clear();}}

@@ -1,6 +1,7 @@
 #pragma once
 #include "generated/marsh_wind_data.hpp"
 #include "wind_motion.hpp"
+#include "sprite_outline.hpp"
 #include "ridge_snow.hpp"
 
 namespace wind_post {
@@ -17,6 +18,7 @@ inline constexpr std::array<Weather,3> weather={{
 inline constexpr Weather MarshMist{"marsh",{128,177,106,255},.051f,.0076f,.32f,.075f,1.40f,.022f};
 inline std::array<Texture2D,weather.size()> masks{};
 inline Shader shader{};
+inline RenderTexture2D mistLookup{};
 inline int driftUniform=-1,shapeUniform=-1,actorUniform=-1,fieldUniform=-1,spacingUniform=-1;
 inline int projection=-1,marshUniform=-1,marshLandUniform=-1,desertUniform=-1,layersUniform=-1;
 
@@ -49,22 +51,40 @@ float paintedMist(vec2 uv,bool nearLayer){
 }
 
 void main(){
+ // A fog bank wraps in world space. Keep the two edge samples so
+ // interpolation over the last half texel also fades to zero.
+ if(marshMist<0){
+  vec2 p=(gl_FragCoord.xy-.5)/marshProjection.xy;
+  finalColor=vec4(paintedMist(p,true),paintedMist(p,false),paintedMist(p+vec2(.43,.38),true),1.);
+  return;
+ }
  vec2 uv=fragTexCoord;
  vec2 pixel=(uv+field.xy)*marshProjection.xy;
  vec2 world=pixel/vec2(1050.,900.);
  float bend=sin(world.y*9.0+world.x*4.0+shape.y)*field.w;
  vec2 nearUV=vec2(world.x*1.24,world.y*2.12+world.x*shape.z+bend)*frequencies*field.z+drift.xy;
  vec2 farUV=vec2(world.x*1.84,world.y*3.18+world.x*shape.z*.75-bend*.66)*frequencies*field.z+drift.zw;
- float nearMask=marshMist!=0?paintedMist(nearUV,true):texture(texture0,nearUV).a;
- float farMask=0.;
- if(layers>1)farMask=marshMist!=0?paintedMist(farUV,false):texture(texture0,farUV).a;
+ float nearMask,farMask=0.,between=0.;
+ if(marshMist>1){
+  vec2 span=vec2(textureSize(texture0,0));
+  vec2 tile=(span-1.)/span,gutter=.5/span;
+  nearMask=textureLod(texture0,fract(nearUV)*tile+gutter,0.).r;
+  if(layers>1){
+   vec2 farLayer=textureLod(texture0,fract(farUV)*tile+gutter,0.).gb;
+   farMask=farLayer.x;
+   if(layers>=3)between=farLayer.y;
+  }
+ }else if(marshMist!=0){
+  nearMask=paintedMist(nearUV,true);
+  if(layers>1)farMask=paintedMist(farUV,false);
+  if(layers>=3)between=paintedMist(farUV+vec2(.43,.38),true);
+ }else{
+  nearMask=texture(texture0,nearUV).a;
+  if(layers>1)farMask=texture(texture0,farUV).a;
+ }
  float veil=clamp(nearMask*1.22+farMask*.65,0.0,1.0);
  if(marshMist!=0){
-  // An offset wisp fills openings between the two passing banks.
-  if(layers>=3){
-   float between=paintedMist(farUV+vec2(.43,.38),true);
-   veil+=(1.-veil)*.66*between;
-  }
+  veil+=(1.-veil)*.66*between;
   vec2 s=pixel;
   vec2 tile=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
   float ground=textureLod(marshLand,tile/marshProjection.z,0.).r;
@@ -101,7 +121,7 @@ void main(){
  for(size_t i=0;i<weather.size();i++){
   const std::string path=std::string("assets/sprites/wind/")+weather[i].file+".png";
   if(!FileExists(path.c_str()))continue;
-  masks[i]=LoadTexture(path.c_str());
+  masks[i]=sprite_outline::loadWhite(path.c_str());
   if(masks[i].id){
    GenTextureMipmaps(&masks[i]);
    SetTextureFilter(masks[i],TEXTURE_FILTER_TRILINEAR);
@@ -110,7 +130,29 @@ void main(){
  }
 }
 
+// Bake the fixed LOD, feathering and constant offset once. The three
+// travelling masks, parallax, actor shelter and land coverage stay live.
+inline void prepareMist(){
+ const auto banks=marsh_art::mistBanks;
+ if(!banks.id||mistLookup.id||marshUniform<0||projection<0)return;
+ const int w=banks.width,h=banks.height;
+ mistLookup=render_targets::colorOnly(w+1,h+1,PIXELFORMAT_UNCOMPRESSED_R16G16B16A16);
+ if(!mistLookup.texture.id)return;
+ SetTextureFilter(mistLookup.texture,TEXTURE_FILTER_BILINEAR);
+ SetTextureWrap(mistLookup.texture,TEXTURE_WRAP_CLAMP);
+ BeginTextureMode(mistLookup);
+ BeginShaderMode(shader);
+ const float size[]={float(w),float(h),0};
+ const int bake=-1;
+ SetShaderValue(shader,projection,size,SHADER_UNIFORM_VEC3);
+ SetShaderValue(shader,marshUniform,&bake,SHADER_UNIFORM_INT);
+ DrawTexturePro(banks,{0,0,float(banks.width),float(banks.height)},{0,0,float(w+1),float(h+1)},{},0,WHITE);
+ EndShaderMode();EndTextureMode();
+}
+
 inline void unload(){
+ if(mistLookup.id)UnloadRenderTexture(mistLookup);
+ mistLookup={};
  snow::snowflakes.unload();
  for(auto& mask:masks){if(mask.id)UnloadTexture(mask);mask={};}
  if(shader.id&&shader.id!=rlGetShaderIdDefault())UnloadShader(shader);
@@ -121,9 +163,10 @@ inline void draw(){
  if(game.inTower())return;
  if(game.inRidge()){snow::draw();return;}
  if(marshUniform<0)return;
- const int marsh=game.inMarsh()?1:0;
+ // 1 keeps the original sampling path on cards without an FP16 target.
+ const int marsh=game.inMarsh()?(mistLookup.texture.id?2:1):0;
  const size_t index=game.inVolcano()?2:game.inDesert()?1:0;
- const Texture2D mask=marsh?marsh_art::mistBanks:masks[index];
+ const Texture2D mask=marsh>1?mistLookup.texture:marsh?marsh_art::mistBanks:masks[index];
  if(!mask.id||(marsh&&!marsh_art::land.id))return;
  const Weather& wind=marsh?MarshMist:weather[index];
  const float time=game.time*wind_motion::Rate;

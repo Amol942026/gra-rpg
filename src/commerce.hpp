@@ -29,7 +29,8 @@ inline int itemSellValue(Item value){
  if(isTrophy(value.kind))return trophyPrice(trophyOwner(value.kind));
  if(value.kind==Kind::Gold||value.kind==Kind::Arrow)return 1;
  int slot=gearSlot(value.kind),base=0;
- if(slot>=0){constexpr int gearBase[]={40,30,35,55,25,45};base=gearBase[slot]+std::max(0,power(value))*4;}
+ if(isGrimoire(value.kind))base=35+bookMana(value.kind)/2+value.tier*12;
+ else if(slot>=0){constexpr int gearBase[]={40,30,35,55,25,45};base=gearBase[slot]+std::max(0,power(value))*4;}
  else switch(value.kind){
   case Kind::Health:base=12;break;case Kind::Mana:base=14;break;case Kind::Mushroom:base=3;break;
   case Kind::Crystal:base=20;break;case Kind::WolfFur:base=6;break;case Kind::BoarHide:base=9;break;
@@ -47,13 +48,15 @@ struct MerchantOffer {
  int tier=0;
  int first=18; Kind improved=Kind::None;
  int second=18; Kind master=Kind::None;
+ int third=18; Kind relic=Kind::None;
  Item at(int rank)const{
+  if(relic!=Kind::None&&rank>=third)return item(relic);
   if(master!=Kind::None&&rank>=second)return item(master);
   if(improved!=Kind::None&&rank>=first)return item(improved);
   return item(kind,tier);
  }
 };
-inline constexpr std::array<MerchantOffer,24> MerchantOffers{{
+inline constexpr std::array<MerchantOffer,25> MerchantOffers{{
  {Kind::Health},{Kind::Mana},{Kind::Arrow},
  {Kind::Sword,1,5,Kind::CryptSword,14,Kind::DuneBlade},
  {Kind::Bow,1,7,Kind::GraveBow,15,Kind::DawnBow},
@@ -75,7 +78,8 @@ inline constexpr std::array<MerchantOffer,24> MerchantOffers{{
  {Kind::OasisBow,0,10,Kind::CinderBow},
  {Kind::AshBow,0,17,Kind::RiftBow},
  {Kind::Spear,0,3,Kind::BriarSpear,9,Kind::BasaltSpear},
- {Kind::SlimeRing,0,16,Kind::EchoRing}
+ {Kind::SlimeRing,0,16,Kind::EchoRing},
+ {Kind::SunPrimer,0,5,Kind::GroveCodex,9,Kind::LunarAtlas,14,Kind::EclipseTome}
 }};
 inline int itemBuyPrice(Item value){return itemSellValue(value)*2;}
 enum class TradeResult {Success,Unavailable,InvalidItem,InvalidQuantity,NotEnoughGold,NoSpace,GoldLimit,Protected,OutOfStock};

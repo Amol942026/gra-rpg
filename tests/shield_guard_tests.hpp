@@ -6,13 +6,13 @@ void projectileGuardTests(){
  for(int type:{FireImpType,AshWraithType,SandCobraType}){
   auto shot=type==SandCobraType?enemyAbilityArena(type):volcanoArena(type);
   shot.equipment[2]=item(Kind::Shield);
-  const auto flying=[](const Game& arena){return !arena.cinders.empty()||!arena.venomGlobs.empty();};
+  const auto flying=[](const Game& arena){return !arena.cinders.empty()||std::any_of(arena.venomGlobs.begin(),arena.venomGlobs.end(),[](const auto& shot){return !shot.spent;});};
   for(int n=0;n<120&&!flying(shot);n++)shot.update(1.f/60,{},false);
   check(flying(shot)&&shot.hp==100&&shieldDurability(shot.equipment[2])==10,"enemy launches a real shot before guard is raised");
   for(int fps:{30,60,120}){
    auto resolve=[&](Game& arena){
     for(int n=0;n<fps&&flying(arena);n++)arena.update(1.f/fps,{},false);
-    check(!flying(arena),"the projectile or venom fan is consumed on impact");
+    check(!flying(arena),"the first impact spends the whole fan damage while missed projectiles continue");
    };
    Game arena=shot;
    check(arena.holdShield({-1,0})&&arena.guarding(),"shield can be raised in flight");
@@ -62,7 +62,7 @@ void shieldGuardTests(){
  int variants[4]={};
  for(int n=1;n<int(Kind::Count);n++){
   Kind kind=Kind(n);
-  if(gearSlot(kind)!=2){check(!shieldCapacity(kind),"other gear has no block pool");continue;}
+  if(gearSlot(kind)!=2||isGrimoire(kind)){check(!shieldCapacity(kind),"other gear has no block pool");continue;}
   const int rank=int(itemRarity(kind)),limit=10*(rank+1);
   ++variants[rank];g.hp=100;g.equipment[2]=item(kind,2);g.holdShield({-1,0});
   check(shieldDurability(g.equipment[2])==limit,"shield capacity follows rarity, independent of tier");
@@ -117,8 +117,10 @@ void shieldGuardTests(){
   auto caster=arena.makeEnemy(705,type,arena.player+V{2.1f,0});
   caster.keeperRootsCd=5;caster.abilityCd=0;
   check(arena.prepareEnemyAbility(caster,.01f,true,2.1f),"prepare pollen, shard or bell attack");
-  for(int frame=0;frame<180&&caster.abilityBusy();frame++)
+  for(int frame=0;frame<180&&caster.abilityBusy();frame++){
+   arena.updateVenomGlobs(.02f,arena.player,false,0);
    arena.advanceEnemyAbility(caster,.02f,caster.pos,arena.player,false,0);
+  }
   check(type==BellKeeper?arena.hp<100&&arena.equipment[2].shieldWear==0:
                          arena.hp==100&&arena.equipment[2].shieldWear==1,
         "pollen and shard fan blocked, keeper bell bypasses the same guard as the scarab wave");

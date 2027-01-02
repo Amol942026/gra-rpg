@@ -6,6 +6,7 @@
 namespace ridge_art {
 inline Texture2D scenery{},passArt{},panorama{},rock{},field{},mini{},stairArt{},stairFlight{},stairStone{},mirrorFootprint{};
 inline Shader terrain{},iceFoot{};
+inline int meltLoc=-1;
 inline Texture2D refuge{},observatory{},porchWalls{},settledProps{},footprints{},glow{},ridgeContacts{},weatherMask{};
 inline int weatherLoc=-1;
 inline constexpr marsh_footprints::Foot pineRoots[]={{25,190,7,2},{48,195,11,3},{69,193,12,4},{88,183,17,5},{112,193,12,3},{137,193,9,3},{158,186,6,2}};
@@ -74,7 +75,71 @@ inline terrain_masks::Pixels buildMasks(){
  }
  return result;
 }
+// Low drifts in the lee of the ridges. Like the surrounding powder they
+// are walkable. Keep every footprint on the same ledge, clear of the route.
+struct Drift {V at;float width;int variant;bool reversed;};
+inline Texture2D driftAtlas{};
+inline std::vector<Drift> drifts;
+inline void prepareDrifts(){
+ drifts.clear();
+ Image sheet=LoadImage("assets/media/zaspy/drifts.png");
+ if(!sheet.data)return;
+ if(sheet.width!=1024||sheet.height!=512){UnloadImage(sheet);return;}
+ ImageFormat(&sheet,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
+ auto pixels=static_cast<Color*>(sheet.data);
+ // Follow each mound's actual outline. Let the shelf's granular colour
+ // show through its skirt while preserving the sharp windward crest.
+ for(int row=0;row<2;++row)for(int x=0;x<sheet.width;++x){
+  const auto point=[&](int y)->Color&{return pixels[(row*256+y)*sheet.width+x];};
+  int bottom=255;
+  while(bottom>=0&&point(bottom).a<96)--bottom;
+  for(int y=0;y<256;++y){
+   auto& c=point(y);
+   if(!c.a)continue;
+   const float k=std::clamp((bottom-y+2.f)/83.f,0.f,1.f);
+   const float light=c.r*.28f+c.g*.54f+c.b*.18f;
+   // White crests, cool blue occlusion. Feather coverage near the shelf
+   // independently of the albedo so even a small drift keeps a white top.
+   const float shade=std::clamp((216-light)/137,0.f,1.f);
+   const float white=std::min(253.f,light*.86f+64.f);
+   c.r=static_cast<unsigned char>(white-18.f*shade);
+   c.g=static_cast<unsigned char>(white-6.f*shade);
+   c.b=static_cast<unsigned char>(std::min(255.f,white+4.f+14.f*shade));
+   c.a=static_cast<unsigned char>(c.a*k*k*(3-2*k)*(.72f+.28f*(1-shade)));
+  }
+ }
+ driftAtlas=LoadTextureFromImage(sheet);UnloadImage(sheet);
+ if(!driftAtlas.id)return;
+ GenTextureMipmaps(&driftAtlas);SetTextureFilter(driftAtlas,TEXTURE_FILTER_TRILINEAR);
+ std::mt19937 prng(81249);
+ auto unit=[&](){return float(prng()>>8)/16777216.f;};
+ for(const auto& shelf:ridge::Shelves){
+  int wanted=std::max(3,int(shelf.rx*shelf.ry*.088f));
+  for(int tries=0;wanted&&tries<240;tries++){
+   const V p=shelf.center+V{(unit()*2-1)*shelf.rx,(unit()*2-1)*shelf.ry};
+   const float width=72+unit()*95,radius=width*.009f;
+   if(ridge::landMargin(p)<radius+.25f||ridge::road(p)<radius+1.4f||
+      ridge::nearBridgeLanding(p,radius)||ridge::nearLanding(p,radius)||
+      distance(p,ridge::Portal)<3||distance(p,ridge::Dome)<5||distance(p,ridge::Refuge)<4)continue;
+   bool clear=true;
+   for(V m:ridge::Mirrors)if(distance(p,m)<radius+1.6f)clear=false;
+   for(auto& d:drifts)if(distance(p,d.at)<(width+d.width)*.011f)clear=false;
+   if(!clear)continue;
+   drifts.push_back({p,width,int(prng()%4),unit()<.5f});--wanted;
+  }
+ }
+}
+inline void drawDrifts(){
+ for(const auto& d:drifts){
+  const auto p=screen(d.at);
+  const float r=d.width*.5f;
+  if(p.x<-r||p.y<-r||p.x>WorldW+r||p.y>WorldH+r)continue;
+  const Rectangle uv{512.f*(d.variant%2),256.f*(d.variant/2),d.reversed?-512.f:512.f,256};
+  DrawTexturePro(driftAtlas,uv,{p.x-r,p.y-r*.64f,d.width,r},{},0,WHITE);
+ }
+}
 inline void load(std::future<terrain_masks::Pixels>& work){
+ prepareDrifts();
  refuge=LoadTexture("assets/media/gran-przyczolki/schronisko.png");
  observatory=LoadTexture("assets/media/gran-obserwatorium/obserwatorium.png");
  porchWalls=LoadTexture("assets/media/gran-obserwatorium/przedmurze.png");
@@ -94,6 +159,7 @@ inline void load(std::future<terrain_masks::Pixels>& work){
  }
  glow=LoadTextureFromImage(halo);UnloadImage(halo);SetTextureFilter(glow,TEXTURE_FILTER_BILINEAR);
  iceFoot=LoadShader(nullptr,"assets/shaders/podstawa-lodu.fs");
+ meltLoc=GetShaderLocation(iceFoot,"thaw");
  stairArt=LoadTexture("assets/media/gran-bestie-i-schody/schody.png");
  if(stairArt.id)SetTextureFilter(stairArt,TEXTURE_FILTER_BILINEAR);
  stairFlight=LoadTexture("assets/media/gran-mur-i-cokoly/schodnia.png");
@@ -119,7 +185,7 @@ inline void load(std::future<terrain_masks::Pixels>& work){
   return road<1.6f?rgb(169,162,140):edge<.9f?rgb(69,77,94):rgb(108,125,141);
  });
  SetTextureFilter(field,TEXTURE_FILTER_BILINEAR);
- terrain=LoadShader("assets/shaders/mokradla.vs","assets/shaders/gran-zacmienia.fs");
+ terrain=startup_shaders::files("ridge","assets/shaders/mokradla.vs","assets/shaders/gran-zacmienia.fs");
  originLoc=GetShaderLocation(terrain,"origin");clockLoc=GetShaderLocation(terrain,"moment");
  driftLoc=GetShaderLocation(terrain,"cameraDrift");mineralLoc=GetShaderLocation(terrain,"mineral");skyLoc=GetShaderLocation(terrain,"horizon");
  iceToesLoc=GetShaderLocation(terrain,"iceToes[0]");
@@ -194,10 +260,15 @@ inline void paintPorchWall(int strip){
 inline int iceMask(){
  return (!game.ridgeLight.steps?1:0)|(!game.ridgeLight.gate?2:0)|(!game.ridgeLight.vault?4:0);
 }
-inline void rockInputs(Vector2 origin,int ice){
+inline void rockInputs(Vector2 origin,int ice,bool live=false){
  SetShaderValue(terrain,originLoc,&origin,SHADER_UNIFORM_VEC2);
  std::array<Vector3,3> ends{};
- for(int i=0;i<3;i++){const V p=ridge::iceSpan(i).front;ends[i]={p.x,p.y,(ice&(1<<i))?1.f:0.f};}
+ for(int i=0;i<3;i++){
+  const V p=ridge::iceSpan(i).front;
+  float remaining=(ice&(1<<i))?1.f:0.f;
+  if(live&&game.ridgeMelt[i]>0)remaining*=1-sun_wind::at(sun_wind::iceTail,1-game.ridgeMelt[i]/ridge::MeltDuration);
+  ends[i]={p.x,p.y,remaining};
+ }
  SetShaderValueV(terrain,iceToesLoc,ends.data(),SHADER_UNIFORM_VEC3,3);
 }
 inline void prepareGround(){
@@ -218,7 +289,7 @@ inline void ground(bool useCache=true){
   const Vector3 scroll=cliffs.coordinates(view);
   SetShaderValue(terrain,scrollLoc,&scroll,SHADER_UNIFORM_VEC3);
  }else{
-  rockInputs(view.origin,view.variant);
+  rockInputs(view.origin,view.variant,true);
   SetShaderValueTexture(terrain,mineralLoc,rock);
  }
  SetShaderValue(terrain,driftLoc,&drift,SHADER_UNIFORM_VEC2);
@@ -226,6 +297,27 @@ inline void ground(bool useCache=true){
  SetShaderValueTexture(terrain,skyLoc,panorama);
  SetShaderValueTexture(terrain,weatherLoc,weatherMask);
  DrawTexturePro(input,backdropCrop(input),{0,0,WorldW,WorldH},{},0,WHITE);EndShaderMode();
+ // The cached cliff is static. Redraw only the rock directly below a
+ // melting seal with the live shader, preserving the world and sky UVs.
+ if(!layer)return;
+ for(int i=0;i<3;i++){
+  if(game.ridgeMelt[i]<=0)continue;
+  const auto tip=screen(ridge::iceSpan(i).front);
+  Rectangle patch{tip.x-48,tip.y-146,96,450};
+  if(patch.x>=WorldW||patch.x+patch.width<=0||patch.y>=WorldH||patch.y+patch.height<=0)continue;
+  const int direct=0;
+  auto uv=backdropCrop(field);
+  uv.x+=uv.width*patch.x/WorldW;uv.y+=uv.height*patch.y/WorldH;
+  uv.width*=patch.width/WorldW;uv.height*=patch.height/WorldH;
+  BeginShaderMode(terrain);
+  SetShaderValue(terrain,layerLoc,&direct,SHADER_UNIFORM_INT);
+  rockInputs(view.origin,view.variant,true);
+  SetShaderValueTexture(terrain,mineralLoc,rock);
+  SetShaderValueTexture(terrain,skyLoc,panorama);
+  SetShaderValueTexture(terrain,weatherLoc,weatherMask);
+  DrawTexturePro(field,uv,patch,{},0,WHITE);
+  EndShaderMode();
+ }
 }
 inline void segment(V a,V b,Color c,float width=1,float rise=0){
  auto x=screen(a),y=screen(b);line(x.x,x.y-rise,y.x,y.y-rise,c,width);
@@ -260,14 +352,14 @@ inline void fallbackBridge(V a,V b,float width,int count){
 }
 #include "ridge_stairs_art.hpp"
 inline bool beamTarget(int mirror,V& target){
- if(mirror==0){target=ridge::Barriers[0].center;return game.ridgeLight.steps;}
+ if(mirror==0){target=ridge::Barriers[0].center;return game.ridgeLight.steps||game.ridgeMelt[0]>0;}
  if(mirror==1){target=game.ridgeLight.fork==1?ridge::Gate:ridge::VaultDoor;return game.ridgeLight.fork!=0;}
  target=game.ridgeLight.beamEnd();return true;
 }
 inline void radiance(Vector2 p,float width,float height,Color tint,float angle=0){
  DrawTexturePro(glow,{0,0,96,96},{p.x,p.y,width,height},{width*.5f,height*.5f},angle,tint);
 }
-inline void ray(int index,bool atMirror,float opacity=1.f){
+inline void ray(int index){
  V target;if(!beamTarget(index,target))return;
  auto p=screen(ridge::Mirrors[index]),q=screen(target);
  p.y-=(MirrorFoot-MirrorGlass)*MirrorScale;
@@ -275,31 +367,21 @@ inline void ray(int index,bool atMirror,float opacity=1.f){
  const float dx=q.x-p.x,dy=q.y-p.y,span=std::hypot(dx,dy);
  if(span<1)return;
  const Vector2 n{-dy/span,dx/span};
- // Only the opening of a forward-facing beam belongs in front of its own
- // mirror. Other objects and actors still occlude the rest in depth order.
- const bool forward=q.y>=screen(ridge::Mirrors[index]).y;
- const float split=forward?std::min(1.f,34.f/span):0.f;
- const float from=atMirror?0.f:split,to=atMirror?split:1.f;
  BeginBlendMode(BLEND_ADDITIVE);
- if(to>from){
-  BeginShaderMode(sunlight);
-  const float time=game.time+2.7f*index;
-  SetShaderValue(sunlight,lightTime,&time,SHADER_UNIFORM_FLOAT);SetShaderValue(sunlight,lightLength,&span,SHADER_UNIFORM_FLOAT);
-  rlSetTexture(rlGetTextureIdDefault());rlBegin(RL_QUADS);rlColor4ub(255,255,255,Fade(WHITE,opacity).a);
-  for(auto uv:std::array<Vector2,4>{{{from,0},{from,1},{to,1},{to,0}}}){
-   const float cross=(uv.y*2-1)*30.f;
-   rlTexCoord2f(uv.x,uv.y);rlVertex2f(p.x+dx*uv.x+n.x*cross,p.y+dy*uv.x+n.y*cross);
-  }
-  rlEnd();rlSetTexture(0);EndShaderMode();
+ BeginShaderMode(sunlight);
+ const float time=game.time+2.7f*index;
+ SetShaderValue(sunlight,lightTime,&time,SHADER_UNIFORM_FLOAT);SetShaderValue(sunlight,lightLength,&span,SHADER_UNIFORM_FLOAT);
+ rlSetTexture(rlGetTextureIdDefault());rlBegin(RL_QUADS);rlColor4ub(255,255,255,255);
+ for(auto uv:std::array<Vector2,4>{{{0,0},{0,1},{1,1},{1,0}}}){
+  const float cross=(uv.y*2-1)*30.f;
+  rlTexCoord2f(uv.x,uv.y);rlVertex2f(p.x+dx*uv.x+n.x*cross,p.y+dy*uv.x+n.y*cross);
  }
- if(atMirror){
-  const float flicker=.96f+.04f*std::sin(game.time*2.7f+index);
-  radiance(p,42,37,Fade(rgb(255,204,120),.52f*opacity*flicker));
-  radiance(p,12,10,Fade(rgb(255,251,221),.98f*opacity));
- }else{
-  const float angle=std::atan2(dy,dx)*RAD2DEG;
-  radiance(q,77,32,rgb(255,201,125,94),angle);radiance(q,36,13,rgb(255,237,182,156),angle);
- }
+ rlEnd();rlSetTexture(0);EndShaderMode();
+ const float flicker=.96f+.04f*std::sin(game.time*2.7f+index);
+ radiance(p,42,37,Fade(rgb(255,204,120),.52f*flicker));
+ radiance(p,12,10,Fade(rgb(255,251,221),.98f));
+ const float angle=std::atan2(dy,dx)*RAD2DEG;
+ radiance(q,77,32,rgb(255,201,125,94),angle);radiance(q,36,13,rgb(255,237,182,156),angle);
  native_world::endBlendMode();
 }
 // Keep the posts in depth order with walkers. The atlas already includes
@@ -332,16 +414,18 @@ inline void paintBridgePost(int index){
  bridgePatch(post.x-24,post.front()?100.f:28.f,post.x+24,post.footRow,static_cast<unsigned char>(255-156*overlap));
 }
 inline void routes(){
+ drawDrifts();
  for(const V p:ridge::Mirrors)mirrorContact(p);
  if(passArt.id)bridgePatch(0,0,1536,375);
  else fallbackBridge(ridge::BridgeA,ridge::BridgeB,1.58f,28);
  astronomicalStairs();
  const bool open[]={game.ridgeLight.steps,game.ridgeLight.gate,game.ridgeLight.vault};
  for(int i=0;i<3;i++)if(!open[i])frozenSeal(i);
- for(int i=0;i<3;i++)ray(i,false);
 }
 inline void unload(){
  cliffs.unload();
+ if(driftAtlas.id)UnloadTexture(driftAtlas);
+ driftAtlas={};drifts.clear();
  for(auto tex:{ridgeContacts,weatherMask})if(tex.id)UnloadTexture(tex);
  ridgeContacts=weatherMask={};
  ridge_residents::unload();

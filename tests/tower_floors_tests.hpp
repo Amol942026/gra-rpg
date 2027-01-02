@@ -35,6 +35,19 @@ void towerFloorsTests(){
    const auto enter=towerBalconyPoint(5.8f),exit=towerBalconyPoint(11.f);
    check(distance(g.travelEnd(enter,exit-enter),exit)<.01f,"the full walkway between the posts stays open");
   }
+  for(int dir:{1,-1})if(g.stairPresent(dir)){
+   const auto at=towerStairBase(dir);
+   const float sign=float(dir);
+   const auto before=g.player;
+   for(float lateral:{-1.f,0.f,1.f}){
+    g.player=at+V{sign*1.05f,lateral};
+    if(!g.walkable(g.player))continue;
+    g.move({-sign*1.6f,0});
+    check((g.player.x-at.x)*sign>.71f&&g.walkable(g.player)&&g.stairReachable(dir),"the stair mouth and both rail posts stop the entire stride and allow use");
+    check((g.player.x+g.player.y-towerStairDepth(g.player,dir))*sign>0,"feet and steps sort on the correct side at either rail");
+   }
+   g.player=before;
+  }
   if(floor<4)check(accessible(TowerStairUp,1.4f),"upstairs can be approached through real floor collisions");
   if(floor>0)check(accessible(TowerStairDown,1.4f),"downstairs can be approached through real floor collisions");
   for(const auto& object:towerFurnishings(floor))if(towerInteractive(object.type))check(accessible(object.pos,TowerUseRange),"every interactive themed object has an accessible approach");
@@ -47,7 +60,8 @@ void towerFloorsTests(){
  g=tower();g.player=towerStairApproach(1);g.bag[10]=item(Kind::Health);check(g.drop({Place::Bag,10},g.player),"dropping item tags it with its actual tower floor");int first=g.ground.back().id;g.climbTower(1);g.player=towerStairApproach(1);
  check(!g.get({Place::Ground,first})&&!g.reachable({Place::Ground,first})&&!g.transfer({Place::Ground,first},{Place::Bag,10}),"same coordinates on another floor cannot expose or collect old loot");
  g.bag[10]=item(Kind::Mana);g.drop({Place::Bag,10},g.player);int second=g.ground.back().id;g.player=towerStairApproach(-1);g.climbTower(-1);g.player=towerStairApproach(1);
- check(g.get({Place::Ground,first})&&!g.get({Place::Ground,second})&&g.transfer({Place::Ground,first},{Place::Bag,10})&&g.bag[10].kind==Kind::Health,"returning recovers only loot from that floor without deleting other floor loot");
+ const int beforePickup=g.bagCount(Kind::Health);
+ check(g.get({Place::Ground,first})&&!g.get({Place::Ground,second})&&g.transfer({Place::Ground,first},{Place::Bag,10})&&g.bagCount(Kind::Health)==beforePickup+1,"returning recovers only loot from that floor without deleting other floor loot");
  g=tower();g.hp=4;g.mana=2;int font=7;g.player=towerFurnishings(0)[font].pos+V{1,0};check(g.restAtTower(font)&&g.hp==g.maxHp()&&g.mana==g.maxMana(),"arrival fountain fully restores HP and mana");
  g=tower();g.towerFloor=2;g.player={11,10.7f};int health=g.bag[0].count,mana=g.bag[1].count;
  g.bag[8]=item(Kind::Mushroom,0,1);g.bag[9]=item(Kind::Mushroom,0,2);g.bag[10]=item(Kind::ForestEssence,0,3);

@@ -1,4 +1,5 @@
 #pragma once
+#include "../src/developer_mode.hpp"
 
 // Repeat crowded approaches on real terrain with the hero in sight. The
 // front rank holds its ground, then makes room after attacking. Everyone
@@ -66,7 +67,7 @@ void packPursuitTests(){
             Game field;
             field.activateField(a.map);
             field.player=a.archer;
-            field.developerSession=true;
+            field.developerSession=true;field.level=DeveloperLevel; // Allow each kill to grant XP without pausing this multi-kill chase.
             field.enemies.clear();
             for(auto at:a.start){
                 auto e=field.makeEnemy(602+int(field.enemies.size()),a.type,at);
@@ -543,6 +544,158 @@ void packPursuitTests(){
 }
 
 void pursuitTests(){
+    {
+        // The scorpion can strike across a bend, but cannot move its
+        // whole body any closer during recovery.
+        Game g(919386);g.activateField(WorldLocation::Desert);
+        g.player={9.97903538f,122.679207f};
+        g.enemies={g.makeEnemy(30991,8,{9.72768307f,124.188316f})};
+        auto& e=g.enemies.front();
+        g.rememberPursuitTarget(e,g.player);
+        e.attack=.8f;
+        const float reach=g.normalAttackRange(e);
+        check(g.blockedMeleeApproach(e,distance(e.pos,g.player),reach)&&g.canSeePlayer(e),
+              "the scorpion reaches the hero's edge from a blocked approach");
+        for(int i=0;i<20;i++)g.update(1.f/60,{},false);
+        check(e.detour.inspected&&e.windup==0&&distance(e.pos,e.home)<.001f,
+              "recovery holds a verified firing position without repeated searches");
+        auto moved=g;
+        moved.player={9.9036665f,122.836029f};
+        moved.update(1.f/60,{},false);
+        check(!moved.enemies.front().detour.inspected||distance(moved.enemies.front().detour.target,g.player)>.01f,
+              "moving the hero invalidates the previously checked position");
+        for(int i=0;i<60&&e.windup<=0;i++)g.update(1.f/60,{},false);
+        check(e.windup>0,"resting at a bank does not prevent the next attack");
+    }
+    {
+        Game g(27642);g.activateField(WorldLocation::Ridge);
+        g.ridgeLight={true,true,true};
+        const V recent{68.3911743f,60.6843796f},old{68.4947586f,61.4683952f};
+        g.player=recent;
+        g.enemies={g.makeEnemy(30451,EclipseMoth,{71.1784744f,62.8374405f}),
+                   g.makeEnemy(30453,SlateIbex,{72.2519302f,61.3841553f})};
+        auto& leader=g.enemies.front();auto& rear=g.enemies.back();
+        g.rememberPursuitTarget(leader,recent);g.rememberPursuitTarget(rear,old);
+        check(g.nearCrossing(leader)&&!g.canSeePlayer(leader)&&!g.canSeePlayer(rear)&&
+              g.clearEnemySegment(leader.pos,rear.pos,0),"a post hides the hero from two nearby pursuers");
+        g.followBridgeTrail(leader);
+        check(distance(leader.patrolGoal,recent)<.0001f,"a follower cannot replace a direct sighting with a stale hint");
+    }
+    {
+        Game g(12593);g.activateField(WorldLocation::Ridge);
+        g.ridgeLight={true,true,true};
+        const V axis=normalized(ridge::BridgeB-ridge::BridgeA),side{-axis.y,axis.x};
+        g.player=ridge::BridgeA+axis*2.9238f;
+        g.enemies={g.makeEnemy(303,SlateIbex,ridge::BridgeA-axis*1.23468f+side*2.49582f),
+                   g.makeEnemy(312,SlateIbex,ridge::BridgeA-axis*.73461f+side*.01357f)};
+        auto& last=g.enemies.front();auto& witness=g.enemies.back();
+        const V goal=ridge::BridgeA+axis*2.88835f;
+        g.rememberPursuitTarget(last,goal);g.rememberPursuitTarget(witness,g.player);
+        check(!g.canSeePlayer(last)&&g.canSeePlayer(witness)&&g.clearEnemySegment(last.pos,witness.pos,0),
+              "only the neighbour between the posts sees the stationary hero");
+        last.patrolWait=.25f;last.detour.queueDelay=20.f;
+        g.followBridgeTrail(last);
+        check(last.patrolWait>1&&distance(last.patrolGoal,goal)<.0001f&&last.detour.queueDelay==20.f,
+              "an eyewitness can confirm the same spot after a long queue without restarting the route");
+        last.patrolWait=.25f;
+        g.player=ridge::Arrival;
+        g.followBridgeTrail(last);
+        check(last.patrolWait==.25f,"the same stale sighting cannot keep a queue alive");
+    }
+    // A broad ibex can only stand at the near edge of a last sighting on
+    // this bank. Replanning the same final step once per collision slice
+    // used to refresh its memory forever, even with no visible target.
+    // Depending on the approach, the planner can report a last waypoint at
+    // the current feet or an empty route to the same position.
+    auto checkLedge=[](int seed,V hidden,V last,V ledge){
+        Game field(seed,Difficulty::Hard);
+        field.activateField(WorldLocation::Ridge);
+        field.ridgeLight={true,true,true};
+        field.player=hidden;
+        field.enemies={field.makeEnemy(5003,SlateIbex,ledge)};
+        const auto& ibex=field.enemies.front();
+        check(field.walkable(hidden)&&field.walkable(last)&&field.enemyPositionClear(ledge,ibex.radius(),0)&&
+              field.canSeePlayer(ibex,last)&&!field.canSeePlayer(ibex),"ridge ledge separates the hero from the last sighting");
+        for(int hz:{20,30,60,144,240}){
+            auto g=field;
+            auto& e=g.enemies.front();
+            g.rememberPursuitTarget(e,last);
+            for(int i=0;i<hz;i++)g.update(1.f/hz,{},false);
+            check(e.behavior==EnemyBehavior::Chase&&distance(e.pos,ledge)<.002f&&
+                  e.patrolWait<g.pursuitMemory(e)-.8f&&e.windup==0,
+                  "an unseen last waypoint costs time, without a strike through cover");
+            auto hiddenRun=g;
+            for(int i=0;i<hz*4;i++)hiddenRun.update(1.f/hz,{},false);
+            check(hiddenRun.enemies.front().behavior!=EnemyBehavior::Chase&&hiddenRun.hp==field.hp,
+                  "a fully investigated last sighting expires");
+            g.player=last;
+            for(int i=0;i<hz&&e.windup==0;i++)g.update(1.f/hz,{},false);
+            check(e.windup>0&&e.behavior==EnemyBehavior::Chase,"reappearing at the ledge resumes the attack");
+        }
+    };
+    checkLedge(12593,{59.88233566f,82.08826447f},{60.2668304f,81.5362854f},{58.7831421f,80.4839401f});
+    checkLedge(285921,{59.88236237f,82.08823395f},{60.2283707f,81.6008759f},{58.7907257f,80.4864578f});
+
+    // After losing sight near a rift, Varkhor can get inside his windup
+    // distance but not close the final gap used to inspect an empty spot.
+    {
+        Game field(496114);
+        field.activateField(WorldLocation::Volcano);
+        constexpr V hidden{11.2646141f,50.4034119f},last{12.0825987f,49.5503387f};
+        constexpr V origin{13.4793606f,51.8074799f};
+        field.player=hidden;
+        field.enemies={field.makeEnemy(30631,VolcanoBossType,origin)};
+        const auto& boss=field.enemies.front();
+        check(field.walkable(hidden)&&field.walkable(last)&&field.enemyPositionClear(origin,boss.radius(),0)&&
+              field.canSeePlayer(boss,last)&&!field.canSeePlayer(boss),"a rift hides the player after a sighting");
+        for(int hz:{20,60,144,240}){
+            Game g=field;
+            auto& e=g.enemies.front();
+            g.rememberPursuitTarget(e,last);
+            for(int i=0;i<3*hz;++i)g.update(1.f/hz,{},false);
+            check(e.behavior==EnemyBehavior::Chase&&distance(e.pos,last)<g.normalAttackRange(e)&&
+                  e.patrolWait<g.pursuitMemory(e)-.65f&&e.windup==0,
+                  "investigating a hidden player inside the boss reach uses pursuit memory");
+            auto hiddenRun=g;
+            for(int i=0;i<5*hz;++i)hiddenRun.update(1.f/hz,{},false);
+            check(hiddenRun.enemies.front().behavior!=EnemyBehavior::Chase&&hiddenRun.hp==field.hp,
+                  "a boss finishes an investigation without hitting through cover");
+            g.player=last;
+            for(int i=0;i<hz&&e.windup==0;i++)g.update(1.f/hz,{},false);
+            check(e.windup>0&&e.behavior==EnemyBehavior::Chase,"the boss can still punish an exposed player");
+        }
+    }
+
+    // A tangent chosen around a circular obstruction is slightly farther
+    // out than a lattice endpoint. Both must count as a completed search.
+    for(const bool forest:{true,false}){
+        Game g(529041);
+        if(!forest)g.activateField(WorldLocation::Desert);
+        const V at=forest?V{87.2656326f,35.22435f}:V{104.547897f,8.47056007f};
+        const V last=forest?V{85.3867493f,40.6643753f}:V{107.408798f,8.22058487f};
+        g.player=forest?V{84.4081345f,39.9289169f}:V{107.311249f,7.17105007f};
+        g.enemies={g.makeEnemy(56,forest?3:8,at)};
+        auto& e=g.enemies.front();
+        check(g.canSeePlayer(e,last)&&!g.canSeePlayer(e),"the hero walked behind cover");
+        g.rememberPursuitTarget(e,last);
+        for(int i=0;i<9*60&&e.behavior==EnemyBehavior::Chase;++i)g.update(1.f/60,{},false);
+        check(e.behavior!=EnemyBehavior::Chase&&g.hp==g.maxHp(),"a tangent detour does not restart at its last step");
+    }
+
+    // A broad body may need a second approach from the first vantage
+    // point before the hidden hero is visible. Do not stop a stride early.
+    {
+        Game g(27642);
+        g.activateField(WorldLocation::Volcano);
+        constexpr V origin{126.525742f,119.651421f},last{125.885178f,122.953262f};
+        g.player={127.763916f,123.461395f};
+        g.enemies={g.makeEnemy(56,VolcanoBossType,origin)};
+        auto& e=g.enemies.front();
+        check(g.canSeePlayer(e,last)&&!g.canSeePlayer(e),"the first corner hides the hero");
+        g.rememberPursuitTarget(e,last);
+        for(int i=0;i<8*48&&!e.windup;++i)g.update(1.f/48,{},false);
+        check(g.canSeePlayer(e)&&e.windup>0,"a second approach exposes the hidden hero");
+    }
     packPursuitTests();
     {
         // A sighting tucked against a trunk fits the hero, but the centre

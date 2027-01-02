@@ -64,8 +64,8 @@ inline void warning(const Enemy& e){
    const float k=j/6.f;
    const V next=at+radial*(MarshRootsRadius*.93f-span*k)+cross*(std::sin(k*5+i)*.13f*k);
    const auto a=screen(previous),b=screen(next);
-   DrawLineEx(a,b,3.f-1.6f*k,Fade(Peat,.7f));
-   DrawLineEx({a.x,a.y-.7f},{b.x,b.y-.7f},1.f,Fade(Moss,.22f+t*.42f));
+   combat_markers::strokeLine(a,b,3.f-1.6f*k,Fade(Peat,.7f));
+   combat_markers::strokeLine({a.x,a.y-.7f},{b.x,b.y-.7f},1.f,Fade(Moss,.22f+t*.42f));
    previous=next;
   }
  }

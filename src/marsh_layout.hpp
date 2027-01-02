@@ -8,13 +8,57 @@ inline constexpr std::array<V,FountainCount> Fountains={{{103,38},{31,58}}};
 inline bool nearFountain(V p,float padding=0){for(V f:Fountains)if(distance(p,f)<FountainRadius+padding)return true;return false;}
 struct Route{V a,b;};
 inline constexpr Route Routes[]={{Arrival,Ferry},{Ferry,Village},{Village,{92,52}},{{92,52},Guardian},{Ferry,Reedbed},{Reedbed,Isle},{Isle,Guardian},{Village,Mill},{Mill,Peat},{Peat,Arrival}};
+struct Pool{V center,extent;};
+inline constexpr Pool Pools[]={{{30,84},{16,13}},{{51,73},{12,22}},{{58,47},{22,10}},{{92,34},{17,12}},{{88,94},{17,12}},{{42,124},{15,8}},{{118,61},{16,21}},{{16,22},{10,15}},{{113,122},{15,8}},
+ {{40,108},{8,7}},{{81,79},{7,6}},{{115,98},{6.5f,8.5f}},{{22,124},{5,6}},{{121,26},{6,7}}};
+inline V roadOffset(V p,const Route& route){
+ const V d=route.b-route.a,v=p-route.a;
+ const float t=std::clamp((v.x*d.x+v.y*d.y)/(d.x*d.x+d.y*d.y),0.f,1.f);
+ return v-d*t;
+}
+// Every point belongs to a two-tile square. Only a road within two
+// half-diagonals of the nearest one at the center can win inside it.
+// For pools the original six-tile cutoff still applies at the point.
+struct ShoreIndex {
+ static_assert(std::size(Routes)<=255&&std::size(Pools)<=255);
+ static constexpr int Side=(MapSize+1)/2;
+ struct Nearby {
+  unsigned char roads[std::size(Routes)],pools[std::size(Pools)];
+  unsigned char roadCount=0,poolCount=0;
+ };
+ std::array<Nearby,Side*Side> cells{};
+ ShoreIndex(){
+  for(int y=0;y<Side;y++)for(int x=0;x<Side;x++){
+   auto& cell=cells[y*Side+x];
+   const V center{2*x+1.f,2*y+1.f};
+   float best=1e6f;
+   float gap[std::size(Routes)];
+   for(size_t i=0;i<std::size(Routes);i++){
+    gap[i]=length(roadOffset(center,Routes[i]));
+    best=std::min(best,gap[i]);
+   }
+   for(size_t i=0;i<std::size(Routes);i++)
+    if(gap[i]<=best+2.83f)cell.roads[cell.roadCount++]=static_cast<unsigned char>(i);
+   for(size_t i=0;i<std::size(Pools);i++){
+    const V d=center-Pools[i].center;
+    if(std::abs(d.x)<=Pools[i].extent.x+7.001f&&std::abs(d.y)<=Pools[i].extent.y+7.001f)
+     cell.pools[cell.poolCount++]=static_cast<unsigned char>(i);
+   }
+  }
+ }
+};
+inline const ShoreIndex::Nearby* shoreCell(V p){
+ if(!(p.x>=0&&p.x<MapSize&&p.y>=0&&p.y<MapSize))return nullptr;
+ static const ShoreIndex index;
+ return &index.cells[(int(p.y)/2)*ShoreIndex::Side+int(p.x)/2];
+}
 inline float road(V p,V* inward=nullptr){
  float best=10000;
- for(auto road:Routes){
-  V d=road.b-road.a,v=p-road.a;
-  float t=std::clamp((v.x*d.x+v.y*d.y)/(d.x*d.x+d.y*d.y),0.f,1.f);
-  V off=v-d*t;
-  float squared=off.x*off.x+off.y*off.y;
+ const auto* cell=shoreCell(p);
+ const int count=cell?cell->roadCount:int(std::size(Routes));
+ for(int i=0;i<count;i++){
+  const V off=roadOffset(p,Routes[cell?cell->roads[i]:i]);
+  const float squared=off.x*off.x+off.y*off.y;
   if(squared<best){
    best=squared;
    if(inward)*inward=off*-1.f;
@@ -22,9 +66,6 @@ inline float road(V p,V* inward=nullptr){
  }
  return std::sqrt(best);
 }
-struct Pool{V center,extent;};
-inline constexpr Pool Pools[]={{{30,84},{16,13}},{{51,73},{12,22}},{{58,47},{22,10}},{{92,34},{17,12}},{{88,94},{17,12}},{{42,124},{15,8}},{{118,61},{16,21}},{{16,22},{10,15}},{{113,122},{15,8}},
- {{40,108},{8,7}},{{81,79},{7,6}},{{115,98},{6.5f,8.5f}},{{22,124},{5,6}},{{121,26},{6,7}}};
 struct FishingPlot{V pos;float size;};
 inline constexpr FishingPlot FishingHuts[]={
  {{17,36.5f},.98f},{{23,96},1.03f},{{29,129.5f},1.03f},{{71,87.5f},1.16f},
@@ -32,6 +73,8 @@ inline constexpr FishingPlot FishingHuts[]={
 };
 inline constexpr V HutPorch{1.6f,2.25f};
 constexpr float HutArtScale=2.04f;
+// The same factor moves the painted supports and their collision disks in existing saves.
+constexpr float BellArtScale=1.48f;
 inline float hutArtSize(float size){return std::clamp(size,.98f,1.04f)*HutArtScale;}
 struct BoatLanding{V pos;float size;int bankSide;};
 // First the three largest connected lakes, then the ferry, mill and village boats.
@@ -50,7 +93,11 @@ inline bool belongsToLanding(V pos,float size,const BoatLanding& site){
 inline float poolShore(V p,V* slope=nullptr){
  float best=20;
  if(slope)*slope={};
- for(const auto& pool:Pools){const V d=p-pool.center;if(std::abs(d.x)>pool.extent.x+6||std::abs(d.y)>pool.extent.y+6)continue;
+ const auto* cell=shoreCell(p);
+ const int count=cell?cell->poolCount:int(std::size(Pools));
+ for(int i=0;i<count;i++){
+  const auto& pool=Pools[cell?cell->pools[i]:i];
+  const V d=p-pool.center;if(std::abs(d.x)>pool.extent.x+6||std::abs(d.y)>pool.extent.y+6)continue;
   const float x=d.x/pool.extent.x,y=d.y/pool.extent.y;
   const float norm=std::sqrt(x*x+y*y),scale=std::min(pool.extent.x,pool.extent.y);
   const float gap=(norm-1)*scale;

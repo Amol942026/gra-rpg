@@ -1,0 +1,20 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\sprites\\emberfall-pieczec-20270101-1947\\sala.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\prolog-obserwatorium",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\prolog-obserwatorium\\sala.png",
+      "sha256": "ba2ca9222c5be245310b765afa1b224d1185b5a9e672c292697930eb64b2be6e",
+      "bytes": 3251002,
+      "role": "Tło rozmowy Eldrina z Wędrowcem"
+    }
+  ],
+  "provenance": {
+    "author": "Emberfall • OpenAI imagegen / Krita 5.3.4.1",
+    "master": "C:\\AI2D\\sprites\\emberfall-pieczec-20270101-1947\\sala.kra",
+    "prompt": "Create one beautifully hand-painted 2D game environment background plate for the opening cinematic of an original Polish fantasy RPG, Emberfall. Very wide landscape, aspect 2.3:1. Fill the image edge to edge, absolutely NO people or creatures, no text, logo or user interface. An intimate medieval mountain observatory at blue hour, seen from inside a circular tower with a broad open arched loggia. Slightly elevated viewpoint looking across the richly inlaid round stone floor. Painterly, sophisticated classic European fantasy adventure game illustration, precise delicate brushwork and crisp silhouettes, realistic proportions, atmospheric depth, natural lighting, restrained blue-black and dusky plum stone, accents of worn warm gold metal, pools of honey candlelight. A single monumental carved pointed stone arch with fine old brass celestial instruments and inlaid star ornament frames a wide opening across the central 70% of the upper part of the frame. Through this arch we see the vast luminous mist and pine forests of a valley far below, stacked layers of dark mountain ridgelines and a few snow peaks and distant lights under an indigo early dawn sky with a thin apricot glow low on horizon. Gray blue clouds, one or two stars, leave open sky between x=33% and 66%, for animated effects to be added later. Horizon about 38% down the image. No central upright obstructions. At the extreme left and right sides dark shadowy bookshelves with scrolls, intricately carved blue-gray pillars, firelit candle clusters and an antique brass armillary sphere on a table, ivy and burgundy drapery. Delicate storytelling details at the edges. The composition must leave the entire middle foreground completely clear for two standing characters to be rendered in game. LOWER HALF: broad circular open, empty, unoccupied stone platform made of dark blue-purple slate with small chipped edges and seams lit with soft amber highlights, an elegant old astrolabe mosaic embedded flat in the pavement in the middle, concentric slim brass rings and fine engraved celestial compass lines in foreshortened perspective, centered horizontally at x=50%, y=75%. Quiet uncluttered negative space either side of the mosaic at x=35% and 65%, for characters to stand on this floor. Keep the floor all the way to bottom edge, no furniture in middle. No floating crystals, no people, no magic beams, no lightning, no portraits, no lettering, no typography, no borders. Rich material textures, finished premium game background."
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

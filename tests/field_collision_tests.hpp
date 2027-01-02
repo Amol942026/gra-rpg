@@ -218,9 +218,24 @@ void bankMovementTests(){
   check(g.walkable(start)&&g.walkable(end)&&distance(end,start)<.00034f,
         "rounding a tangent step cannot put the hero inside a rock or the back post");
  }
- struct Route{WorldLocation field;int seed;V from,heading;double duration;bool roll;V end;bool sprint=true,boost=false;};
+ struct Route{WorldLocation field;int seed;V from,heading;double duration;bool roll;V end;bool sprint=true,boost=false,boots=true;};
  constexpr auto ridgeMap=WorldLocation::Ridge,bog=WorldLocation::Swamp;
  const Route routes[]={
+  // Holding a pair of movement keys yields an exact world axis.
+  // Glancing along the water must still preserve the rest of each step.
+  {WorldLocation::Volcano,521051,{49.870693f,77.032181f},{0,1},.4,true,{49.906f,79.821f},false},
+  {WorldLocation::Volcano,521051,{49.517597f,75.863350f},{0,1},.72,false,{49.905f,78.487f},false},
+  {bog,521051,{77.655304f,76.827225f},{0,-1},.4,true,{77.59f,74.123f},false},
+  {bog,521051,{102.887192f,93.339203f},{1,0},.72,false,{105.261f,93.868f},false},
+  {bog,521051,{47.764339f,93.835922f},{-1,0},.4,true,{44.965f,93.839f},false},
+  {ridgeMap,521051,{84.720154f,58.033058f},{0,-1},.72,false,{84.670f,55.307f},false},
+  {ridgeMap,521051,{54.821205f,85.88768f},{-1,0},.4,true,{52.468f,85.795f},false},
+  // Near the far bank a float step can round back onto the shore.
+  // Then brush a trunk at a bend and pass the brace of the front post.
+  {bog,961202,{119.2536316f,129.5820618f},{1,0},.72,false,{124.069f,129.596f},true,true,false},
+  {bog,961202,{43.4457893f,132.0163422f},{-1,0},.72,false,{38.63f,132.026f},true,true,false},
+  {bog,925387,{54.4251556f,129.6218567f},{-1,0},.72,false,{50.563f,130.39f},true,true,false},
+  {ridgeMap,961202,{59.39379f,74.62952f},{0,1},.72,false,{59.981f,78.93f},true,true,false},
   // Run along the long diagonal side of a front timber in both directions.
   // A rounded contact must not discard one component of an entire step.
   {ridgeMap,12593,{55.3137474f,76.1261444f},{1,1},.66,false,{57.856f,78.872f}},
@@ -254,9 +269,9 @@ void bankMovementTests(){
   start.enemies.clear();start.ridgeLight={true,true,true};
   start.player=route.from;
   if(route.boost)start.speedSeconds=33;
-  check(start.walkable(start.player)&&(!route.sprint||start.quickTransfer({Place::Bag,3})),"begin the route on dry ground with the intended equipment");
+  check(start.walkable(start.player)&&(!route.sprint||!route.boots||start.quickTransfer({Place::Bag,3})),"begin the route on dry ground with the intended equipment");
   V reference{};
-  for(int hz:{360,20,24,30,45,59,72,144,165,0}){
+  for(int hz:{360,20,24,30,45,59,60,72,144,165,240,0}){
    auto game=start;
    if(route.roll)check(game.startRoll(route.heading),"roll toward a post or bank");
    bool clear=true;
@@ -425,7 +440,33 @@ void enemyEdgeContactTests(){
  check(distance(saved,g.enemies.front().pos)==0&&saved.x==edge&&saved.y<13.8f,
        "load preserves a saved pose at the contact between the cliff and the rock");
 }
+void fieldArrivalTests(){
+ constexpr V gates[]{ForestArrival,DesertArrival,VolcanoArrival,marsh::Arrival,ridge::Arrival};
+ for(auto mode:{Difficulty::Easy,Difficulty::Normal,Difficulty::Hard}){
+  Game expedition(12593,mode);
+  for(int i=0;i<5;i++){
+   check(expedition.activateField(FieldRealms[i]),"enter the next field for the first time");
+   auto g=expedition;
+   if(i)g.resetFieldArrival(gates[i]);
+   const float hp=g.hp;
+   bool safe=distance(g.player,gates[i])<.001f&&g.walkable(g.player);
+   for(const auto& actor:g.enemies)
+    safe&=distance(actor.home,g.player)>EnemySightRange+PatrolRadius;
+   for(int frame=0;frame<100;frame++)g.update(.04f,{},false);
+   for(const auto& actor:g.enemies)safe&=actor.behavior!=EnemyBehavior::Chase;
+   check(safe&&g.hp==hp,"reading the arrival notice cannot start a fight");
+   if(g.inRidge()){
+    const auto* lynx=g.findEnemy(5100);
+    check(lynx&&lynx->type==FrostLynx&&g.enemyPositionClear(lynx->home,lynx->radius()),
+          "the lynx still lives on the approach to the first mirror");
+    g.player=ridge::Arrival+(ridge::StairFoot-ridge::Arrival)*.46f;
+    check(lynx&&g.walkable(g.player)&&g.canSeePlayer(*lynx),"the lynx can spot a traveler on the trail above the refuge");
+   }
+  }
+ }
+}
 void fieldCollisionTests(){
+ fieldArrivalTests();
  enemyEdgeContactTests();
  ridgeCoverTests();
  terrainStrideTests();

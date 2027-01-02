@@ -22,6 +22,8 @@ enum class Kind { None,Sword,Axe,Helmet,Armor,Shield,Boots,Ring,Health,Mana,Crys
  DrakeClaw,EmberAntler,VarkhorHeart,ToadSkin,LeechSucker,ReedLantern,
  SunkenBell,IbexHorn,MothWing,LynxTuft,CrystalQuills,OwlFeather,
  DawnHeart, // Complete DEV artefact, independent of the five campaign shards.
+ SunPrimer,GroveCodex,LunarAtlas,EclipseTome,
+ ScoutBoots,
  Count };
 inline constexpr bool dawnArtifact(Kind k){return k==Kind::DawnShard||k==Kind::DawnHeart;}
 constexpr int ItemKindCount=int(Kind::Count);
@@ -224,8 +226,23 @@ inline constexpr std::array<GearDefinition,105+RegionalGearCount> BeastGear{{
 }};
 static_assert(BeastGear.size()==FirstSpecialArrow-int(Kind::WolfKnife));
 inline constexpr bool beastGear(Kind k){return k>=Kind::WolfKnife&&k<Kind::ThornArrow;}
-inline constexpr int EquipmentKindCount=11+int(BeastGear.size());
-inline constexpr Kind archetype(Kind k){return beastGear(k)?BeastGear[int(k)-int(Kind::WolfKnife)].shape:specialArrow(k)?Kind::Arrow:k;}
+struct Grimoire {
+ Kind kind;const char* name;int mana;Rarity rarity;const char* lore;
+};
+inline constexpr std::array Grimoires{
+ Grimoire{Kind::SunPrimer,"Elementarz Słońca",20,Rarity::Common,"Pierwsze zaklęcia uczniów Eldrina, spisane złotym atramentem."},
+ Grimoire{Kind::GroveCodex,"Kodeks Korzeni",35,Rarity::Rare,"Żyłki liści odprowadzają magię ku korzeniom starego dębu."},
+ Grimoire{Kind::LunarAtlas,"Atlas Półksiężyca",55,Rarity::VeryRare,"Każdej nocy na tych kartach wschodzi inna konstelacja."},
+ Grimoire{Kind::EclipseTome,"Księga Zaćmienia",80,Rarity::ExtremelyRare,"Splot księżyca i słońca więzi w pergaminie światło Grani."}
+};
+inline constexpr int BookCount=int(Grimoires.size());
+inline constexpr int bookIndex(Kind k){return int(k)-int(Kind::SunPrimer);}
+inline constexpr bool isGrimoire(Kind k){return k>=Kind::SunPrimer&&k<=Kind::EclipseTome;}
+static_assert(bookIndex(Kind::EclipseTome)+1==BookCount);
+inline constexpr int bookMana(Kind k){return isGrimoire(k)?Grimoires[bookIndex(k)].mana:0;}
+inline std::string bookBonus(Kind k){return "Maks. mana +"+std::to_string(bookMana(k));}
+inline constexpr int EquipmentKindCount=12+int(BeastGear.size())+BookCount;
+inline constexpr Kind archetype(Kind k){return k==Kind::ScoutBoots?Kind::Boots:beastGear(k)?BeastGear[int(k)-int(Kind::WolfKnife)].shape:specialArrow(k)?Kind::Arrow:k;}
 inline constexpr bool spearVariant(Kind kind){return archetype(kind)==Kind::Spear;}
 // Regional spears retain their own blade profile and use one of the five
 // existing grips, thrust animations and paired sound cues.
@@ -246,6 +263,7 @@ inline constexpr int WeaponKindCount=[]{
  return count;
 }();
 inline constexpr Rarity itemRarity(Kind k){
+ if(isGrimoire(k))return Grimoires[bookIndex(k)].rarity;
  if(isAmmo(k))return ammoType(k).rarity;
  if(beastGear(k))return BeastGear[int(k)-int(Kind::WolfKnife)].rarity;
  switch(k){
@@ -284,10 +302,11 @@ inline std::string shieldCondition(Item value){
 }
 inline Item item(Kind k,int tier=0,int count=1){return{k,tier,count};}
 inline bool material(Kind k){return isTrophy(k)||(k>=Kind::WolfFang&&k<=Kind::RuneStone)||(k>=Kind::ScorpionSting&&k<=Kind::SandEssence);}
-inline constexpr int gearSlot(Kind k){switch(archetype(k)){case Kind::Sword:case Kind::Axe:case Kind::Dagger:case Kind::Bow:case Kind::Spear:return 0;case Kind::Helmet:return 1;case Kind::Shield:return 2;case Kind::Armor:case Kind::Cloak:return 3;case Kind::Boots:return 4;case Kind::Ring:case Kind::Amulet:return 5;default:return -1;}}
+inline constexpr int gearSlot(Kind k){if(isGrimoire(k))return 2;switch(archetype(k)){case Kind::Sword:case Kind::Axe:case Kind::Dagger:case Kind::Bow:case Kind::Spear:return 0;case Kind::Helmet:return 1;case Kind::Shield:return 2;case Kind::Armor:case Kind::Cloak:return 3;case Kind::Boots:return 4;case Kind::Ring:case Kind::Amulet:return 5;default:return -1;}}
 inline int supplyDropChance(Kind k){return k==Kind::None||k==Kind::DawnHeart||gearSlot(k)>=0?0:k==Kind::DawnShard||isTrophy(k)?100:rarityDropChance(itemRarity(k));}
 inline bool stackable(Kind k){return isAmmo(k)||k==Kind::Mushroom||material(k)||k==Kind::Health||k==Kind::Mana||k==Kind::Crystal||k==Kind::Gold;}
 inline std::string itemName(Item i){
+ if(i.kind==Kind::ScoutBoots)return "Buty zwiadowcy";
  static constexpr const char* trophies[]={
   "Perła szlama","Rdzeń Kamiennego Strażnika","Zarodnia kniei","Soczewka Oka Wydm","Ogon szakala","Odłamek sierpa żniwiarza",
   "Róża Żywej Wydmy","Płytka żużlowego pełzacza","Łuska salamandry","Różek chochlika","Całun upiora","Maska obsydianowego wojownika",
@@ -295,6 +314,7 @@ inline std::string itemName(Item i){
   "Pęknięty dzwon Dzwonnika","Róg kozioroga","Skrzydło ćmy zaćmieniowej","Kępka futra rysia","Kolce jeża odłamkowego","Pióro Miedzianej Sowy"
  };
  static_assert(std::size(trophies)==TrophyIconCount);
+ if(isGrimoire(i.kind))return Grimoires[bookIndex(i.kind)].name;
  if(i.kind==Kind::DawnHeart)return "Serce Świtu";
  if(hasTrophyIcon(i.kind))return trophies[int(i.kind)-FirstTrophyIcon];
  static constexpr const char* names[]={"","Miecz wędrowca","Topór strażnika","Żelazny hełm","Zbroja zwiadowcy","Tarcza dębowa","Buty podróżnika","Pierścień żaru","Mikstura zdrowia","Mikstura many","Odłamek echa","Złote monety",
@@ -303,10 +323,12 @@ inline std::string itemName(Item i){
  if(beastGear(i.kind))return BeastGear[int(i.kind)-int(Kind::WolfKnife)].name;
  int k=int(i.kind);return k>=0&&k<int(std::size(names))?names[k]:"Nieznany przedmiot";
 }
-inline const char* itemShortName(Kind k){switch(archetype(k)){case Kind::DawnHeart:return "Serce Świtu";case Kind::ScorpionSting:return "żądło";case Kind::ScarabShell:return "pancerz";case Kind::CobraScale:return "łuska";case Kind::SandEssence:return "piasek";case Kind::Bow:return "łuk";case Kind::Arrow:return "strzały";case Kind::Sword:return "miecz";case Kind::Spear:return "włócznia";case Kind::Axe:return "topór";case Kind::Mushroom:return "borowik";case Kind::WolfFang:return "kieł";case Kind::WolfFur:return "sierść";case Kind::BoarTusk:return "kieł";case Kind::BoarHide:return "skóra";case Kind::SpiderSilk:return "nić";case Kind::VenomSac:return "jad";case Kind::BoneShard:return "kość";case Kind::SlimeGel:return "śluz";case Kind::AncientBark:return "kora";case Kind::ForestEssence:return "esencja";case Kind::BanditBadge:return "odznaka";case Kind::RuneStone:return "runa";case Kind::Crystal:return "odłamek";case Kind::Health:return "mikstura HP";case Kind::Mana:return "mikstura MP";case Kind::Dagger:return "sztylet";case Kind::Cloak:return "płaszcz";case Kind::Amulet:return "amulet";default:return "sprzęt";}}
+inline const char* itemShortName(Kind k){if(isGrimoire(k))return "księga";switch(archetype(k)){case Kind::DawnHeart:return "Serce Świtu";case Kind::ScorpionSting:return "żądło";case Kind::ScarabShell:return "pancerz";case Kind::CobraScale:return "łuska";case Kind::SandEssence:return "piasek";case Kind::Bow:return "łuk";case Kind::Arrow:return "strzały";case Kind::Sword:return "miecz";case Kind::Spear:return "włócznia";case Kind::Axe:return "topór";case Kind::Mushroom:return "borowik";case Kind::WolfFang:return "kieł";case Kind::WolfFur:return "sierść";case Kind::BoarTusk:return "kieł";case Kind::BoarHide:return "skóra";case Kind::SpiderSilk:return "nić";case Kind::VenomSac:return "jad";case Kind::BoneShard:return "kość";case Kind::SlimeGel:return "śluz";case Kind::AncientBark:return "kora";case Kind::ForestEssence:return "esencja";case Kind::BanditBadge:return "odznaka";case Kind::RuneStone:return "runa";case Kind::Crystal:return "odłamek";case Kind::Health:return "mikstura HP";case Kind::Mana:return "mikstura MP";case Kind::Dagger:return "sztylet";case Kind::Cloak:return "płaszcz";case Kind::Amulet:return "amulet";default:return "sprzęt";}}
 inline Rarity itemRarity(Item value){return itemRarity(value.kind);}
-inline int power(Item i){if(i.empty()||gearSlot(i.kind)<0)return 0;if(beastGear(i.kind))return BeastGear[int(i.kind)-int(Kind::WolfKnife)].basePower+i.tier*3;return (i.kind==Kind::Bow?14:i.kind==Kind::Axe?8:i.kind==Kind::Sword?6:i.kind==Kind::Dagger?9:i.kind==Kind::Ring?2:i.kind==Kind::Amulet?4:i.kind==Kind::Cloak?5:3)+i.tier*3;}
-inline std::string gearDescription(Kind k){return beastGear(k)?BeastGear[int(k)-int(Kind::WolfKnife)].description:"";}
+inline int power(Item i){if(i.kind==Kind::ScoutBoots)return i.tier*3;if(isGrimoire(i.kind)||i.empty()||gearSlot(i.kind)<0)return 0;if(beastGear(i.kind))return BeastGear[int(i.kind)-int(Kind::WolfKnife)].basePower+i.tier*3;return (i.kind==Kind::Bow?14:i.kind==Kind::Axe?8:i.kind==Kind::Sword?6:i.kind==Kind::Dagger?9:i.kind==Kind::Ring?2:i.kind==Kind::Amulet?4:i.kind==Kind::Cloak?5:3)+i.tier*3;}
+inline std::string gearDescription(Kind k){
+ if(k==Kind::ScoutBoots)return "Miękkie buty ze skóry, wiązane na krzyż.";
+ if(isGrimoire(k))return Grimoires[bookIndex(k)].lore;return beastGear(k)?BeastGear[int(k)-int(Kind::WolfKnife)].description:"";}
 inline std::string materialDescription(Kind k){switch(k){
  case Kind::WolfFang:return "Ostry kieł upolowanego wilka.";case Kind::WolfFur:return "Gęsta, srebrzysta sierść wilka.";
  case Kind::BoarTusk:return "Zakrzywiony kieł leśnego dzika.";case Kind::BoarHide:return "Wytrzymała skóra dzika.";

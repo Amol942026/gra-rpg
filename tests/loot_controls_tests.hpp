@@ -24,11 +24,26 @@ void lootControlsTests(){
   g.addGround(item(Kind::Gold),g.player);
   Slot coins{Place::Ground,g.ground.back().id};
   g.bag[6]=item(Kind::DawnShard,3);
-  check(!g.planTransfer(coins,pack).allowed()&&!g.transfer(coins,pack),"a ground swap cannot displace the quest item");
+  auto pickup=g;
+  check(pickup.planTransfer(coins,pack).allowed()&&pickup.transfer(coins,pack)&&pickup.bag[6].kind==Kind::DawnShard&&
+        !pickup.get(coins)&&pickup.bagCount(Kind::Gold)==g.bagCount(Kind::Gold)+1,"a ground pickup leaves the quest item in place");
   g.bag[6]={};
   check(g.planTransfer(coins,pack).allowed(),"nearby coins can enter an empty slot");
   g.player.x+=3;
   check(!g.planTransfer(coins,pack).allowed()&&!g.transfer(coins,pack)&&g.get(coins)&&!g.get(coins)->empty(),"preview rechecks reach after movement");
+ }
+ {
+  // A legacy stack can be left on the floor, then targeted by a reverse drag.
+  auto g=emptyArena();g.bag.assign(BagSize,{});
+  g.bag[0]=item(Kind::Arrow,0,100);g.bag[1]=item(Kind::Health,0,3);
+  const Slot arrows{Place::Bag,0},potion{Place::Bag,1};
+  check(g.drop(arrows,g.player),"a legacy stack can be put on the ground");
+  const Slot field{Place::Ground,g.ground.back().id};
+  check(g.planTransfer(field,potion).allowed()&&!g.planTransfer(potion,field).allowed()&&
+        !g.transfer(potion,field)&&g.bag[1].count==3&&g.get(field)->count==100,
+        "dropping an item onto a large ground stack cannot swap the whole stack into one bag slot");
+  check(g.transfer(field,potion)&&g.bag[1].count==3&&g.bag[0].count==99&&g.bag[2].count==1&&!g.get(field),
+        "a free slot distributes the same stack without losing any arrows");
  }
  for(int state=0;state<4;state++){
   auto restrictHero=[&](Game& g){

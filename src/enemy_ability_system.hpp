@@ -6,7 +6,7 @@ static void faceEnemyAbility(Enemy& e){
 }
 void cancelEnemyAbilities(){
  clearMarshRoots();
- venomGlobs.clear();
+ venomGlobs.clear();shardBolts.clear();
  for(auto& e:enemies){
   if(e.abilityAge>=0&&!e.keeperRootsCasting)e.abilityCd=std::max(e.abilityCd,1.2);
   e.endAbility();
@@ -48,7 +48,7 @@ bool approachEnemyAbility(Enemy& e,float dt,V& velocity)const{
  velocity=advance>.001f?chaseVelocity(e,at-e.pos,std::min(enemySpeed(e.type),advance/dt),dt,true):V{};
  return true;
 }
-bool startEnemyAbility(Enemy& e,V target,float range,bool bound,StrideStart* pending=nullptr){
+bool startEnemyAbility(Enemy& e,V target,float range,bool bound,StrideStart* pending=nullptr,V velocity={}){
  // The last step of a cooldown can round to either side of the trigger radius.
  const auto inRange=[&](const EnemyAbilityProfile& p){return range>=p.minRange-ImpactEdge&&range<=p.maxRange+ImpactEdge;};
  const bool roots=e.type==BellKeeper&&e.keeperRootsCd<=ContactEpsilon&&!bound&&
@@ -63,13 +63,31 @@ bool startEnemyAbility(Enemy& e,V target,float range,bool bound,StrideStart* pen
  // finishes. Reserve the stance, but commit only after the impact.
  if(pending){pending->aimAfterMove=true;return true;}
  e.abilityDirection=aim;
+ // At time zero the creature has not observed any movement. A cast
+ // that started before this stride never receives its velocity.
+ if(range>2.65f&&(e.type==EclipseMoth||e.type==ShardHedgehog||
+                  e.type==SandCobraType||e.type==EmberDrakeType)){
+  const float lead=(e.type==EclipseMoth||e.type==SandCobraType)?0.76f:0.72f;
+  const V delta=target-e.pos;
+  const V guided=leadAlongArc(delta,velocity,lead*ridge::stairBlend(2.65f,3.8f,range),.70f);
+  // At a corner the first clear line does not yet reveal a crossing.
+  // Lead only if both a short trailing segment and the new lane are open.
+  const auto kind=enemyAbility(e.type);
+  if((guided.x!=delta.x||guided.y!=delta.y)&&clearEnemyAbilityLane(kind,e.pos,target-velocity*.06f)&&
+     clearEnemyAbilityLane(kind,e.pos,e.pos+guided))
+   e.abilityDirection=normalized(guided);
+ }
  e.keeperRootsCasting=roots;
  if(roots){e.keeperRootsTarget=target;e.keeperRootsCd=MarshRoots.cooldown;}
  else e.abilityCd=spec.cooldown;
  e.abilityAge=e.abilityAgeCarry=0;e.abilityMask=0;e.abilityCasts++;e.behavior=EnemyBehavior::Chase;e.patrolGoalActive=false;e.patrolBlocked=0;e.recoil={};
  faceEnemyAbility(e);return true;
 }
-struct AbilityOpening {V hero;bool recovering,bound,canChase,waitForShots=false;};
+struct AbilityOpening {
+ V hero;
+ bool recovering,bound,canChase,waitForShots=false;
+ V velocity{};
+};
 bool prepareEnemyAbility(Enemy& e,float dt,bool visible,float range,AbilityOpening opening,StrideStart& stride){
  if(!enemyAbilityAvailable(e))return false;
  const auto tick=[&](){
@@ -103,7 +121,7 @@ bool prepareEnemyAbility(Enemy& e,float dt,bool visible,float range,AbilityOpeni
   stride.aimAfterMove=ready();
   return false;
  }
- if(!startEnemyAbility(e,player,range,heroImmobilized(),opening.waitForShots?&stride:nullptr))return false;
+ if(!startEnemyAbility(e,player,range,heroImmobilized(),opening.waitForShots?&stride:nullptr,opening.velocity))return false;
  stride.committedAtEnd=true;
  return true;
 }
@@ -122,7 +140,7 @@ void enemyAbilityDamage(float amount,DamageType type,V at,bool wasRolling,float 
 struct WaveContact {float elapsed=-1;V at{},away{};};
 static bool travellingWave(const Enemy& e){
  const auto kind=e.activeAbility();
- return !e.abilityMask&&(kind==EnemyAbility::ShardVolley||kind==EnemyAbility::CopperWave);
+ return !e.abilityMask&&kind==EnemyAbility::CopperWave;
 }
 WaveContact waveContact(const Enemy& e,float dt,V casterFrom,V casterTo,V heroFrom,V heroTo)const{
  const auto& spec=e.abilityProfile();
@@ -132,24 +150,9 @@ WaveContact waveContact(const Enemy& e,float dt,V casterFrom,V casterTo,V heroFr
  const float from=(a-before)/dt,to=(b-before)/dt;
  const V rootA=casterFrom+(casterTo-casterFrom)*from,rootB=casterFrom+(casterTo-casterFrom)*to;
  const V heroA=heroFrom+(heroTo-heroFrom)*from,heroB=heroFrom+(heroTo-heroFrom)*to;
- if(e.activeAbility()==EnemyAbility::ShardVolley){
-  const float speed=(ShardReach-ShardOrigin)/spec.active;
-  const float radiusA=ShardOrigin+(a-spec.windup)*speed,radiusB=ShardOrigin+(b-spec.windup)*speed;
-  float earliest=2;
-  for(float angle:ShardAngles){
-   const V dir=rotateAbilityDirection(e.abilityDirection,angle);
-   // A shard may just skim the hero or end exactly at the outer edge.
-   // Preserve the entry time and use the same contact tolerance as arrows.
-   const V start=(rootA-heroA)+dir*radiusA,travel=(rootB-rootA)+dir*(radiusB-radiusA);
-   const float t=shotContact(start,travel,HeroBodyRadius+ShardThickness,
-                             b>=spec.windup+spec.active,{},1,heroB-heroA);
-   if(t<earliest&&t<=1&&clearShardRay(rootA+(rootB-rootA)*t,dir,radiusA+(radiusB-radiusA)*t))earliest=t;
-  }
-  if(earliest>1)return {};
-  return {(a-before)+(b-a)*earliest,heroA+(heroB-heroA)*earliest,e.abilityDirection};
- }
- const float radius=copperWaveRadius((a-spec.windup)/spec.active);
- const float growth=copperWaveRadius((b-spec.windup)/spec.active)-radius;
+ const float outer=waveReach(e.type);
+ const float radius=copperWaveRadius((a-spec.windup)/spec.active,outer);
+ const float growth=copperWaveRadius((b-spec.windup)/spec.active,outer)-radius;
  const V advance=heroB-heroA,shift=rootB-rootA;
  auto clear=[&](float t){return clearEnemySegment(rootA+shift*t,heroA+advance*t,AreaCoverPadding);};
  auto exposed=[&](float first,float last){
@@ -172,6 +175,26 @@ WaveContact waveContact(const Enemy& e,float dt,V casterFrom,V casterTo,V heroFr
  if(t>1)return {};
  const V at=heroA+advance*t,origin=rootA+shift*t;
  return {(a-before)+(b-a)*t,at,at-origin};
+}
+// All missiles of one fan can burst independently. Only the earliest
+// unguarded contact per cast can spend its damage, even across a save.
+void launchFan(const Enemy& e,V origin,bool shards,float flown=0){
+ auto& shots=shards?shardBolts:venomGlobs;
+ if(shots.size()+(shards?5:3)>MaxHostileShots)return;
+ const float speed=shards?ShardSpeed:VenomSpeed;
+ auto emit=[&](float angle){
+  const V dir=rotateAbilityDirection(e.abilityDirection,angle);
+  const float muzzle=shards?ShardOrigin:.5f;
+  const V velocity=dir*speed;
+  V pos=origin;
+  FlightRemainder carry;
+  carry.translate(pos,shards?velocity:e.abilityDirection*speed,(muzzle+flown)/speed);
+  if(pos.x<MapWalkMin||pos.x>MapWalkMax||pos.y<MapWalkMin||pos.y>MapWalkMax)return;
+  if(shards&&shotObstruction(origin,dir,ShardCoverPadding,true,{},muzzle+flown)<=1)return;
+  shots.push_back({pos,velocity,HostileFlight-flown,e.damage()*e.abilityProfile().damageScale,e.id,carry,e.abilityCasts});
+ };
+ if(shards){for(float angle:ShardAngles)emit(angle);}
+ else for(float angle:{-.28f,0.f,.28f})emit(angle);
 }
 void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasRolling,float rollAge,CombatStep* combat=nullptr){
  if(e.abilityAge<0||!e.alive||dt<=0)return;
@@ -197,7 +220,7 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
  }
  if(travellingWave(e)){
   if(before<spec.windup&&after>=spec.windup)
-   sound(kind==EnemyAbility::ShardVolley?Cue::ShardVolley:e.type==BellKeeper?Cue::KeeperToll:Cue::CopperWave,e.pos);
+   sound(e.type==BellKeeper?Cue::KeeperToll:Cue::CopperWave,e.pos);
   const auto contact=waveContact(e,dt,casterBefore,e.pos,heroBefore,player);
   if(contact.elapsed>=0){
    e.abilityMask=1;
@@ -213,16 +236,11 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
    enemyAbilityDamage(e.damage()*spec.damageScale,spec.damageType,hero,wasRolling,rollAge,
                       std::clamp(spec.windup-before,0.f,dt),e.abilityDirection,enemyAttackSource(e.type),combat);
  }
- if(kind==EnemyAbility::VenomFan&&!(e.abilityMask&1)&&after+ContactEpsilon>=spec.windup){
-  e.abilityMask|=1;
-  // Preserve the fraction of a tile lost at the mouth, just as on later
-  // flight steps. Rounding the spawn can turn a clear shot into a graze.
-  V mouth=point(spec.windup).first;
-  FlightRemainder launch;
-  launch.translate(mouth,e.abilityDirection*VenomSpeed,.5f/VenomSpeed);
-  if(venomGlobs.size()<=21)for(float angle:{-.28f,0.f,.28f})
-   venomGlobs.push_back({mouth,rotateAbilityDirection(e.abilityDirection,angle)*VenomSpeed,7.f,e.damage()*spec.damageScale,e.id,launch});
-  sound(Cue::VenomCast,e.pos);
+ if((kind==EnemyAbility::VenomFan||kind==EnemyAbility::ShardVolley)&&!e.abilityMask&&after+ContactEpsilon>=spec.windup){
+  e.abilityMask=1;
+  const bool shards=kind==EnemyAbility::ShardVolley;
+  launchFan(e,point(spec.windup).first,shards);
+  sound(shards?Cue::ShardVolley:Cue::VenomCast,e.pos);
  }
  if(kind==EnemyAbility::ObsidianCleave&&!(e.abilityMask&1)&&after+ContactEpsilon>=spec.windup){
   e.abilityMask|=1;auto [origin,hero]=point(spec.windup);
@@ -239,31 +257,41 @@ void advanceEnemyAbility(Enemy& e,float dt,V casterBefore,V heroBefore,bool wasR
  e.abilityAge=after;e.abilityAgeCarry=float(clock-after);
  if(e.abilityAge>=spec.duration())e.endAbility();
 }
-void updateVenomGlobs(float dt,V heroBefore,bool wasRolling,float rollAge,CombatStep* combat=nullptr){
- if(venomGlobs.empty()||dt<=0)return;
- // The central shot can arrive before either side shot. Resolve a fan
- // once, at its earliest unoccluded contact, even across a guard change.
- struct FanHit {int owner;float elapsed,damage;V at,velocity;};
+void advanceFanShots(std::vector<FanBolt>& shots,bool shards,float dt,V heroBefore,bool wasRolling,float rollAge,CombatStep* combat){
+ if(shots.empty()||dt<=0)return;
+ struct FanHit {int owner,volley;float elapsed,damage;V at,velocity;};
  std::vector<FanHit> hits;
- auto findFan=[&](int owner){
-  return std::find_if(hits.begin(),hits.end(),[&](const FanHit& h){return h.owner==owner;});
+ auto findFan=[&](const FanBolt& shot){
+  return std::find_if(hits.begin(),hits.end(),[&](const FanHit& h){return h.owner==shot.owner&&h.volley==shot.volley;});
  };
- for(auto& glob:venomGlobs){
-  const auto [step,speed,obstacle,contact,heroTravel]=incomingFlight(glob,heroBefore,dt,VenomCoverPadding,combat);
+ for(auto& shot:shots){
+  const auto [step,speed,obstacle,contact,heroTravel]=incomingFlight(shot,heroBefore,dt,
+     shards?ShardCoverPadding:VenomCoverPadding,combat,shards?HeroBodyRadius+ShardThickness+ImpactEdge:.42f);
   const bool hit=contact<=1&&contact<=obstacle;
-  if(hit){
-   const FanHit next{glob.owner,step*contact,glob.damage,heroBefore+heroTravel*contact,glob.velocity};
-   auto fan=findFan(glob.owner);
+  const float fraction=std::min({1.f,contact,obstacle});
+  shot.flight.advanceTime(shot.pos,shot.remaining,shot.velocity,speed,step*fraction);
+  if(hit&&!shot.spent){
+   const FanHit next{shot.owner,shot.volley,step*contact,shot.damage,heroBefore+heroTravel*contact,shot.velocity};
+   auto fan=findFan(shot);
    if(fan==hits.end())hits.push_back(next);
    else if(next.elapsed<fan->elapsed)*fan=next;
-   continue;
   }
-  glob.flight.advanceTime(glob.pos,glob.remaining,glob.velocity,speed,step);
-  if(obstacle<=1||glob.pos.x<MapWalkMin||glob.pos.y<MapWalkMin||glob.pos.x>MapWalkMax||glob.pos.y>MapWalkMax)glob.remaining=0;
+  if(hit||obstacle<=1){
+   if(!(hit&&wasRolling&&rollProtects(rollAge+step*contact))){
+    Explosion burst{shot.pos,spellDefinition(Spell::Fireball).impactLife};
+    burst.fanBurst=shards?2:1;
+    explosions.push_back(burst);
+   }
+   shot.remaining=0;
+  }
+  if(step<dt||shot.pos.x<MapWalkMin||shot.pos.y<MapWalkMin||shot.pos.x>MapWalkMax||shot.pos.y>MapWalkMax)shot.remaining=0;
  }
  for(const auto& hit:hits)
   enemyAbilityDamage(hit.damage,DamageType::Magic,hit.at,wasRolling,rollAge,hit.elapsed,hit.velocity,DamageSource::Monster,combat);
- venomGlobs.erase(std::remove_if(venomGlobs.begin(),venomGlobs.end(),[&](const VenomGlob& glob){
-  return glob.remaining<=.00001f||findFan(glob.owner)!=hits.end();
- }),venomGlobs.end());
+ shots.erase(std::remove_if(shots.begin(),shots.end(),[](const FanBolt& shot){return shot.remaining<=.00001f;}),shots.end());
+ if(!hits.empty())for(auto& shot:shots)if(findFan(shot)!=hits.end())shot.spent=true;
+}
+void updateVenomGlobs(float dt,V heroBefore,bool wasRolling,float rollAge,CombatStep* combat=nullptr){
+ advanceFanShots(venomGlobs,false,dt,heroBefore,wasRolling,rollAge,combat);
+ advanceFanShots(shardBolts,true,dt,heroBefore,wasRolling,rollAge,combat);
 }

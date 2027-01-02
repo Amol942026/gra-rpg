@@ -18,7 +18,7 @@ void travellingWaveOrderTests(){
   arena.shrines={};arena.level=30;
   const bool shard=type==ShardHedgehog;
   const auto& spec=enemyAbilityProfile(type);
-  const float first=shard?ShardOrigin:CopperWaveInner,last=shard?ShardReach:CopperWaveOuter;
+  const float first=shard?ShardOrigin:CopperWaveInner,last=shard?ShardReach:waveReach(type);
   const float margin=HeroBodyRadius+(shard?ShardThickness:.16f);
   const float range=distance(arena.enemies[0].pos,arena.player);
   const float atHero=spec.windup+(range-margin-first)*spec.active/(last-first);
@@ -27,14 +27,18 @@ void travellingWaveOrderTests(){
    auto& caster=g.enemies.front();
    caster.abilityAge=atHero-impact;caster.abilityDirection={1,0};caster.abilityCd=4;
    caster.hp=1;caster.attack=2;caster.behavior=EnemyBehavior::Chase;
+   if(shard){
+    g.launchFan(caster,caster.pos,true,(caster.abilityAge-spec.windup)*ShardSpeed);
+    caster.abilityMask=1;
+   }
    if(lethal)g.hp=1;
    constexpr float arrival=.029f;
    const float hp=g.hp,flown=range-caster.radius()-.09f-20*arrival;
    Arrow shot{g.player-V{flown,0},{-20,0},10.f,99999.f};
    shot.travelled=flown;g.arrows={shot};
    for(int i=0;i<steps;i++)g.update(.05f/steps,{},false);
-   check((g.hp<hp)==(impact<arrival)&&caster.alive==(lethal&&impact<arrival),
-         "a lethal arrow cancels a wave or shard only if it arrives before the wave hits the hero");
+   check((g.hp<hp)==(shard||impact<arrival)&&caster.alive==(lethal&&impact<arrival),
+         "a lethal arrow stops a caster-bound wave but not an airborne shard");
   }
  }
 }
@@ -270,6 +274,40 @@ void afterCastFootingTests(){
  }
 }
 void copperWaveContactTests(){
+ // The archer's usual orbit lies outside the scarab's wave. The bell
+ // reaches it, but a roll through the front still avoids the pulse.
+ for(int type:{int(CopperScarabType),int(BellKeeper)})for(int hz:{20,30,60,144,240}){
+  auto base=enemyAbilityArena(type);base.shrines={};
+  auto& caster=base.enemies.front();
+  const bool keeper=type==BellKeeper;
+  const auto& spec=enemyAbilityProfile(type);
+  caster.pos=caster.home=keeper?V{47,31}:V{52,106};
+  caster.keeperRootsCd=MarshRoots.cooldown;
+  const V outward=normalized(keeper?V{1,-1}:V{-1,1});
+  constexpr float orbit=4.1f;
+  base.player=caster.pos+outward*orbit;
+  const float reach=waveReach(type);
+  check(base.walkable(base.player)&&std::abs(reach-(keeper?4.8f:3.4f))<.0001f,
+        "distinct outer limits for the bell and the copper scarab");
+  for(bool dodge:{false,true}){
+   auto g=base;
+   // Start the scarab's cast directly, as though the hero just retreated.
+   if(!keeper){g.enemies[0].abilityAge=0;g.enemies[0].abilityCd=spec.cooldown;}
+   double clock=0;
+   const double rollAt=spec.windup+.47;
+   const double stop=spec.windup+spec.active+.07;
+   auto until=[&](double t){
+    while(clock+1e-8<t){double part=std::min(t-clock,1./hz);g.update(float(part),{},false);clock+=part;}
+   };
+   until(rollAt);
+   check(g.hp==base.hp&&(!keeper||g.enemies[0].abilityCasts==1),
+         "the warning alone cannot damage an archer at range");
+   if(dodge&&keeper)check(g.startRoll(outward*-1.f),"roll into the warning band");
+   until(stop);
+   check((base.hp>g.hp)==(keeper&&!dodge),"only the active bell reaches a stationary archer on the outer lane");
+  }
+ }
+
  for(int type:{int(CopperScarabType),int(BellKeeper)}){
   const bool boss=type==BellKeeper;
   const auto& spec=enemyAbilityProfile(type);
@@ -279,13 +317,14 @@ void copperWaveContactTests(){
   caster.keeperRootsCd=MarshRoots.cooldown;
   if(boss)arena.equipment[4]=item(Kind::Boots);
   const V dir=normalized(boss?V{1,-1}:V{-1,1});
-  const float growth=(CopperWaveOuter-CopperWaveInner)/spec.active;
+  const float outer=waveReach(type);
+  const float growth=(outer-CopperWaveInner)/spec.active;
   const float speed=(boss?BootsSpeed:WalkSpeed)*RunMultiplier;
   // Arrange a single tangent at full speed. At 20 Hz the target is
   // outside the expanding band at BOTH ends of the contact frame.
   const V normal=rotateAbilityDirection(dir,std::acos(growth/speed));
   constexpr float phase=.112035f,lead=.4698f;
-  const float radius=copperWaveRadius(phase/spec.active)+HeroBodyRadius+.16f;
+  const float radius=copperWaveRadius(phase/spec.active,outer)+HeroBodyRadius+.16f;
   const double delay=spec.windup+double(phase)-lead;
   for(float gap:{-.0001f,0.f,.0001f})for(int hz:{20,59,132,165,240}){
    auto g=arena;
@@ -300,7 +339,7 @@ void copperWaveContactTests(){
          "an expanding wave hits a moving tangent but misses the outside lane");
    auto& wave=g.enemies.front();
    wave.abilityAge=spec.windup+spec.active-.029f;
-   const V end=caster.pos+dir*(CopperWaveOuter+HeroBodyRadius+.16f+gap);
+   const V end=caster.pos+dir*(outer+HeroBodyRadius+.16f+gap);
    const auto contact=g.waveContact(wave,.04f,caster.pos,caster.pos,end,end);
    check((contact.elapsed>=0)==(gap<=0),"the wave stops at its outer radius independent of rounding");
   }
@@ -325,7 +364,7 @@ void shardContactTests(){
     g.update(dt,walk?normalized(step):V{},false);time+=dt;
    }
    check(g.enemies.front().abilityCasts==1&&distance(g.player,arena.player+step)<.00003f&&
-         (g.hp<arena.hp)==(beyond<=0),"a shard hits on the rim and misses beyond the side or tip");
+         (g.hp<arena.hp)==(ray<0||beyond<=0),"a shard keeps its side clearance and flies past the old tip");
   }
  }
  // The aim check and a volley already in flight must agree at the base
@@ -464,14 +503,24 @@ void movingAbilityTargetTests(){
  delay.update(.05f,{0,1},false);
  check(keeper.keeperRootsCasting&&distance(keeper.keeperRootsTarget,delay.player)==0&&keeper.abilityAge==0,
        "a root marker locks the new position when the cooldown ends after movement");
+ auto direct=enemyAbilityArena(SandCobraType,4.4f);direct.shrines={};
+ direct.enemies.front().abilityCd=.05f;
+ direct.update(.05f,{},false);
+ const auto& straight=direct.enemies.front();
+ check(straight.abilityCasts==1&&straight.abilityAge==0&&distance(straight.abilityDirection,normalized(direct.player-straight.pos))<.00001f,
+       "a stationary hero remains at the centre of the venom fan after the last stride");
  // A caster that is still chasing at the start of the frame keeps the
  // whole final stride. Its warning starts at the end of that movement.
  auto cobra=enemyAbilityArena(SandCobraType,4.4f);cobra.shrines={};
  auto& snake=cobra.enemies.front();snake.abilityCd=.05f;
+ const V beforeStride=cobra.player;
  auto chase=cobra;chase.enemies.front().abilityCd=1;
  chase.update(.05f,{0,1},false);cobra.update(.05f,{0,1},false);
+ // Measure this stride on the slope. Flat-ground walk speed would
+ // miss the actual direction even with an unobstructed line of fire.
+ const V observed=(cobra.player-beforeStride+cobra.travelRemainder)*20.f;
  check(snake.abilityCasts==1&&snake.abilityAge==0&&distance(snake.pos,chase.enemies.front().pos)<.0001f&&
-       distance(snake.abilityDirection,normalized(cobra.player-snake.pos))<.00001f,
+       distance(snake.abilityDirection,normalized(Game::leadAlongArc(cobra.player-snake.pos,observed,.76f,.70f)))<.00001f,
        "the cobra finishes its last chase stride before aiming from the new position");
  auto drake=enemyAbilityArena(EmberDrakeType,2.45f);drake.shrines={};
  drake.enemies.front().abilityCd=.173f;
@@ -490,6 +539,111 @@ void movingAbilityTargetTests(){
        distance(coarse.enemies.front().pos,fine.enemies.front().pos)<.001f&&
        coarse.hp==fine.hp&&fine.hp<drake.hp,"a moving drake breathes from the same place at the edge of its cone");
 }
+void rangedPursuitTests(){
+ // Press a diagonal against the desert boundary. Only the free axis
+ // moves. A blocked key must not make the venom fan point through a wall.
+ for(int hz:{20,60,144,240})for(float sign:{-1.f,1.f}){
+  auto g=enemyAbilityArena(SandCobraType);g.shrines={};
+  const V start{MapWalkMin,17};
+  g.player=start;
+  auto& snake=g.enemies.front();
+  snake=g.makeEnemy(4822,SandCobraType,start+V{3.2f,-2.35f*sign});
+  snake.abilityCd=1./hz;
+  g.update(1.f/hz,{-1,sign},false);
+  const V velocity=(g.player-start)*float(hz);
+  const V expected=normalized(Game::leadAlongArc(g.player-snake.pos,velocity,.76f,.70f));
+  check(snake.abilityCasts==1&&std::abs(velocity.x)<.001f&&sign*velocity.y>2.6f&&
+        distance(snake.abilityDirection,expected)<.001f,
+        "aim observes travel along the wall instead of the blocked component of the input");
+ }
+ for(int type:{int(SandCobraType),int(EmberDrakeType)})for(int sign:{-1,1}){
+  auto arena=enemyAbilityArena(type,4.35f);arena.shrines={};
+  auto& ready=arena.enemies.front();
+  ready=arena.makeEnemy(4822,type,ready.pos);
+  const auto& spec=enemyAbilityProfile(type);
+  check(ready.abilityCd>=.75&&ready.abilityCd<=1.1,"first venom or fire warning leaves room to approach");
+  for(int hz:{20,60,144,240}){
+   auto g=arena;auto& caster=g.enemies.front();
+   caster.abilityCd=.32;
+   auto walk=[&](V direction,float left){
+    while(left>.000001f){const float dt=std::min(left,1.f/hz);left-=dt;g.update(dt,direction,false);}
+   };
+   walk({0,float(sign)},.32f);
+   const V line=normalized(g.player-caster.pos),aim=caster.abilityDirection;
+   const float cross=(line.x*aim.y-line.y*aim.x)*sign;
+   check(caster.abilityCasts==1&&cross>.28f&&cross<.65f,"venom and breath use observed sideways travel at range");
+   walk({0,float(-sign)},spec.windup-.02f);
+   check(distance(aim,caster.abilityDirection)<.00001f&&caster.abilityMask==0&&g.hp==arena.hp,
+         "a sidestep cannot redirect the warning or shorten its duration");
+   walk({0,float(-sign)},.04f);
+   check(caster.abilityMask&&caster.abilityCd>spec.cooldown-spec.windup-.1f&&g.hp==arena.hp,
+         "reversing clears the first impact, and subsequent casts take the full cooldown");
+  }
+  auto nearTarget=enemyAbilityArena(type,1.9f);nearTarget.shrines={};
+  auto& actor=nearTarget.enemies.front();
+  check(nearTarget.startEnemyAbility(actor,nearTarget.player,1.9f,false,nullptr,{0,float(sign)*WalkSpeed})&&
+        distance(actor.abilityDirection,{1,0})<.00001f,"close melee casts aim at the actual hero");
+ }
+ // Replay the same steering inputs. Turning back after the warning
+ // must still avoid an attack that punishes circling in one direction.
+ for(int type:{int(SlateIbex),int(FrostLynx),int(EclipseMoth),int(ShardHedgehog)}){
+  const bool spell=enemyAbility(type)!=EnemyAbility::None;
+  auto arena=enemyAbilityArena(type,4.35f);arena.shrines={};
+  arena.ridgeLight.steps=arena.ridgeLight.gate=true;arena.ridgeLight.arena=2;
+  arena.equipment[4]=item(Kind::Boots);
+  auto& ready=arena.enemies.front();
+  ready=arena.makeEnemy(4822,type,ridge::Arena);
+  if(spell){
+   check(ready.abilityCd>0&&ready.abilityCd<=1,"a new summit spellcaster prepares its first warning early");
+   ready.abilityCd=.32;
+  }else ready.boarChargeCd=.3;
+  for(int hz:{20,60,144,240})for(int sign:{-1,1})for(bool reverse:{false,true}){
+   auto g=arena;auto& actor=g.enemies.front();
+   V locked{};
+   bool stable=true;
+   for(int key=0;key<24;key++){
+    const V delta=g.player-actor.pos;
+    const V tangent=normalized(V{-delta.y*sign,delta.x*sign});
+    const V step=reverse&&length(locked)>.5f?tangent*-1:tangent;
+    for(float left=.08f;left>.000001f;){
+     const float dt=std::min(left,1.f/hz);left-=dt;
+     g.update(dt,step,false);
+     if(spell?actor.abilityBusy():actor.boarRush>0){
+      const V aim=spell?actor.abilityDirection:actor.boarDirection;
+      if(length(locked)<.5f)locked=aim;
+      else if(distance(locked,aim)>.00001f)stable=false;
+     }
+    }
+   }
+   check(length(locked)>.99f&&stable,"summit spell and rush keep their committed direction");
+   check((g.hp<arena.hp)!=reverse,"continuing along the arc is dangerous but reversing avoids contact");
+  }
+ }
+ for(float range:{3.55f,3.8f}){
+  auto g=enemyAbilityArena(MarshLight,range);g.shrines={};
+  auto& lamp=g.enemies.front();
+  // East of the marsh arena the pond can also block the beam.
+  g.player=lamp.pos+V{0,range};
+  check(g.walkable(g.player)&&g.clearEnemySegment(lamp.pos,g.player,0),"beam test uses an open bank");
+  lamp.windup=.02f;lamp.attack=1.5;
+  g.update(.03f,{},false);
+  check(lamp.strike>0&&(g.hp<g.maxHp())==(range<enemyInfo(MarshLight).attackReach),
+        "the wisp beam ends at its listed reach, without the extra length of a melee swing");
+ }
+ for(int type:{int(FireImpType),int(AshWraithType)})for(int sign:{-1,1}){
+  auto g=enemyAbilityArena(type,4.f);g.shrines={};
+  auto& caster=g.enemies.front();caster.windup=.05f;caster.attack=1;
+  g.update(.05f,{0,float(sign)},false);
+  const V line=g.player-caster.pos;
+  check(g.cinders.size()==1,"a moving target still receives a single projectile");
+  const auto shot=g.cinders.front().velocity;
+  check(std::abs(length(shot)-CinderSpeed)<.0001f&&(line.x*shot.y-line.y*shot.x)*sign>.05f,
+        "the shot leads a lateral stride without gaining speed");
+  g.update(.05f,{0,float(-sign)},false);
+  check(g.cinders.size()==1&&distance(g.cinders.front().velocity,shot)<.00001f,
+        "a change of course after launch cannot turn a cinder");
+ }
+}
 void enemyAbilityTests(){
  abilityRimTests();
  abilityTriggerEdgeTests();
@@ -499,6 +653,7 @@ void enemyAbilityTests(){
  pollenApproachTests();
  pollenRouteTests();
  movingAbilityTargetTests();
+ rangedPursuitTests();
  enemyReadinessTests();
  travellingWaveOrderTests();
  for(int type:{EmberDrakeType,EclipseMoth})for(int hz:{20,30,60,144}){

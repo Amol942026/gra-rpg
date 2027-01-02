@@ -254,6 +254,23 @@ inline bool runTowerSceneryQA(const char* review){
   for(auto image:{neutral,inhale,turn,gesture,loop})if(image.data)UnloadImage(image);
  }
  const Vector2 testMage{430,320};
+ {
+  const auto& hall=tower_idle_data::HallEldrin;
+  auto travel=[&](int x,int y,bool horizontal){
+   const int i=int(std::find(hall.x,hall.x+hall.cols,x)-hall.x)+
+       hall.cols*int(std::find(hall.y,hall.y+hall.rows,y)-hall.y);
+   float lo=1000,hi=-1000;
+   for(int f=0;f<hall.count-1;++f){
+    const auto p=tower_idle::pose(hall,f/36.f).points[i];
+    const float v=horizontal?p.x:p.y;
+    lo=std::min(lo,v);hi=std::max(hi,v);
+   }
+   return (hi-lo)*eldrin_art::Scale*eldrin_art::WorldSize;
+  };
+  check(travel(139,77,true)>2&&travel(139,171,false)>2&&travel(121,197,false)>2,
+        "Eldrin gestures by several pixels at the actual hall scale");
+  check(travel(91,395,false)==0&&travel(42,197,true)==0,"hall gesture fixes boots and staff in place");
+ }
  Image contact=isolated([&]{eldrin_art::drawContact(testMage,1.f);});
  int bearing=0;
  if(contact.data&&!eldrin_art::opacity.empty()){

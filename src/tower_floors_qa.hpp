@@ -8,7 +8,7 @@ bool runTowerFloorsQA(){
  reset();refreshDisplayLayout();check(!audioSystem.available,"five-floor tests open no audio device");
  std::array<Image,TowerFloorCount> views{};
  for(int floor=0;floor<5;floor++){
-  game.towerFloor=floor;game.player={12,15};game.time=2.7f;mouse={0,0};game.messageTime=0;
+  game.towerFloor=floor;game.player={12,14.7f};game.time=2.7f;mouse={0,0};game.messageTime=0;
   for(const auto& object:worldDrawOrder())check(object.type!=6||floor==0,"Eldrin is drawn only on the arrival floor");
   views[floor]=image(TextFormat("floor-%d",floor+1));
   Color* pixels=LoadImageColors(views[floor]);int bright=0;for(int n=0;n<views[floor].width*views[floor].height;n++){auto c=pixels[n];bright+=int(c.r)+c.g+c.b>80;}check(bright>views[floor].width*views[floor].height*.22f,"themed floor has visible architecture and furnishings instead of a black scene");UnloadImageColors(pixels);
@@ -46,12 +46,12 @@ bool runTowerFloorsQA(){
  game.bag=originalBag;closeTowerPanel();
  game.towerFloor=3;game.effects.clear();game.messageTime=0;
  for(int i=0;i<3;i++){game.player=towerFurnishings(3)[i].pos+V{1,0};check(locate(HoverKind::TowerObject,i,towerFurnishings(3)[i].pos)&&rightClickWorldOrInventory(),"each displayed rune is activated through the world pointer");}
- check(game.towerRuneMask==7,"all three activated rune stones light the seals floor");game.player={12,15};mouse={0,0};Image seals=image("seals-lit");UnloadImage(seals);
+ check(game.towerRuneMask==7,"all three activated rune stones light the seals floor");game.player={12,14.7f};mouse={0,0};Image seals=image("seals-lit");UnloadImage(seals);
  game.towerFloor=4;game.effects.clear();game.messageTime=0;game.player={12,10.5f};check(locate(HoverKind::TowerObject,0,towerFurnishings(4)[0].pos)&&rightClickWorldOrInventory()&&towerPanelOpen,"luneta opens the star chart through its actual visible object");Image stars=image("observatory-stars");UnloadImage(stars);mouse={towerPageButton(true).x+20,680};clickTowerPanel();check(towerPage==1,"telescope can select a different constellation");closeTowerPanel();
  game.towerFloor=0;game.player=towerFurnishings(0)[7].pos+V{1,0};game.hp=9;game.mana=1;check(nearestTowerInteraction()&&game.hp==game.maxHp()&&game.mana==game.maxMana(),"source of renewal is usable through the same E interaction");
  game.player=towerStairApproach(1);game.bag[8]=item(Kind::Health);game.drop({Place::Bag,8},game.player);int id=game.ground.back().id;game.climbTower(1);game.player=towerStairApproach(1);
  auto visibleLoot=nearby();check(std::find(visibleLoot.begin(),visibleLoot.end(),id)==visibleLoot.end(),"nearby HUD excludes loot dropped on another floor");
  bool picked=false;Vector2 p=screen(game.player);for(int y=-32;y<=2;y+=2)for(int x=-18;x<=18;x+=2){auto hit=pickWorld({p.x+x,p.y+y});picked|=hit.kind==HoverKind::Ground&&hit.index==id;}check(!picked,"floor-local loot cannot be picked through another floor");
- game.towerFloor=4;game.effects.clear();game.messageTime=0;game.player={12,15};bool startedFull=fullScreen();if(startedFull)toggleFullScreen();SetWindowSize(1152,720);PollInputEvents();refreshDisplayLayout();Image small=image("observatory-1152");UnloadImage(small);check(game.towerFloor==4&&game.walkable(game.player),"window resize preserves current floor and safe position");if(startedFull)toggleFullScreen();PollInputEvents();refreshDisplayLayout();
+ game.towerFloor=4;game.effects.clear();game.messageTime=0;game.player={12,14.7f};bool startedFull=fullScreen();if(startedFull)toggleFullScreen();SetWindowSize(1152,720);PollInputEvents();refreshDisplayLayout();Image small=image("observatory-1152");UnloadImage(small);check(game.towerFloor==4&&game.walkable(game.player),"window resize preserves current floor and safe position");if(startedFull)toggleFullScreen();PollInputEvents();refreshDisplayLayout();
  reset();report<<"Checks: "<<checks<<"; failures: "<<failures<<'\n';return failures==0;
 }

@@ -25,7 +25,7 @@ inline constexpr int regionIndex(WorldLocation realm){
 // The catalogue of possible drops is larger than the fixed-size saved corpse.
 constexpr int RegionalTypesPerEnemy=4;
 constexpr int SpecialAmmoCount=int(AmmoTypes.size())-1;
-constexpr int LootTableSize=CorpseLootSize+1+RegionalTypesPerEnemy*SetsPerRealm+SpecialAmmoCount;
+constexpr int LootTableSize=CorpseLootSize+1+RegionalTypesPerEnemy*SetsPerRealm+SpecialAmmoCount+BookCount;
 // One additional bundle at most. Use basis points so even 1% responds to difficulty.
 inline constexpr int ammoOdds(const AmmoType& ammo,Difficulty difficulty){
  return difficultyRules(difficulty).rareChance(100*rarityDropChance(ammo.rarity));
@@ -135,6 +135,8 @@ inline const LootTable& enemyLootTable(int type){
     const auto& ammo=AmmoTypes[i];
     *next++=DropRule(ammo.kind,ammo.bundle,ammo.bundle);
    }
+   // A grimoire competes for the one equipment roll of its rarity.
+   for(auto& book:Grimoires)if(!enemyBoss(t)||book.rarity!=Rarity::Common)*next++=DropRule(book.kind);
    const int realm=regionIndex(enemyInfo(t).realm);
    if(realm<0)continue;
    for(Kind shape:types[t]){

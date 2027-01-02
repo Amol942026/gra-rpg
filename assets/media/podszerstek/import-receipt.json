@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\sprites\\emberfall-grimuar-20270101-0324\\pelts-manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\podszerstek",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\podszerstek\\pelts.png",
+      "sha256": "1f716d5ac28142b8df06fc0fa4944bcf08dab5ce9eff15e4ca81d955a1026a51",
+      "bytes": 1135050,
+      "role": "Wolf and boar flank materials"
+    }
+  ],
+  "provenance": {
+    "concept": "Original Emberfall pelts. GPT Image, ComfyUI RealESRGAN_x2plus and Krita.",
+    "source_hash": "2b8cd7b184ec22e1c1dddb8f8e9d78cbc018668aebb67bd1e6be12f937c25c5f",
+    "master": "bac9e64ba848be1914a3fca8a7ca8bf9ce30fd54cc5c2978dfb48a8e3540f367",
+    "project": "adcb47a16a8ef098dbdccbff5ea0a8dc367617b3a5d947558e0280ce09b5bf97",
+    "assembly": "tools/media/pelt_layers.py"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

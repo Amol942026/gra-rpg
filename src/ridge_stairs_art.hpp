@@ -107,7 +107,12 @@ inline void frozenSeal(int index){
  if(std::max(a.x,b.x)<-45||std::min(a.x,b.x)>WorldW+45||b.y<-10||a.y>WorldH+90)return;
  const bool drift=iceFoot.id&&iceFoot.id!=rlGetShaderIdDefault();
  if(drift){
+  // The atlas has empty space above the tips and a translucent skirt
+  // under the base. Spend the animation on the visible part of the ice.
+  const float elapsed=1-game.ridgeMelt[index]/ridge::MeltDuration;
+  const float melt=game.ridgeMelt[index]>0?.115f+.64f*elapsed+.17f*sun_wind::at(sun_wind::thaw,elapsed):0.f;
   BeginShaderMode(iceFoot);
+  SetShaderValue(iceFoot,meltLoc,&melt,SHADER_UNIFORM_FLOAT);
   // A seal parallel to the camera has two exposed flanks. Bank snow along
   // both sides of the crystals, following the incline at each anchor.
   const float sideView=std::abs(a.y-b.y)/(std::abs(a.x-b.x)+std::abs(a.y-b.y)+.001f);
@@ -131,8 +136,10 @@ inline void frozenSeal(int index){
   // of the painted cell carry the contact shadow and the drift of loose snow.
   const auto p=screen(at);
   const float skirt=lip?19.f:40.f;
+  const float middle=1.f-std::abs(2.f*band/intervals-1.f);
+  const Color heat=rgb(int(16+middle*132+seed%105),int((seed>>9)%256),255);
   DrawTexturePro(stairArt,{float(cell*256+1),1,(seed&16)?-254.f:254.f,254+skirt},
-    {p.x-w*.5f,p.y-h*248/256,w,h*(254+skirt)/254},{},0,WHITE);
+    {p.x-w*.5f,p.y-h*248/256,w,h*(254+skirt)/254},{},0,heat);
  }
  if(drift)EndShaderMode();
 }

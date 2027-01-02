@@ -121,7 +121,7 @@ bool progressionInput(){
 }
 struct AttributeHelp {const char* name;const char* effect;const char* detail;const char* five;};
 constexpr AttributeHelp AttributeHints[]={
- {"Siła","+2 obrażenia fizyczne za punkt.","Wzmacnia miecze, topory, sztylety, włócznie i łuki oraz związane z nimi umiejętności. Nie wpływa na obrażenia magiczne.","5 punktów daje +10 do ataku fizycznego."},
+ {"Siła","+2 do ataku bronią za punkt.","Wzmacnia miecze, topory, sztylety, włócznie, łuki i ich umiejętności. Siła nie zwiększa obrażeń pięścią ani obrażeń magicznych.","5 punktów daje +10 do ataku bronią."},
  {"Moc magiczna","+3 bazowe obrażenia magiczne za punkt.","Wzmacnia czary ofensywne, w tym każdą falę Ognistego deszczu. Nie zmienia kosztów many ani Leczenia, które odnawia 30 HP.","5 punktów: +15 bazowych obrażeń magii."},
  {"Obrona","+1 obrony fizycznej za punkt.","Każdy punkt obrony zmniejsza obrażenia fizyczne o 0,45 HP, do minimum 2 HP. Dopiero potem gra uwzględnia poziom trudności.","5 punktów daje +5 do obrony fizycznej."},
  {"Obrona magiczna","+1 obrony magicznej za punkt.","Każdy punkt obrony magicznej zmniejsza obrażenia od magii o 0,45 HP, do minimum 2 HP. Dopiero potem gra uwzględnia poziom trudności.","5 punktów daje +5 do obrony magicznej."},
@@ -152,9 +152,9 @@ std::string statValueText(float value){
  return text;
 }
 float attributeValue(int i,int points){switch(Attribute(i)){
- case Attribute::Strength:return game.displayedAttack(points);case Attribute::MagicPower:return game.magicDamage()+points*3;
- case Attribute::Defense:return game.defense(points);case Attribute::MagicDefense:return game.magicDefense()+points;
- case Attribute::Vitality:return game.maxHp()+points*10;case Attribute::Mana:return game.maxMana()+points*5;default:return 0;}}
+ case Attribute::Strength:return game.displayedAttack(points);case Attribute::MagicPower:return game.magicDamage(points);
+ case Attribute::Defense:return game.defense(points);case Attribute::MagicDefense:return game.magicDefense(points);
+ case Attribute::Vitality:return game.maxHp(points);case Attribute::Mana:return game.maxMana(points);default:return 0;}}
 float attributePreviewValue(int i){return attributeValue(i,statDraft[i]);}
 Rectangle attributeTooltipBounds(int i){
  float width=450,height=139+attributeDetailRows(i).size()*22;
@@ -186,7 +186,7 @@ void drawStatsMenu(){
         if(game.allocationRequired&&draftRemaining()>=5){Rectangle r=statAddFive(i);panel(r,inside(r)?Card:Panel);center("DODAJ 5",r.x+r.width/2,r.y+10,14,Gold);}
     }
     center(TextFormat("Atak %d   ·   Magia %d   ·   HP %d   ·   Mana %d",game.displayedAttack(statDraft[0]),
-        game.magicDamage()+statDraft[1]*3,game.maxHp()+statDraft[4]*10,game.maxMana()+statDraft[5]*5),720,630,17,Text);
+        game.magicDamage(statDraft[1]),game.maxHp(statDraft[4]),game.maxMana(statDraft[5])),720,630,17,Text);
     Rectangle button=statsConfirm();bool ready=!game.allocationRequired||draftRemaining()==0;
     panel(button,ready&&inside(button)?rgb(53,73,57):Card);
     center(game.allocationRequired?"DALEJ — WYBÓR UMIEJĘTNOŚCI":"WRÓĆ DO GRY",720,699,18,ready?Gold:Muted);

@@ -1259,7 +1259,9 @@ inline void compileActors(){
   if(cut<=0.)return vec4(0.);
   vec2 source=socket+local/vec2(barkFrame.w>0.?barkFrame.w:1.,1.);
   vec4 leaf=texture(texture0,clamp(source/size,viewLimits.xy,viewLimits.zw));
-  leaf.rgb=coatGrain(source,leaf.rgb,false);
+  // Only the forward, moving leaves contribute pigment. The lower
+  // pass needs the very same silhouette to open the moving seam.
+  if(mantlePass>0&&mantlePass!=2&&leaf.a>0.)leaf.rgb=coatGrain(source,leaf.rgb,false);
   return vec4(leaf.rgb,leaf.a*cut);
  }
  vec4 leafPlate(vec2 socket,vec2 root,float lift,float lag,float sleeveSide,vec2 size){
@@ -1322,7 +1324,28 @@ inline void compileActors(){
   // Grip poses reuse rows inside other atlas cells. Clamp to the last texel
   // centre before applying their offset so filtering cannot borrow the next row.
   if(skinSocket.z>0.)pixel=clamp(pixel,viewLimits.xy*size,viewLimits.zw*size);
-  if(barkFrame.w>0. && grassSource.z<=0.)color.rgb=coatGrain(pixel,color.rgb,false);
+  if(mantlePass>0){
+   // Beyond the sockets and yoke, only the bell and a moving
+   // leaf can add coverage. Bounds include a small filtering margin
+   // around mantleAt, fixedMantle, the 36x42 bell and leafPlate.
+   vec2 a=pixel-mantleSockets.xy,b=pixel-mantleSockets.zw;
+   bool fixedA=abs(a.x)<25.&&a.y<=41., fixedB=abs(b.x)<25.&&b.y<=41.;
+   if(!fixedA&&!fixedB&&pixel.y-barkFrame.y>81.){
+    vec2 bell=(posedPosition-bellPose.xy)*bellView.y;
+    bool bronze=bellPose.w!=0. && dot(bell,bell)<42.*42.;
+    vec2 u=onCoat((posedPosition-foliageRoots.xy)*foliageView.x);
+    vec2 v=onCoat((posedPosition-foliageRoots.zw)*foliageView.x);
+    bool loose=foliage.w>0. && ((abs(u.x)<=42.&&u.y>=-13.&&u.y<=42.)||
+                                (abs(v.x)<=42.&&v.y>=-13.&&v.y<=42.));
+    if(!bronze&&!loose)discard;
+   }
+  }
+  if(mantlePass==2){
+   // The top seam is confined to the ridge mask computed at the end.
+   vec2 local=pixel-(grassSide>0.?mantleSockets.xy:mantleSockets.zw);
+   if(abs(local.x)>=31.||local.y<=-43.||local.y>=2.)discard;
+  }
+  if(mantlePass<=0&&barkFrame.w>0.&&grassSource.z<=0.)color.rgb=coatGrain(pixel,color.rgb,false);
   if(grassSource.z>0.){
    // Test the signed silhouette before sampling the garment at every
    // transparent corner. The bell masks this layer but never adds coverage.
@@ -1564,8 +1587,11 @@ inline void compileActors(){
    vec2 supported=max(grassCovers,vec2(max(0.,grassSide),-min(0.,grassSide)));
    float left=mantleAt(pixel,mantleSockets.xy,1.),right=mantleAt(pixel,mantleSockets.zw,-1.);
    float cover=max(left,right),frontAlpha=color.a*cover;
+   vec4 movingInk=vec4(0.);
    if(foliage.w>0.){
-    float leftCut=leafCut(pixel-mantleSockets.xy,1.),rightCut=leafCut(pixel-mantleSockets.zw,-1.);
+    // The two socket masks above already contain the sampled seam.
+    float leftCut=left*smoothstep(6.,11.,pixel.y-mantleSockets.y);
+    float rightCut=right*smoothstep(6.,11.,pixel.y-mantleSockets.w);
     bool rightNear=foliage.z>0.;
     float side=smoothstep(.16,.62,abs(foliage.z))*foliage.w;
     float leftFixed=left-leftCut*foliage.w,rightFixed=right-rightCut*foliage.w;
@@ -1585,7 +1611,7 @@ inline void compileActors(){
     frontAlpha=color.a*fixedCover+moving;
     if(mantlePass>0&&mantlePass!=2&&moving>0.){
      vec3 pigment=(nearLeaf.rgb*front+farLeaf.rgb*back)/floating;
-     color.rgb=mix(color.rgb,pigment,moving/frontAlpha);
+     movingInk=vec4(pigment,moving/frontAlpha);
     }else if(mantlePass<0){
      // Reveal a stationary piece of bark under the cutout's resting edge.
      float rest=mix(max(leftCut,rightCut),rightNear?rightCut:leftCut,side)*foliage.w;
@@ -1604,7 +1630,14 @@ inline void compileActors(){
    frontAlpha*=1.-walkYoke.w*smoothstep(69.,73.,pixel.y-barkFrame.y);
    float held=fixedMantle(pixel);
    frontAlpha=mix(frontAlpha,color.a,held*smoothstep(54.,61.,pixel.y-barkFrame.y));
-   if(mantlePass>0)color.a=frontAlpha;
+   if(mantlePass>0&&frontAlpha==0.&&metal.a==0.)discard;
+   if(mantlePass>0){
+    // Unlike the swinging sleeves, the outer mantle has no colour
+    // stages before its masks. Sample its bark only for visible texels.
+    color.a=frontAlpha;
+    if(movingInk.a!=1.)color.rgb=coatGrain(pixel,color.rgb,false);
+    if(movingInk.a>0.)color.rgb=mix(color.rgb,movingInk.rgb,movingInk.a);
+   }
    else color.a=max(0.,color.a-frontAlpha)/max(.0001,1.-fragColor.a*frontAlpha);
    for(int layer=0;layer<2;layer++){
     bool left=layer==0;
@@ -1649,7 +1682,7 @@ inline void compileActors(){
   finalColor=vec4(mode==1?fragColor.rgb:color.rgb*fragColor.rgb,fragColor.a*color.a);
  }
  )GLSL";
- bodyInk=LoadShaderFromMemory(paintedSurface,pigment);
+ bodyInk=startup_shaders::memory("keeper",paintedSurface,pigment);
  if(!bodyInk.id||bodyInk.id==rlGetShaderIdDefault()){bodyInk={};unloadActors();return;}
  plainInk.load(paintedSurface);
  inkLimits=GetShaderLocation(bodyInk,"viewLimits");

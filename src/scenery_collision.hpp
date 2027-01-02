@@ -5,6 +5,7 @@ inline bool hasOutlyingFeet(int type){
  return type>=MarshPropStart&&type<RidgePropStart&&type!=MarshPropStart+1&&type!=MarshCausewayLantern;
 }
 inline float supportScale(const Prop& p){
+ if(p.type==MarshSilentBell)return p.size*marsh::BellArtScale;
  return p.type==MarshFishingHut?marsh::hutArtSize(p.size):p.size;
 }
 inline float propCollisionReach(const Prop& p){

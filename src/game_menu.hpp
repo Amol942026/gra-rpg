@@ -1,12 +1,41 @@
 #pragma once
 #include "save_game.hpp"
 
-enum class MenuPage {Home,Load,Save,Options,Controls,Credits,Exit,Overwrite,ReplaceSession,Difficulty,Graphics};
+enum class MenuPage {Home,Load,Save,Options,Controls,Credits,Exit,Overwrite,ReplaceSession,Difficulty,Name,Graphics};
 MenuPage menuPage=MenuPage::Home;
 bool exitRequested=false;
 int menuSelection=0,menuSlot=0,menuHoverTarget=-1;
 float menuClock=0;
 std::string menuNotice;
+namespace naming {
+ Difficulty difficulty=Difficulty::Normal;
+ std::string value,error;
+ constexpr Rectangle inputBox{416,419,608,74};
+ void append(std::string_view input){
+  const int count=heroNameLength(input);
+  if(count<0){error="Użyj samych liter, bez spacji, cyfr i znaków specjalnych.";return;}
+  if(heroNameLength(value)+count>HeroNameMax){error="Imię może mieć najwyżej 15 liter.";return;}
+  menuSelection=0;error.clear();value+=input;
+ }
+ void eraseLast(){
+  menuSelection=0;error.clear();
+  if(value.empty())return;
+  value.resize(value.size()-((unsigned char)value.back()<128?1:2));
+ }
+ void readKeys(){
+  // AltGr also sets Left Control on the Polish Windows keyboard.
+  const bool ctrl=(IsKeyDown(KEY_LEFT_CONTROL)||IsKeyDown(KEY_RIGHT_CONTROL))&&!IsKeyDown(KEY_RIGHT_ALT);
+  if(ctrl&&IsKeyPressed(KEY_V)){
+   if(auto* pasted=GetClipboardText())append(pasted);
+  }
+  if(IsKeyPressed(KEY_BACKSPACE)||IsKeyPressedRepeat(KEY_BACKSPACE))eraseLast();
+  while(const int cp=GetCharPressed()){
+   if(ctrl)continue;
+   int size=0;const char* encoded=CodepointToUTF8(cp,&size);
+   append(std::string_view(encoded,size));
+  }
+ }
+}
 constexpr int ManualSaveSlots=saves::Store::ManualSlots;
 constexpr int LegacySaveSlot=saves::Store::LegacySaveSlot;
 constexpr int EpilogueSlot=LegacySaveSlot+1;
@@ -64,6 +93,8 @@ void refreshMenuSaves(){
  }catch(...){menuSaves={};menuNotice="Katalog zapisów jest niedostępny.";}
 }
 void clearTransientUi(bool keepAdvancement=false){
+ stack_picker::cancel();
+ journal_ui::close();
  minimapPan={};
  playClock.cancel();
  quickPickerSlot=-1;dragging={};inventoryClicks.clear();audioOpen=spellBookOpen=weaponWheelOpen=help=false;
@@ -97,7 +128,7 @@ void completeCampaign(){
  }
  menuReturnToTitle();
 }
-void menuNewGame(Difficulty choice=Difficulty::Normal){game=Game(std::random_device{}(),choice);bagScroll={};clearTransientUi();menuPageTo(MenuPage::Home);startIntro();}
+void menuNewGame(Difficulty choice=Difficulty::Normal,const std::string& name=DefaultHeroName){game=Game::newAdventure(std::random_device{}(),choice);game.heroName=name;bagScroll={};clearTransientUi();menuPageTo(MenuPage::Home);startIntro();}
 void menuSave(){
  // A defeat has no playable continuation. Protect the file even if an old
  // confirmation is dispatched after the game has already ended.
@@ -125,6 +156,7 @@ void menuLoad(){
 }
 void menuBack(){
  if(menuPage==MenuPage::Home){if(paused)resumeFromMenu();return;}
+ if(menuPage==MenuPage::Name){menuPageTo(MenuPage::Difficulty);menuSelection=int(naming::difficulty);return;}
  if(menuPage==MenuPage::Overwrite)menuPageTo(MenuPage::Save);
  else if(menuPage==MenuPage::ReplaceSession)menuPageTo(MenuPage::Load);
  else if(menuPage==MenuPage::Controls){menuPageTo(MenuPage::Options);menuSelection=4;}
@@ -152,14 +184,22 @@ void menuHomeAction(int index){
 #ifndef EMBERFALL_PLAYER_BUILD
  if(welcome&&index==5){openDeveloperMenu();return;}
 #endif
- if(welcome){if(index==0){menuPageTo(MenuPage::Difficulty);return;}if(index==1){menuPageTo(MenuPage::Load);refreshMenuSaves();return;}if(index==2)menuPageTo(MenuPage::Options);if(index==3)menuPageTo(MenuPage::Credits);if(index==4)menuPageTo(MenuPage::Exit);}
+ if(welcome){if(index==0){naming::value.clear();menuPageTo(MenuPage::Difficulty);return;}if(index==1){menuPageTo(MenuPage::Load);refreshMenuSaves();return;}if(index==2)menuPageTo(MenuPage::Options);if(index==3)menuPageTo(MenuPage::Credits);if(index==4)menuPageTo(MenuPage::Exit);}
  else{if(index==0){openSaveMenu();return;}if(index==1){menuPageTo(MenuPage::Load);refreshMenuSaves();return;}if(index==2)menuPageTo(MenuPage::Options);if(index==3)menuPageTo(MenuPage::Exit);}
 }
 void activateMenuRow(int row){
  if(menuPage==MenuPage::Home){menuHomeAction(row);return;}
  if(menuPage==MenuPage::Difficulty){
   if(row==3)menuBack();
-  else if(welcome&&row>=0&&row<3)menuNewGame(Difficulty(row));
+  else if(welcome&&row>=0&&row<3){
+   naming::difficulty=Difficulty(row);naming::error.clear();menuPageTo(MenuPage::Name);
+  }
+  return;
+ }
+ if(menuPage==MenuPage::Name){
+  if(row==1)menuBack();
+  else if(!validHeroName(naming::value))naming::error="Wpisz imię złożone z 3–15 liter.";
+  else if(welcome)menuNewGame(naming::difficulty,naming::value);
   return;
  }
  if(menuPage==MenuPage::Load||menuPage==MenuPage::Save){
@@ -204,6 +244,7 @@ int menuRowCount(){
 }
 Rectangle menuRowRect(int i){
  if(menuPage==MenuPage::Home)return !welcome&&i==4?menuBackButton():menuHomeButton(i);
+ if(menuPage==MenuPage::Name)return {416.f+316*i,593,292,58};
  if(menuPage==MenuPage::Difficulty)return i==3?menuBackButton():menuDifficultyButton(i);
  if(menuPage==MenuPage::Load||menuPage==MenuPage::Save)return i==menuSaveSlotCount()?menuBackButton():menuSlotButton(i);
  if(menuPage==MenuPage::Options||menuPage==MenuPage::Graphics)return i==6?menuBackButton():menuOption(i);
@@ -222,6 +263,7 @@ void dragMenuVolume(bool held){
 bool gameMenuEvent(bool escape,int vertical,bool accept,bool click,int horizontal=0){
  if(!gameMenuActive()){if(escape){openPauseMenu();return true;}return false;}
  if(escape){menuBack();return true;}
+ if(menuPage==MenuPage::Name&&click&&inside(naming::inputBox)){menuSelection=0;return true;}
  if(click)audioDragging=-1;
  int count=menuRowCount();
  if(vertical){
@@ -271,6 +313,7 @@ bool menuInput(float dt){
  const auto delta=GetMouseDelta();
  if(gameMenuActive()&&audioDragging<0&&(delta.x!=0||delta.y!=0)&&moveMenuPointer())
   audioSystem.play(Cue::PauseHover);
+ if(welcome&&menuPage==MenuPage::Name)naming::readKeys();
  bool handled=gameMenuEvent(IsKeyPressed(KEY_ESCAPE),(IsKeyPressed(KEY_DOWN)||IsKeyPressed(KEY_TAB))?1:IsKeyPressed(KEY_UP)?-1:0,IsKeyPressed(KEY_ENTER)||IsKeyPressed(KEY_KP_ENTER),IsMouseButtonPressed(MOUSE_BUTTON_LEFT),IsKeyPressed(KEY_RIGHT)?1:IsKeyPressed(KEY_LEFT)?-1:0);
  if(handled&&menuPage==MenuPage::Options)dragMenuVolume(IsMouseButtonDown(MOUSE_BUTTON_LEFT));
  return handled;
@@ -278,20 +321,28 @@ bool menuInput(float dt){
 void menuButton(Rectangle r,const std::string& label,int row,bool enabled=true){
  if(welcome&&menuPage==MenuPage::Home){
   bool active=menuSelection==row;
-  if(active){DrawRectangleGradientH(int(r.x),int(r.y),int(r.width),int(r.height),rgb(124,105,64,90),rgb(48,66,62,25));line(r.x,r.y,r.x,r.y+r.height,Gold,2);}
-  line(r.x+14,r.y+r.height+5,r.x+r.width-10,r.y+r.height+5,Fade(Gold,active?.42f:.13f));
-  txt(label,r.x+24,r.y+17,23,active?rgb(251,226,175):Text);
-  if(active)diamond(r.x+r.width-16,r.y+r.height/2,3,6,Gold);
+  const float x=r.x,y=r.y,w=r.width,h=r.height,cy=y+h*.5f;
+  if(active){
+   DrawRectangleGradientH(int(x),int(y),int(w),int(h),rgb(113,81,39,201),rgb(62,60,39,81));
+   for(float edge:{y,y+h-1})DrawRectangleGradientH(int(x),int(edge),int(w),1,Gold,Fade(Gold,.14f));
+   line(x,y,x,cy-7,Gold,2);line(x,cy+7,x,y+h,Gold,2);
+   menu_scene::insignia(6,x,cy,rgb(255,230,161));
+   menu_scene::insignia(7,x+w-16,cy,Gold);
+  }else{
+   line(x+6,y+h+7,x+w-6,y+h+7,Fade(Gold,.17f));
+  }
+  menu_scene::insignia(row,x+32,cy,active?rgb(255,226,159):rgb(188,163,112));
+  txt(label,x+64,y+17,23,active?rgb(255,237,196):rgb(226,228,215));
   return;
  }
  bool selected=menuSelection==row;panel(r,selected?rgb(44,52,49):rgb(20,29,32,244));
  uiFrameBorder(r,1,enabled&&selected?Gold:Line);
- if(selected&&enabled){rect(r.x,r.y,3,r.height,Gold);diamond(r.x+22,r.y+r.height*.5f,3,6,Gold);}
+ if(selected&&enabled){rect(r.x,r.y,3,r.height,Gold);menu_scene::crystal(r.x+22,r.y+r.height*.5f,3,6,Gold);}
  center(label,r.x+r.width*.5f,r.y+r.height*.5f-12,22,enabled?selected?Gold:Text:Muted);
 }
 void menuHeading(const std::string& title,const std::string& subtitle){
  panel({320,158,800,626},rgb(15,24,29,250));uiFrameBorder({332,170,776,602},1,Fade(Gold,.3f));
- line(365,201,690,201,Fade(Gold,.65f));diamond(720,201,7,11,Gold);line(750,201,1075,201,Fade(Gold,.65f));
+ line(365,201,690,201,Fade(Gold,.65f));menu_scene::crystal(720,201,7,11,Gold);line(750,201,1075,201,Fade(Gold,.65f));
  center(title,720,221,32,Text,true);center(subtitle,720,268,16,Muted);
 }
 struct ControlBinding {const char* key;const char* action;};
@@ -306,7 +357,7 @@ constexpr ControlBinding interfaceControls[]={
  {"2× LPM","Zbierz łup / załóż wyposażenie"},
  {"2× LPM","Wybierz strzały w plecaku"},
  {"2× LPM","Kup / sprzedaj w sklepie"},{"LPM + ruch","Przeciągnij przedmiot"},
- {"U / P","Umiejętności / statystyki"},{"Esc","Pauza / powrót"},{"F1 / F2","Pomoc / głośność"},
+ {"U / P","Umiejętności / statystyki"},{"O","Dziennik wyprawy"},{"Esc","Pauza / powrót"},{"F1 / F2","Pomoc / głośność"},
  {"M / F11","Wyciszenie / tryb ekranu"},
 #ifndef EMBERFALL_PLAYER_BUILD
  {"F3","Tryb deweloperski"},
@@ -315,14 +366,14 @@ constexpr ControlBinding interfaceControls[]={
 void drawControlsColumn(float x,const char* heading,const ControlBinding* entries,int count){
  txt(heading,x,310,14,Gold,true);line(x,333,x+337,333,Fade(Gold,.45f));
  for(int i=0;i<count;i++){
-  float y=342.f+i*34;
-  rect(x,y,82,28,Card);center(entries[i].key,x+41,y+5,13,Gold);
+  float y=340.f+i*30;
+  rect(x,y,82,26,Card);center(entries[i].key,x+41,y+5,13,Gold);
   txt(entries[i].action,x+93,y+5,14,Text);
-  line(x,y+32,x+337,y+32,Fade(Line,.65f));
+  line(x,y+28,x+337,y+28,Fade(Line,.65f));
  }
 }
 void drawDifficultyMenu(){
- menuHeading("POZIOM TRUDNOŚCI","Wybór określa siłę przeciwników i szansę na łup w całej wyprawie.");
+ menuHeading("POZIOM TRUDNOŚCI","Wybór wpływa na siłę wrogów, szansę na rzadki łup i ofertę Mirona.");
  const char* rewards[]={"Większa szansa na rzadki sprzęt z walk i skrzyń.",
                         "Standardowa szansa na rzadki sprzęt z walk i skrzyń.",
                         "Mniejsza szansa na rzadki sprzęt z walk i skrzyń."};
@@ -334,7 +385,7 @@ void drawDifficultyMenu(){
   panel(r,active?rgb(44,52,49):Card);
   uiFrameBorder(r,1,active?Gold:Line);
   if(active)rect(r.x,r.y,3,r.height,Gold);
-  for(int n=0;n<=i;n++)diamond(r.x+96+(2*n-i)*9,r.y+32,4,7,accent);
+  for(int n=0;n<=i;n++)menu_scene::crystal(r.x+96+(2*n-i)*9,r.y+32,4,7,accent);
   center(rules.name,r.x+96,r.y+51,25,active?Gold:Text,true);
   line(r.x+192,r.y+17,r.x+192,r.y+91,Fade(accent,.48f));
   txt(TextFormat("Życie %d%%    ·    Obrona %d%%    ·    Obrażenia %d%%",
@@ -346,20 +397,21 @@ void drawDifficultyMenu(){
 void drawGameMenu(){
  if(!gameMenuActive())return;
  if(welcome){
-  shadeScreen(rgb(6,12,21,35));
-  DrawRectangleGradientH(-int(panelOrigin().x),-int(panelOrigin().y),780+int(panelOrigin().x),WorldH,rgb(5,13,23,100),rgb(5,13,23,0));
+  shadeScreen(rgb(6,12,21,menuPage==MenuPage::Home?8:95));
+  DrawRectangleGradientH(-int(panelOrigin().x),-int(panelOrigin().y),580+int(panelOrigin().x),WorldH,rgb(5,13,23,80),rgb(5,13,23,0));
   if(menuPage==MenuPage::Home){
-  txt("EMBERFALL",96,95,92,rgb(245,218,166),true);
-  line(103,212,652,212,Fade(Gold,.6f));diamond(677,212,4,7,Gold);
-  txt("ECHA ZAPOMNIANYCH RUIN",106,233,19,rgb(195,212,198));
-  txt("PIĘĆ CZĘŚCI. JEDNA NADZIEJA.",102,723,23,Gold,true);
-  txt("Gdy gasną pieczęcie, ktoś musi podtrzymać światło.",105,768,18,Text);
+   menu_scene::title();
   }
  }else shadeScreen(rgb(5,12,19,211));
  if(menuPage==MenuPage::Home){
-  Rectangle frame=welcome?Rectangle{906,174,444,585}:Rectangle{464,158,512,626};panel(frame,rgb(10,24,29,237));uiFrameBorder({frame.x+10,frame.y+10,frame.width-20,frame.height-20},1,Fade(Gold,.25f));
-  float cx=frame.x+frame.width/2;diamond(cx,frame.y+38,5,9,Gold);
-  center(welcome?"OSTATNIA PIECZĘĆ":"CHWILA ODDECHU",cx,frame.y+62,welcome?25:29,Text,true);
+  Rectangle frame=welcome?Rectangle{906,164,444,608}:Rectangle{464,158,512,626};
+  const float cx=frame.x+frame.width/2;
+  if(welcome)menu_scene::border(frame);
+  else{
+   panel(frame,rgb(10,24,29,237));uiFrameBorder({frame.x+10,frame.y+10,frame.width-20,frame.height-20},1,Fade(Gold,.25f));
+   menu_scene::crystal(cx,frame.y+38,5,9,Gold);
+  }
+  center(welcome?"OSTATNIA PIECZĘĆ":"CHWILA ODDECHU",cx,frame.y+62,welcome?26:29,Text,true);
   if(welcome)center("Twoja opowieść zaczyna się tutaj",cx,frame.y+100,16,Muted);
   const char* mainLabels[]={"Nowa gra","Wczytaj grę","Opcje","Twórcy","Wyjdź z gry"};
   const char* pauseLabels[]={"Zapisz grę","Wczytaj grę","Opcje","Wyjdź z gry"};
@@ -368,21 +420,48 @@ void drawGameMenu(){
   if(welcome)menuButton(menuHomeButton(5),"Tryb deweloperski",5);
 #endif
   if(!welcome){
-   center(std::string("Poziom trudności · ")+difficultyRules(game.difficulty).name,cx,659,16,Muted);
+   center(std::string("Poziom trudności · ")+difficultyRules(game.difficulty).name,cx,655,21,Text);
    menuButton(menuBackButton(),"Wróć do gry · ESC",4);
   }
  }else if(menuPage==MenuPage::Difficulty){
   drawDifficultyMenu();
+ }else if(menuPage==MenuPage::Name){
+  menuHeading("IMIĘ BOHATERA","Pod tym imieniem poznają cię mieszkańcy pięciu krain.");
+  const auto r=naming::inputBox;
+  dialogue_portraits::draw(dialogue_portraits::Speaker::Wanderer,{673,303,94,94},Gold,{});
+  for(int side:{-1,1}){
+   line(720+side*72,350,720+side*249,350,Fade(Gold,.32f));
+   menu_scene::crystal(720+side*262,350,3,6,Gold);
+  }
+  panel(r,rgb(9,19,23));uiFrameBorder(r,1,Fade(Gold,.68f));
+  const auto& name=naming::value;
+  float size=33;
+  while(size>21&&textWidth(name,size,true)>r.width-46)size--;
+  const float y=r.y+(r.height-size)*.5f;
+  if(name.empty())center("Wpisz imię",720,y+3,24,Muted);
+  else center(name,720,y,size,Text,true);
+  const float x=name.empty()?720-textWidth("Wpisz imię",24)*.5f-6:720+textWidth(name,size,true)*.5f+4;
+  if(std::fmod(menuClock,1.1f)<.69f)rect(x,r.y+21,2,32,Gold);
+  txt("Od 3 do 15 liter, także polskich",r.x,508,17,Muted);
+  txt(TextFormat("%d / 15",heroNameLength(name)),r.x+r.width-58,508,17,Gold);
+  if(!naming::error.empty())center(naming::error,720,548,17,rgb(247,157,126));
+  menuButton(menuRowRect(0),"Rozpocznij wyprawę",0,validHeroName(name));
+  menuButton(menuRowRect(1),"Wstecz · ESC",1);
+  center(std::string("Poziom trudności · ")+difficultyRules(naming::difficulty).name,720,691,17,Muted);
  }else if(menuPage==MenuPage::Load||menuPage==MenuPage::Save){
   bool save=menuPage==MenuPage::Save;
-  menuHeading(save?"KRONIKA WĘDROWCA":"POWRÓT DO KRONIKI",game.developerSession?"Oddzielne zapisy trybu deweloperskiego":
+  menuHeading(save?"KRONIKA WYPRAWY":"POWRÓT DO KRONIKI",game.developerSession?"Oddzielne zapisy trybu deweloperskiego":
               save?"Wybierz miejsce zapisu wyprawy":"Wybierz zapisaną wyprawę");
   for(int i=0;i<menuSaveSlotCount();i++){auto r=menuSlotButton(i);const int slot=menuSlotAt(i);auto& s=menuSaves[slot];bool active=menuSelection==i;
    panel(r,active?rgb(40,50,47):Card);uiFrameBorder(r,1,active?Gold:Line);
    if(slot==EpilogueSlot)end_credits::gem({r.x+38,r.y+r.height*.5f},44,1);
-   else if(slot==LegacySaveSlot)diamond(r.x+37,r.y+40,10,14,Gold);
+   else if(slot==LegacySaveSlot)menu_scene::crystal(r.x+37,r.y+40,10,14,Gold);
    else txt("0"+std::to_string(i+1),r.x+20,r.y+22,30,Gold,true);
-   txt(slot==EpilogueSlot&&s.valid?"Po finale · Wieża Eldrina":s.exists?s.location:"Pusty slot",r.x+87,r.y+15,22,s.valid||save?Text:Muted);
+   std::string where=slot==EpilogueSlot&&s.valid?"Po finale · Wieża Eldrina":s.exists?s.location:"Pusty slot";
+   if(s.valid)where=s.heroName+"  ·  "+where;
+   float labelSize=22;
+   while(labelSize>14&&textWidth(where,labelSize)>r.width-205)labelSize-=.5f;
+   txt(where,r.x+87,r.y+15+(22-labelSize)*.5f,labelSize,s.valid||save?Text:Muted);
    if(s.valid){
     const char* mode=difficultyRules(s.difficulty).name;
     txt(mode,r.x+r.width-22-textWidth(mode,17),r.y+19,17,Gold);
@@ -428,7 +507,7 @@ void drawGameMenu(){
    const auto r=menuOption(i);
    const bool focus=menuSelection==i,chosen=int(graphicsQuality.settings.mode)==i;
    panel(r,focus?rgb(44,52,49):Card);uiFrameBorder(r,1,focus?Gold:Line);
-   if(chosen)diamond(r.x+22,r.y+25,5,8,Green);
+   if(chosen)menu_scene::crystal(r.x+22,r.y+25,5,8,Green);
    if(i<5){
     txt(names[i],r.x+40,r.y+14,19,chosen?Green:focus?Gold:Text);
     txt(hints[i],r.x+232,r.y+16,16,Muted);

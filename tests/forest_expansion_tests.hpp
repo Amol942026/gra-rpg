@@ -1,6 +1,24 @@
 #pragma once
 
 void forestExpansionTests(){
+    // An advancing body and a planted toe must cancel in projection, even while strafing.
+    for(const V axis : {V{1,1},V{-1,1},V{0,-1},V{1,0}})for(int hz:{30,60,144}){
+        AnimationState state{};state.face(1,-1);
+        V delta=normalized(axis)*(2.8f/hz);
+        const float dx=(delta.x-delta.y)*40,dy=(delta.x+delta.y)*20;
+        for(int i=0;i<hz;++i){
+            const auto prior=state.phase;
+            desert_motion::advance(state,delta.x,delta.y,1.f/hz,false,spider_step::Cycle,7.f,TurnPlane::Ground);
+            const auto step=desert_motion::scarabStepAxis(state);
+            if(prior>state.phase||state.phase>.60f)continue;
+            const auto a=spider_step::sample(prior),b=spider_step::sample(state.phase);
+            const float distance=b.travel-a.travel;
+            check(!a.lift&&!b.lift&&std::hypot(dx+step.y*distance,dy-step.x*distance*ActorGroundSquash)<.002f,"spider support cancels actual projected displacement");
+        }
+        const float phase=state.phase;
+        desert_motion::advance(state,0,0,.1f,false,spider_step::Cycle,7.f,TurnPlane::Ground);
+        check(state.phase==phase,"a stationary spider takes no extra step");
+    }
     Game forest;float nearest=1e9f,minSpacing=1e9f;int guardians=0;std::array<bool,9> populated{};
     for(size_t i=0;i<forest.enemies.size();i++){
         const Enemy& e=forest.enemies[i];nearest=std::min(nearest,distance(e.home,forest.player));guardians+=e.type==3;

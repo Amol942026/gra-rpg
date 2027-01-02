@@ -7,7 +7,7 @@ struct MapNameplate {
 template<class Emit> void forEachMapNameplate(Emit emit){
  if(game.inRidge()){
   const int m=game.reachableRidgeMirror();
-  if(m>=0){auto q=screen(ridge::Mirrors[m]);const char* hint=m==1?"E · brama     Shift+E · skarbiec":m==0?"E · skieruj na schody":"E / PPM · obróć";
+  if(m>=0){auto q=screen(ridge::Mirrors[m]);const char* hint=ridgeMirrorPrompt(game,m);
    emit(MapNameplate{"ZWIERCIADŁO",hint,{q.x,q.y-146},14,Gold,Text});}
   if(const auto* body=game.ridgeShardSource()){
    const auto at=screen(body->pos);emit(MapNameplate{"ODŁAMEK SERCA ŚWITU","E · podnieś",{at.x,at.y-122},14,Gold,Text});
@@ -18,14 +18,22 @@ template<class Emit> void forEachMapNameplate(Emit emit){
  }
  if(!game.inTower())return;
  if(game.towerFloor==0){
+  const auto nearest=nearestTowerTarget();
+  if(game.charmerVisiting()){
+   const auto at=screen(CharmerPosition);
+   const bool close=nearest.kind==HoverKind::TowerObject&&game.furnishings()[nearest.index].type==CharmerObjectType;
+   emit(MapNameplate{"SAMIR",close?"E / PPM · ROZMAWIAJ":"ZAKLINACZ KOBR",
+    {at.x,at.y-317*charmer_art::Scale-48},15,Gold,close?Gold:Muted,true,false});
+  }
   Vector2 p=screen(MagePosition);
-  emit(MapNameplate{"ELDRIN",game.mageReachable()?"E / PPM · ROZMAWIAJ":"MAG · MENTOR",
-   {p.x,p.y-154},15,rgb(205,172,248),game.mageReachable()?Gold:Muted,true,false});
+  const bool byKey=nearest.kind==HoverKind::Mage;
+  emit(MapNameplate{"ELDRIN",byKey?"E / PPM · ROZMAWIAJ":game.mageReachable()?"PPM · ROZMAWIAJ":"MAG · MENTOR",
+   {p.x,p.y-381*eldrin_art::Scale*eldrin_art::WorldSize-46},15,rgb(205,172,248),byKey?Gold:Muted,true,false});
  }
  if(game.towerFloor==MerchantFloor){
   Vector2 p=screen(MerchantPosition);
   const auto& trader=tower_furniture::sprites[tower_furniture::MerchantSprite];
-  const float crown=.5f*trader.opaqueTop-trader.oy;
+  const float crown=(.5f*trader.opaqueTop-trader.oy)*tower_furniture::MerchantScale;
   constexpr float clearance=13.f;
   constexpr float twoLines=20+6+14;
   // Miron and the cauldron share part of their interaction circles.

@@ -46,7 +46,7 @@ void drawCaster(const Enemy& e,float x,float y){
  if(e.sandCastPulse<=0||!e.alive)return;
  float phase=1-e.sandCastPulse/SandCastDuration;
  desert_art::beginTransparentLayer();
- for(int ring=0;ring<3;ring++)ellipseOutline(x,y,35+phase*44+ring*8,16+phase*20+ring*4,Fade(rgb(255,215,145),(1-phase)*(.7f-ring*.16f)));
+ for(int ring=0;ring<3;ring++)combat_markers::oval(x,y,35+phase*44+ring*8,16+phase*20+ring*4,Fade(rgb(255,215,145),(1-phase)*(.7f-ring*.16f)));
  for(int i=0;i<22;i++){float angle=i*2.39996f+phase*7,r=26+phase*43;float xx=x+std::cos(angle)*r,yy=y+std::sin(angle)*r*.45f-phase*45;
   line(xx,yy,xx+2,yy-3,Fade(Gold,1-phase),1.2f);
  }native_world::endBlendMode();

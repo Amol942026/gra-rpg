@@ -23,8 +23,8 @@ void enemyVitals(const Enemy& enemy,Vector2 p,bool name){
     if(name){
         const char* label=enemyInfo(enemy.type).name;
         const float width=textWidth(label,15);
-        rect(p.x-width*.5f-5,bar.y-20,width+10,18,Fade(Ink,.86f));
-        center(label,p.x,bar.y-19,15,Text);
+        rect(p.x-width*.5f-7,bar.y-24,width+14,21,Fade(Ink,.86f));
+        center(label,p.x,bar.y-21,15,Text);
     }
     const float health=enemy.maxHp>0?std::clamp(enemy.hp/enemy.maxHp,0.f,1.f):0.f;
     DrawRectangleRounded({bar.x-1,bar.y-1,bar.width+2,bar.height+2},1,5,Ink);
@@ -57,8 +57,9 @@ void hero(float x,float y,float s,bool portrait,actor_art::Silhouette* fallbackS
     actor_art::shadowCacheKey=-1;
 }
 void monster(Enemy& e,float x,float y) {
+    const Color attackRing=rgb(235,74,60);
     sand_prison::drawCaster(e,x,y);
-    if(e.eruptionWindup>0)ellipseOutline(x,y,62,30,Fade(rgb(255,159,88),.7f));
+    if(e.eruptionWindup>0)combat_markers::oval(x,y,62,30,Fade(attackRing,.7f));
     if(chargingSpecies(e.type)&&e.boarWindup>0){
         const auto& charge=chargeProfile(e.type);
         float progress=1-e.boarWindup/charge.windup;
@@ -67,12 +68,12 @@ void monster(Enemy& e,float x,float y) {
         V delta=direction*(e.type==CinderhornType?charge.speed*charge.duration:std::min(distance(e.pos,e.boarAim),charge.speed*charge.duration));
         V end=e.pos+delta*std::min(1.f,game.chargeObstacleTime(e,delta));
         const float width=e.type==CinderhornType?.74f:.55f;
-        auto a=screen(e.pos+side*width),b=screen(end+side*width),c=screen(end-side*width),d=screen(e.pos-side*width);
+        auto a=combat_markers::project(e.pos+side*width),b=combat_markers::project(end+side*width),c=combat_markers::project(end-side*width),d=combat_markers::project(e.pos-side*width);
         poly({a,b,c,d},Fade(warning,.1f+.08f*progress));
-        line(a.x,a.y,b.x,b.y,warning,2);line(d.x,d.y,c.x,c.y,warning,2);
-        auto tip=screen(end),left=screen(end-direction*.45f+side*.4f),right=screen(end-direction*.45f-side*.4f);
-        line(left.x,left.y,tip.x,tip.y,warning,2);line(right.x,right.y,tip.x,tip.y,warning,2);
-        ellipseOutline(x,y,34+progress*5,17+progress*2,warning);
+        combat_markers::strokeLine(a,b,2,warning);combat_markers::strokeLine(d,c,2,warning);
+        auto tip=combat_markers::project(end),left=combat_markers::project(end-direction*.45f+side*.4f),right=combat_markers::project(end-direction*.45f-side*.4f);
+        combat_markers::stroke(std::array<Vector2,3>{left,tip,right},false,2,warning);
+        combat_markers::oval(x,y,34+progress*5,17+progress*2,Fade(attackRing,.4f+.5f*progress));
     }
     if(chargingSpecies(e.type)&&e.boarRush>0&&(e.type!=FrostLynx||e.boarRush>LynxPounce.duration*.8f)){
         // Bounded ground dust; existing creature gait still follows actual travel.
@@ -84,9 +85,8 @@ void monster(Enemy& e,float x,float y) {
         }
     }
     if(e.windup>0){
-        Color warning=e.attackType()==DamageType::Magic?Blue:rgb(215,109,84);
-        ellipseOutline(x,y,36,18,warning);
-        ellipseOutline(x,y,32,16,warning);
+        combat_markers::oval(x,y,36,18,attackRing);
+        combat_markers::oval(x,y,32,16,attackRing);
     }
     bool underMouse=hovered.kind==HoverKind::Enemy&&hovered.index==e.id;
     actor_art::shadowCacheKey=100+e.id;

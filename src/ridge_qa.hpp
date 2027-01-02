@@ -128,7 +128,7 @@ template<class Check>inline void checkRidgeLightAndCliffs(Check check,std::ostre
  UnloadImage(cliffs);UnloadImage(sky);
  const auto lamp=ridge::Mirrors[2],end=game.ridgeLight.beamEnd();
  game.player=(lamp+end)*.5f;
- Image light=sample([]{ridge_art::ray(2,false);ridge_art::ray(2,true);});
+ Image light=sample([]{ridge_art::ray(2);});
  auto a=screen(lamp),b=screen(end);a.y-=(ridge_art::MirrorFoot-ridge_art::MirrorGlass)*ridge_art::MirrorScale;
  const float dx=b.x-a.x,dy=b.y-a.y,len=std::hypot(dx,dy);
  auto red=[&](float offset){
@@ -247,6 +247,18 @@ inline bool runRidgeQA(const char* review){
  std::ofstream log(out/"ridge-checks.txt");
  int checks=0,failures=0;
  auto check=[&](bool ok,const char* label){++checks;failures+=!ok;log<<(ok?"PASS ":"FAIL ")<<label<<'\n';log.flush();};
+ {
+  int variants=0;
+  bool clear=true;
+  for(const auto& drift:ridge_art::drifts){
+   variants|=1<<drift.variant;
+   const float r=drift.width*.009f;
+   clear&=ridge::landMargin(drift.at)>r&&ridge::road(drift.at)>r+1&&
+          !ridge::nearBridgeLanding(drift.at,r)&&!ridge::nearLanding(drift.at,r);
+  }
+  check(ridge_art::driftAtlas.id&&variants==15,"all four snowdrift silhouettes loaded");
+  check(clear,"snowdrift footprints stay on solid ground outside paths and crossings");
+ }
  auto reachable=[&](V target){
   constexpr int n=MapSize;
   std::vector<unsigned char> seen(n*n);std::vector<int> queue;
@@ -276,10 +288,18 @@ inline bool runRidgeQA(const char* review){
  check(ridge_art::iceFoot.id&&ridge_art::iceFoot.id!=rlGetShaderIdDefault(),"the frost transition material is active");
  check(reachable(ridge::Mirrors[0])&&!reachable(ridge::Pass),"the first ice barrier cannot be bypassed");
  game.player=ridge::Mirrors[0]+V{0,1};
- check(game.useRidgeMirror(0)&&reachable(ridge::Mirrors[1])&&!reachable(ridge::Vault)&&!reachable(ridge::Arena),"the stair mirror opens the bridge route only");
+ auto melt=[&](int index,bool alternate=false){
+  if(!game.useRidgeMirror(index,alternate))return false;
+  const int i=alternate?2:index;
+  game.advanceSolarIce(.80f);
+  check(game.ridgeMelt[i]>0&&game.ridgeLight.blocked(ridge::Barriers[i].center,.1f),"half-melted seal still obstructs travel");
+  game.advanceSolarIce(.96f);
+  return game.ridgeMelt[i]==0;
+ };
+ check(melt(0)&&reachable(ridge::Mirrors[1])&&!reachable(ridge::Vault)&&!reachable(ridge::Arena),"the stair mirror opens the bridge route only");
  game.player=ridge::Mirrors[1]+V{0,1};
- check(game.useRidgeMirror(1,true)&&reachable(ridge::Vault)&&!reachable(ridge::Arena),"the vault is accessible independently of the gate");
- check(game.useRidgeMirror(1)&&reachable(ridge::Arena)&&reachable(ridge::Vault),"the gate opens and the side path stays accessible");
+ check(melt(1,true)&&reachable(ridge::Vault)&&!reachable(ridge::Arena),"the vault is accessible independently of the gate");
+ check(melt(1)&&reachable(ridge::Arena)&&reachable(ridge::Vault),"the gate opens and the side path stays accessible");
  game.player=ridge::Vault+V{1,0};
  check(game.openChest(RidgeVaultChest)&&game.takeAllLoot(),"the summit cache can be opened and collected");
  game.player=ridge::Mirrors[2]+V{0,1};const int orientation=game.ridgeLight.arena;
@@ -447,9 +467,11 @@ inline bool runRidgeQA(const char* review){
         "talking to Eldrin after the ending retains the epilogue and travel options");
  }
  check(game.travelToRidge()&&game.owlFreed&&!owl().alive&&owl().loot[QuestLootSlot].empty(),"returning to the summit preserves the living roost and prevents a duplicate fragment");
+#ifndef EMBERFALL_PLAYER_BUILD
  for(int i=0;i<DeveloperDestinationCount;i++)if(DeveloperDestinations[i].location==WorldLocation::Ridge){
   check(developerStart(game,i,true)&&game.walkable(game.player),DeveloperDestinations[i].name);
  }
+#endif
  prepareCanvas(1.f);intro={};towerStory={};welcome=help=paused=false;mouse={};hovered={};
  game=unlocked;
  {
@@ -658,7 +680,13 @@ inline bool runRidgeQA(const char* review){
   game.player=ridge::Vault+V{2,1};check(shot("skarbiec"),"captured the vault from the game renderer");
   game.player=ridge::Gate-ridge::Barriers[1].forward*2.7f;game.ridgeLight.fork=0;game.ridgeLight.gate=false;
   check(game.walkable(game.player)&&shot("brama-lod"),"captured the separate columns and the ice to the foot of the cliff from the approach");
-  game.ridgeLight.gate=true;check(shot("brama-otwarta"),"captured the same arch immediately after the melt");
+  game.ridgeLight.fork=1;game.ridgeMelt[1]=ridge::MeltDuration;
+  bool gradual=ridge_art::meltLoc>=0;
+  for(int n=1;n<=4;n++){
+   game.advanceSolarIce(ridge::MeltDuration*.25f);
+   if(n<4)gradual&=!game.ridgeLight.gate&&shot(TextFormat("brama-topnienie-%d",n));
+  }
+  check(gradual&&game.ridgeLight.gate&&shot("brama-otwarta"),"the sun clears the same arch in four stages");
   game.player=ridge::Mirrors[2]+V{4,1};game.time=4;check(shot("promien-areny"),"captured the shaft, aperture and pool of reflected sunlight");
   game.player=ridge::Barriers[0].center+V{1,1};
   check(shot("schody-otwarte"),"captured the masonry after melting the ice");

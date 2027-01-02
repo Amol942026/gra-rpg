@@ -245,11 +245,17 @@ void volcanoSaveTests(){
   const auto fresh=saves::decode(saves::encode(shot));
   check(fresh.game.cinders.size()==1&&fresh.game.cinders[0].aimRange==shot.game.cinders[0].aimRange&&
         fresh.game.cinders[0].castFacing==shot.game.cinders[0].castFacing,"v31 keeps the airborne spell's release range and facing");
+  auto longShot=saves::decode(envelope(shot,71));
+  longShot.game.player={13,56};
+  longShot.game.updateVolcanoAttacks(1.3f,longShot.game.player,false,0);
+  check(longShot.game.cinders.size()==1&&longShot.game.cinders[0].flown()>7,
+        "an orb restored from v71 continues beyond its old range");
+  roundtrip(longShot);
   saves::Archive old(false,{},30);old(shot);saves::Archive decodeOld(true,old.bytes,30);saves::Snapshot migrated;decodeOld(migrated);
   check(decodeOld.at==old.bytes.size()&&migrated.game.cinders.size()==1&&
         (migrated.game.cinders[0].aimRange>0)==(type==FireImpType),"v30 caster projectiles acquire the correct presentation from their owner");
   migrated.game.updateVolcanoAttacks(1.2f,migrated.game.player,false,0);
-  check(migrated.game.explosions.size()==size_t(type==FireImpType),"an in-flight v30 imp fireball explodes when it reaches the hero");
+  check(migrated.game.explosions.size()==1&&migrated.game.explosions.front().wraith==(type==AshWraithType),"v30 orbs retain their caster on impact");
   if(!migrated.game.explosions.empty()){
    auto loaded=saves::decode(saves::encode(migrated));const auto& before=migrated.game.explosions[0];
    const auto& after=loaded.game.explosions[0];

@@ -17,17 +17,19 @@ bool runTowerStairsQA(){
  }
  RenderTexture2D detail=LoadRenderTexture(1000,460);BeginTextureMode(detail);ClearBackground(Ink);txt("KAMIENNE SCHODY — SKALA BOHATERA",24,15,24,Gold);
  tower_stairs::draw(1,{290,355},false);hero(392,355,1);tower_stairs::draw(-1,{670,295},false);hero(605,355,1);txt("W GÓRĘ — BIEG I SPOCZNIK",118,405,16,Text);txt("W DÓŁ — STOPNIE W SZYBIE",620,405,16,Text);EndTextureMode();saveTexture(detail,"qa-v31/stairs-detail.png");UnloadRenderTexture(detail);
- for(float scale:{.8f,1.f,1.2f}){prepareCanvas(scale);game.towerFloor=1;game.player={12,15};mouse={0,0};shot(TextFormat("library-stairs-%d",int(scale*100)));}
+ for(float scale:{.8f,1.f,1.2f}){prepareCanvas(scale);game.towerFloor=1;game.player={12,14.7f};mouse={0,0};shot(TextFormat("library-stairs-%d",int(scale*100)));}
  refreshDisplayLayout();
  for(int floor=0;floor<TowerFloorCount;floor++){
-  game.towerFloor=floor;game.player={12,15};mouse={0,0};shot(TextFormat("floor-%d",floor+1));
+  game.towerFloor=floor;game.player={12,14.7f};mouse={0,0};
+  check(game.walkable(game.player),"inspection position keeps clear of the stair post");
+  shot(TextFormat("floor-%d",floor+1));
   for(int direction:{1,-1})if(game.stairPresent(direction)){
    Vector2 p=screen(towerStairBase(direction));bool found=false,outsideOld=false;
    for(int y=-205;y<=90;y+=4)for(int x=-145;x<=155;x+=4){Vector2 point{p.x+x,p.y+y};WorldHover hit=pickWorld(point);if(hit.kind==HoverKind::TowerStair&&hit.index==direction){found=true;outsideOld|=x<-43||x>43||y<-69||y>15;}}
    check(found&&outsideOld,"real world picking reaches enlarged stairs outside the former miniature rectangle");
   }
  }
- game.towerFloor=1;game.player={12,15};Vector2 p=screen(TowerStairUp);bool found=false;
+ game.towerFloor=1;game.player={12,14.7f};Vector2 p=screen(TowerStairUp);bool found=false;
  for(int y=-190;y<0&&!found;y+=3)for(int x=-140;x<35;x+=3){Vector2 point{p.x+x,p.y+y};auto hit=pickWorld(point);if(hit.kind==HoverKind::TowerStair&&hit.index==1){mouse=point;found=true;break;}}
  check(found&&inspectWorld(pickWorld(mouse)).name=="Schody w górę","hovered stone staircase retains inspection HUD information");shot("upstairs-hover");
  game.player=towerStairApproach(1);check(nearestTowerInteraction()&&game.towerFloor==2&&game.walkable(game.player),"E ascends from the new full-size staircase to a safe landing");

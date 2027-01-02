@@ -1,5 +1,6 @@
 #pragma once
 #include "sprite_outline.hpp"
+#include "generated/charmer_motion.hpp"
 #include "startup_images.hpp"
 #include "enemy_death_settle.hpp"
 
@@ -99,45 +100,72 @@ inline void loadAtlas(Atlas& atlas,Image image,int rows,bool calibrateAll){
 
 #include "sporekin_turn.hpp"
 
-inline void load(){
+struct AtlasBatch {
  struct Job {Atlas& atlas;std::string path;int rows;bool calibrateAll;};
  startup_images::Batch batch;
  std::vector<Job> jobs;
- auto queue=[&](Atlas& atlas,const char* name,int rows=Rows,bool all=false){
+ void queue(Atlas& atlas,const char* name,int rows=Rows,bool all=false){
   if(atlas.art.id)return;
   const std::string file=std::string(name)+".png";
   const std::string path=file.rfind("sporekin",0)==0?"assets/media/iskry-kniei/":"assets/sprites/region-enemies/";
   jobs.push_back({atlas,path+file,rows,all});
   batch.queue(jobs.back().path.c_str());
- };
- if(!sporekin::rig.art.id)batch.queue(sporekin::Path);
- queue(duneEyeFall,"dune-eye-fall",2*DuneEyeFallFrames/Columns);
- for(int i=0;i<RegionalEnemyTypeCount;i++)queue(atlases[i],Names[i],Rows,i==CinderhornType-SporekinType);
- queue(sporekinBack,"sporekin-back");
- queue(sporekinProfile,"sporekin-side");
- queue(sporekinFalls[2],"sporekin-fall-side",2);
- queue(sporekinFalls[0],"sporekin-fall-front",2);
- queue(sporekinFalls[1],"sporekin-fall-back",2);
- queue(cinderhornBack,"cinderhorn-back",Rows,true);
- queue(cinderhornRest,"cinderhorn-rest",2);
- for(int i=0;i<int(cinderhornWalk.size());i++)
-  queue(cinderhornWalk[i],TextFormat("cinderhorn-walk-%d",i),cinderhorn_gait::Frames/Columns,true);
- for(int i=0;i<int(cinderhornRush.size());i++)
-  queue(cinderhornRush[i],TextFormat("cinderhorn-charge-%d",i),cinderhorn_gait::ChargeFrames/Columns,true);
- queue(cinderhornChargePose[0],"cinderhorn-charge-front",4,true);
- queue(cinderhornChargePose[1],"cinderhorn-charge-back",4,true);
- batch.during();
- if(!sporekin::rig.art.id)sporekin::load(batch.take(sporekin::Path));
- for(const auto& j:jobs)loadAtlas(j.atlas,batch.take(j.path.c_str()),j.rows,j.calibrateAll);
+ }
+ void upload(){
+  for(const auto& j:jobs)loadAtlas(j.atlas,batch.take(j.path.c_str()),j.rows,j.calibrateAll);
+ }
+};
+
+// Keep the old poses on disk for recovery and explicit comparisons. Check
+// the actual uploads first, including all three views of the Sporekin fall.
+inline void loadBaseSheets(bool references){
+ const bool spore=references||!sporekin::rig.art.id||
+  std::any_of(sporekinFalls.begin(),sporekinFalls.end(),[](const Atlas& a){return !a.art.id;});
+ const bool horn=references||!volcano_actors::cinderhorn_turn::ready();
+ if(!spore&&!horn)return;
+ AtlasBatch pages;
+ if(spore){
+  pages.queue(atlases[0],Names[0]);
+  pages.queue(sporekinBack,"sporekin-back");
+  pages.queue(sporekinProfile,"sporekin-side");
+ }
+ if(horn){
+  constexpr auto index=CinderhornType-SporekinType;
+  pages.queue(atlases[index],Names[index],Rows,true);
+  pages.queue(cinderhornBack,"cinderhorn-back",Rows,true);
+  pages.queue(cinderhornRest,"cinderhorn-rest",2);
+  for(int i=0;i<int(cinderhornWalk.size());i++)
+   pages.queue(cinderhornWalk[i],TextFormat("cinderhorn-walk-%d",i),cinderhorn_gait::Frames/Columns,true);
+  for(int i=0;i<int(cinderhornRush.size());i++)
+   pages.queue(cinderhornRush[i],TextFormat("cinderhorn-charge-%d",i),cinderhorn_gait::ChargeFrames/Columns,true);
+  pages.queue(cinderhornChargePose[0],"cinderhorn-charge-front",4,true);
+  pages.queue(cinderhornChargePose[1],"cinderhorn-charge-back",4,true);
+ }
+ pages.batch.during();
+ pages.upload();
+ if(horn)for(int i=0;i<int(cinderhornRestBounds.size());i++){
+  cinderhornRestBounds[i]=cellBounds(cinderhornRest,i);
+  cinderhornGroundPatches[i]=cinderhornGroundPatch(cinderhornRest,i);
+ }
+}
+inline void load(){
+ AtlasBatch pages;
+ if(!sporekin::rig.art.id)pages.batch.queue(sporekin::Path);
+ pages.queue(duneEyeFall,"dune-eye-fall",2*DuneEyeFallFrames/Columns);
+ constexpr auto eye=DuneEyeType-SporekinType;
+ pages.queue(atlases[eye],Names[eye]);
+ pages.queue(sporekinFalls[2],"sporekin-fall-side",2);
+ pages.queue(sporekinFalls[0],"sporekin-fall-front",2);
+ pages.queue(sporekinFalls[1],"sporekin-fall-back",2);
+ pages.batch.during();
+ if(!sporekin::rig.art.id)sporekin::load(pages.batch.take(sporekin::Path));
+ pages.upload();
+ loadBaseSheets(false);
  for(int view=0;view<int(sporekinFalls.size());view++)for(int flank=0;flank<2;flank++){
   const int frame=flank*Columns+FallFrames-1;
   const auto bounds=cellBounds(sporekinFalls[view],frame);
   sporekinRestBounds[view][flank]=bounds;
   sporekinGroundPatches[view][flank]=sporekinGroundPatch(sporekinFalls[view],frame,bounds);
- }
- for(int i=0;i<int(cinderhornRestBounds.size());i++){
-  cinderhornRestBounds[i]=cellBounds(cinderhornRest,i);
-  cinderhornGroundPatches[i]=cinderhornGroundPatch(cinderhornRest,i);
  }
 }
 inline void unloadAtlas(Atlas& atlas){
@@ -308,7 +336,8 @@ inline Enemy finalHitPose(const Enemy& e){
  Enemy pose{};
  pose.type=e.type;
  pose.animation=e.deathMotion;
- if(e.type==CinderhornType&&!pose.animation.facingInitialized)pose.animation.direction=e.animation.direction;
+ if((e.type==CinderhornType||e.type==SporekinType)&&!pose.animation.facingInitialized)
+  pose.animation.direction=e.animation.direction;
  pose.windup=e.deathWindup;
  pose.strike=e.deathStrike;
  pose.flash=e.deathAction<0?e.deathFlash:0;
@@ -457,7 +486,7 @@ inline bool death(const Enemy& e,float x,float y,float progress,Color outline=BL
  const float offset=key.collapse*(FallFrames-1);
  const int clipFrame=std::min(FallFrames-1,int(offset));
  const float split=offset-clipFrame;
- const bool turning=e.type==SporekinType&&sporekin::rig.art.id&&e.deathMotion.facingInitialized;
+ const bool turning=e.type==SporekinType&&sporekin::rig.art.id;
  const auto start=handoff<1?finalHitFrame(e):originalRest;
  const auto& fallAtlas=layeredFall?sporekinFall:originalRest.atlas;
  const int fallStart=layeredFall?sporekinFallRow(e)*Columns:FallStart;

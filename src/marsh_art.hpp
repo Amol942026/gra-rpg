@@ -84,6 +84,36 @@ inline void seatScenery(Image& im,int first,int limit){
  }
 }
 inline Shader floorShader{};
+
+// Four corner values per lattice cell. The fragment program samples
+// this field several times per pixel at different moving coordinates.
+// One MiB on the GPU. Outside the table, or on allocation failure, the
+// shader computes the same four samples from their signed world coordinates.
+inline constexpr int NoiseSlot=5;
+inline Texture2D noiseLattice{};
+inline int latticeEnabledLoc=-1;
+inline void prepareNoiseLattice(){
+ const int sampler=GetShaderLocation(floorShader,"noiseLattice");
+ latticeEnabledLoc=GetShaderLocation(floorShader,"useLattice");
+ if(sampler<0||latticeEnabledLoc<0||!mistBanks.id)return;
+ const auto knot=[](unsigned x,unsigned y){
+  unsigned v=(x*1597334677u)^(y*3812015801u);
+  v=(v^(v>>16u))*0x7feb352du;
+  v=(v^(v>>15u))*0x846ca68bu;
+  return float((v^(v>>16u))>>8u)*(1.f/16777215.f);
+ };
+ if(!noiseLattice.id){
+  std::vector<Vector4> pixels(256*256);
+  for(unsigned j=0;j<256;j++)for(unsigned i=0;i<256;i++){
+   const unsigned x=i-112,y=j-16;
+   pixels[j*256+i]={knot(x,y),knot(x+1,y),knot(x,y+1),knot(x+1,y+1)};
+  }
+  noiseLattice=LoadTextureFromImage({pixels.data(),256,256,1,PIXELFORMAT_UNCOMPRESSED_R32G32B32A32});
+ }
+ // Units 0..4 belong to the quad and the four textures on the raylib batch.
+ SetShaderValue(floorShader,sampler,&NoiseSlot,SHADER_UNIFORM_INT);
+}
+
 inline int surfaceDetailLoc=-1,originLoc=-1,motionLoc=-1,mistLoc=-1,mistBanksLoc=-1,detailLoc=-1,waterLoc=-1,roadLoc=-1,breakerLoc=-1;
 inline int peatReliefLoc=-1;
 inline bool peatReliefReady=false;
@@ -205,7 +235,7 @@ inline void prepareFloor(std::future<terrain_masks::Pixels>& work){
   GenTextureMipmaps(texture);
   SetTextureWrap(*texture,TEXTURE_WRAP_REPEAT);SetTextureFilter(*texture,TEXTURE_FILTER_TRILINEAR);
  }
- floorShader=LoadShader("assets/shaders/mokradla.vs","assets/shaders/mokradla.fs");
+ floorShader=startup_shaders::files("marsh","assets/shaders/mokradla.vs","assets/shaders/mokradla.fs");
  if(!IsShaderValid(floorShader)||floorShader.id==rlGetShaderIdDefault())return;
  originLoc=GetShaderLocation(floorShader,"origin");motionLoc=GetShaderLocation(floorShader,"waterMotion");
  mistLoc=GetShaderLocation(floorShader,"mistMotion");
@@ -238,6 +268,7 @@ inline void prepareFloor(std::future<terrain_masks::Pixels>& work){
  if(heightLoc>=0)SetShaderValue(floorShader,heightLoc,&height,SHADER_UNIFORM_FLOAT);
  static_assert(std::size(marsh_water_data::Breaker)==31);
  SetShaderValueV(floorShader,breakerLoc,marsh_water_data::Breaker,SHADER_UNIFORM_VEC4,int(std::size(marsh_water_data::Breaker)));
+ prepareNoiseLattice();
 }
 inline void drawContact(int id,V position,float scale){
  const Vector2 base=screen(position);
@@ -311,7 +342,18 @@ inline void ground(bool withMist=true,bool withRelief=true,bool useCache=false){
  SetShaderValueTexture(floorShader,waterLoc,waterDetail.id?waterDetail:peat);
  SetShaderValueTexture(floorShader,roadLoc,layer?peatLayer.surface.texture:(roadDetail.id?roadDetail:peat));
  if(mistBanks.id)SetShaderValueTexture(floorShader,mistBanksLoc,mistBanks);
+ const int lattice=mist.w>0&&noiseLattice.id&&latticeEnabledLoc>=0;
+ if(lattice){
+  SetShaderValue(floorShader,latticeEnabledLoc,&lattice,SHADER_UNIFORM_INT);
+  rlActiveTextureSlot(NoiseSlot);rlEnableTexture(noiseLattice.id);rlActiveTextureSlot(0);
+ }
  DrawTexturePro(land,{0,0,float(land.width),float(land.height)},{0,0,WorldW,WorldH},{},0,WHITE);EndShaderMode();
+ if(lattice){
+  rlActiveTextureSlot(NoiseSlot);rlDisableTexture();rlActiveTextureSlot(0);
+  const int off=0;SetShaderValue(floorShader,latticeEnabledLoc,&off,SHADER_UNIFORM_INT);
+ }
 }
-inline void unload(){peatLayer.unload();unloadActors();for(auto tex:{land,mini,peat,waterDetail,roadDetail,mistBanks,scenery,worksites,landmarks,contacts})if(tex.id)UnloadTexture(tex);if(floorShader.id&&floorShader.id!=rlGetShaderIdDefault())UnloadShader(floorShader);floorReady=false;}
+inline void unload(){
+ if(noiseLattice.id){UnloadTexture(noiseLattice);noiseLattice={};}
+ peatLayer.unload();unloadActors();for(auto tex:{land,mini,peat,waterDetail,roadDetail,mistBanks,scenery,worksites,landmarks,contacts})if(tex.id)UnloadTexture(tex);if(floorShader.id&&floorShader.id!=rlGetShaderIdDefault())UnloadShader(floorShader);floorReady=false;}
 }

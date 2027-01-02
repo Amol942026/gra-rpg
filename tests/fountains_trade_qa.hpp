@@ -32,7 +32,7 @@ template<class Check,class Save>void fountainsTradeQA(const fs::path& root,Check
  merchant();game.gold=0;point(merchantOfferRect(0));count=game.bagCount(Kind::Health);clickMerchantPanel(34);clickMerchantPanel(34.1);
  check(game.goldBalance()==0&&game.bagCount(Kind::Health)==count&&!merchantNotice.empty(),"double-click insufficient funds reject atomically with feedback");
  merchant();for(auto& i:game.bag)i=item(Kind::Crystal,0,99);gold=game.goldBalance();point(merchantOfferRect(0));clickMerchantPanel(35);clickMerchantPanel(35.1);
- check(game.goldBalance()==gold&&game.bagCount(Kind::Crystal)==BagSize*99,"full backpack double-click purchase preserves gold and contents");
+ check(game.goldBalance()==gold&&game.bagCount(Kind::Crystal)==int(game.bag.size())*99,"full backpack double-click purchase preserves gold and contents");
  merchant();game.bag[10]=item(Kind::CobraScale,0,8);point(merchantBagRect(10));clickMerchantPanel(36);point(merchantMaxRect());clickMerchantPanel(36.1);gold=game.goldBalance();point(merchantTradeRect());clickMerchantPanel(36.2);
  check(game.bag[10].empty()&&game.goldBalance()==gold+8*itemSellValue(item(Kind::CobraScale)),"existing MAX and sale button retain whole-stack trading");
  // Actual tower panel screenshot; transaction tests above use its production click handler.

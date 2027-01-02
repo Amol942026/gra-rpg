@@ -5,13 +5,69 @@ bool runPerformanceQA(){
     auto check=[&](bool ok,const char* label){checks++;failures+=!ok;report<<(ok?"PASS: ":"FAIL: ")<<label<<'\n';report.flush();};
     check(!audioSystem.available,"performance diagnostic has no audio device");
     check(!performance.enabled,"normal rendering never uses blocking GPU profiling barriers");
+    {
+        RenderTimer timer;
+        check(timer.workMs(6,14)==14,"before the first GPU result the complete submission is used");
+        timer.latestMs=9.5;timer.pending=1;
+        graphics::Controller adaptive;
+        adaptive.select({graphics::Mode::Auto,true});
+        const auto simulate=[&](double cpu,double submit){
+            for(int i=0;i<460;i++)adaptive.sample(timer.workMs(cpu,submit),32,1000./60,1.2f);
+        };
+        simulate(6,14);
+        check(adaptive.active==graphics::Mode::High&&adaptive.percent()==100,
+              "a slow display handoff alone cannot lower automatic quality");
+        simulate(22,23);
+        check(adaptive.active==graphics::Mode::Low&&adaptive.percent()==68,
+              "sustained CPU work still reduces detail and world resolution");
+        adaptive.select({graphics::Mode::Auto,true});timer.latestMs=23;
+        simulate(6,8);
+        check(adaptive.active==graphics::Mode::Low&&adaptive.percent()==68,
+              "asynchronous GPU overload is detected even with a short CPU submission");
+        timer.latestMs=9.5;timer.pending=unsigned(timer.queries.size());
+        check(timer.workMs(6,14)==14,"a full GPU query ring cannot mask a slow submission");
+    }
+    {
+        using namespace regional_enemy_art;
+        const auto loaded=[](const Atlas& a){return a.art.id&&a.silhouette.id&&!a.alpha.empty();};
+        const auto absent=[](const Atlas& a){return !a.art.id&&!a.silhouette.id&&a.alpha.empty();};
+        check(loaded(sporekin::rig)&&std::all_of(sporekinFalls.begin(),sporekinFalls.end(),loaded)&&
+              absent(atlases[0])&&absent(sporekinBack)&&absent(sporekinProfile),
+              "Sporekin uses the turn rig and three fall views without duplicate sheets");
+        check(volcano_actors::cinderhorn_turn::ready()&&absent(atlases[CinderhornType-SporekinType])&&
+              absent(cinderhornBack)&&absent(cinderhornRest)&&
+              std::all_of(cinderhornWalk.begin(),cinderhornWalk.end(),absent)&&
+              std::all_of(cinderhornRush.begin(),cinderhornRush.end(),absent)&&
+              std::all_of(cinderhornChargePose.begin(),cinderhornChargePose.end(),absent),
+              "Cinderhorn loads its articulated graphics without the fifteen reference sheets");
+        check(loaded(atlases[DuneEyeType-SporekinType])&&loaded(duneEyeFall),"Dune eye keeps its live and fallen poses");
+    }
+    {
+        const auto mask=[](const Texture2D& t){
+            return t.id&&(t.format==PIXELFORMAT_UNCOMPRESSED_GRAYSCALE||t.format==PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA);
+        };
+        check(std::all_of(wind_post::masks.begin(),wind_post::masks.end(),[&](Texture2D t){return mask(t)&&t.mipmaps>1;}),
+              "all three weather masks retain their filtered mip chain in compact storage");
+        using namespace volcano_art;
+        check(std::all_of(std::begin(propOutlines),std::end(propOutlines),mask)&&
+              mask(treasure_art::outline)&&mask(treasure_art::hingeOutline)&&mask(shrine_art::outline),
+              "scenery, chest and shrine rims retain compact coverage");
+        check(mask(portalOutline)&&mask(desertPortalOutline)&&mask(ridgeGateOutline),"three gate outlines use coverage textures");
+        check(mask(sceneryEdge)&&sceneryEdge.id==extraSceneryEdge.id&&scenery.id!=extraScenery.id,
+              "matching Caldera outlines share one texture while their artwork remains distinct");
+        check(volcano_art::terrain.id&&abyssDistance.id&&!sky.id&&!tiles.id&&!road.id&&!macro.id&&!bank.id,
+              "opaque Caldera panorama and baked terrain release redundant source layers");
+    }
+    // A previous diagnostic may have ended in the tower. Terrain projection,
+    // height and the river clipping mask must refer to the same realm.
+    game=Game{12593};
     RenderTexture2D sample=LoadRenderTexture(WorldW,H);renderScale=1;
     check(forest_water::cameraLocation>=0&&forest_water::timeLocation>=0,"the forest water shader has live projection and time uniforms");
     auto drawSurface=[&](float time){
         game.time=time;BeginTextureMode(sample);ClearBackground(BLANK);forest_water::draw();EndTextureMode();
         Image im=LoadImageFromTexture(sample.texture);ImageFlipVertical(&im);return im;
     };
-    for(V camera:{ForestArrival,V{MapWalkMin,72},V{MapWalkMax,72},V{72,MapWalkMin},V{72,MapWalkMax}}){
+    for(V camera:{ForestArrival,V{MapWalkMin,MapWalkMax},V{MapWalkMin,72},V{MapWalkMax,72},V{72,MapWalkMin},V{72,MapWalkMax}}){
         game.player=camera;
         Image first=drawSurface(.4f),second=drawSurface(1.8f);
         auto* a=static_cast<Color*>(first.data);auto* b=static_cast<Color*>(second.data);
@@ -42,11 +98,15 @@ bool runPerformanceQA(){
     }
     check(stray==0&&ground>100000,"the start corner has continuous land and no wrapped grass in the water");
     UnloadImage(shore);
+    // The safe prologue spawn is inland. The fallback ocean profile needs
+    // exposed water beneath its test crest, even if the spawn moves again.
+    game.player={MapWalkMin,MapWalkMax};
+    origin=screenFlat({0,0});
     using namespace forest_wave_crests;
-    const auto arrivalCrests=collect(origin,1.f);
-    check(forest_wave_crests::timeLocation>=0&&std::any_of(arrivalCrests.crests.begin(),arrivalCrests.crests.begin()+arrivalCrests.count,
+    const auto coastCrests=collect(origin,1.f);
+    check(forest_wave_crests::timeLocation>=0&&std::any_of(coastCrests.crests.begin(),coastCrests.crests.begin()+coastCrests.count,
           [](const Crest& c){return c.height>=60&&c.center.x>=40&&c.center.x<WorldW-40&&c.center.y>120&&c.center.y<H;}),
-          "visible high crests are active near the forest arrival");
+          "visible high crests are active off the western forest bank");
     int displayedCrests=0;
     for(int frame=0;frame<20;frame++){
         const auto waves=collect(origin,frame*.35f);
@@ -56,8 +116,8 @@ bool runPerformanceQA(){
                 displayedCrests++;
         }
     }
-    report<<"Visible crests across 20 arrival samples: "<<displayedCrests<<'\n';
-    check(displayedCrests>=180,"the forest arrival sustains the denser crest field over a full wave cycle");
+    report<<"Visible crests across 20 west bank samples: "<<displayedCrests<<'\n';
+    check(displayedCrests>=180,"the west bank sustains the denser crest field over a full wave cycle");
     Crest crest{{224,505},{.94f,.342f},{-.342f,.94f},137,98,48,1,2.4f,.45f};
     auto profileTop=[&](const Crest& shape){
         BeginTextureMode(sample);ClearBackground(BLANK);

@@ -124,13 +124,13 @@ bool runShrineQA(const fs::path& output){
    if(!index)check(ExportImage(spent,(output/shots[k]).string().c_str()),"export spent state and HUD");
    UnloadImage(spent);
    if(k==Game::AttackGift){
-    check(game.attackSeconds==60&&game.speedSeconds==60&&shrine_art::overTimer({60,140}),"both gifts have live HUD rows");
+    check(game.attackSeconds==60&&game.speedSeconds==60&&shrine_art::overTimer({60,shrine_art::timerArea(1).y+14}),"both gifts have live HUD rows");
     check(game.displayedAttack()==int(std::lround(1.3f*game.damage())),"equipped sword attack is boosted in HUD");
    }
    if(k==Game::DefenseGift){
-    check(game.defenseSeconds==60&&game.attackSeconds==60&&game.speedSeconds==60&&shrine_art::overTimer({60,175}),"all three gifts have live HUD rows");
+    check(game.defenseSeconds==60&&game.attackSeconds==60&&game.speedSeconds==60&&shrine_art::overTimer({60,shrine_art::timerArea(2).y+14}),"all three gifts have live HUD rows");
     check(statValueText(game.defense())=="3,9"&&statValueText(attributeValue(int(Attribute::Defense),5))=="10,4","armor HUD and point preview preserve fractional defense");
-    check(!shrine_art::overTimer({60,206}),"no extra row blocks world interaction");
+    check(!shrine_art::overTimer({60,shrine_art::timerArea(3).y+14}),"no extra row blocks world interaction");
    }
    if(!index&&k==Game::DefenseGift){
     game.player=s->pos-V{1.15f,1.15f};

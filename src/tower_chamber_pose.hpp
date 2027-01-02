@@ -8,7 +8,8 @@ struct ChamberCast {
     explicit ChamberCast(float t){
         pose.direction=Direction::E;
         pose.idleTime=t;
-        if(intro.chamber()||!towerStory.finale())return;
+        if(intro.chamber()){mageSize=1.94f;return;}
+        if(!towerStory.finale())return;
         hero={462,511};mage={975,511};
         heroSize=3.12f;mageSize=2.53f;
         pose.motionInitialized=true;

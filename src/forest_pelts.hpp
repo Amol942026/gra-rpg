@@ -40,16 +40,57 @@ inline void draw(Rig& rig,const std::array<Section,N>& profile,float sway,float 
                 flash?-1:material,flash?Text:base);
         }
     }
-    // A sparse second row of tapered locks interrupts the smooth contour.
-    // Every root is inside a moving section. The tips trail towards the rump.
-    for(size_t j=2;j+1<N;j++)for(int s:{-1,1})for(int k=1;k<=5;k++){
-        const int e=(Count+s*k)%Count;
-        const float variation=((j*7+k*5+(s>0?3:0))%11)*.1f;
-        const P3 n=ring[e];
-        const P3 root=at(j,e)*(.70f+.26f*variation)+at(j-1,e)*(.30f-.26f*variation);
-        const P3 tip=root+n*(.67f+.52f*variation)+P3{0,-(boar?2.45f:3.72f)-1.45f*variation,-(.19f+.32f*k)};
-        const Color col=flash?Text:shade(base,light(n)*(.81f+.45f*variation));
-        rig.spike(root-n*.83f,tip,boar?.71f:1.04f,boar?.56f:.69f,col);
+    // Two depths of guard hairs above a darker undercoat. Roots live in
+    // flank coordinates, so the parting, colour and silhouette turn together.
+    // Precompute the comb once per species, including the individual bends.
+    struct Lock {int index;float t,length,droop,height,width,shade,bend; P3 normal,across;};
+    static const auto brush=[boar]{
+        std::array<Lock,564> result{};
+        unsigned state=boar?21871u:33703u;
+        auto jitter=[&](){state=1664525u*state+1013904223u;return (state>>8)/16777216.f;};
+        for(size_t i=0;i<result.size();++i){
+            const float side=i%2?1.f:-1.f;
+            const float arc=jitter()*2.54f;
+            const float fore=.87f+jitter()*(N-2.71f);
+            // Shoulder ruff, softer belly and the coarse ridge of the boar.
+            const float u=fore/(N-1);
+            const float ruff=std::exp(-45.f*(u-.73f)*(u-.73f));
+            const float ridge=std::max(0.f,1.f-arc);
+            const float coarse=i%5==0?1.f:0.f;
+            const float width=.14f+jitter()*.20f+.15f*coarse;
+            const float length=(boar?2.75f+ridge*1.05f:3.85f+ruff*1.36f)*(.64f+.66f*jitter()+.3f*coarse);
+            const float lift=(boar?1.34f+ridge*.34f:1.75f+ruff*.53f)*(.63f+.59f*jitter()+.35f*coarse);
+            const float drape=((boar?.17f:.32f)+.27f*ruff+.14f*std::cos(u*19+arc*2.7f)+.36f*jitter())*std::sin(arc);
+            const P3 n={side*std::sin(arc),0,std::cos(arc)};
+            const P3 tangent={side*n.z,0,-std::sin(arc)};
+            result[i]={int(fore),fore-int(fore),length,drape*length,lift,width,
+                       (.65f+jitter()*.66f)*(1-.18f*ridge+.09f*arc),jitter()-.5f,n,tangent};
+        }
+        return result;
+    }();
+    for(const auto& hair:brush){
+        const int row=hair.index;
+        const auto n=hair.normal;
+        const auto& a=profile[row];const auto& b=profile[row+1];
+        const auto surface=[&](Section c){return P3{n.r*c.width+sway,c.forward+shift,c.height+n.z*c.depth};};
+        const P3 root=surface(a)*(1-hair.t)+surface(b)*hair.t-n*.19f;
+        const P3 tip=root+n*hair.height+hair.across*hair.droop+P3{0,-hair.length,0};
+        const P3 side=hair.across*(n.r>0?hair.width:-hair.width);
+        const P3 fold=(root+tip)*.5f+n*(hair.height*.23f)+hair.across*(hair.bend*.38f);
+        const float tone=light(n)*hair.shade;
+        // A narrow bright ridge and an occluded underside, sharing a
+        // tapered tip. The asymmetric ends break up the outer contour.
+        const auto dye=[&](float value){return flash?Text:shade(base,tone*value);};
+        const auto dark=dye(boar?.38f:.44f),mid=dye(.88f);
+        const auto rim=dye(boar?1.71f:1.56f),end=dye(boar?1.33f:1.29f);
+        rig.surfaceQuad(root-side,fold-side,tip,fold,mid,dark,mid,dark);
+        rig.surfaceQuad(root,fold,tip,fold+side,mid,rim,end,mid);
+        if(hair.width>.316f){
+            // Fine hair splits off from the sunlit edge of the lock.
+            const auto start=root+side*.37f;
+            const auto fine=tip+side*(1.9f+hair.bend)-P3{0,.6f+.8f*hair.bend,.27f};
+            rig.surfaceQuad(start,start+side*.52f,fine+side*.07f,fine,dark,mid,rim,end);
+        }
     }
 }
 }

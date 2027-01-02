@@ -27,6 +27,22 @@ bool runBowQA(const char* review=nullptr){
  game.attackCd=0;mouse={720,425};leftClickGameplay({});openWeaponWheel();
  check(!game.bowDrawing&&game.ammoCount()==19,"opening wheel cancels drawn shot without ammo loss");closeWeaponWheel();
  pointAt(bagRect(5));leftClickGameplay({});check(dragging.place==Place::Bag&&!game.bowDrawing,"LPM on ammunition starts inventory drag instead of drawing bow");finishDrag();
+ reset();game.bag[10]=item(Kind::Axe,1);openWeaponWheel();pointAt(bagRect(10));
+ const int closest=nearestWeaponSpace(mouse);
+ check(closest==2&&weaponWheelHit(mouse)<0,"nearest free sector from backpack is to the right, with no hover over the sidebar");
+ clickWeaponWheel(21);finishDrag();clickWeaponWheel(21.18);finishDrag();
+ check(weaponWheelOpen&&game.weaponWheel[2].kind==Kind::Axe&&game.bag[10].kind==Kind::Axe&&
+       game.equipment[0].kind==Kind::Sword,"double click binds the weapon without equipping or moving it");
+ clickWeaponWheel(22);finishDrag();clickWeaponWheel(22.14);finishDrag();
+ check(std::count_if(game.weaponWheel.begin(),game.weaponWheel.end(),[](const auto& w){return w.kind==Kind::Axe;})==1,
+       "double click never clones existing bindings");
+ for(int i=0;i<8;i++){
+  const auto pos=sector(i),c=wheelCenter();
+  check(weaponWheelHit({c.x+(pos.x-c.x)*1.8f,c.y+(pos.y-c.y)*1.8f})==i,"sector continues beyond the rim");
+ }
+ pointAt(minimapRect());check(weaponWheelHit(mouse)<0,"the minimap is outside wheel gestures");
+ pointAt(actionRect(1));check(weaponWheelHit(mouse)<0,"the hotbar is outside wheel gestures");
+ closeWeaponWheel();
  reset();game.selectWeapon(1);inventoryClicks.clear();bagScroll={};
  check(inventory_icons::ammoAtlas.id!=0&&inventory_icons::ammoAtlas.mipmaps>1,"the four illustrated ammo cells are available in the running game");
  for(int n=1;n<=SpecialAmmoCount;n++)game.bag[n+5]=item(AmmoTypes[n].kind,0,AmmoTypes[n].bundle);

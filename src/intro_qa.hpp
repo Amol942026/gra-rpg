@@ -20,6 +20,7 @@ bool runIntroQA(){
         check(actual.data&&actual.width==GetRenderWidth()&&actual.height==GetRenderHeight(),"cinematic reaches the actual presentation buffer at native size");
         if(actual.data)ExportImage(actual,path);EndDrawing();finishFramePacing();return actual;
     };
+    check(eldrin_art::chamber.id&&eldrin_art::paint.id,"the illustrated hall and Eldrin are present");
     intro.line=0;intro.revealed=true;Image mage=shot("qa-v24/intro/mage-dialogue.png");
     int purple=0,lit=0;Color* pixels=LoadImageColors(mage);
     for(int y=0;y<mage.height;y++)for(int x=0;x<mage.width;x++){
@@ -70,6 +71,17 @@ bool runIntroQA(){
     check(!intro.active()&&gameplayInputAllowed()&&game.time==0,"arrival restores gameplay only after the transition with no hidden simulation time");
     check(game.messageTime==0&&game.dawnQuest==DawnQuest::Seeking,"forest gameplay opens without a notification and retains the original quest");
     Image forest=shot("qa-v24/intro/forest-after.png");UnloadImage(forest);
+    const auto gate=screen(ForestThreshold);
+    bool found=false;
+    for(int y=4;y<133&&!found;y+=3)for(int x=-43;x<=43&&!found;x+=3){
+        mouse={gate.x+x,gate.y-y};
+        const auto hit=pickWorld(mouse);
+        found=hit.kind==HoverKind::Prop&&game.props[hit.index].type==13;
+    }
+    check(found&&clickWorldOrInventory()&&rightClickWorldOrInventory()&&game.location==WorldLocation::Forest&&
+          distance(game.player,ForestArrival)<.0001f&&!game.towerReturnPending&&game.message=="Ten portal jest wygaszony.",
+          "the spent portal is visible to the pointer and neither mouse button can use it");
+    mouse={};
     float before=game.time;game.update(.05f,{1,0},false);check(game.time>before,"world simulation resumes after the prologue");
     startIntro();check(intro.phase==IntroPhase::Opening&&intro.line==0,"new adventure can replay the complete introduction");
     intro=IntroSequence{};game=Game{};welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=weaponWheelOpen=false;dragging={};mouse={0,0};

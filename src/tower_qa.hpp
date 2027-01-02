@@ -62,7 +62,12 @@ bool runTowerQA(){
     check(!talkToMage()&&!towerStory.active(),"NPC cannot be talked to from beyond interaction range");
     V before=game.player;for(int i=0;i<95;i++)game.update(1.f/60,{0,-1},false);
     check(distance(before,game.player)>1&&game.mageReachable()&&distance(game.enemies[0].pos,forestEnemy)==0,"normal tower movement reaches the NPC while forest enemies stay inactive");
-    Vector2 p=screen(MagePosition);mouse={p.x,p.y-100};WorldHover mageHit=pickWorld(mouse);
+    const Vector2 p=screen(MagePosition);
+    const auto area=eldrin_art::bounds(p,eldrin_art::WorldSize);
+    check(pickWorld({p.x,area.y-3}).kind!=HoverKind::Mage,"the gap above Eldrin is not a conversation target");
+    // A point on the temple in the original portrait, in the world scale.
+    mouse=eldrin_art::contactPoint(p,eldrin_art::WorldSize,{131,82});
+    WorldHover mageHit=pickWorld(mouse);
     check(mageHit.kind==HoverKind::Mage&&inspectWorld(mageHit).kind=="Mag / przyjazny NPC","pointer picking identifies Eldrin as a friendly NPC");
     Image nearby=shot("eldrin-npc");UnloadImage(nearby);
     check(rightClickWorldOrInventory()&&towerStory.active()&&!towerStory.returning,"right-click on the actual mage starts a repeat NPC conversation");

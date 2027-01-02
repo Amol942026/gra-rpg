@@ -9,6 +9,7 @@ void realmBalanceTests(std::ostream* report,Difficulty mode=Difficulty::Normal){
  const Kind armor[]={Kind::Armor,Kind::BoarArmor,Kind::DuneLamellar,Kind::AshBrigandine,Kind::RiftCarapace};
  std::array<bool,EnemyTypeCount> seen{};
  std::array<double,3> previousMax{},previousBoss{};
+ float lastBossHit=0;
  std::array<int,4> previousLoot{},previousBossLoot{};
  Game field(12593,mode);
  const auto rules=difficultyRules(mode);
@@ -59,6 +60,10 @@ void realmBalanceTests(std::ostream* report,Difficulty mode=Difficulty::Normal){
    for(int frame=0;frame<(type==CopperOwl?300:60)&&duel.hp==hpBefore;frame++)duel.update(1.f/60,{},false);
    const float received=hpBefore-duel.hp;
    check(std::abs(received-duel.incomingDamage(float(info.attack),info.attackType))<.01f,"a native enemy's real attack or projectile applies the balanced damage and the hero's matching defense");
+   if(boss){
+    check(received>lastBossHit,"a later boss hits the representative build harder even after the matching defense");
+    lastBossHit=received;
+   }
    const int survives=int(std::ceil(hpBefore/received));
    check(survives>=3,"a healthy representative hero can survive two standard hits");
    Game physical=duel;int strikes=0;

@@ -24,16 +24,16 @@ void ensureTowerPosition(){
  player=TowerArrival;cancelBow();rollRemaining=swing=0;animation={};animation.face(facing.x,facing.y);
 }
 bool towerObjectReachable(int index)const{
- const auto& objects=towerFurnishings(towerFloor);
+ const auto& objects=furnishings();
  return towerUseAllowed()&&index>=0&&index<int(objects.size())&&towerInteractive(objects[index].type)&&distance(player,objects[index].pos)<=TowerUseRange;
 }
 bool restAtTower(int index){
- if(!towerObjectReachable(index)||towerFurnishings(towerFloor)[index].type!=4)return false;
+ if(!towerObjectReachable(index)||furnishings()[index].type!=4)return false;
  hp=float(maxHp());mana=float(maxMana());manaRegenTime=0;effects.push_back({player,"ODNOWA",1.2f,2});
- sound(Cue::TowerRenewal,towerFurnishings(towerFloor)[index].pos);say("Źródło odnowiło zdrowie i manę.");return true;
+ sound(Cue::TowerRenewal,furnishings()[index].pos);say("Źródło odnowiło zdrowie i manę.");return true;
 }
 bool toggleTowerRune(int index){
- if(!towerObjectReachable(index)||towerFloor!=3||towerFurnishings(towerFloor)[index].type!=9||index>2)return false;
+ if(!towerObjectReachable(index)||towerFloor!=3||furnishings()[index].type!=9||index>2)return false;
  towerRuneMask^=1<<index;sound(Cue::Ui,player);say(towerRuneMask==7?"Trzy pieczęci płoną. Blask Serca Świtu jest ustabilizowany.":"Runiczny kamień odpowiada na twój dotyk.");return true;
 }
 int bagCount(Kind kind)const{int count=0;for(const auto& value:bag)if(!value.empty()&&value.kind==kind)count+=value.count;return count;}
@@ -76,10 +76,34 @@ bool planBagExchange(Kind payment,std::int64_t amount,Item product,std::vector<I
  return true;
 }
 bool brewTowerPotion(int index,Kind output){
- if(!towerObjectReachable(index)||towerFloor!=2||towerFurnishings(towerFloor)[index].type!=7||(output!=Kind::Health&&output!=Kind::Mana))return false;
+ if(!towerObjectReachable(index)||towerFloor!=2||furnishings()[index].type!=7||(output!=Kind::Health&&output!=Kind::Mana))return false;
  Kind ingredient=output==Kind::Health?Kind::Mushroom:Kind::ForestEssence;
  if(bagCount(ingredient)<3){say(output==Kind::Health?"Potrzebujesz 3 borowików.":"Potrzebujesz 3 esencji lasu.");return false;}
  std::vector<Item> result;
  if(!planBagExchange(ingredient,3,item(output),result)){say("Zwolnij pole lub miejsce w stosie mikstur.");return false;}
- bag=result;sound(Cue::Pickup,player);effects.push_back({towerFurnishings(towerFloor)[index].pos,"MIKSTURA GOTOWA",1.2f,2});say("Mikstura gotowa — znajdziesz ją w plecaku.");return true;
+ bag=result;sound(Cue::Pickup,player);effects.push_back({furnishings()[index].pos,"MIKSTURA GOTOWA",1.2f,2});say("Mikstura gotowa — znajdziesz ją w plecaku.");return true;
+}
+
+// No parallel quest inventory. Buying, dropping or selling a stack is
+// reflected immediately, and hand-in only commits after all checks pass.
+static constexpr int RequiredScales=5;
+bool charmerReachable()const{
+ return towerUseAllowed()&&towerFloor==0&&charmerVisiting()&&distance(player,CharmerPosition)<=TowerUseRange;
+}
+int scaleReward()const{
+ const int premium=difficulty==Difficulty::Hard?4:difficulty==Difficulty::Normal?3:2;
+ const int price=RequiredScales*itemSellValue(item(Kind::CobraScale))+premium*itemBuyPrice(item(Kind::Health));
+ return 10*((price+5)/10);
+}
+bool acceptScales(){
+ if(!charmerReachable()||cobraQuest!=CobraQuest::Available)return false;
+ cobraQuest=CobraQuest::Accepted;
+ sound(Cue::Ui,player);return true;
+}
+bool deliverScales(){
+ if(!charmerReachable()||cobraQuest!=CobraQuest::Accepted||goldBalance()>GoldLimit-scaleReward())return false;
+ std::vector<Item> next;
+ if(!planBagExchange(Kind::CobraScale,RequiredScales,{},next))return false;
+ bag.swap(next);gold+=scaleReward();cobraQuest=CobraQuest::Delivered;
+ sound(Cue::MerchantSell,CharmerPosition);return true;
 }

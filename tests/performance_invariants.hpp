@@ -172,7 +172,7 @@ void routeIndexTests(){
    check(ground==caldera_rifts::blocked(p,pad)&&overlaps==caldera_rifts::possible(p,q,pad),
          "fissure cells preserve every branch of the exact outline and its bounds");
    const bool channel=std::abs(p.x-lavaCenter(0,p.y))<1.6f+pad||std::abs(p.x-lavaCenter(1,p.y))<1.6f+pad;
-   const bool lava=channel&&p.y>=1-pad&&p.y<=MapSize-1+pad&&distance(p,VolcanoBossHome)>=7.5f-pad&&!volcanoBridge(p,pad);
+   const bool lava=channel&&p.y>=1-pad&&p.y<=MapSize-1+pad&&!volcanoBridge(p,pad);
    check(volcanoLava(p,pad)==lava,"lava bounds preserve both rivers and all bridge crossings");
   }
  }

@@ -185,7 +185,7 @@ void marshCampaignTests(){
  marshBerthSaveTests();
  saves::Snapshot session;
  auto& g=session.game;
- g.developerSession=true;g.dawnQuest=DawnQuest::AtTower;g.collectedFragments=2;g.desertBossDead=true;
+ g.developerSession=true;g.level=DeveloperLevel;g.dawnQuest=DawnQuest::AtTower;g.collectedFragments=2;g.desertBossDead=true;
  g.enterMageTower();g.player=MagePosition;
  check(!g.canTravelMarsh()&&g.travelToVolcano(),"the fourth realm is locked before Varkhor's shard");
  auto* v=g.findEnemy(VolcanoBossId);check(v!=nullptr,"Varkhor exists");

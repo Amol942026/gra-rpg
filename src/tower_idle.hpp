@@ -12,7 +12,9 @@ struct Pose {
 
 inline const Pose& pose(const Rig& rig,float time){
  static Pose result;
- if(result.time==time)return result;
+ static const Rig* cached=nullptr;
+ if(cached==&rig&&result.time==time)return result;
+ cached=&rig;
  float clock=std::fmod(time,rig.period);
  if(clock<0)clock+=rig.period;
  const float frame=clock*(rig.count-1)/rig.period;

@@ -3,7 +3,7 @@ bool runTradeQA(){
  fs::create_directories("qa-v42");std::ofstream report("qa-v42/trade-tests.txt");int checks=0,failures=0;
  auto check=[&](bool ok,const std::string& label){checks++;failures+=!ok;report<<(ok?"PASS: ":"FAIL: ")<<label<<'\n';report.flush();};
  auto point=[](Rectangle r){mouse={r.x+r.width/2,r.y+r.height/2};};
- auto reset=[](){game=Game{};intro={};towerStory={};clearStoryMenus();developerActive=developerMenuOpen=false;game.enterMageTower();game.towerFloor=MerchantFloor;game.dawnQuest=DawnQuest::AtTower;game.player=MerchantPosition+V{-1,0};game.gold=1000;game.messageTime=0;mouse={0,0};};
+ auto reset=[](){game=Game{};bagScroll={};intro={};towerStory={};clearStoryMenus();developerActive=developerMenuOpen=false;game.enterMageTower();game.towerFloor=MerchantFloor;game.dawnQuest=DawnQuest::AtTower;game.player=MerchantPosition+V{-1,0};game.gold=1000;game.messageTime=0;mouse={0,0};};
  auto shot=[](const char* name){renderScene();saveTexture(canvas,std::string("qa-v42/")+name+".png");};
  reset();refreshDisplayLayout();check(!audioSystem.available,"trading graphics QA opens no audio device");
  int index=-1;const auto& objects=towerFurnishings(MerchantFloor);for(int i=0;i<int(objects.size());i++)if(objects[i].type==MerchantObjectType)index=i;
@@ -13,8 +13,11 @@ bool runTradeQA(){
  check(picked,"actual opaque merchant silhouette can be selected by mouse");
  WorldHover hit=pickWorld(mouse);Inspection info=inspectWorld(hit);
  check(info.name.find("Miron")!=std::string::npos&&info.kind.find("Handlarz")!=std::string::npos,"hover HUD identifies the friendly trader");
+ constexpr float size=tower_furniture::MerchantScale;
+ const auto above=pickWorld({base.x,base.y-145*size});
+ check(above.kind!=HoverKind::TowerObject||above.index!=index,"the air above Miron's hat is not part of his counter");
  for(Vector2 sample:{Vector2{2,-114},Vector2{-2,-39}}){
-  const auto pickedPart=pickWorld({base.x+sample.x,base.y+sample.y});
+  const auto pickedPart=pickWorld({base.x+sample.x*size,base.y+sample.y*size});
   check(pickedPart.kind==HoverKind::TowerObject&&pickedPart.index==index,"the painted face and open ledger select Miron in the room");
  }
  mouse={0,0};shot("merchant-in-tower");
@@ -52,7 +55,7 @@ bool runTradeQA(){
   const auto details=itemTooltipText(item(EnemyTrophies[type],0,2),{Place::Bag,10});
   check(details.description==std::string("Źródło: ")+enemyInfo(type).name&&
         details.stat.find("Mirona")!=std::string::npos&&details.instruction.empty(),
-        "sale-only tooltip with the right source for "+details.name);
+        "trophy tooltip includes Miron and the right source for "+details.name);
  }
  std::sort(types.begin(),types.end(),[](int a,int b){return trophyPrice(a)<trophyPrice(b);});
  constexpr int rows=(EnemyTypeCount+2)/3,column=400;
@@ -167,6 +170,7 @@ bool runTradeQA(){
  point(merchantTradeRect());clickTowerPanel();
  check(game.goldBalance()==GoldLimit&&game.bag[5].count==6,"MAX sale preserves the unsold remainder");
  reset();game.developerSession=true;game.bag.resize(BagSize*2);game.bag[6]=item(Kind::Mushroom,0,4);bagScroll={};
+ for(int n=7;n<=BagSize+6;++n)game.bag[n]=item(Kind::Boots);
  nearestTowerInteraction();
  point(merchantBagRect(6));clickTowerPanel();point(merchantMaxRect());clickTowerPanel();
  point(merchantPageRect(true));clickTowerPanel();
@@ -180,5 +184,47 @@ bool runTradeQA(){
  money=game.goldBalance();int manaBefore=game.bagCount(Kind::Mana);point(merchantTradeRect());clickTowerPanel();
  check(game.bagCount(Kind::Mana)==manaBefore+2&&game.goldBalance()==money-2*itemBuyPrice(item(Kind::Mana)),"confirmed purchase matches visible quantity after scrolling");
  bagScroll={};
+ reset();game.collectedFragments=1;
+ auto scaleDetail=[](){return itemTooltipText(item(Kind::CobraScale),{Place::Bag,1}).stat;};
+ check(scaleDetail().find("Samira")!=std::string::npos&&scaleDetail().find("Mirona")!=std::string::npos,
+       "cobra scales can be handed in or sold while the caravan waits");
+ game.cobraQuest=CobraQuest::Delivered;
+ check(scaleDetail().find("Samira")==std::string::npos&&scaleDetail().find("Mirona")!=std::string::npos,
+       "the completed errand is not suggested again");
+ for(int rank=3;rank<=17;++rank){
+  reset();game.collectedFragments=rank/3;game.difficulty=Difficulty(rank%3);
+  game.bag.assign(BagSize,{});game.gold=2000;
+  const int offerIndex=int(MerchantOffers.size())-1;
+  const Item volume=game.merchantOfferItem(offerIndex);
+  check(isGrimoire(volume.kind)&&game.buyMerchantItem(offerIndex)==TradeResult::Success&&
+        game.bagCount(volume.kind)==1&&game.goldBalance()==2000-itemBuyPrice(volume),
+        "the grimoire for this delivery can be purchased at its listed price");
+  const int oldCap=game.maxMana();
+  check(game.quickTransfer({Place::Bag,0})&&game.maxMana()==oldCap+bookMana(volume.kind),
+        "a purchased book goes into the shield slot");
+  game.mana=float(game.maxMana());
+  check(game.sellMerchantItem({Place::Equip,2})==TradeResult::Success&&game.mana==oldCap&&
+        game.maxMana()==oldCap&&game.goldBalance()==2000-itemBuyPrice(volume)+itemSellValue(volume),
+        "selling the equipped book clamps mana and credits its unit value");
+ }
+ reset();game.developerSession=true;game.bag.resize(DeveloperBagLimit);game.gold=1700;
+ check(nearestTowerInteraction()&&towerPanelObject==index,"DEV can open the same counter");
+ for(double t:{1.,2.,3.}){point(merchantUpgradeRect());clickMerchantPanel(t);clickMerchantPanel(t+.2);}
+ check(game.goldBalance()==0&&game.bag.size()==415&&!game.nextBagPrice(),"DEV can test each expansion once");
+ refreshDeveloperLoadout(game);
+ check(game.bag.size()==415&&!game.nextBagPrice(),"DEV equipment refresh retains the purchased slots");
+ reset();check(nearestTowerInteraction()&&towerPanelObject==index,"open counter for upgrades");game.gold=1700;
+ point(merchantUpgradeRect());clickMerchantPanel(5);
+ check(bagServiceSelected()&&game.bag.size()==30,"one click shows the permanent upgrade without charging");
+ shot("merchant-expansion");point(merchantTradeRect());clickMerchantPanel(5.2);clickMerchantPanel(5.3);
+ check(game.goldBalance()==1500&&game.bag.size()==35&&!bagServiceSelected(),"double confirmation cannot buy another upgrade");
+ for(double t:{6.,7.}){point(merchantUpgradeRect());clickMerchantPanel(t);clickMerchantPanel(t+.2);}
+ check(game.goldBalance()==0&&game.bag.size()==45&&!game.nextBagPrice()&&!bagServiceSelected(),"buy remaining upgrades by double click");
+ point(merchantUpgradeRect());clickMerchantPanel(8);check(!bagServiceSelected(),"no remaining service after purchase");
+ game.bag[44]=item(Kind::CobraScale,0,7);
+ point(merchantBagRect(6));clickMerchantPanel(10);merchantBagPointer(-12,false,false,false);
+ check(!bagScroll.last()&&merchantSale.index==44&&merchantSelectedItem().kind==Kind::CobraScale,"hidden rows project into an available slot at Miron");
+ for(int n=6;n<BagSize;++n)game.bag[n]=item(Kind::Boots);
+ point(merchantBagRect(0));merchantBagPointer(-12,false,false,false);check(bagIndex(24)==44,"new last row accessible at Miron's counter");
  reset();report<<"Checks: "<<checks<<"; failures: "<<failures<<'\n';return failures==0;
 }

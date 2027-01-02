@@ -722,9 +722,9 @@ void main() {
     if(mixed.a<.0039)discard;
     finalColor=vec4(mask?fragColor.rgb:mixed.rgb/mixed.a,mixed.a*fragColor.a);
 })GLSL";
- const auto compile=[&](const char* defines,Locations& fields){
+ const auto compile=[&](const char* name,const char* defines,Locations& fields){
   const auto fragment=std::string("#version 330\n")+defines+body;
-  const auto shader=LoadShaderFromMemory(nullptr,fragment.c_str());
+  const auto shader=startup_shaders::memory(name,nullptr,fragment.c_str());
   if(!shader.id||shader.id==rlGetShaderIdDefault())return Shader{};
   auto location=[&](const char* name){return GetShaderLocation(shader,name);};
   fields={location("uv0[0]"),location("uv1[0]"),location("axisU[0]"),location("axisV[0]"),
@@ -736,14 +736,14 @@ void main() {
        location("forearmU"),location("forearmV"),location("forearmSplit")};
   return shader;
  };
- program=compile("",loc);
+ program=compile("turn","",loc);
  // Let the shader compiler discard all of the sickle rig, death relief
  // and other creatures' interpolation paths for the common six-layer pose.
- if(filtered())warriorProgram=compile("#define LIVE_WARRIOR\n",warriorLoc);
- if(filtered())shardProgram=compile("#define BROKEN_WARRIOR\n",shardLoc);
+ if(filtered())warriorProgram=compile("warrior","#define LIVE_WARRIOR\n",warriorLoc);
+ if(filtered())shardProgram=compile("shards","#define BROKEN_WARRIOR\n",shardLoc);
  // Only the signed-distance sickle rig has fixed paint registration.
  // The generic program remains valid for the fallback art and driver.
- if(filtered())reaperProgram=compile("#define LIVE_REAPER\n",reaperLoc);
+ if(filtered())reaperProgram=compile("reaper","#define LIVE_REAPER\n",reaperLoc);
 }
 inline void calibrateRegisteredViews(Artwork& art){
  const auto& page=art.pages[0];

@@ -6,9 +6,24 @@ Po odzyskaniu odłamka z kolejnej krainy Miron wymienia część towaru na mocni
 
 Mikstury zdrowia, mikstury many i zwykłe strzały zawsze mają swoje miejsca na pierwszej stronie. Sprzęt regionalny nadal można zdobyć wyłącznie w jego krainie.
 
+## Księgi czarów
+
+Otwarta księga zajmuje miejsce tarczy. Podnosi limit many, bez natychmiastowego uzupełnienia zapasu, i nie pozwala blokować ciosów. Po zdjęciu księgi nadmiar many przepada.
+
+| Księga | Rzadkość | Maks. mana | Cena u Mirona |
+|---|---|---:|---:|
+| Elementarz Słońca | Pospolity | +20 | 90 |
+| Kodeks Korzeni | Rzadki | +35 | 208 |
+| Atlas Półksiężyca | Bardzo rzadki | +55 | 496 |
+| Księga Zaćmienia | Niezwykle rzadki | +80 | 1200 |
+
+Na ostatniej stronie Miron oferuje jedną księgę. Zaczyna od Elementarza. Po drugim, trzecim i piątym odłamku pojawiają się kolejno Kodeks, Atlas i Księga Zaćmienia. Na trudnym Kodeks i Księga Zaćmienia trafiają do sprzedaży o jedną krainę wcześniej.
+
+Każdy zwykły wróg może zostawić dowolną księgę. Strażnicy pomijają Elementarz. Księga konkuruje ze sprzętem tej samej rzadkości. Jeśli w zwykłej skrzyni jest miejsce na dodatkowy sprzęt, z prawdopodobieństwem 14% ostatnią taką sztukę zastąpi księga. Przy pospolitym losowaniu otrzymasz Elementarz, a przy lepszym co najmniej Kodeks. W dalszych krainach rośnie udział Atlasu i Księgi Zaćmienia. Łup miejscowy, dodatkowe strzały i nagroda kartografów pozostają bez zmian.
+
 ## Trofea i ceny skupu u Mirona
 
-Za każdego pokonanego przeciwnika, również bossa, dostajesz **jedno trofeum ze 100% szansą**. Zabierz je z ciała do plecaka. Trofea służą wyłącznie do sprzedaży. Ich cena zależy od siły gatunku i jest taka sama na każdym poziomie trudności.
+Za każdego pokonanego przeciwnika, również bossa, dostajesz **jedno trofeum ze 100% szansą**. Zabierz je z ciała do plecaka. Trofea i surowce tego samego rodzaju łączą się w stosy po 99 sztuk. Możesz je sprzedać lub zostawić sobie pięć łusek kobry na zlecenie Samira. Ich cena zależy od siły gatunku i jest taka sama na każdym poziomie trudności.
 
 W oknie handlu u Mirona kliknij dwukrotnie LPM na trofeum, żeby sprzedać jedną sztukę. Aby sprzedać cały stos, wybierz przedmiot, a potem **MAX** i **SPRZEDAJ**.
 
@@ -31,28 +46,28 @@ W oknie handlu u Mirona kliknij dwukrotnie LPM na trofeum, żeby sprzedać jedn�
 | Ognisty chochlik | Różek chochlika | 28 |
 | Salamandra lawowa | Łuska salamandry | 30 |
 | Żużlowy pełzacz | Płytka żużlowego pełzacza | 32 |
-| Popielny upiór | Całun upiora | 34 |
-| Żarowy drak | Szpon żarowego draka | 36 |
-| Rogacz Żaru | Poroże Rogacza Żaru | 37 |
-| Obsydianowy wojownik | Maska obsydianowego wojownika | 39 |
-| Kamienny Strażnik | Rdzeń Kamiennego Strażnika | 40 |
-| Pijawka denna | Przyssawka pijawki | 42 |
-| Ropucha torfowa | Skóra ropuchy | 45 |
+| Popielny upiór | Całun upiora | 33 |
+| Żarowy drak | Szpon żarowego draka | 35 |
+| Kamienny Strażnik | Rdzeń Kamiennego Strażnika | 36 |
+| Rogacz Żaru | Poroże Rogacza Żaru | 38 |
+| Obsydianowy wojownik | Maska obsydianowego wojownika | 40 |
+| Pijawka denna | Przyssawka pijawki | 43 |
+| Ropucha torfowa | Skóra ropuchy | 46 |
 | Błędnik trzcinowy | Latarenka błędnika | 48 |
-| Kozioróg łupkowy | Róg kozioroga | 53 |
+| Kozioróg łupkowy | Róg kozioroga | 54 |
 | Ryś szronny | Kępka futra rysia | 57 |
 | Jeż odłamkowy | Kolce jeża odłamkowego | 59 |
-| Ćma zaćmieniowa | Skrzydło ćmy zaćmieniowej | 60 |
-| Żywa Wydma | Róża Żywej Wydmy | 62 |
+| Ćma zaćmieniowa | Skrzydło ćmy zaćmieniowej | 61 |
+| Żywa Wydma | Róża Żywej Wydmy | 63 |
 | Varkhor, Serce Kaldery | Serce Varkhora | 82 |
-| Dzwonnik Topieli | Pęknięty dzwon Dzwonnika | 100 |
-| Miedziana Sowa | Pióro Miedzianej Sowy | 135 |
+| Dzwonnik Topieli | Pęknięty dzwon Dzwonnika | 101 |
+| Miedziana Sowa | Pióro Miedzianej Sowy | 137 |
 
 ## Poziom trudności
 
 Wybór przy rozpoczęciu gry obowiązuje we wszystkich pięciu krainach. Wartości w tabelach gatunków dotyczą poziomu normalnego. Każda kolejna kraina ma silniejszych zwykłych wrogów i silniejszego strażnika.
 
-| Trudność | HP wrogów | Obrona fizyczna i magiczna | Obrażenia ataków i umiejętności | Rzadki sprzęt w zwykłej przegrodzie | Miejscowy sprzęt rzadki / bardzo rzadki |
+| Trudność | HP wrogów | Obrona fizyczna i magiczna | Obrażenia ataków i umiejętności | Rzadki lub lepszy sprzęt w zwykłej przegrodzie | Miejscowy sprzęt rzadki / bardzo rzadki |
 |---|---:|---:|---:|---:|---:|
 | Łatwy | 80% | 80% | 80% | 30% | 42% / 12% |
 | Normalny | 100% | 100% | 100% | 25% | 35% / 10% |
@@ -88,7 +103,7 @@ Kliknij dwukrotnie stos w plecaku, aby wybrać strzały. Złoty znacznik pokazuj
 | Księżycowe | +8 | 3 | 4,8% | 4% | 3,2% |
 | Feniksa | +14 | 2 | 1,2% | 1% | 0,8% |
 
-Podane szanse dotyczą każdego pokonanego przeciwnika i każdej skrzyni we wszystkich pięciu krainach. Za każdym razem można znaleźć najwyżej jedną dodatkową paczkę. W skrzyniach trafia ona do piątej przegrody. Przy wczytaniu starszego zapisu szansę na paczkę mają tylko zamknięte skrzynie.
+Podane szanse dotyczą każdego pokonanego przeciwnika i każdej skrzyni, w której po przydzieleniu gwarantowanego łupu jest jeszcze wolne miejsce. Za każdym razem można znaleźć najwyżej jedną paczkę. Paczka zajmuje jedną pozycję w skrzyni.
 
 Premia zwiększa obrażenia zwykłego strzału, mocnego strzału i Przeszywającej strzały. Gra dolicza ją przed mnożnikami i obroną przeciwnika. W trybie deweloperskim otrzymujesz 100 zwykłych strzał i po 50 każdego z trzech nowych rodzajów.
 
@@ -96,7 +111,9 @@ Premia zwiększa obrażenia zwykłego strzału, mocnego strzału i Przeszywając
 
 W każdej krainie znajdziesz 36 miejscowych przedmiotów. Każdy ma jeden z trzech stopni rzadkości. Nazwa krainy widnieje przy rzadkości w opisie. W zwykłej grze zdobywasz te przedmioty tylko od tutejszych przeciwników i ze skrzyń w ich krainie. Po zdobyciu możesz nosić je wszędzie. Miron je skupuje, ale nie ma ich w swojej ofercie. W trybie deweloperskim cały zestaw znajdziesz w plecaku lub na postaci.
 
-Każda z 11 skrzyń ma dodatkową, czwartą przegrodę. Na poziomie normalnym szansa na sprzęt pospolity w tej przegrodzie wynosi 55%, na rzadki 35%, a na bardzo rzadki 10%. W obrębie rzadkości każdy z 12 rodzajów jest równie prawdopodobny. Dotyczy to również skarbca kartografów. W starszych zapisach dodatkowy przedmiot pojawia się w zamkniętych skrzyniach. Otwarte zachowują dawną zawartość.
+Każda z 11 skrzyń dostaje od 1 do 5 pozycji. Każda liczba ma 20% szans niezależnie od poziomu trudności. Stos zajmuje jedną pozycję. Gra losuje zawartość na początku wyprawy. Ponowne otwarcie lub wczytanie gry zachowuje pozostały łup.
+
+Zwykła skrzynia zawsze zawiera jeden przedmiot z danej krainy. W skarbcu kartografów pierwszeństwo ma łuk lub włócznia Świtu, a od drugiego miejsca także sprzęt z Grani. Przy większym losowaniu skarbiec mieści również zapasy. Na poziomie normalnym szansa na pospolity sprzęt miejscowy wynosi 55%, na rzadki 35%, a na bardzo rzadki 10%. W obrębie rzadkości każdy z 12 rodzajów jest równie prawdopodobny.
 
 W tabelach podano bazową premię bez ulepszeń. Broń, pierścienie i amulety podnoszą atak. Pozostałe przedmioty zwiększają pancerz. Hełm, tarcza i buty mają własne pola. Płaszcz zajmuje miejsce pancerza, a amulet miejsce pierścienia. Dokładne szanse znajdziesz poniżej w tabelach poszczególnych gatunków.
 
@@ -228,7 +245,7 @@ W tabelach podano bazową premię bez ulepszeń. Broń, pierścienie i amulety p
 
 ## Dziesięć dodatkowych broni
 
-Każda z tych broni może pojawić się w jednej z trzech podstawowych przegród skrzyń w lesie, na pustyni, w Kalderze i na Mokradłach. Gra losuje pospolity sprzęt w 75% przypadków i rzadki w 25%, a następnie wybiera przedmiot z odpowiedniej puli. Na trzeciej i czwartej stronie oferty Mirona część tych broni z czasem ustępuje miejsca lepszym. Ceny w tabeli dotyczą broni dostępnych w danej dostawie. Istniejące zapisy zachowują
+Każda z tych broni może pojawić się wśród dodatkowego sprzętu ze skrzyń w lesie, na pustyni, w Kalderze i na Mokradłach. Na poziomie normalnym gra losuje pospolity sprzęt w 75% przypadków i rzadki w 25%, a następnie wybiera przedmiot z odpowiedniej puli. Na trzeciej i czwartej stronie oferty Mirona część tych broni z czasem ustępuje miejsca lepszym. Ceny w tabeli dotyczą broni dostępnych w danej dostawie. Istniejące zapisy zachowują
 zawartość wcześniej wylosowanych skrzyń i ciał. Żywi przeciwnicy używają
 nowych tabel po pokonaniu.
 
@@ -256,24 +273,28 @@ nowych tabel po pokonaniu.
 | Śluz szlama | Pospolity | 60% | 1–3 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
 | Odłamek echa | Rzadki | 15% | 1–2 |
-| Bursztynowy amulet | Rzadki | 0,79% | 1 |
-| Amulet szmaragdowej kropli | Rzadki | 0,79% | 1 |
-| Ostrze zielonej kropli | Pospolity | 4,7% | 1 |
-| Kaptur mglistego runa | Rzadki | 0,79% | 1 |
-| Pierścień bursztynowego żelu | Bardzo rzadki | 0,18% | 1 |
-| Pierścień pradawnego echa | Niezwykle rzadki | 0,12% | 1 |
-| Sztylet paproci | Pospolity | 4,7% | 1 |
-| Sztylet srebrnej łani | Rzadki | 0,79% | 1 |
-| Sztylet złotego ciernia | Bardzo rzadki | 0,18% | 1 |
-| Liść starego dębu | Pospolity | 4,7% | 1 |
-| Poroże kniei | Rzadki | 0,79% | 1 |
-| Drzewo przodków | Bardzo rzadki | 0,18% | 1 |
-| Buty zbieracza | Pospolity | 4,7% | 1 |
-| Buty leśnego zwiadu | Rzadki | 0,79% | 1 |
-| Buty królewskich ostępów | Bardzo rzadki | 0,18% | 1 |
-| Pierścień żywicy | Pospolity | 4,7% | 1 |
-| Sygnet łowczego | Rzadki | 0,79% | 1 |
-| Pierścień wiecznej wiosny | Bardzo rzadki | 0,18% | 1 |
+| Bursztynowy amulet | Rzadki | 0,69% | 1 |
+| Amulet szmaragdowej kropli | Rzadki | 0,69% | 1 |
+| Ostrze zielonej kropli | Pospolity | 3,92% | 1 |
+| Kaptur mglistego runa | Rzadki | 0,69% | 1 |
+| Pierścień bursztynowego żelu | Bardzo rzadki | 0,15% | 1 |
+| Pierścień pradawnego echa | Niezwykle rzadki | 0,06% | 1 |
+| Elementarz Słońca | Pospolity | 3,92% | 1 |
+| Kodeks Korzeni | Rzadki | 0,69% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,15% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 0,06% | 1 |
+| Sztylet paproci | Pospolity | 3,92% | 1 |
+| Sztylet srebrnej łani | Rzadki | 0,69% | 1 |
+| Sztylet złotego ciernia | Bardzo rzadki | 0,15% | 1 |
+| Liść starego dębu | Pospolity | 3,92% | 1 |
+| Poroże kniei | Rzadki | 0,69% | 1 |
+| Drzewo przodków | Bardzo rzadki | 0,15% | 1 |
+| Buty zbieracza | Pospolity | 3,92% | 1 |
+| Buty leśnego zwiadu | Rzadki | 0,69% | 1 |
+| Buty królewskich ostępów | Bardzo rzadki | 0,15% | 1 |
+| Pierścień żywicy | Pospolity | 3,92% | 1 |
+| Sygnet łowczego | Rzadki | 0,69% | 1 |
+| Pierścień wiecznej wiosny | Bardzo rzadki | 0,15% | 1 |
 
 ### Wilk
 
@@ -283,25 +304,29 @@ nowych tabel po pokonaniu.
 | Kieł wilka | Pospolity | 100% | 1 |
 | Sierść wilka | Pospolity | 60% | 1–2 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
-| Sztylet wilczego kła | Rzadki | 0,95% | 1 |
-| Płaszcz tropiciela | Rzadki | 0,95% | 1 |
-| Łuk księżycowego łowcy | Bardzo rzadki | 0,25% | 1 |
-| Kaptur szarego wilka | Pospolity | 3,92% | 1 |
-| Buty srebrnego tropu | Rzadki | 0,95% | 1 |
-| Amulet wilczego serca | Niezwykle rzadki | 0,22% | 1 |
-| Łuk brzozowej polany | Pospolity | 3,92% | 1 |
-| Sztylet paproci | Pospolity | 3,92% | 1 |
-| Sztylet srebrnej łani | Rzadki | 0,95% | 1 |
-| Sztylet złotego ciernia | Bardzo rzadki | 0,25% | 1 |
-| Łuk z leśnej polany | Pospolity | 3,92% | 1 |
-| Łuk jeleniego tropu | Rzadki | 0,95% | 1 |
-| Łuk szumiących koron | Bardzo rzadki | 0,25% | 1 |
-| Płaszcz poszycia | Pospolity | 3,92% | 1 |
-| Płaszcz łani | Rzadki | 0,95% | 1 |
-| Płaszcz drzewców | Bardzo rzadki | 0,25% | 1 |
-| Buty zbieracza | Pospolity | 3,92% | 1 |
-| Buty leśnego zwiadu | Rzadki | 0,95% | 1 |
-| Buty królewskich ostępów | Bardzo rzadki | 0,25% | 1 |
+| Sztylet wilczego kła | Rzadki | 0,83% | 1 |
+| Płaszcz tropiciela | Rzadki | 0,83% | 1 |
+| Łuk księżycowego łowcy | Bardzo rzadki | 0,21% | 1 |
+| Kaptur szarego wilka | Pospolity | 3,36% | 1 |
+| Buty srebrnego tropu | Rzadki | 0,83% | 1 |
+| Amulet wilczego serca | Niezwykle rzadki | 0,11% | 1 |
+| Łuk brzozowej polany | Pospolity | 3,36% | 1 |
+| Elementarz Słońca | Pospolity | 3,36% | 1 |
+| Kodeks Korzeni | Rzadki | 0,83% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,21% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 0,11% | 1 |
+| Sztylet paproci | Pospolity | 3,36% | 1 |
+| Sztylet srebrnej łani | Rzadki | 0,83% | 1 |
+| Sztylet złotego ciernia | Bardzo rzadki | 0,21% | 1 |
+| Łuk z leśnej polany | Pospolity | 3,36% | 1 |
+| Łuk jeleniego tropu | Rzadki | 0,83% | 1 |
+| Łuk szumiących koron | Bardzo rzadki | 0,21% | 1 |
+| Płaszcz poszycia | Pospolity | 3,36% | 1 |
+| Płaszcz łani | Rzadki | 0,83% | 1 |
+| Płaszcz drzewców | Bardzo rzadki | 0,21% | 1 |
+| Buty zbieracza | Pospolity | 3,36% | 1 |
+| Buty leśnego zwiadu | Rzadki | 0,83% | 1 |
+| Buty królewskich ostępów | Bardzo rzadki | 0,21% | 1 |
 
 ### Leśny pająk
 
@@ -311,25 +336,29 @@ nowych tabel po pokonaniu.
 | Pajęcza nić | Pospolity | 100% | 1 |
 | Woreczek jadu | Rzadki | 15% | 1 |
 | Mikstura many | Pospolity | 60% | 1 |
-| Buty pajęczego szlaku | Rzadki | 0,97% | 1 |
-| Kaptur pajęczej nici | Rzadki | 0,97% | 1 |
-| Pierścień jadowitego splotu | Bardzo rzadki | 0,26% | 1 |
-| Sztylet leśnego pająka | Pospolity | 3,92% | 1 |
-| Szata tkacza pajęczyn | Rzadki | 0,97% | 1 |
-| Płaszcz nocnego jedwabiu | Niezwykle rzadki | 0,23% | 1 |
-| Krzemienny sztylet | Pospolity | 3,92% | 1 |
-| Łuk z leśnej polany | Pospolity | 3,92% | 1 |
-| Łuk jeleniego tropu | Rzadki | 0,97% | 1 |
-| Łuk szumiących koron | Bardzo rzadki | 0,26% | 1 |
-| Sztylet paproci | Pospolity | 3,92% | 1 |
-| Sztylet srebrnej łani | Rzadki | 0,97% | 1 |
-| Sztylet złotego ciernia | Bardzo rzadki | 0,26% | 1 |
-| Buty zbieracza | Pospolity | 3,92% | 1 |
-| Buty leśnego zwiadu | Rzadki | 0,97% | 1 |
-| Buty królewskich ostępów | Bardzo rzadki | 0,26% | 1 |
-| Pierścień żywicy | Pospolity | 3,92% | 1 |
-| Sygnet łowczego | Rzadki | 0,97% | 1 |
-| Pierścień wiecznej wiosny | Bardzo rzadki | 0,26% | 1 |
+| Buty pajęczego szlaku | Rzadki | 0,84% | 1 |
+| Kaptur pajęczej nici | Rzadki | 0,84% | 1 |
+| Pierścień jadowitego splotu | Bardzo rzadki | 0,22% | 1 |
+| Sztylet leśnego pająka | Pospolity | 3,36% | 1 |
+| Szata tkacza pajęczyn | Rzadki | 0,84% | 1 |
+| Płaszcz nocnego jedwabiu | Niezwykle rzadki | 0,12% | 1 |
+| Krzemienny sztylet | Pospolity | 3,36% | 1 |
+| Elementarz Słońca | Pospolity | 3,36% | 1 |
+| Kodeks Korzeni | Rzadki | 0,84% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,22% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 0,12% | 1 |
+| Łuk z leśnej polany | Pospolity | 3,36% | 1 |
+| Łuk jeleniego tropu | Rzadki | 0,84% | 1 |
+| Łuk szumiących koron | Bardzo rzadki | 0,22% | 1 |
+| Sztylet paproci | Pospolity | 3,36% | 1 |
+| Sztylet srebrnej łani | Rzadki | 0,84% | 1 |
+| Sztylet złotego ciernia | Bardzo rzadki | 0,22% | 1 |
+| Buty zbieracza | Pospolity | 3,36% | 1 |
+| Buty leśnego zwiadu | Rzadki | 0,84% | 1 |
+| Buty królewskich ostępów | Bardzo rzadki | 0,22% | 1 |
+| Pierścień żywicy | Pospolity | 3,36% | 1 |
+| Sygnet łowczego | Rzadki | 0,84% | 1 |
+| Pierścień wiecznej wiosny | Bardzo rzadki | 0,22% | 1 |
 
 ### Zarodnik kniei
 
@@ -340,24 +369,28 @@ nowych tabel po pokonaniu.
 | Borowik | Pospolity | 60% | 1–2 |
 | Esencja kniei | Rzadki | 15% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
-| Amulet serca kniei | Bardzo rzadki | 0,27% | 1 |
-| Miecz porannej rosy | Rzadki | 0,99% | 1 |
-| Pancerz zarodnikowej kniei | Rzadki | 0,99% | 1 |
-| Sztylet fioletowej grzybni | Rzadki | 0,99% | 1 |
-| Hełm starej kory | Pospolity | 4,7% | 1 |
-| Łuk przebudzonej kniei | Niezwykle rzadki | 0,25% | 1 |
-| Pierścień żywicy | Pospolity | 4,7% | 1 |
-| Sygnet łowczego | Rzadki | 0,99% | 1 |
-| Pierścień wiecznej wiosny | Bardzo rzadki | 0,27% | 1 |
-| Liść starego dębu | Pospolity | 4,7% | 1 |
-| Poroże kniei | Rzadki | 0,99% | 1 |
-| Drzewo przodków | Bardzo rzadki | 0,27% | 1 |
-| Płaszcz poszycia | Pospolity | 4,7% | 1 |
-| Płaszcz łani | Rzadki | 0,99% | 1 |
-| Płaszcz drzewców | Bardzo rzadki | 0,27% | 1 |
-| Włócznia borowego | Pospolity | 4,7% | 1 |
-| Włócznia rykowiska | Rzadki | 0,99% | 1 |
-| Włócznia leśnego kręgu | Bardzo rzadki | 0,27% | 1 |
+| Amulet serca kniei | Bardzo rzadki | 0,23% | 1 |
+| Miecz porannej rosy | Rzadki | 0,86% | 1 |
+| Pancerz zarodnikowej kniei | Rzadki | 0,86% | 1 |
+| Sztylet fioletowej grzybni | Rzadki | 0,86% | 1 |
+| Hełm starej kory | Pospolity | 3,92% | 1 |
+| Łuk przebudzonej kniei | Niezwykle rzadki | 0,12% | 1 |
+| Elementarz Słońca | Pospolity | 3,92% | 1 |
+| Kodeks Korzeni | Rzadki | 0,86% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,23% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 0,12% | 1 |
+| Pierścień żywicy | Pospolity | 3,92% | 1 |
+| Sygnet łowczego | Rzadki | 0,86% | 1 |
+| Pierścień wiecznej wiosny | Bardzo rzadki | 0,23% | 1 |
+| Liść starego dębu | Pospolity | 3,92% | 1 |
+| Poroże kniei | Rzadki | 0,86% | 1 |
+| Drzewo przodków | Bardzo rzadki | 0,23% | 1 |
+| Płaszcz poszycia | Pospolity | 3,92% | 1 |
+| Płaszcz łani | Rzadki | 0,86% | 1 |
+| Płaszcz drzewców | Bardzo rzadki | 0,23% | 1 |
+| Włócznia borowego | Pospolity | 3,92% | 1 |
+| Włócznia rykowiska | Rzadki | 0,86% | 1 |
+| Włócznia leśnego kręgu | Bardzo rzadki | 0,23% | 1 |
 
 ### Szkielet
 
@@ -365,28 +398,32 @@ nowych tabel po pokonaniu.
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 4–15 |
 | Kość szkieletu | Pospolity | 100% | 1 |
-| Sztylet łowcy | Rzadki | 1% | 1 |
+| Sztylet łowcy | Rzadki | 0,89% | 1 |
 | Mikstura many | Pospolity | 60% | 1 |
-| Hełm kościanej straży | Rzadki | 1% | 1 |
-| Miecz zapomnianej krypty | Bardzo rzadki | 0,29% | 1 |
-| Tarcza kościanych odłamków | Pospolity | 3,92% | 1 |
-| Pancerz strażnika grobów | Rzadki | 1% | 1 |
-| Łuk milczącej krypty | Bardzo rzadki | 0,29% | 1 |
-| Miecz cierniowego szlaku | Pospolity | 3,92% | 1 |
-| Hełm nitowanej straży | Rzadki | 1% | 1 |
-| Pierścień pradawnego echa | Niezwykle rzadki | 0,35% | 1 |
-| Miecz olchowej straży | Pospolity | 3,92% | 1 |
-| Miecz Jeleniej Ścieżki | Rzadki | 1% | 1 |
-| Miecz zielonego tronu | Bardzo rzadki | 0,29% | 1 |
-| Hełm leśnej czaty | Pospolity | 3,92% | 1 |
-| Hełm jeleniego zastępu | Rzadki | 1% | 1 |
-| Hełm władcy kniei | Bardzo rzadki | 0,29% | 1 |
-| Tarcza olchowa | Pospolity | 3,92% | 1 |
-| Tarcza białego jelenia | Rzadki | 1% | 1 |
-| Tarcza tysiąca słojów | Bardzo rzadki | 0,29% | 1 |
-| Kaftan gajowego | Pospolity | 3,92% | 1 |
-| Zbroja strażnika ostępów | Rzadki | 1% | 1 |
-| Kiryś korzeni | Bardzo rzadki | 0,29% | 1 |
+| Hełm kościanej straży | Rzadki | 0,89% | 1 |
+| Miecz zapomnianej krypty | Bardzo rzadki | 0,25% | 1 |
+| Tarcza kościanych odłamków | Pospolity | 3,36% | 1 |
+| Pancerz strażnika grobów | Rzadki | 0,89% | 1 |
+| Łuk milczącej krypty | Bardzo rzadki | 0,25% | 1 |
+| Miecz cierniowego szlaku | Pospolity | 3,36% | 1 |
+| Hełm nitowanej straży | Rzadki | 0,89% | 1 |
+| Pierścień pradawnego echa | Niezwykle rzadki | 0,17% | 1 |
+| Elementarz Słońca | Pospolity | 3,36% | 1 |
+| Kodeks Korzeni | Rzadki | 0,89% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,25% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 0,17% | 1 |
+| Miecz olchowej straży | Pospolity | 3,36% | 1 |
+| Miecz Jeleniej Ścieżki | Rzadki | 0,89% | 1 |
+| Miecz zielonego tronu | Bardzo rzadki | 0,25% | 1 |
+| Hełm leśnej czaty | Pospolity | 3,36% | 1 |
+| Hełm jeleniego zastępu | Rzadki | 0,89% | 1 |
+| Hełm władcy kniei | Bardzo rzadki | 0,25% | 1 |
+| Tarcza olchowa | Pospolity | 3,36% | 1 |
+| Tarcza białego jelenia | Rzadki | 0,89% | 1 |
+| Tarcza tysiąca słojów | Bardzo rzadki | 0,25% | 1 |
+| Kaftan gajowego | Pospolity | 3,36% | 1 |
+| Zbroja strażnika ostępów | Rzadki | 0,89% | 1 |
+| Kiryś korzeni | Bardzo rzadki | 0,25% | 1 |
 
 ### Dzik
 
@@ -396,24 +433,28 @@ nowych tabel po pokonaniu.
 | Kieł dzika | Pospolity | 100% | 1 |
 | Skóra dzika | Pospolity | 60% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
-| Pancerz dziczej skóry | Rzadki | 1,39% | 1 |
-| Topór dziczego kła | Bardzo rzadki | 0,31% | 1 |
-| Buty dziczej skóry | Pospolity | 4,7% | 1 |
-| Tarcza leśnego odyńca | Rzadki | 1,39% | 1 |
-| Hełm odyńca | Bardzo rzadki | 0,31% | 1 |
-| Amulet wilczego serca | Niezwykle rzadki | 0,38% | 1 |
-| Topór leśniczego | Pospolity | 4,7% | 1 |
-| Topór rogatego łowcy | Rzadki | 1,39% | 1 |
-| Topór pradębu | Bardzo rzadki | 0,31% | 1 |
-| Kaftan gajowego | Pospolity | 4,7% | 1 |
-| Zbroja strażnika ostępów | Rzadki | 1,39% | 1 |
-| Kiryś korzeni | Bardzo rzadki | 0,31% | 1 |
-| Włócznia borowego | Pospolity | 4,7% | 1 |
-| Włócznia rykowiska | Rzadki | 1,39% | 1 |
-| Włócznia leśnego kręgu | Bardzo rzadki | 0,31% | 1 |
-| Hełm leśnej czaty | Pospolity | 4,7% | 1 |
-| Hełm jeleniego zastępu | Rzadki | 1,39% | 1 |
-| Hełm władcy kniei | Bardzo rzadki | 0,31% | 1 |
+| Pancerz dziczej skóry | Rzadki | 1,19% | 1 |
+| Topór dziczego kła | Bardzo rzadki | 0,26% | 1 |
+| Buty dziczej skóry | Pospolity | 3,92% | 1 |
+| Tarcza leśnego odyńca | Rzadki | 1,19% | 1 |
+| Hełm odyńca | Bardzo rzadki | 0,26% | 1 |
+| Amulet wilczego serca | Niezwykle rzadki | 0,19% | 1 |
+| Elementarz Słońca | Pospolity | 3,92% | 1 |
+| Kodeks Korzeni | Rzadki | 1,19% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,26% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 0,19% | 1 |
+| Topór leśniczego | Pospolity | 3,92% | 1 |
+| Topór rogatego łowcy | Rzadki | 1,19% | 1 |
+| Topór pradębu | Bardzo rzadki | 0,26% | 1 |
+| Kaftan gajowego | Pospolity | 3,92% | 1 |
+| Zbroja strażnika ostępów | Rzadki | 1,19% | 1 |
+| Kiryś korzeni | Bardzo rzadki | 0,26% | 1 |
+| Włócznia borowego | Pospolity | 3,92% | 1 |
+| Włócznia rykowiska | Rzadki | 1,19% | 1 |
+| Włócznia leśnego kręgu | Bardzo rzadki | 0,26% | 1 |
+| Hełm leśnej czaty | Pospolity | 3,92% | 1 |
+| Hełm jeleniego zastępu | Rzadki | 1,19% | 1 |
+| Hełm władcy kniei | Bardzo rzadki | 0,26% | 1 |
 
 ### Leśny rozbójnik
 
@@ -421,30 +462,34 @@ nowych tabel po pokonaniu.
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 4–15 |
 | Odznaka rozbójnika | Rzadki | 100% | 1 |
-| Sztylet łowcy | Rzadki | 1,17% | 1 |
+| Sztylet łowcy | Rzadki | 1,04% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1–2 |
-| Łuk leśnego rozbójnika | Rzadki | 1,17% | 1 |
-| Buty cichego kroku | Rzadki | 1,17% | 1 |
+| Łuk leśnego rozbójnika | Rzadki | 1,04% | 1 |
+| Buty cichego kroku | Rzadki | 1,04% | 1 |
 | Strzały | Pospolity | 60% | 5–10 |
-| Szabla leśnego rabusia | Pospolity | 2,94% | 1 |
-| Hełm z leśnej zasadzki | Rzadki | 1,17% | 1 |
-| Sygnet króla bezdroży | Bardzo rzadki | 0,44% | 1 |
-| Tasak starego traktu | Pospolity | 2,94% | 1 |
-| Przeszywanica rozbójników | Pospolity | 2,94% | 1 |
-| Włócznia jesionowa | Pospolity | 2,94% | 1 |
-| Płaszcz nocnego jedwabiu | Niezwykle rzadki | 0,47% | 1 |
-| Miecz olchowej straży | Pospolity | 2,94% | 1 |
-| Miecz Jeleniej Ścieżki | Rzadki | 1,17% | 1 |
-| Miecz zielonego tronu | Bardzo rzadki | 0,44% | 1 |
-| Topór leśniczego | Pospolity | 2,94% | 1 |
-| Topór rogatego łowcy | Rzadki | 1,17% | 1 |
-| Topór pradębu | Bardzo rzadki | 0,44% | 1 |
-| Płaszcz poszycia | Pospolity | 2,94% | 1 |
-| Płaszcz łani | Rzadki | 1,17% | 1 |
-| Płaszcz drzewców | Bardzo rzadki | 0,44% | 1 |
-| Łuk z leśnej polany | Pospolity | 2,94% | 1 |
-| Łuk jeleniego tropu | Rzadki | 1,17% | 1 |
-| Łuk szumiących koron | Bardzo rzadki | 0,44% | 1 |
+| Szabla leśnego rabusia | Pospolity | 2,61% | 1 |
+| Hełm z leśnej zasadzki | Rzadki | 1,04% | 1 |
+| Sygnet króla bezdroży | Bardzo rzadki | 0,36% | 1 |
+| Tasak starego traktu | Pospolity | 2,61% | 1 |
+| Przeszywanica rozbójników | Pospolity | 2,61% | 1 |
+| Włócznia jesionowa | Pospolity | 2,61% | 1 |
+| Płaszcz nocnego jedwabiu | Niezwykle rzadki | 0,23% | 1 |
+| Elementarz Słońca | Pospolity | 2,61% | 1 |
+| Kodeks Korzeni | Rzadki | 1,04% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,36% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 0,23% | 1 |
+| Miecz olchowej straży | Pospolity | 2,61% | 1 |
+| Miecz Jeleniej Ścieżki | Rzadki | 1,04% | 1 |
+| Miecz zielonego tronu | Bardzo rzadki | 0,36% | 1 |
+| Topór leśniczego | Pospolity | 2,61% | 1 |
+| Topór rogatego łowcy | Rzadki | 1,04% | 1 |
+| Topór pradębu | Bardzo rzadki | 0,36% | 1 |
+| Płaszcz poszycia | Pospolity | 2,61% | 1 |
+| Płaszcz łani | Rzadki | 1,04% | 1 |
+| Płaszcz drzewców | Bardzo rzadki | 0,36% | 1 |
+| Łuk z leśnej polany | Pospolity | 2,61% | 1 |
+| Łuk jeleniego tropu | Rzadki | 1,04% | 1 |
+| Łuk szumiących koron | Bardzo rzadki | 0,36% | 1 |
 
 ### Ożywione drzewo
 
@@ -454,27 +499,31 @@ nowych tabel po pokonaniu.
 | Prastara kora | Pospolity | 100% | 1 |
 | Esencja kniei | Rzadki | 15% | 1 |
 | Kamień runiczny | Bardzo rzadki | 4% | 1 |
-| Tarcza prastarych korzeni | Rzadki | 1,08% | 1 |
-| Amulet serca kniei | Bardzo rzadki | 0,38% | 1 |
-| Hełm starej kory | Pospolity | 4,7% | 1 |
-| Buty splecionych korzeni | Rzadki | 1,08% | 1 |
-| Łuk przebudzonej kniei | Niezwykle rzadki | 0,5% | 1 |
-| Miecz porannej rosy | Rzadki | 1,08% | 1 |
-| Kiryś żywej kory | Bardzo rzadki | 0,38% | 1 |
-| Włócznia cierni kniei | Rzadki | 1,08% | 1 |
-| Krąg żelaznego drewna | Rzadki | 1,08% | 1 |
-| Włócznia borowego | Pospolity | 4,7% | 1 |
-| Włócznia rykowiska | Rzadki | 1,08% | 1 |
-| Włócznia leśnego kręgu | Bardzo rzadki | 0,38% | 1 |
-| Tarcza olchowa | Pospolity | 4,7% | 1 |
-| Tarcza białego jelenia | Rzadki | 1,08% | 1 |
-| Tarcza tysiąca słojów | Bardzo rzadki | 0,38% | 1 |
-| Liść starego dębu | Pospolity | 4,7% | 1 |
-| Poroże kniei | Rzadki | 1,08% | 1 |
-| Drzewo przodków | Bardzo rzadki | 0,38% | 1 |
-| Kaftan gajowego | Pospolity | 4,7% | 1 |
-| Zbroja strażnika ostępów | Rzadki | 1,08% | 1 |
-| Kiryś korzeni | Bardzo rzadki | 0,38% | 1 |
+| Tarcza prastarych korzeni | Rzadki | 0,97% | 1 |
+| Amulet serca kniei | Bardzo rzadki | 0,33% | 1 |
+| Hełm starej kory | Pospolity | 3,92% | 1 |
+| Buty splecionych korzeni | Rzadki | 0,97% | 1 |
+| Łuk przebudzonej kniei | Niezwykle rzadki | 0,25% | 1 |
+| Miecz porannej rosy | Rzadki | 0,97% | 1 |
+| Kiryś żywej kory | Bardzo rzadki | 0,33% | 1 |
+| Włócznia cierni kniei | Rzadki | 0,97% | 1 |
+| Krąg żelaznego drewna | Rzadki | 0,97% | 1 |
+| Elementarz Słońca | Pospolity | 3,92% | 1 |
+| Kodeks Korzeni | Rzadki | 0,97% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,33% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 0,25% | 1 |
+| Włócznia borowego | Pospolity | 3,92% | 1 |
+| Włócznia rykowiska | Rzadki | 0,97% | 1 |
+| Włócznia leśnego kręgu | Bardzo rzadki | 0,33% | 1 |
+| Tarcza olchowa | Pospolity | 3,92% | 1 |
+| Tarcza białego jelenia | Rzadki | 0,97% | 1 |
+| Tarcza tysiąca słojów | Bardzo rzadki | 0,33% | 1 |
+| Liść starego dębu | Pospolity | 3,92% | 1 |
+| Poroże kniei | Rzadki | 0,97% | 1 |
+| Drzewo przodków | Bardzo rzadki | 0,33% | 1 |
+| Kaftan gajowego | Pospolity | 3,92% | 1 |
+| Zbroja strażnika ostępów | Rzadki | 0,97% | 1 |
+| Kiryś korzeni | Bardzo rzadki | 0,33% | 1 |
 
 ### Kamienny Strażnik (boss)
 
@@ -482,28 +531,31 @@ nowych tabel po pokonaniu.
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 25–45 |
 | Rdzeń Kamiennego Strażnika | Rzadki | 100% | 1 |
-| Runiczne ostrze strażnika | Bardzo rzadki | 2,86% | 1 |
-| Zbroja kamiennego strażnika | Bardzo rzadki | 2,86% | 1 |
-| Hełm mchu i kamienia | Rzadki | 7,33% | 1 |
+| Runiczne ostrze strażnika | Bardzo rzadki | 2,5% | 1 |
+| Zbroja kamiennego strażnika | Bardzo rzadki | 2,5% | 1 |
+| Hełm mchu i kamienia | Rzadki | 6,29% | 1 |
 | Część Serca Świtu | Niezwykle rzadki | 100% | 1 |
 | Esencja kniei | Rzadki | 15% | 1–2 |
 | Kamień runiczny | Bardzo rzadki | 4% | 1 |
-| Pierścień pradawnego echa | Niezwykle rzadki | 1,33% | 1 |
+| Pierścień pradawnego echa | Niezwykle rzadki | 1% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1–2 |
 | Mikstura many | Pospolity | 60% | 1–2 |
 | Odłamek echa | Rzadki | 15% | 1 |
-| Nagolenniki omszałych ruin | Rzadki | 7,33% | 1 |
-| Tarcza pieczęci strażnika | Bardzo rzadki | 2,86% | 1 |
-| Topór przebudzonej skały | Niezwykle rzadki | 1,33% | 1 |
-| Topór kamiennej przysięgi | Niezwykle rzadki | 1,33% | 1 |
-| Topór rogatego łowcy | Rzadki | 7,33% | 1 |
-| Topór pradębu | Bardzo rzadki | 2,86% | 1 |
-| Miecz Jeleniej Ścieżki | Rzadki | 7,33% | 1 |
-| Miecz zielonego tronu | Bardzo rzadki | 2,86% | 1 |
-| Tarcza białego jelenia | Rzadki | 7,33% | 1 |
-| Tarcza tysiąca słojów | Bardzo rzadki | 2,86% | 1 |
-| Zbroja strażnika ostępów | Rzadki | 7,33% | 1 |
-| Kiryś korzeni | Bardzo rzadki | 2,86% | 1 |
+| Nagolenniki omszałych ruin | Rzadki | 6,29% | 1 |
+| Tarcza pieczęci strażnika | Bardzo rzadki | 2,5% | 1 |
+| Topór przebudzonej skały | Niezwykle rzadki | 1% | 1 |
+| Topór kamiennej przysięgi | Niezwykle rzadki | 1% | 1 |
+| Kodeks Korzeni | Rzadki | 6,29% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 2,5% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 1% | 1 |
+| Topór rogatego łowcy | Rzadki | 6,29% | 1 |
+| Topór pradębu | Bardzo rzadki | 2,5% | 1 |
+| Miecz Jeleniej Ścieżki | Rzadki | 6,29% | 1 |
+| Miecz zielonego tronu | Bardzo rzadki | 2,5% | 1 |
+| Tarcza białego jelenia | Rzadki | 6,29% | 1 |
+| Tarcza tysiąca słojów | Bardzo rzadki | 2,5% | 1 |
+| Zbroja strażnika ostępów | Rzadki | 6,29% | 1 |
+| Kiryś korzeni | Bardzo rzadki | 2,5% | 1 |
 
 ## Pustynia — łup według gatunku
 
@@ -516,27 +568,31 @@ nowych tabel po pokonaniu.
 | Woreczek jadu | Rzadki | 15% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
 | Mikstura many | Pospolity | 60% | 1 |
-| Sztylet bursztynowego żądła | Rzadki | 1,14% | 1 |
-| Topór pustynnego żądła | Pospolity | 4,7% | 1 |
-| Tarcza bursztynowego żądła | Rzadki | 1,14% | 1 |
-| Pierścień pustynnego bursztynu | Bardzo rzadki | 0,58% | 1 |
-| Łuk bursztynowej oazy | Rzadki | 1,14% | 1 |
-| Pancerz bursztynowego żądła | Rzadki | 1,14% | 1 |
-| Sztylet słonecznego szkła | Rzadki | 1,14% | 1 |
-| Włócznia bursztynowej oazy | Rzadki | 1,14% | 1 |
-| Amulet władcy węży | Niezwykle rzadki | 0,75% | 1 |
-| Włócznia przewodnika | Pospolity | 4,7% | 1 |
-| Włócznia lazurytu | Rzadki | 1,14% | 1 |
-| Włócznia słonecznego dysku | Bardzo rzadki | 0,58% | 1 |
-| Sztylet spiekoty | Pospolity | 4,7% | 1 |
-| Sztylet pałacowy | Rzadki | 1,14% | 1 |
-| Sztylet królowej wydm | Bardzo rzadki | 0,58% | 1 |
-| Topór wydmowego szlaku | Pospolity | 4,7% | 1 |
-| Topór turkusowego dworu | Rzadki | 1,14% | 1 |
-| Topór synów słońca | Bardzo rzadki | 0,58% | 1 |
-| Tarcza karawannika | Pospolity | 4,7% | 1 |
-| Tarcza lazurowej bramy | Rzadki | 1,14% | 1 |
-| Tarcza południa | Bardzo rzadki | 0,58% | 1 |
+| Sztylet bursztynowego żądła | Rzadki | 1,03% | 1 |
+| Topór pustynnego żądła | Pospolity | 3,92% | 1 |
+| Tarcza bursztynowego żądła | Rzadki | 1,03% | 1 |
+| Pierścień pustynnego bursztynu | Bardzo rzadki | 0,48% | 1 |
+| Łuk bursztynowej oazy | Rzadki | 1,03% | 1 |
+| Pancerz bursztynowego żądła | Rzadki | 1,03% | 1 |
+| Sztylet słonecznego szkła | Rzadki | 1,03% | 1 |
+| Włócznia bursztynowej oazy | Rzadki | 1,03% | 1 |
+| Amulet władcy węży | Niezwykle rzadki | 0,38% | 1 |
+| Elementarz Słońca | Pospolity | 3,92% | 1 |
+| Kodeks Korzeni | Rzadki | 1,03% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,48% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 0,38% | 1 |
+| Włócznia przewodnika | Pospolity | 3,92% | 1 |
+| Włócznia lazurytu | Rzadki | 1,03% | 1 |
+| Włócznia słonecznego dysku | Bardzo rzadki | 0,48% | 1 |
+| Sztylet spiekoty | Pospolity | 3,92% | 1 |
+| Sztylet pałacowy | Rzadki | 1,03% | 1 |
+| Sztylet królowej wydm | Bardzo rzadki | 0,48% | 1 |
+| Topór wydmowego szlaku | Pospolity | 3,92% | 1 |
+| Topór turkusowego dworu | Rzadki | 1,03% | 1 |
+| Topór synów słońca | Bardzo rzadki | 0,48% | 1 |
+| Tarcza karawannika | Pospolity | 3,92% | 1 |
+| Tarcza lazurowej bramy | Rzadki | 1,03% | 1 |
+| Tarcza południa | Bardzo rzadki | 0,48% | 1 |
 
 ### Szakal wydmowy
 
@@ -546,23 +602,27 @@ nowych tabel po pokonaniu.
 | Ogon szakala | Pospolity | 100% | 1 |
 | Esencja piasku | Bardzo rzadki | 4% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
-| Buty piaskowej kobry | Rzadki | 1,91% | 1 |
-| Włócznia bursztynowej oazy | Rzadki | 1,91% | 1 |
-| Łuk pustynnego mirażu | Bardzo rzadki | 0,59% | 1 |
-| Płaszcz piaskowych łusek | Pospolity | 4,69% | 1 |
-| Amulet wilczego serca | Niezwykle rzadki | 0,77% | 1 |
-| Szabla karawany | Pospolity | 4,69% | 1 |
-| Miecz lazurowej oazy | Rzadki | 1,91% | 1 |
-| Szabla złotego zenitu | Bardzo rzadki | 0,59% | 1 |
-| Buty przewodnika | Pospolity | 4,69% | 1 |
-| Buty z błękitnej oazy | Rzadki | 1,91% | 1 |
-| Buty pałacowego posła | Bardzo rzadki | 0,59% | 1 |
-| Łuk straży studni | Pospolity | 4,69% | 1 |
-| Łuk błękitnej studni | Rzadki | 1,91% | 1 |
-| Łuk nieba nad wydmą | Bardzo rzadki | 0,59% | 1 |
-| Włócznia przewodnika | Pospolity | 4,69% | 1 |
-| Włócznia lazurytu | Rzadki | 1,91% | 1 |
-| Włócznia słonecznego dysku | Bardzo rzadki | 0,59% | 1 |
+| Buty piaskowej kobry | Rzadki | 1,64% | 1 |
+| Włócznia bursztynowej oazy | Rzadki | 1,64% | 1 |
+| Łuk pustynnego mirażu | Bardzo rzadki | 0,49% | 1 |
+| Płaszcz piaskowych łusek | Pospolity | 3,91% | 1 |
+| Amulet wilczego serca | Niezwykle rzadki | 0,39% | 1 |
+| Elementarz Słońca | Pospolity | 3,91% | 1 |
+| Kodeks Korzeni | Rzadki | 1,64% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,49% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 0,39% | 1 |
+| Szabla karawany | Pospolity | 3,91% | 1 |
+| Miecz lazurowej oazy | Rzadki | 1,64% | 1 |
+| Szabla złotego zenitu | Bardzo rzadki | 0,49% | 1 |
+| Buty przewodnika | Pospolity | 3,91% | 1 |
+| Buty z błękitnej oazy | Rzadki | 1,64% | 1 |
+| Buty pałacowego posła | Bardzo rzadki | 0,49% | 1 |
+| Łuk straży studni | Pospolity | 3,91% | 1 |
+| Łuk błękitnej studni | Rzadki | 1,64% | 1 |
+| Łuk nieba nad wydmą | Bardzo rzadki | 0,49% | 1 |
+| Włócznia przewodnika | Pospolity | 3,91% | 1 |
+| Włócznia lazurytu | Rzadki | 1,64% | 1 |
+| Włócznia słonecznego dysku | Bardzo rzadki | 0,49% | 1 |
 
 ### Kobra piaskowa
 
@@ -572,26 +632,30 @@ nowych tabel po pokonaniu.
 | Łuska kobry | Pospolity | 100% | 1 |
 | Woreczek jadu | Rzadki | 15% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
-| Buty piaskowej kobry | Rzadki | 1,84% | 1 |
-| Pierścień jadowitego splotu | Bardzo rzadki | 0,56% | 1 |
-| Łuk pustynnego mirażu | Bardzo rzadki | 0,56% | 1 |
-| Płaszcz piaskowych łusek | Pospolity | 3,85% | 1 |
-| Tarcza złocistej kobry | Rzadki | 1,84% | 1 |
-| Amulet władcy węży | Niezwykle rzadki | 0,97% | 1 |
-| Miecz słonecznego szlaku | Rzadki | 1,84% | 1 |
-| Łuk trzcinowej oazy | Pospolity | 3,85% | 1 |
-| Sztylet spiekoty | Pospolity | 3,85% | 1 |
-| Sztylet pałacowy | Rzadki | 1,84% | 1 |
-| Sztylet królowej wydm | Bardzo rzadki | 0,56% | 1 |
-| Buty przewodnika | Pospolity | 3,85% | 1 |
-| Buty z błękitnej oazy | Rzadki | 1,84% | 1 |
-| Buty pałacowego posła | Bardzo rzadki | 0,56% | 1 |
-| Płaszcz wędrownej wydmy | Pospolity | 3,85% | 1 |
-| Płaszcz turkusowej nocy | Rzadki | 1,84% | 1 |
-| Płaszcz złotego nieba | Bardzo rzadki | 0,56% | 1 |
-| Słońce karawan | Pospolity | 3,85% | 1 |
-| Skarabeusz oazy | Rzadki | 1,84% | 1 |
-| Skrzydlate słońce | Bardzo rzadki | 0,56% | 1 |
+| Buty piaskowej kobry | Rzadki | 1,61% | 1 |
+| Pierścień jadowitego splotu | Bardzo rzadki | 0,48% | 1 |
+| Łuk pustynnego mirażu | Bardzo rzadki | 0,48% | 1 |
+| Płaszcz piaskowych łusek | Pospolity | 3,3% | 1 |
+| Tarcza złocistej kobry | Rzadki | 1,61% | 1 |
+| Amulet władcy węży | Niezwykle rzadki | 0,48% | 1 |
+| Miecz słonecznego szlaku | Rzadki | 1,61% | 1 |
+| Łuk trzcinowej oazy | Pospolity | 3,3% | 1 |
+| Elementarz Słońca | Pospolity | 3,3% | 1 |
+| Kodeks Korzeni | Rzadki | 1,61% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,48% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 0,48% | 1 |
+| Sztylet spiekoty | Pospolity | 3,3% | 1 |
+| Sztylet pałacowy | Rzadki | 1,61% | 1 |
+| Sztylet królowej wydm | Bardzo rzadki | 0,48% | 1 |
+| Buty przewodnika | Pospolity | 3,3% | 1 |
+| Buty z błękitnej oazy | Rzadki | 1,61% | 1 |
+| Buty pałacowego posła | Bardzo rzadki | 0,48% | 1 |
+| Płaszcz wędrownej wydmy | Pospolity | 3,3% | 1 |
+| Płaszcz turkusowej nocy | Rzadki | 1,61% | 1 |
+| Płaszcz złotego nieba | Bardzo rzadki | 0,48% | 1 |
+| Słońce karawan | Pospolity | 3,3% | 1 |
+| Skarabeusz oazy | Rzadki | 1,61% | 1 |
+| Skrzydlate słońce | Bardzo rzadki | 0,48% | 1 |
 
 ### Skarabeusz miedziany
 
@@ -600,28 +664,32 @@ nowych tabel po pokonaniu.
 | Złote monety | Pospolity | 60% | 8–22 |
 | Pancerz skarabeusza | Pospolity | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 1 |
-| Hełm miedzianego skarabeusza | Rzadki | 2,31% | 1 |
+| Hełm miedzianego skarabeusza | Rzadki | 1,98% | 1 |
 | Strzały | Pospolity | 60% | 5–10 |
-| Zbroja pustynnego skarabeusza | Bardzo rzadki | 0,52% | 1 |
-| Tarcza pustynnego monolitu | Bardzo rzadki | 0,52% | 1 |
-| Buty miedzianego szlaku | Pospolity | 3,26% | 1 |
-| Topór pancernej skorupy | Rzadki | 2,31% | 1 |
-| Sygnet słonecznego skarabeusza | Niezwykle rzadki | 1,1% | 1 |
-| Miedziany toporek | Pospolity | 3,26% | 1 |
-| Pancerz łuskowy wydm | Pospolity | 3,26% | 1 |
-| Słoneczny dysk wydm | Bardzo rzadki | 0,52% | 1 |
-| Hełm pustynnej wachty | Pospolity | 3,26% | 1 |
-| Hełm straży oazy | Rzadki | 2,31% | 1 |
-| Hełm złotych skrzydeł | Bardzo rzadki | 0,52% | 1 |
-| Pancerz solnego szlaku | Pospolity | 3,26% | 1 |
-| Zbroja straży studni | Rzadki | 2,31% | 1 |
-| Kiryś władcy wydm | Bardzo rzadki | 0,52% | 1 |
-| Tarcza karawannika | Pospolity | 3,26% | 1 |
-| Tarcza lazurowej bramy | Rzadki | 2,31% | 1 |
-| Tarcza południa | Bardzo rzadki | 0,52% | 1 |
-| Topór wydmowego szlaku | Pospolity | 3,26% | 1 |
-| Topór turkusowego dworu | Rzadki | 2,31% | 1 |
-| Topór synów słońca | Bardzo rzadki | 0,52% | 1 |
+| Zbroja pustynnego skarabeusza | Bardzo rzadki | 0,45% | 1 |
+| Tarcza pustynnego monolitu | Bardzo rzadki | 0,45% | 1 |
+| Buty miedzianego szlaku | Pospolity | 2,85% | 1 |
+| Topór pancernej skorupy | Rzadki | 1,98% | 1 |
+| Sygnet słonecznego skarabeusza | Niezwykle rzadki | 0,55% | 1 |
+| Miedziany toporek | Pospolity | 2,85% | 1 |
+| Pancerz łuskowy wydm | Pospolity | 2,85% | 1 |
+| Słoneczny dysk wydm | Bardzo rzadki | 0,45% | 1 |
+| Elementarz Słońca | Pospolity | 2,85% | 1 |
+| Kodeks Korzeni | Rzadki | 1,98% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,45% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 0,55% | 1 |
+| Hełm pustynnej wachty | Pospolity | 2,85% | 1 |
+| Hełm straży oazy | Rzadki | 1,98% | 1 |
+| Hełm złotych skrzydeł | Bardzo rzadki | 0,45% | 1 |
+| Pancerz solnego szlaku | Pospolity | 2,85% | 1 |
+| Zbroja straży studni | Rzadki | 1,98% | 1 |
+| Kiryś władcy wydm | Bardzo rzadki | 0,45% | 1 |
+| Tarcza karawannika | Pospolity | 2,85% | 1 |
+| Tarcza lazurowej bramy | Rzadki | 1,98% | 1 |
+| Tarcza południa | Bardzo rzadki | 0,45% | 1 |
+| Topór wydmowego szlaku | Pospolity | 2,85% | 1 |
+| Topór turkusowego dworu | Rzadki | 1,98% | 1 |
+| Topór synów słońca | Bardzo rzadki | 0,45% | 1 |
 
 ### Oko Wydm
 
@@ -632,25 +700,29 @@ nowych tabel po pokonaniu.
 | Esencja piasku | Bardzo rzadki | 4% | 1–2 |
 | Odłamek echa | Rzadki | 15% | 1 |
 | Mikstura many | Pospolity | 60% | 1 |
-| Pierścień pustynnego bursztynu | Bardzo rzadki | 0,49% | 1 |
-| Tarcza pustynnego monolitu | Bardzo rzadki | 0,49% | 1 |
-| Szabla pękniętego mirażu | Bardzo rzadki | 0,49% | 1 |
-| Przyłbica słonecznej warty | Bardzo rzadki | 0,49% | 1 |
-| Łuk trzcinowej oazy | Pospolity | 4,5% | 1 |
-| Łuk bursztynowej oazy | Rzadki | 2,96% | 1 |
-| Sygnet słonecznego skarabeusza | Niezwykle rzadki | 1,24% | 1 |
-| Łuk straży studni | Pospolity | 4,5% | 1 |
-| Łuk błękitnej studni | Rzadki | 2,96% | 1 |
-| Łuk nieba nad wydmą | Bardzo rzadki | 0,49% | 1 |
-| Pierścień suchej studni | Pospolity | 4,5% | 1 |
-| Sygnet skryby oazy | Rzadki | 2,96% | 1 |
-| Pierścień zenitu | Bardzo rzadki | 0,49% | 1 |
-| Szabla karawany | Pospolity | 4,5% | 1 |
-| Miecz lazurowej oazy | Rzadki | 2,96% | 1 |
-| Szabla złotego zenitu | Bardzo rzadki | 0,49% | 1 |
-| Słońce karawan | Pospolity | 4,5% | 1 |
-| Skarabeusz oazy | Rzadki | 2,96% | 1 |
-| Skrzydlate słońce | Bardzo rzadki | 0,49% | 1 |
+| Pierścień pustynnego bursztynu | Bardzo rzadki | 0,43% | 1 |
+| Tarcza pustynnego monolitu | Bardzo rzadki | 0,43% | 1 |
+| Szabla pękniętego mirażu | Bardzo rzadki | 0,43% | 1 |
+| Przyłbica słonecznej warty | Bardzo rzadki | 0,43% | 1 |
+| Łuk trzcinowej oazy | Pospolity | 3,75% | 1 |
+| Łuk bursztynowej oazy | Rzadki | 2,46% | 1 |
+| Sygnet słonecznego skarabeusza | Niezwykle rzadki | 0,62% | 1 |
+| Elementarz Słońca | Pospolity | 3,75% | 1 |
+| Kodeks Korzeni | Rzadki | 2,46% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,43% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 0,62% | 1 |
+| Łuk straży studni | Pospolity | 3,75% | 1 |
+| Łuk błękitnej studni | Rzadki | 2,46% | 1 |
+| Łuk nieba nad wydmą | Bardzo rzadki | 0,43% | 1 |
+| Pierścień suchej studni | Pospolity | 3,75% | 1 |
+| Sygnet skryby oazy | Rzadki | 2,46% | 1 |
+| Pierścień zenitu | Bardzo rzadki | 0,43% | 1 |
+| Szabla karawany | Pospolity | 3,75% | 1 |
+| Miecz lazurowej oazy | Rzadki | 2,46% | 1 |
+| Szabla złotego zenitu | Bardzo rzadki | 0,43% | 1 |
+| Słońce karawan | Pospolity | 3,75% | 1 |
+| Skarabeusz oazy | Rzadki | 2,46% | 1 |
+| Skrzydlate słońce | Bardzo rzadki | 0,43% | 1 |
 
 ### Szklany żniwiarz
 
@@ -660,23 +732,27 @@ nowych tabel po pokonaniu.
 | Odłamek sierpa żniwiarza | Pospolity | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 1 |
 | Mikstura many | Pospolity | 60% | 1 |
-| Sztylet szklistego żaru | Rzadki | 2,77% | 1 |
-| Miecz słonecznego szlaku | Rzadki | 2,77% | 1 |
-| Pancerz łuskowy wydm | Pospolity | 4,4% | 1 |
-| Szabla pękniętego mirażu | Bardzo rzadki | 0,88% | 1 |
-| Płaszcz piaskowej burzy | Niezwykle rzadki | 1,5% | 1 |
-| Szabla karawany | Pospolity | 4,4% | 1 |
-| Miecz lazurowej oazy | Rzadki | 2,77% | 1 |
-| Szabla złotego zenitu | Bardzo rzadki | 0,88% | 1 |
-| Pancerz solnego szlaku | Pospolity | 4,4% | 1 |
-| Zbroja straży studni | Rzadki | 2,77% | 1 |
-| Kiryś władcy wydm | Bardzo rzadki | 0,88% | 1 |
-| Płaszcz wędrownej wydmy | Pospolity | 4,4% | 1 |
-| Płaszcz turkusowej nocy | Rzadki | 2,77% | 1 |
-| Płaszcz złotego nieba | Bardzo rzadki | 0,88% | 1 |
-| Pierścień suchej studni | Pospolity | 4,4% | 1 |
-| Sygnet skryby oazy | Rzadki | 2,77% | 1 |
-| Pierścień zenitu | Bardzo rzadki | 0,88% | 1 |
+| Sztylet szklistego żaru | Rzadki | 2,37% | 1 |
+| Miecz słonecznego szlaku | Rzadki | 2,37% | 1 |
+| Pancerz łuskowy wydm | Pospolity | 3,67% | 1 |
+| Szabla pękniętego mirażu | Bardzo rzadki | 0,73% | 1 |
+| Płaszcz piaskowej burzy | Niezwykle rzadki | 0,75% | 1 |
+| Elementarz Słońca | Pospolity | 3,67% | 1 |
+| Kodeks Korzeni | Rzadki | 2,37% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,73% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 0,75% | 1 |
+| Szabla karawany | Pospolity | 3,67% | 1 |
+| Miecz lazurowej oazy | Rzadki | 2,37% | 1 |
+| Szabla złotego zenitu | Bardzo rzadki | 0,73% | 1 |
+| Pancerz solnego szlaku | Pospolity | 3,67% | 1 |
+| Zbroja straży studni | Rzadki | 2,37% | 1 |
+| Kiryś władcy wydm | Bardzo rzadki | 0,73% | 1 |
+| Płaszcz wędrownej wydmy | Pospolity | 3,67% | 1 |
+| Płaszcz turkusowej nocy | Rzadki | 2,37% | 1 |
+| Płaszcz złotego nieba | Bardzo rzadki | 0,73% | 1 |
+| Pierścień suchej studni | Pospolity | 3,67% | 1 |
+| Sygnet skryby oazy | Rzadki | 2,37% | 1 |
+| Pierścień zenitu | Bardzo rzadki | 0,73% | 1 |
 
 ### Żywa Wydma (boss)
 
@@ -684,28 +760,31 @@ nowych tabel po pokonaniu.
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 60–110 |
 | Róża Żywej Wydmy | Rzadki | 100% | 1 |
-| Ostrze żywej wydmy | Niezwykle rzadki | 1,75% | 1 |
+| Ostrze żywej wydmy | Niezwykle rzadki | 1,4% | 1 |
 | Esencja piasku | Bardzo rzadki | 4% | 2–4 |
 | Mikstura many | Pospolity | 60% | 1–3 |
 | Część Serca Świtu | Niezwykle rzadki | 100% | 1 |
-| Płaszcz piaskowej burzy | Niezwykle rzadki | 1,75% | 1 |
-| Tarcza pustynnego monolitu | Bardzo rzadki | 3,5% | 1 |
-| Amulet palącego słońca | Bardzo rzadki | 3,5% | 1 |
-| Łuk pustynnego mirażu | Bardzo rzadki | 3,5% | 1 |
+| Płaszcz piaskowej burzy | Niezwykle rzadki | 1,4% | 1 |
+| Tarcza pustynnego monolitu | Bardzo rzadki | 3,11% | 1 |
+| Amulet palącego słońca | Bardzo rzadki | 3,11% | 1 |
+| Łuk pustynnego mirażu | Bardzo rzadki | 3,11% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1–3 |
 | Odłamek echa | Rzadki | 15% | 1 |
-| Buty wędrującej wydmy | Rzadki | 8,4% | 1 |
-| Hełm serca pustyni | Bardzo rzadki | 3,5% | 1 |
-| Łuk ostatniej jutrzenki | Niezwykle rzadki | 1,75% | 1 |
-| Kiryś Słonecznej Pieczęci | Niezwykle rzadki | 1,75% | 1 |
-| Miecz lazurowej oazy | Rzadki | 8,4% | 1 |
-| Szabla złotego zenitu | Bardzo rzadki | 3,5% | 1 |
-| Łuk błękitnej studni | Rzadki | 8,4% | 1 |
-| Łuk nieba nad wydmą | Bardzo rzadki | 3,5% | 1 |
-| Hełm straży oazy | Rzadki | 8,4% | 1 |
-| Hełm złotych skrzydeł | Bardzo rzadki | 3,5% | 1 |
-| Płaszcz turkusowej nocy | Rzadki | 8,4% | 1 |
-| Płaszcz złotego nieba | Bardzo rzadki | 3,5% | 1 |
+| Buty wędrującej wydmy | Rzadki | 7% | 1 |
+| Hełm serca pustyni | Bardzo rzadki | 3,11% | 1 |
+| Łuk ostatniej jutrzenki | Niezwykle rzadki | 1,4% | 1 |
+| Kiryś Słonecznej Pieczęci | Niezwykle rzadki | 1,4% | 1 |
+| Kodeks Korzeni | Rzadki | 7% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 3,11% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 1,4% | 1 |
+| Miecz lazurowej oazy | Rzadki | 7% | 1 |
+| Szabla złotego zenitu | Bardzo rzadki | 3,11% | 1 |
+| Łuk błękitnej studni | Rzadki | 7% | 1 |
+| Łuk nieba nad wydmą | Bardzo rzadki | 3,11% | 1 |
+| Hełm straży oazy | Rzadki | 7% | 1 |
+| Hełm złotych skrzydeł | Bardzo rzadki | 3,11% | 1 |
+| Płaszcz turkusowej nocy | Rzadki | 7% | 1 |
+| Płaszcz złotego nieba | Bardzo rzadki | 3,11% | 1 |
 
 ## Kaldera Popiołu — łup według gatunku
 
@@ -717,22 +796,26 @@ nowych tabel po pokonaniu.
 | Różek chochlika | Pospolity | 100% | 1 |
 | Mikstura many | Pospolity | 60% | 1–2 |
 | Odłamek echa | Rzadki | 15% | 1 |
-| Pierścień żaru | Bardzo rzadki | 0,99% | 1 |
-| Płaszcz z wilczej skóry | Rzadki | 3,56% | 1 |
-| Topór przebudzonej skały | Niezwykle rzadki | 1,75% | 1 |
-| Topór żużlowego haka | Pospolity | 4,5% | 1 |
-| Sztylet węglarza | Pospolity | 4,5% | 1 |
-| Sztylet lawowego szkła | Rzadki | 3,56% | 1 |
-| Sztylet szkarłatnego pióra | Bardzo rzadki | 0,99% | 1 |
-| Płaszcz palacza | Pospolity | 4,5% | 1 |
-| Płaszcz czarnego dymu | Rzadki | 3,56% | 1 |
-| Płaszcz z popiołów | Bardzo rzadki | 0,99% | 1 |
-| Łuk kopalnianej straży | Pospolity | 4,5% | 1 |
-| Łuk ognistego mostu | Rzadki | 3,56% | 1 |
-| Łuk skrzydeł feniksa | Bardzo rzadki | 0,99% | 1 |
-| Węgiel spod Kaldery | Pospolity | 4,5% | 1 |
-| Żyła magmy | Rzadki | 3,56% | 1 |
-| Feniks Kaldery | Bardzo rzadki | 0,99% | 1 |
+| Pierścień żaru | Bardzo rzadki | 0,82% | 1 |
+| Płaszcz z wilczej skóry | Rzadki | 2,97% | 1 |
+| Topór przebudzonej skały | Niezwykle rzadki | 0,88% | 1 |
+| Topór żużlowego haka | Pospolity | 3,75% | 1 |
+| Elementarz Słońca | Pospolity | 3,75% | 1 |
+| Kodeks Korzeni | Rzadki | 2,97% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,82% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 0,88% | 1 |
+| Sztylet węglarza | Pospolity | 3,75% | 1 |
+| Sztylet lawowego szkła | Rzadki | 2,97% | 1 |
+| Sztylet szkarłatnego pióra | Bardzo rzadki | 0,82% | 1 |
+| Płaszcz palacza | Pospolity | 3,75% | 1 |
+| Płaszcz czarnego dymu | Rzadki | 2,97% | 1 |
+| Płaszcz z popiołów | Bardzo rzadki | 0,82% | 1 |
+| Łuk kopalnianej straży | Pospolity | 3,75% | 1 |
+| Łuk ognistego mostu | Rzadki | 2,97% | 1 |
+| Łuk skrzydeł feniksa | Bardzo rzadki | 0,82% | 1 |
+| Węgiel spod Kaldery | Pospolity | 3,75% | 1 |
+| Żyła magmy | Rzadki | 2,97% | 1 |
+| Feniks Kaldery | Bardzo rzadki | 0,82% | 1 |
 
 ### Salamandra lawowa
 
@@ -742,23 +825,27 @@ nowych tabel po pokonaniu.
 | Łuska salamandry | Pospolity | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
-| Buty podróżnika | Pospolity | 4,38% | 1 |
-| Sztylet łowcy | Rzadki | 3,16% | 1 |
-| Amulet palącego słońca | Bardzo rzadki | 1,08% | 1 |
-| Sztylet szklistego żaru | Rzadki | 3,16% | 1 |
-| Amulet władcy węży | Niezwykle rzadki | 1,99% | 1 |
-| Buty z czarnej huty | Pospolity | 4,38% | 1 |
-| Buty rozpalonego szlaku | Rzadki | 3,16% | 1 |
-| Buty tańca iskier | Bardzo rzadki | 1,08% | 1 |
-| Sztylet węglarza | Pospolity | 4,38% | 1 |
-| Sztylet lawowego szkła | Rzadki | 3,16% | 1 |
-| Sztylet szkarłatnego pióra | Bardzo rzadki | 1,08% | 1 |
-| Włócznia straży mostu | Pospolity | 4,38% | 1 |
-| Włócznia magmowej szczeliny | Rzadki | 3,16% | 1 |
-| Włócznia pierwszej iskry | Bardzo rzadki | 1,08% | 1 |
-| Pierścień hutnika | Pospolity | 4,38% | 1 |
-| Sygnet mistrza kuźni | Rzadki | 3,16% | 1 |
-| Pierścień odrodzenia | Bardzo rzadki | 1,08% | 1 |
+| Buty podróżnika | Pospolity | 3,68% | 1 |
+| Sztylet łowcy | Rzadki | 2,66% | 1 |
+| Amulet palącego słońca | Bardzo rzadki | 0,88% | 1 |
+| Sztylet szklistego żaru | Rzadki | 2,66% | 1 |
+| Amulet władcy węży | Niezwykle rzadki | 0,96% | 1 |
+| Elementarz Słońca | Pospolity | 3,68% | 1 |
+| Kodeks Korzeni | Rzadki | 2,66% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,88% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 0,96% | 1 |
+| Buty z czarnej huty | Pospolity | 3,68% | 1 |
+| Buty rozpalonego szlaku | Rzadki | 2,66% | 1 |
+| Buty tańca iskier | Bardzo rzadki | 0,88% | 1 |
+| Sztylet węglarza | Pospolity | 3,68% | 1 |
+| Sztylet lawowego szkła | Rzadki | 2,66% | 1 |
+| Sztylet szkarłatnego pióra | Bardzo rzadki | 0,88% | 1 |
+| Włócznia straży mostu | Pospolity | 3,68% | 1 |
+| Włócznia magmowej szczeliny | Rzadki | 2,66% | 1 |
+| Włócznia pierwszej iskry | Bardzo rzadki | 0,88% | 1 |
+| Pierścień hutnika | Pospolity | 3,68% | 1 |
+| Sygnet mistrza kuźni | Rzadki | 2,66% | 1 |
+| Pierścień odrodzenia | Bardzo rzadki | 0,88% | 1 |
 
 ### Żużlowy pełzacz
 
@@ -768,25 +855,29 @@ nowych tabel po pokonaniu.
 | Płytka żużlowego pełzacza | Pospolity | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 1 |
 | Kamień runiczny | Bardzo rzadki | 4% | 1 |
-| Zbroja zwiadowcy | Pospolity | 2,65% | 1 |
-| Tarcza dębowa | Pospolity | 2,65% | 1 |
-| Nagolenniki omszałych ruin | Rzadki | 4,04% | 1 |
-| Brygantyna popielna | Pospolity | 2,65% | 1 |
-| Topór żużlowego haka | Pospolity | 2,65% | 1 |
-| Zbroja obsydianowej straży | Bardzo rzadki | 1,17% | 1 |
-| Obsydianowy krąg kuźni | Niezwykle rzadki | 2,25% | 1 |
-| Hełm spod krateru | Pospolity | 2,65% | 1 |
-| Hełm obsydianowej warty | Rzadki | 4,04% | 1 |
-| Hełm płomiennej korony | Bardzo rzadki | 1,17% | 1 |
-| Tarcza czarnego szlaku | Pospolity | 2,65% | 1 |
-| Tarcza lawowego nurtu | Rzadki | 4,04% | 1 |
-| Tarcza feniksa | Bardzo rzadki | 1,17% | 1 |
-| Buty z czarnej huty | Pospolity | 2,65% | 1 |
-| Buty rozpalonego szlaku | Rzadki | 4,04% | 1 |
-| Buty tańca iskier | Bardzo rzadki | 1,17% | 1 |
-| Pancerz żużlowej straży | Pospolity | 2,65% | 1 |
-| Zbroja płynnej skały | Rzadki | 4,04% | 1 |
-| Kiryś ognistego ptaka | Bardzo rzadki | 1,17% | 1 |
+| Zbroja zwiadowcy | Pospolity | 2,36% | 1 |
+| Tarcza dębowa | Pospolity | 2,36% | 1 |
+| Nagolenniki omszałych ruin | Rzadki | 3,37% | 1 |
+| Brygantyna popielna | Pospolity | 2,36% | 1 |
+| Topór żużlowego haka | Pospolity | 2,36% | 1 |
+| Zbroja obsydianowej straży | Bardzo rzadki | 0,97% | 1 |
+| Obsydianowy krąg kuźni | Niezwykle rzadki | 1,12% | 1 |
+| Elementarz Słońca | Pospolity | 2,36% | 1 |
+| Kodeks Korzeni | Rzadki | 3,37% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,97% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 1,12% | 1 |
+| Hełm spod krateru | Pospolity | 2,36% | 1 |
+| Hełm obsydianowej warty | Rzadki | 3,37% | 1 |
+| Hełm płomiennej korony | Bardzo rzadki | 0,97% | 1 |
+| Tarcza czarnego szlaku | Pospolity | 2,36% | 1 |
+| Tarcza lawowego nurtu | Rzadki | 3,37% | 1 |
+| Tarcza feniksa | Bardzo rzadki | 0,97% | 1 |
+| Buty z czarnej huty | Pospolity | 2,36% | 1 |
+| Buty rozpalonego szlaku | Rzadki | 3,37% | 1 |
+| Buty tańca iskier | Bardzo rzadki | 0,97% | 1 |
+| Pancerz żużlowej straży | Pospolity | 2,36% | 1 |
+| Zbroja płynnej skały | Rzadki | 3,37% | 1 |
+| Kiryś ognistego ptaka | Bardzo rzadki | 0,97% | 1 |
 
 ### Popielny upiór
 
@@ -796,23 +887,27 @@ nowych tabel po pokonaniu.
 | Całun upiora | Pospolity | 100% | 1 |
 | Mikstura many | Pospolity | 60% | 1 |
 | Kamień runiczny | Bardzo rzadki | 4% | 1 |
-| Żelazny hełm | Rzadki | 3,47% | 1 |
-| Bursztynowy amulet | Rzadki | 3,47% | 1 |
-| Pierścień pradawnego echa | Niezwykle rzadki | 2,39% | 1 |
-| Sztylet leśnego pająka | Pospolity | 4,18% | 1 |
-| Pierścień żaru | Bardzo rzadki | 1,21% | 1 |
-| Węgiel spod Kaldery | Pospolity | 4,18% | 1 |
-| Żyła magmy | Rzadki | 3,47% | 1 |
-| Feniks Kaldery | Bardzo rzadki | 1,21% | 1 |
-| Pierścień hutnika | Pospolity | 4,18% | 1 |
-| Sygnet mistrza kuźni | Rzadki | 3,47% | 1 |
-| Pierścień odrodzenia | Bardzo rzadki | 1,21% | 1 |
-| Płaszcz palacza | Pospolity | 4,18% | 1 |
-| Płaszcz czarnego dymu | Rzadki | 3,47% | 1 |
-| Płaszcz z popiołów | Bardzo rzadki | 1,21% | 1 |
-| Hełm spod krateru | Pospolity | 4,18% | 1 |
-| Hełm obsydianowej warty | Rzadki | 3,47% | 1 |
-| Hełm płomiennej korony | Bardzo rzadki | 1,21% | 1 |
+| Żelazny hełm | Rzadki | 2,93% | 1 |
+| Bursztynowy amulet | Rzadki | 2,93% | 1 |
+| Pierścień pradawnego echa | Niezwykle rzadki | 1,16% | 1 |
+| Sztylet leśnego pająka | Pospolity | 3,51% | 1 |
+| Pierścień żaru | Bardzo rzadki | 0,99% | 1 |
+| Elementarz Słońca | Pospolity | 3,51% | 1 |
+| Kodeks Korzeni | Rzadki | 2,93% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,99% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 1,16% | 1 |
+| Węgiel spod Kaldery | Pospolity | 3,51% | 1 |
+| Żyła magmy | Rzadki | 2,93% | 1 |
+| Feniks Kaldery | Bardzo rzadki | 0,99% | 1 |
+| Pierścień hutnika | Pospolity | 3,51% | 1 |
+| Sygnet mistrza kuźni | Rzadki | 2,93% | 1 |
+| Pierścień odrodzenia | Bardzo rzadki | 0,99% | 1 |
+| Płaszcz palacza | Pospolity | 3,51% | 1 |
+| Płaszcz czarnego dymu | Rzadki | 2,93% | 1 |
+| Płaszcz z popiołów | Bardzo rzadki | 0,99% | 1 |
+| Hełm spod krateru | Pospolity | 3,51% | 1 |
+| Hełm obsydianowej warty | Rzadki | 2,93% | 1 |
+| Hełm płomiennej korony | Bardzo rzadki | 0,99% | 1 |
 
 ### Żarowy drak
 
@@ -822,23 +917,27 @@ nowych tabel po pokonaniu.
 | Szpon żarowego draka | Pospolity | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 1–2 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
-| Łuk podróżnika | Pospolity | 3,38% | 1 |
-| Buty podróżnika | Pospolity | 3,38% | 1 |
-| Łuk ostatniej jutrzenki | Niezwykle rzadki | 2,63% | 1 |
-| Łuk popielnego wiatru | Rzadki | 4,39% | 1 |
-| Amulet palącego słońca | Bardzo rzadki | 1,3% | 1 |
-| Łuk kopalnianej straży | Pospolity | 3,38% | 1 |
-| Łuk ognistego mostu | Rzadki | 4,39% | 1 |
-| Łuk skrzydeł feniksa | Bardzo rzadki | 1,3% | 1 |
-| Topór żużlowy | Pospolity | 3,38% | 1 |
-| Topór pękniętej skały | Rzadki | 4,39% | 1 |
-| Topór ognistego ptaka | Bardzo rzadki | 1,3% | 1 |
-| Włócznia straży mostu | Pospolity | 3,38% | 1 |
-| Włócznia magmowej szczeliny | Rzadki | 4,39% | 1 |
-| Włócznia pierwszej iskry | Bardzo rzadki | 1,3% | 1 |
-| Buty z czarnej huty | Pospolity | 3,38% | 1 |
-| Buty rozpalonego szlaku | Rzadki | 4,39% | 1 |
-| Buty tańca iskier | Bardzo rzadki | 1,3% | 1 |
+| Łuk podróżnika | Pospolity | 2,95% | 1 |
+| Buty podróżnika | Pospolity | 2,95% | 1 |
+| Łuk ostatniej jutrzenki | Niezwykle rzadki | 1,25% | 1 |
+| Łuk popielnego wiatru | Rzadki | 3,56% | 1 |
+| Amulet palącego słońca | Bardzo rzadki | 1,04% | 1 |
+| Elementarz Słońca | Pospolity | 2,95% | 1 |
+| Kodeks Korzeni | Rzadki | 3,56% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 1,04% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 1,25% | 1 |
+| Łuk kopalnianej straży | Pospolity | 2,95% | 1 |
+| Łuk ognistego mostu | Rzadki | 3,56% | 1 |
+| Łuk skrzydeł feniksa | Bardzo rzadki | 1,04% | 1 |
+| Topór żużlowy | Pospolity | 2,95% | 1 |
+| Topór pękniętej skały | Rzadki | 3,56% | 1 |
+| Topór ognistego ptaka | Bardzo rzadki | 1,04% | 1 |
+| Włócznia straży mostu | Pospolity | 2,95% | 1 |
+| Włócznia magmowej szczeliny | Rzadki | 3,56% | 1 |
+| Włócznia pierwszej iskry | Bardzo rzadki | 1,04% | 1 |
+| Buty z czarnej huty | Pospolity | 2,95% | 1 |
+| Buty rozpalonego szlaku | Rzadki | 3,56% | 1 |
+| Buty tańca iskier | Bardzo rzadki | 1,04% | 1 |
 
 ### Rogacz Żaru
 
@@ -849,25 +948,29 @@ nowych tabel po pokonaniu.
 | Kamień runiczny | Bardzo rzadki | 4% | 1 |
 | Odłamek echa | Rzadki | 15% | 1–2 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
-| Topór bazaltowej kuźni | Rzadki | 2,83% | 1 |
-| Nagolenniki omszałych ruin | Rzadki | 2,83% | 1 |
-| Pancerz Rogacza Żaru | Rzadki | 2,83% | 1 |
-| Łuk Rogacza Żaru | Rzadki | 2,83% | 1 |
-| Obsydianowy krąg kuźni | Niezwykle rzadki | 2,76% | 1 |
-| Brygantyna popielna | Pospolity | 3,99% | 1 |
-| Zbroja obsydianowej straży | Bardzo rzadki | 1,35% | 1 |
-| Topór żużlowy | Pospolity | 3,99% | 1 |
-| Topór pękniętej skały | Rzadki | 2,83% | 1 |
-| Topór ognistego ptaka | Bardzo rzadki | 1,35% | 1 |
-| Pancerz żużlowej straży | Pospolity | 3,99% | 1 |
-| Zbroja płynnej skały | Rzadki | 2,83% | 1 |
-| Kiryś ognistego ptaka | Bardzo rzadki | 1,35% | 1 |
-| Hełm spod krateru | Pospolity | 3,99% | 1 |
-| Hełm obsydianowej warty | Rzadki | 2,83% | 1 |
-| Hełm płomiennej korony | Bardzo rzadki | 1,35% | 1 |
-| Miecz popielnego traktu | Pospolity | 3,99% | 1 |
-| Miecz ognistej żyły | Rzadki | 2,83% | 1 |
-| Miecz odrodzenia | Bardzo rzadki | 1,35% | 1 |
+| Topór bazaltowej kuźni | Rzadki | 2,51% | 1 |
+| Nagolenniki omszałych ruin | Rzadki | 2,51% | 1 |
+| Pancerz Rogacza Żaru | Rzadki | 2,51% | 1 |
+| Łuk Rogacza Żaru | Rzadki | 2,51% | 1 |
+| Obsydianowy krąg kuźni | Niezwykle rzadki | 1,38% | 1 |
+| Brygantyna popielna | Pospolity | 3,33% | 1 |
+| Zbroja obsydianowej straży | Bardzo rzadki | 1,12% | 1 |
+| Elementarz Słońca | Pospolity | 3,33% | 1 |
+| Kodeks Korzeni | Rzadki | 2,51% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 1,12% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 1,38% | 1 |
+| Topór żużlowy | Pospolity | 3,33% | 1 |
+| Topór pękniętej skały | Rzadki | 2,51% | 1 |
+| Topór ognistego ptaka | Bardzo rzadki | 1,12% | 1 |
+| Pancerz żużlowej straży | Pospolity | 3,33% | 1 |
+| Zbroja płynnej skały | Rzadki | 2,51% | 1 |
+| Kiryś ognistego ptaka | Bardzo rzadki | 1,12% | 1 |
+| Hełm spod krateru | Pospolity | 3,33% | 1 |
+| Hełm obsydianowej warty | Rzadki | 2,51% | 1 |
+| Hełm płomiennej korony | Bardzo rzadki | 1,12% | 1 |
+| Miecz popielnego traktu | Pospolity | 3,33% | 1 |
+| Miecz ognistej żyły | Rzadki | 2,51% | 1 |
+| Miecz odrodzenia | Bardzo rzadki | 1,12% | 1 |
 
 ### Obsydianowy wojownik
 
@@ -875,28 +978,32 @@ nowych tabel po pokonaniu.
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 22–40 |
 | Maska obsydianowego wojownika | Pospolity | 100% | 1 |
-| Miecz wędrowca | Pospolity | 3,25% | 1 |
-| Zbroja zwiadowcy | Pospolity | 3,25% | 1 |
-| Żelazny hełm | Rzadki | 3,92% | 1 |
+| Miecz wędrowca | Pospolity | 2,79% | 1 |
+| Zbroja zwiadowcy | Pospolity | 2,79% | 1 |
+| Żelazny hełm | Rzadki | 3,36% | 1 |
 | Kamień runiczny | Bardzo rzadki | 4% | 1 |
-| Tarcza pieczęci strażnika | Bardzo rzadki | 0,88% | 1 |
-| Topór bazaltowej kuźni | Rzadki | 3,92% | 1 |
-| Zbroja obsydianowej straży | Bardzo rzadki | 0,88% | 1 |
-| Miecz lawowej żyły | Bardzo rzadki | 0,88% | 1 |
-| Włócznia bazaltowego grotu | Bardzo rzadki | 0,88% | 1 |
-| Hełm popielnej kuźni | Niezwykle rzadki | 2,95% | 1 |
-| Miecz popielnego traktu | Pospolity | 3,25% | 1 |
-| Miecz ognistej żyły | Rzadki | 3,92% | 1 |
-| Miecz odrodzenia | Bardzo rzadki | 0,88% | 1 |
-| Tarcza czarnego szlaku | Pospolity | 3,25% | 1 |
-| Tarcza lawowego nurtu | Rzadki | 3,92% | 1 |
-| Tarcza feniksa | Bardzo rzadki | 0,88% | 1 |
-| Pancerz żużlowej straży | Pospolity | 3,25% | 1 |
-| Zbroja płynnej skały | Rzadki | 3,92% | 1 |
-| Kiryś ognistego ptaka | Bardzo rzadki | 0,88% | 1 |
-| Włócznia straży mostu | Pospolity | 3,25% | 1 |
-| Włócznia magmowej szczeliny | Rzadki | 3,92% | 1 |
-| Włócznia pierwszej iskry | Bardzo rzadki | 0,88% | 1 |
+| Tarcza pieczęci strażnika | Bardzo rzadki | 0,78% | 1 |
+| Topór bazaltowej kuźni | Rzadki | 3,36% | 1 |
+| Zbroja obsydianowej straży | Bardzo rzadki | 0,78% | 1 |
+| Miecz lawowej żyły | Bardzo rzadki | 0,78% | 1 |
+| Włócznia bazaltowego grotu | Bardzo rzadki | 0,78% | 1 |
+| Hełm popielnej kuźni | Niezwykle rzadki | 1,48% | 1 |
+| Elementarz Słońca | Pospolity | 2,79% | 1 |
+| Kodeks Korzeni | Rzadki | 3,36% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 0,78% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 1,48% | 1 |
+| Miecz popielnego traktu | Pospolity | 2,79% | 1 |
+| Miecz ognistej żyły | Rzadki | 3,36% | 1 |
+| Miecz odrodzenia | Bardzo rzadki | 0,78% | 1 |
+| Tarcza czarnego szlaku | Pospolity | 2,79% | 1 |
+| Tarcza lawowego nurtu | Rzadki | 3,36% | 1 |
+| Tarcza feniksa | Bardzo rzadki | 0,78% | 1 |
+| Pancerz żużlowej straży | Pospolity | 2,79% | 1 |
+| Zbroja płynnej skały | Rzadki | 3,36% | 1 |
+| Kiryś ognistego ptaka | Bardzo rzadki | 0,78% | 1 |
+| Włócznia straży mostu | Pospolity | 2,79% | 1 |
+| Włócznia magmowej szczeliny | Rzadki | 3,36% | 1 |
+| Włócznia pierwszej iskry | Bardzo rzadki | 0,78% | 1 |
 
 ### Varkhor, Serce Kaldery (boss)
 
@@ -904,28 +1011,31 @@ nowych tabel po pokonaniu.
 |---|---|---:|---:|
 | Złote monety | Pospolity | 60% | 120–190 |
 | Serce Varkhora | Rzadki | 100% | 1 |
-| Topór przebudzonej skały | Niezwykle rzadki | 2,2% | 1 |
-| Zbroja kamiennego strażnika | Bardzo rzadki | 5,29% | 1 |
+| Topór przebudzonej skały | Niezwykle rzadki | 1,83% | 1 |
+| Zbroja kamiennego strażnika | Bardzo rzadki | 4,62% | 1 |
 | Mikstura many | Pospolity | 60% | 2–3 |
 | Część Serca Świtu | Niezwykle rzadki | 100% | 1 |
 | Kamień runiczny | Bardzo rzadki | 4% | 2–4 |
-| Amulet palącego słońca | Bardzo rzadki | 5,29% | 1 |
-| Pierścień pradawnego echa | Niezwykle rzadki | 2,2% | 1 |
+| Amulet palącego słońca | Bardzo rzadki | 4,62% | 1 |
+| Pierścień pradawnego echa | Niezwykle rzadki | 1,83% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 2–3 |
 | Odłamek echa | Rzadki | 15% | 2–4 |
-| Hełm serca pustyni | Bardzo rzadki | 5,29% | 1 |
-| Nagolenniki omszałych ruin | Rzadki | 7,6% | 1 |
-| Pancerz Serca Rozłamu | Niezwykle rzadki | 2,2% | 1 |
-| Łuk Serca Kaldery | Niezwykle rzadki | 2,2% | 1 |
-| Włócznia Ostatniego Świtu | Niezwykle rzadki | 2,2% | 1 |
-| Topór pękniętej skały | Rzadki | 7,6% | 1 |
-| Topór ognistego ptaka | Bardzo rzadki | 5,29% | 1 |
-| Miecz ognistej żyły | Rzadki | 7,6% | 1 |
-| Miecz odrodzenia | Bardzo rzadki | 5,29% | 1 |
-| Zbroja płynnej skały | Rzadki | 7,6% | 1 |
-| Kiryś ognistego ptaka | Bardzo rzadki | 5,29% | 1 |
-| Sygnet mistrza kuźni | Rzadki | 7,6% | 1 |
-| Pierścień odrodzenia | Bardzo rzadki | 5,29% | 1 |
+| Hełm serca pustyni | Bardzo rzadki | 4,62% | 1 |
+| Nagolenniki omszałych ruin | Rzadki | 6,33% | 1 |
+| Pancerz Serca Rozłamu | Niezwykle rzadki | 1,83% | 1 |
+| Łuk Serca Kaldery | Niezwykle rzadki | 1,83% | 1 |
+| Włócznia Ostatniego Świtu | Niezwykle rzadki | 1,83% | 1 |
+| Kodeks Korzeni | Rzadki | 6,33% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 4,62% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 1,83% | 1 |
+| Topór pękniętej skały | Rzadki | 6,33% | 1 |
+| Topór ognistego ptaka | Bardzo rzadki | 4,62% | 1 |
+| Miecz ognistej żyły | Rzadki | 6,33% | 1 |
+| Miecz odrodzenia | Bardzo rzadki | 4,62% | 1 |
+| Zbroja płynnej skały | Rzadki | 6,33% | 1 |
+| Kiryś ognistego ptaka | Bardzo rzadki | 4,62% | 1 |
+| Sygnet mistrza kuźni | Rzadki | 6,33% | 1 |
+| Pierścień odrodzenia | Bardzo rzadki | 4,62% | 1 |
 
 ## Mokradła — łup według gatunku
 
@@ -936,23 +1046,27 @@ nowych tabel po pokonaniu.
 | Złote monety | Pospolity | 60% | 18–38 |
 | Przyssawka pijawki | Pospolity | 100% | 1 |
 | Śluz szlama | Pospolity | 60% | 1–3 |
-| Pierścień jadowitego splotu | Bardzo rzadki | 1,6% | 1 |
+| Pierścień jadowitego splotu | Bardzo rzadki | 1,33% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
-| Ostrze zielonej kropli | Pospolity | 4% | 1 |
-| Sztylet bursztynowego żądła | Rzadki | 4,84% | 1 |
-| Amulet władcy węży | Niezwykle rzadki | 3,3% | 1 |
-| Sztylet trzcinowiska | Pospolity | 4% | 1 |
-| Sztylet ostatniej wachty | Rzadki | 4,84% | 1 |
-| Sztylet błędnego światła | Bardzo rzadki | 1,6% | 1 |
-| Miecz promowej warty | Pospolity | 4% | 1 |
-| Miecz zatopionej straży | Rzadki | 4,84% | 1 |
-| Miecz księżycowych wód | Bardzo rzadki | 1,6% | 1 |
-| Pierścień rybaka | Pospolity | 4% | 1 |
-| Sygnet straży śluzy | Rzadki | 4,84% | 1 |
-| Pierścień ostatniej latarni | Bardzo rzadki | 1,6% | 1 |
-| Topór z mokrej grobli | Pospolity | 4% | 1 |
-| Topór milczącego młyna | Rzadki | 4,84% | 1 |
-| Topór nocnego przypływu | Bardzo rzadki | 1,6% | 1 |
+| Ostrze zielonej kropli | Pospolity | 3,33% | 1 |
+| Sztylet bursztynowego żądła | Rzadki | 4,03% | 1 |
+| Amulet władcy węży | Niezwykle rzadki | 1,65% | 1 |
+| Elementarz Słońca | Pospolity | 3,33% | 1 |
+| Kodeks Korzeni | Rzadki | 4,03% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 1,33% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 1,65% | 1 |
+| Sztylet trzcinowiska | Pospolity | 3,33% | 1 |
+| Sztylet ostatniej wachty | Rzadki | 4,03% | 1 |
+| Sztylet błędnego światła | Bardzo rzadki | 1,33% | 1 |
+| Miecz promowej warty | Pospolity | 3,33% | 1 |
+| Miecz zatopionej straży | Rzadki | 4,03% | 1 |
+| Miecz księżycowych wód | Bardzo rzadki | 1,33% | 1 |
+| Pierścień rybaka | Pospolity | 3,33% | 1 |
+| Sygnet straży śluzy | Rzadki | 4,03% | 1 |
+| Pierścień ostatniej latarni | Bardzo rzadki | 1,33% | 1 |
+| Topór z mokrej grobli | Pospolity | 3,33% | 1 |
+| Topór milczącego młyna | Rzadki | 4,03% | 1 |
+| Topór nocnego przypływu | Bardzo rzadki | 1,33% | 1 |
 
 ### Ropucha torfowa
 
@@ -962,23 +1076,27 @@ nowych tabel po pokonaniu.
 | Skóra ropuchy | Pospolity | 100% | 1 |
 | Woreczek jadu | Rzadki | 15% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
-| Tarcza prastarych korzeni | Rzadki | 4,51% | 1 |
-| Płaszcz piaskowych łusek | Pospolity | 3,64% | 1 |
-| Pancerz dziczej skóry | Rzadki | 4,51% | 1 |
-| Kiryś żywej kory | Bardzo rzadki | 1,92% | 1 |
-| Łuk przebudzonej kniei | Niezwykle rzadki | 4,2% | 1 |
-| Włócznia przewoźnika | Pospolity | 3,64% | 1 |
-| Włócznia strażnika śluzy | Rzadki | 4,51% | 1 |
-| Włócznia perłowej toni | Bardzo rzadki | 1,92% | 1 |
-| Tarcza rybackiej przystani | Pospolity | 3,64% | 1 |
-| Tarcza milczącej wieży | Rzadki | 4,51% | 1 |
-| Tarcza bagiennego księżyca | Bardzo rzadki | 1,92% | 1 |
-| Buty brodzącego | Pospolity | 3,64% | 1 |
-| Buty z zatopionego młyna | Rzadki | 4,51% | 1 |
-| Buty srebrnej grobli | Bardzo rzadki | 1,92% | 1 |
-| Pancerz straży grobli | Pospolity | 3,64% | 1 |
-| Zbroja zatopionej warty | Rzadki | 4,51% | 1 |
-| Kiryś strażnika topieli | Bardzo rzadki | 1,92% | 1 |
+| Tarcza prastarych korzeni | Rzadki | 3,84% | 1 |
+| Płaszcz piaskowych łusek | Pospolity | 3,05% | 1 |
+| Pancerz dziczej skóry | Rzadki | 3,84% | 1 |
+| Kiryś żywej kory | Bardzo rzadki | 1,58% | 1 |
+| Łuk przebudzonej kniei | Niezwykle rzadki | 2,07% | 1 |
+| Elementarz Słońca | Pospolity | 3,05% | 1 |
+| Kodeks Korzeni | Rzadki | 3,84% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 1,58% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 2,07% | 1 |
+| Włócznia przewoźnika | Pospolity | 3,05% | 1 |
+| Włócznia strażnika śluzy | Rzadki | 3,84% | 1 |
+| Włócznia perłowej toni | Bardzo rzadki | 1,58% | 1 |
+| Tarcza rybackiej przystani | Pospolity | 3,05% | 1 |
+| Tarcza milczącej wieży | Rzadki | 3,84% | 1 |
+| Tarcza bagiennego księżyca | Bardzo rzadki | 1,58% | 1 |
+| Buty brodzącego | Pospolity | 3,05% | 1 |
+| Buty z zatopionego młyna | Rzadki | 3,84% | 1 |
+| Buty srebrnej grobli | Bardzo rzadki | 1,58% | 1 |
+| Pancerz straży grobli | Pospolity | 3,05% | 1 |
+| Zbroja zatopionej warty | Rzadki | 3,84% | 1 |
+| Kiryś strażnika topieli | Bardzo rzadki | 1,58% | 1 |
 
 ### Błędnik trzcinowy
 
@@ -988,23 +1106,27 @@ nowych tabel po pokonaniu.
 | Latarenka błędnika | Pospolity | 100% | 1 |
 | Mikstura many | Pospolity | 60% | 1–2 |
 | Esencja kniei | Rzadki | 15% | 1 |
-| Pierścień pradawnego echa | Niezwykle rzadki | 4,8% | 1 |
-| Łuk brzozowej polany | Pospolity | 3,4% | 1 |
-| Kaptur pajęczej nici | Rzadki | 5,8% | 1 |
-| Amulet serca kniei | Bardzo rzadki | 1,78% | 1 |
-| Łuk milczącej krypty | Bardzo rzadki | 1,78% | 1 |
-| Łuk znad rozlewisk | Pospolity | 3,4% | 1 |
-| Łuk cichych dzwonów | Rzadki | 5,8% | 1 |
-| Łuk srebrnych trzcin | Bardzo rzadki | 1,78% | 1 |
-| Hełm straży promu | Pospolity | 3,4% | 1 |
-| Hełm dzwonnicy | Rzadki | 5,8% | 1 |
-| Hełm nocnych rozlewisk | Bardzo rzadki | 1,78% | 1 |
-| Płaszcz nadbrzeżny | Pospolity | 3,4% | 1 |
-| Płaszcz przewodnika mgieł | Rzadki | 5,8% | 1 |
-| Płaszcz błędnych ogni | Bardzo rzadki | 1,78% | 1 |
-| Liść tataraku | Pospolity | 3,4% | 1 |
-| Dzwonek topieli | Rzadki | 5,8% | 1 |
-| Księżyc mokradeł | Bardzo rzadki | 1,78% | 1 |
+| Pierścień pradawnego echa | Niezwykle rzadki | 2,4% | 1 |
+| Łuk brzozowej polany | Pospolity | 2,83% | 1 |
+| Kaptur pajęczej nici | Rzadki | 4,83% | 1 |
+| Amulet serca kniei | Bardzo rzadki | 1,53% | 1 |
+| Łuk milczącej krypty | Bardzo rzadki | 1,53% | 1 |
+| Elementarz Słońca | Pospolity | 2,83% | 1 |
+| Kodeks Korzeni | Rzadki | 4,83% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 1,53% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 2,4% | 1 |
+| Łuk znad rozlewisk | Pospolity | 2,83% | 1 |
+| Łuk cichych dzwonów | Rzadki | 4,83% | 1 |
+| Łuk srebrnych trzcin | Bardzo rzadki | 1,53% | 1 |
+| Hełm straży promu | Pospolity | 2,83% | 1 |
+| Hełm dzwonnicy | Rzadki | 4,83% | 1 |
+| Hełm nocnych rozlewisk | Bardzo rzadki | 1,53% | 1 |
+| Płaszcz nadbrzeżny | Pospolity | 2,83% | 1 |
+| Płaszcz przewodnika mgieł | Rzadki | 4,83% | 1 |
+| Płaszcz błędnych ogni | Bardzo rzadki | 1,53% | 1 |
+| Liść tataraku | Pospolity | 2,83% | 1 |
+| Dzwonek topieli | Rzadki | 4,83% | 1 |
+| Księżyc mokradeł | Bardzo rzadki | 1,53% | 1 |
 
 ### Dzwonnik Topieli (boss)
 
@@ -1013,22 +1135,25 @@ nowych tabel po pokonaniu.
 | Złote monety | Pospolity | 60% | 140–220 |
 | Pęknięty dzwon Dzwonnika | Rzadki | 100% | 1 |
 | Kamień runiczny | Bardzo rzadki | 4% | 2–4 |
-| Krąg żelaznego drewna | Rzadki | 6,4% | 1 |
-| Pierścień pradawnego echa | Niezwykle rzadki | 5,33% | 1 |
+| Krąg żelaznego drewna | Rzadki | 5,33% | 1 |
+| Pierścień pradawnego echa | Niezwykle rzadki | 4% | 1 |
 | Część Serca Świtu | Niezwykle rzadki | 100% | 1 |
-| Amulet serca kniei | Bardzo rzadki | 6,57% | 1 |
-| Włócznia Ostatniego Świtu | Niezwykle rzadki | 5,33% | 1 |
-| Zbroja kamiennego strażnika | Bardzo rzadki | 6,57% | 1 |
-| Łuk milczącej krypty | Bardzo rzadki | 6,57% | 1 |
-| Płaszcz nocnego jedwabiu | Niezwykle rzadki | 5,33% | 1 |
-| Dzwonek topieli | Rzadki | 6,4% | 1 |
-| Księżyc mokradeł | Bardzo rzadki | 6,57% | 1 |
-| Topór milczącego młyna | Rzadki | 6,4% | 1 |
-| Topór nocnego przypływu | Bardzo rzadki | 6,57% | 1 |
-| Zbroja zatopionej warty | Rzadki | 6,4% | 1 |
-| Kiryś strażnika topieli | Bardzo rzadki | 6,57% | 1 |
-| Hełm dzwonnicy | Rzadki | 6,4% | 1 |
-| Hełm nocnych rozlewisk | Bardzo rzadki | 6,57% | 1 |
+| Amulet serca kniei | Bardzo rzadki | 5,75% | 1 |
+| Włócznia Ostatniego Świtu | Niezwykle rzadki | 4% | 1 |
+| Zbroja kamiennego strażnika | Bardzo rzadki | 5,75% | 1 |
+| Łuk milczącej krypty | Bardzo rzadki | 5,75% | 1 |
+| Płaszcz nocnego jedwabiu | Niezwykle rzadki | 4% | 1 |
+| Kodeks Korzeni | Rzadki | 5,33% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 5,75% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 4% | 1 |
+| Dzwonek topieli | Rzadki | 5,33% | 1 |
+| Księżyc mokradeł | Bardzo rzadki | 5,75% | 1 |
+| Topór milczącego młyna | Rzadki | 5,33% | 1 |
+| Topór nocnego przypływu | Bardzo rzadki | 5,75% | 1 |
+| Zbroja zatopionej warty | Rzadki | 5,33% | 1 |
+| Kiryś strażnika topieli | Bardzo rzadki | 5,75% | 1 |
+| Hełm dzwonnicy | Rzadki | 5,33% | 1 |
+| Hełm nocnych rozlewisk | Bardzo rzadki | 5,75% | 1 |
 
 ## Grań Zaćmienia — łup według gatunku
 
@@ -1041,25 +1166,29 @@ nowych tabel po pokonaniu.
 | Odłamek echa | Rzadki | 15% | 1–3 |
 | Kamień runiczny | Bardzo rzadki | 4% | 1 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
-| Tasak starego traktu | Pospolity | 3,28% | 1 |
-| Hełm nitowanej straży | Rzadki | 4,93% | 1 |
-| Włócznia cierni kniei | Rzadki | 4,93% | 1 |
-| Włócznia bazaltowego grotu | Bardzo rzadki | 1,88% | 1 |
-| Topór kamiennej przysięgi | Niezwykle rzadki | 2,6% | 1 |
-| Tarcza pieczęci strażnika | Bardzo rzadki | 1,88% | 1 |
-| Pierścień pradawnego echa | Niezwykle rzadki | 2,6% | 1 |
-| Buty skalnego tropu | Pospolity | 3,28% | 1 |
-| Buty tropiciela rysia | Rzadki | 4,93% | 1 |
-| Buty astronoma | Bardzo rzadki | 1,88% | 1 |
-| Topór wysokich szlaków | Pospolity | 3,28% | 1 |
-| Topór pękającego lodu | Rzadki | 4,93% | 1 |
-| Topór gwiezdnej straży | Bardzo rzadki | 1,88% | 1 |
-| Włócznia z przełęczy | Pospolity | 3,28% | 1 |
-| Włócznia błękitnej zamieci | Rzadki | 4,93% | 1 |
-| Włócznia osi nieba | Bardzo rzadki | 1,88% | 1 |
-| Hełm warty na grani | Pospolity | 3,28% | 1 |
-| Hełm zimowej czaty | Rzadki | 4,93% | 1 |
-| Hełm strażnika gwiazd | Bardzo rzadki | 1,88% | 1 |
+| Tasak starego traktu | Pospolity | 2,73% | 1 |
+| Hełm nitowanej straży | Rzadki | 4,23% | 1 |
+| Włócznia cierni kniei | Rzadki | 4,23% | 1 |
+| Włócznia bazaltowego grotu | Bardzo rzadki | 1,61% | 1 |
+| Topór kamiennej przysięgi | Niezwykle rzadki | 1,73% | 1 |
+| Tarcza pieczęci strażnika | Bardzo rzadki | 1,61% | 1 |
+| Pierścień pradawnego echa | Niezwykle rzadki | 1,73% | 1 |
+| Elementarz Słońca | Pospolity | 2,73% | 1 |
+| Kodeks Korzeni | Rzadki | 4,23% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 1,61% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 1,73% | 1 |
+| Buty skalnego tropu | Pospolity | 2,73% | 1 |
+| Buty tropiciela rysia | Rzadki | 4,23% | 1 |
+| Buty astronoma | Bardzo rzadki | 1,61% | 1 |
+| Topór wysokich szlaków | Pospolity | 2,73% | 1 |
+| Topór pękającego lodu | Rzadki | 4,23% | 1 |
+| Topór gwiezdnej straży | Bardzo rzadki | 1,61% | 1 |
+| Włócznia z przełęczy | Pospolity | 2,73% | 1 |
+| Włócznia błękitnej zamieci | Rzadki | 4,23% | 1 |
+| Włócznia osi nieba | Bardzo rzadki | 1,61% | 1 |
+| Hełm warty na grani | Pospolity | 2,73% | 1 |
+| Hełm zimowej czaty | Rzadki | 4,23% | 1 |
+| Hełm strażnika gwiazd | Bardzo rzadki | 1,61% | 1 |
 
 ### Ćma zaćmieniowa
 
@@ -1069,25 +1198,29 @@ nowych tabel po pokonaniu.
 | Skrzydło ćmy zaćmieniowej | Pospolity | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 1–2 |
 | Mikstura many | Pospolity | 60% | 1 |
-| Włócznia jesionowa | Pospolity | 3,8% | 1 |
-| Kaptur mglistego runa | Rzadki | 6,2% | 1 |
-| Łuk księżycowego łowcy | Bardzo rzadki | 1,73% | 1 |
-| Słoneczny dysk wydm | Bardzo rzadki | 1,73% | 1 |
-| Amulet palącego słońca | Bardzo rzadki | 1,73% | 1 |
-| Włócznia Ostatniego Świtu | Niezwykle rzadki | 3,2% | 1 |
-| Płaszcz nocnego jedwabiu | Niezwykle rzadki | 3,2% | 1 |
-| Płaszcz kartografa | Pospolity | 3,8% | 1 |
-| Płaszcz białej ćmy | Rzadki | 6,2% | 1 |
-| Płaszcz bezksiężycowej nocy | Bardzo rzadki | 1,73% | 1 |
-| Pierścień przewodnika | Pospolity | 3,8% | 1 |
-| Pierścień mroźnej gwiazdy | Rzadki | 6,2% | 1 |
-| Sygnet obserwatorium | Bardzo rzadki | 1,73% | 1 |
-| Znak trzech szczytów | Pospolity | 3,8% | 1 |
-| Gwiazda szronu | Rzadki | 6,2% | 1 |
-| Oko Grani | Bardzo rzadki | 1,73% | 1 |
-| Łuk koziorożca | Pospolity | 3,8% | 1 |
-| Łuk śnieżnego rysia | Rzadki | 6,2% | 1 |
-| Łuk Miedzianej Sowy | Bardzo rzadki | 1,73% | 1 |
+| Włócznia jesionowa | Pospolity | 3,17% | 1 |
+| Kaptur mglistego runa | Rzadki | 5,17% | 1 |
+| Łuk księżycowego łowcy | Bardzo rzadki | 1,51% | 1 |
+| Słoneczny dysk wydm | Bardzo rzadki | 1,51% | 1 |
+| Amulet palącego słońca | Bardzo rzadki | 1,51% | 1 |
+| Włócznia Ostatniego Świtu | Niezwykle rzadki | 2,13% | 1 |
+| Płaszcz nocnego jedwabiu | Niezwykle rzadki | 2,13% | 1 |
+| Elementarz Słońca | Pospolity | 3,17% | 1 |
+| Kodeks Korzeni | Rzadki | 5,17% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 1,51% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 2,13% | 1 |
+| Płaszcz kartografa | Pospolity | 3,17% | 1 |
+| Płaszcz białej ćmy | Rzadki | 5,17% | 1 |
+| Płaszcz bezksiężycowej nocy | Bardzo rzadki | 1,51% | 1 |
+| Pierścień przewodnika | Pospolity | 3,17% | 1 |
+| Pierścień mroźnej gwiazdy | Rzadki | 5,17% | 1 |
+| Sygnet obserwatorium | Bardzo rzadki | 1,51% | 1 |
+| Znak trzech szczytów | Pospolity | 3,17% | 1 |
+| Gwiazda szronu | Rzadki | 5,17% | 1 |
+| Oko Grani | Bardzo rzadki | 1,51% | 1 |
+| Łuk koziorożca | Pospolity | 3,17% | 1 |
+| Łuk śnieżnego rysia | Rzadki | 5,17% | 1 |
+| Łuk Miedzianej Sowy | Bardzo rzadki | 1,51% | 1 |
 
 ### Ryś szronny
 
@@ -1097,27 +1230,31 @@ nowych tabel po pokonaniu.
 | Kępka futra rysia | Pospolity | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 1–2 |
 | Mikstura zdrowia | Pospolity | 60% | 1 |
-| Buty podróżnika | Pospolity | 3,59% | 1 |
-| Włócznia cierni kniei | Rzadki | 4,35% | 1 |
-| Włócznia bazaltowego grotu | Bardzo rzadki | 1,96% | 1 |
-| Łuk księżycowego łowcy | Bardzo rzadki | 1,96% | 1 |
-| Płaszcz tropiciela | Rzadki | 4,35% | 1 |
-| Sztylet słonecznego szkła | Rzadki | 4,35% | 1 |
-| Pierścień pradawnego echa | Niezwykle rzadki | 1,97% | 1 |
-| Płaszcz nocnego jedwabiu | Niezwykle rzadki | 1,97% | 1 |
-| Włócznia Ostatniego Świtu | Niezwykle rzadki | 1,97% | 1 |
-| Miecz skalnej przełęczy | Pospolity | 3,59% | 1 |
-| Miecz białego szronu | Rzadki | 4,35% | 1 |
-| Miecz korony zaćmienia | Bardzo rzadki | 1,96% | 1 |
-| Sztylet kartografa | Pospolity | 3,59% | 1 |
-| Sztylet z lodowej iglicy | Rzadki | 4,35% | 1 |
-| Sztylet gasnącej gwiazdy | Bardzo rzadki | 1,96% | 1 |
-| Płaszcz kartografa | Pospolity | 3,59% | 1 |
-| Płaszcz białej ćmy | Rzadki | 4,35% | 1 |
-| Płaszcz bezksiężycowej nocy | Bardzo rzadki | 1,96% | 1 |
-| Buty skalnego tropu | Pospolity | 3,59% | 1 |
-| Buty tropiciela rysia | Rzadki | 4,35% | 1 |
-| Buty astronoma | Bardzo rzadki | 1,96% | 1 |
+| Buty podróżnika | Pospolity | 3% | 1 |
+| Włócznia cierni kniei | Rzadki | 3,81% | 1 |
+| Włócznia bazaltowego grotu | Bardzo rzadki | 1,69% | 1 |
+| Łuk księżycowego łowcy | Bardzo rzadki | 1,69% | 1 |
+| Płaszcz tropiciela | Rzadki | 3,81% | 1 |
+| Sztylet słonecznego szkła | Rzadki | 3,81% | 1 |
+| Pierścień pradawnego echa | Niezwykle rzadki | 1,49% | 1 |
+| Płaszcz nocnego jedwabiu | Niezwykle rzadki | 1,49% | 1 |
+| Włócznia Ostatniego Świtu | Niezwykle rzadki | 1,49% | 1 |
+| Elementarz Słońca | Pospolity | 3% | 1 |
+| Kodeks Korzeni | Rzadki | 3,81% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 1,69% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 1,49% | 1 |
+| Miecz skalnej przełęczy | Pospolity | 3% | 1 |
+| Miecz białego szronu | Rzadki | 3,81% | 1 |
+| Miecz korony zaćmienia | Bardzo rzadki | 1,69% | 1 |
+| Sztylet kartografa | Pospolity | 3% | 1 |
+| Sztylet z lodowej iglicy | Rzadki | 3,81% | 1 |
+| Sztylet gasnącej gwiazdy | Bardzo rzadki | 1,69% | 1 |
+| Płaszcz kartografa | Pospolity | 3% | 1 |
+| Płaszcz białej ćmy | Rzadki | 3,81% | 1 |
+| Płaszcz bezksiężycowej nocy | Bardzo rzadki | 1,69% | 1 |
+| Buty skalnego tropu | Pospolity | 3% | 1 |
+| Buty tropiciela rysia | Rzadki | 3,81% | 1 |
+| Buty astronoma | Bardzo rzadki | 1,69% | 1 |
 
 ### Jeż odłamkowy
 
@@ -1128,26 +1265,30 @@ nowych tabel po pokonaniu.
 | Odłamek echa | Rzadki | 15% | 2–4 |
 | Kamień runiczny | Bardzo rzadki | 4% | 1 |
 | Mikstura many | Pospolity | 60% | 1 |
-| Włócznia jesionowa | Pospolity | 3,75% | 1 |
-| Włócznia bursztynowej oazy | Rzadki | 3,86% | 1 |
-| Włócznia bazaltowego grotu | Bardzo rzadki | 2,4% | 1 |
-| Hełm nitowanej straży | Rzadki | 3,86% | 1 |
-| Krąg żelaznego drewna | Rzadki | 3,86% | 1 |
-| Sztylet szklistego żaru | Rzadki | 3,86% | 1 |
-| Kiryś Słonecznej Pieczęci | Niezwykle rzadki | 3,13% | 1 |
-| Topór kamiennej przysięgi | Niezwykle rzadki | 3,13% | 1 |
-| Tarcza łupkowej straży | Pospolity | 3,75% | 1 |
-| Tarcza kryształowego śniegu | Rzadki | 3,86% | 1 |
-| Tarcza pierścienia zaćmienia | Bardzo rzadki | 2,4% | 1 |
-| Pancerz górskiego patrolu | Pospolity | 3,75% | 1 |
-| Zbroja lodospadu | Rzadki | 3,86% | 1 |
-| Kiryś niebiańskiej warty | Bardzo rzadki | 2,4% | 1 |
-| Włócznia z przełęczy | Pospolity | 3,75% | 1 |
-| Włócznia błękitnej zamieci | Rzadki | 3,86% | 1 |
-| Włócznia osi nieba | Bardzo rzadki | 2,4% | 1 |
-| Sztylet kartografa | Pospolity | 3,75% | 1 |
-| Sztylet z lodowej iglicy | Rzadki | 3,86% | 1 |
-| Sztylet gasnącej gwiazdy | Bardzo rzadki | 2,4% | 1 |
+| Włócznia jesionowa | Pospolity | 3,13% | 1 |
+| Włócznia bursztynowej oazy | Rzadki | 3,43% | 1 |
+| Włócznia bazaltowego grotu | Bardzo rzadki | 2% | 1 |
+| Hełm nitowanej straży | Rzadki | 3,43% | 1 |
+| Krąg żelaznego drewna | Rzadki | 3,43% | 1 |
+| Sztylet szklistego żaru | Rzadki | 3,43% | 1 |
+| Kiryś Słonecznej Pieczęci | Niezwykle rzadki | 2,1% | 1 |
+| Topór kamiennej przysięgi | Niezwykle rzadki | 2,1% | 1 |
+| Elementarz Słońca | Pospolity | 3,13% | 1 |
+| Kodeks Korzeni | Rzadki | 3,43% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 2% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 2,1% | 1 |
+| Tarcza łupkowej straży | Pospolity | 3,13% | 1 |
+| Tarcza kryształowego śniegu | Rzadki | 3,43% | 1 |
+| Tarcza pierścienia zaćmienia | Bardzo rzadki | 2% | 1 |
+| Pancerz górskiego patrolu | Pospolity | 3,13% | 1 |
+| Zbroja lodospadu | Rzadki | 3,43% | 1 |
+| Kiryś niebiańskiej warty | Bardzo rzadki | 2% | 1 |
+| Włócznia z przełęczy | Pospolity | 3,13% | 1 |
+| Włócznia błękitnej zamieci | Rzadki | 3,43% | 1 |
+| Włócznia osi nieba | Bardzo rzadki | 2% | 1 |
+| Sztylet kartografa | Pospolity | 3,13% | 1 |
+| Sztylet z lodowej iglicy | Rzadki | 3,43% | 1 |
+| Sztylet gasnącej gwiazdy | Bardzo rzadki | 2% | 1 |
 
 ### Miedziana Sowa
 
@@ -1157,22 +1298,25 @@ nowych tabel po pokonaniu.
 | Pióro Miedzianej Sowy | Rzadki | 100% | 1 |
 | Odłamek echa | Rzadki | 15% | 2–4 |
 | Kamień runiczny | Bardzo rzadki | 4% | 2–3 |
-| Łuk ostatniej jutrzenki | Niezwykle rzadki | 4,2% | 1 |
+| Łuk ostatniej jutrzenki | Niezwykle rzadki | 3,5% | 1 |
 | Część Serca Świtu | Niezwykle rzadki | 100% | 1 |
-| Hełm nitowanej straży | Rzadki | 4,8% | 1 |
-| Słoneczny dysk wydm | Bardzo rzadki | 10,8% | 1 |
-| Kiryś Słonecznej Pieczęci | Niezwykle rzadki | 4,2% | 1 |
-| Włócznia Ostatniego Świtu | Niezwykle rzadki | 4,2% | 1 |
-| Topór kamiennej przysięgi | Niezwykle rzadki | 4,2% | 1 |
-| Pierścień pradawnego echa | Niezwykle rzadki | 4,2% | 1 |
-| Łuk śnieżnego rysia | Rzadki | 4,8% | 1 |
-| Łuk Miedzianej Sowy | Bardzo rzadki | 10,8% | 1 |
-| Hełm zimowej czaty | Rzadki | 4,8% | 1 |
-| Hełm strażnika gwiazd | Bardzo rzadki | 10,8% | 1 |
-| Gwiazda szronu | Rzadki | 4,8% | 1 |
-| Oko Grani | Bardzo rzadki | 10,8% | 1 |
-| Płaszcz białej ćmy | Rzadki | 4,8% | 1 |
-| Płaszcz bezksiężycowej nocy | Bardzo rzadki | 10,8% | 1 |
+| Hełm nitowanej straży | Rzadki | 4% | 1 |
+| Słoneczny dysk wydm | Bardzo rzadki | 9% | 1 |
+| Kiryś Słonecznej Pieczęci | Niezwykle rzadki | 3,5% | 1 |
+| Włócznia Ostatniego Świtu | Niezwykle rzadki | 3,5% | 1 |
+| Topór kamiennej przysięgi | Niezwykle rzadki | 3,5% | 1 |
+| Pierścień pradawnego echa | Niezwykle rzadki | 3,5% | 1 |
+| Kodeks Korzeni | Rzadki | 4% | 1 |
+| Atlas Półksiężyca | Bardzo rzadki | 9% | 1 |
+| Księga Zaćmienia | Niezwykle rzadki | 3,5% | 1 |
+| Łuk śnieżnego rysia | Rzadki | 4% | 1 |
+| Łuk Miedzianej Sowy | Bardzo rzadki | 9% | 1 |
+| Hełm zimowej czaty | Rzadki | 4% | 1 |
+| Hełm strażnika gwiazd | Bardzo rzadki | 9% | 1 |
+| Gwiazda szronu | Rzadki | 4% | 1 |
+| Oko Grani | Bardzo rzadki | 9% | 1 |
+| Płaszcz białej ćmy | Rzadki | 4% | 1 |
+| Płaszcz bezksiężycowej nocy | Bardzo rzadki | 9% | 1 |
 
 ## Nowe wyposażenie
 

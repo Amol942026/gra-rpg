@@ -158,7 +158,7 @@ void groundLifetimeTests(){
  g.addGround(item(Kind::Mana,0,3),g.player);
  const Slot stack{Place::Ground,g.ground.back().id};
  g.bag[1]=item(Kind::Mana,0,98);
- check(g.transfer(stack,{Place::Bag,1})&&g.get(stack)&&g.get(stack)->count==2,"partial transfer keeps stack and ID");
+ check(g.takeGroundStack(stack,{Place::Bag,1},1)&&g.get(stack)&&g.get(stack)->count==2,"partial transfer keeps stack and ID");
  check(g.drop(stack,g.player+V{.4f,0})&&g.ground.size()==1&&g.get(stack)&&g.get(stack)->count==2,
        "repositioning loot keeps the same stack");
  g.mana=10;
@@ -213,13 +213,23 @@ void changedLootFootprints(){
    auto again=saves::decode(saves::encode(loaded)).game;
    again.ensureEnemyFooting();
    const auto* next=again.findCorpse(id);
+   const int room=again.stowTarget().index;
    check(next&&distance(body->pos,next->pos)==0&&distance(again.ground.back().pos,field.player)==0&&
-         again.transfer({Place::Ground,stack},{Place::Bag,8})&&again.bag[8].kind==Kind::Shield&&
-         again.bag[8].shieldWear==wear&&!again.get({Place::Ground,stack}),
+         again.transfer({Place::Ground,stack},{Place::Bag,8})&&room>=0&&again.bag[room].kind==Kind::Shield&&
+         again.bag[room].shieldWear==wear&&!again.get({Place::Ground,stack}),
          "a salvaged item keeps its wear and ID and can be collected once");
    again.player=next->pos;
    check(again.openCorpse(id),"the rescued body still opens after saving again");
   }
+ }
+ for(int floor=0;floor<TowerFloorCount;floor++)for(int dir:{-1,1}){
+  saves::Snapshot old;auto& hero=old.game;
+  hero.enterMageTower();hero.towerFloor=floor;
+  if(!hero.stairPresent(dir))continue;
+  hero.player=towerStairBase(dir)+V{.51f*dir,0};
+  auto loaded=saves::decode(envelope(old,17));
+  check(loaded.game.towerFloor==floor&&loaded.game.walkable(loaded.game.player)&&
+        distance(hero.player,loaded.game.player)<.55f,"repair a save by an old stair post on its original floor");
  }
  for(bool away:{false,true}){
   saves::Snapshot prior;auto& g=prior.game;
@@ -235,7 +245,8 @@ void changedLootFootprints(){
         distance(ready.ground.front().pos,MerchantPosition)<1.1f,"only Miron's floor needs a new position for old loot");
   if(away)ready.enterMageTower();
   ready.towerFloor=MerchantFloor;ready.player=ready.ground.front().pos;
-  check(ready.transfer({Place::Ground,id},{Place::Bag,8})&&ready.bag[8].count==7,"recover the old stack by Miron");
+  const int before=ready.bagCount(Kind::Mana);
+  check(ready.transfer({Place::Ground,id},{Place::Bag,8})&&ready.bagCount(Kind::Mana)==before+7&&!ready.get({Place::Ground,id}),"recover the old stack by Miron");
  }
 }
 
@@ -273,6 +284,26 @@ void fieldInteractionSaveTests(){
 
 // Keep the later snapshots off the stack while running campaign tests.
 void campaignSaveTests(const fs::path& root){
+  {
+   saves::Snapshot visit;
+   auto& g=visit.game;
+   g.enterMageTower();g.dawnQuest=DawnQuest::AtTower;g.collectedFragments=1;
+   g.player=CharmerPosition;
+   auto migrated=saves::decode(envelope(visit,67)).game;
+   check(migrated.cobraQuest==CobraQuest::Available&&migrated.walkable(migrated.player)&&
+         migrated.charmerReachable(),"a v67 player at the hearth can move and meet Samir");
+   g.player=migrated.player;
+   check(g.acceptScales(),"the v67 visit admits a side quest");
+   g.bag[5]=item(Kind::CobraScale,0,4);
+   roundtrip(visit);
+   auto quest=saves::decode(saves::encode(visit));
+   check(quest.game.cobraQuest==CobraQuest::Accepted&&!quest.game.deliverScales(),"four scales cannot be exchanged after reload");
+   quest.game.bag[7]=item(Kind::CobraScale,0,2);
+   check(quest.game.deliverScales()&&quest.game.bagCount(Kind::CobraScale)==1,"save keeps the fifth scale and leaves the surplus");
+   roundtrip(quest);
+   quest.game.cobraQuest=static_cast<CobraQuest>(3);
+   rejects([&]{saves::decode(envelope(quest,saves::CurrentVersion));},"invalid side quest state rejected");
+  }
   groundLifetimeTests();
   changedLootFootprints();
   dialogueSaveTests();
@@ -292,13 +323,37 @@ void campaignSaveTests(const fs::path& root){
    }
   }
   {
+   saves::Snapshot scout;
+   scout.game=Game::newAdventure(12593,Difficulty::Normal);
+   auto& g=scout.game;
+   check(g.equipment[0].kind==Kind::Sword&&g.equipment[3].kind==Kind::Armor&&
+         g.equipment[4].kind==Kind::Boots&&!g.bagCount(Kind::ScoutBoots)&&!g.bagCount(Kind::Boots),"campaign starts with one pair of travelling boots");
+   g.equipment[1]=item(Kind::Helmet);g.equipment[2]=item(Kind::Shield);g.equipment[5]=item(Kind::Ring);
+   const auto before=g.equipment;
+   for(int i=0;i<EquipSize;i++)
+    check(g.quickTransfer({Place::Equip,i})&&g.equipment[i].empty(),"each slot unequips without needing a replacement");
+   auto loaded=saves::decode(saves::encode(scout));
+   auto& h=loaded.game;
+   check(h.damage()==2,"bare hands have a weak base strike after reload");
+   for(int i=0;i<EquipSize;i++){
+    auto found=std::find_if(h.bag.begin(),h.bag.end(),[&](Item it){return it.kind==before[i].kind;});
+    check(h.equipment[i].empty()&&found!=h.bag.end()&&h.quickTransfer({Place::Bag,int(found-h.bag.begin())})&&
+          h.equipment[i].kind==before[i].kind,"an empty saved slot accepts its old item");
+   }
+   for(auto& slot:h.bag)slot=item(Kind::Sword);
+   check(!h.quickTransfer({Place::Equip,4})&&h.equipment[4].kind==Kind::Boots,"a full bag keeps footwear equipped");
+  }
+  {
    saves::Snapshot trophyRun;
    auto& g=trophyRun.game;
    check(developerStart(g,0,true),"start a DEV inventory with trophies");
+   check(g.equipment[4].kind==Kind::ScoutBoots&&g.quickTransfer({Place::Equip,4}),"DEV starts with removable scout boots");
    for(auto kind:EnemyTrophies)check(g.bagCount(kind)==1,"initial DEV trophy catalogue is complete");
    check(developerStart(g,13,false),"move the DEV character to another realm");
    auto devLoad=saves::decode(saves::encode(trophyRun));
    check(devLoad.game.bagCount(Kind::DawnHeart)==1,"transfer and reload keep a single complete DEV heart");
+   check(devLoad.game.equipment[4].empty()&&devLoad.game.bagCount(Kind::ScoutBoots)==1,
+         "DEV travel and reload retain the single unequipped pair");
    const int progress=devLoad.game.dawnFragments();
    for(auto& v:devLoad.game.bag)if(v.kind==Kind::DawnHeart)v={};
    refreshDeveloperLoadout(devLoad.game);refreshDeveloperLoadout(devLoad.game);
@@ -633,16 +688,36 @@ void snapshotSaveTests(const fs::path& root){
   check(saves::decode(saves::encode(assignments)).game.skillAssigned==assignments.game.skillAssigned,"skill slot choices persist in current saves");
   assignments.game.potionAssigned={Kind::Health,Kind::None};
   check(saves::decode(saves::encode(assignments)).game.potionAssigned==assignments.game.potionAssigned,"potion assignment and unassignment persist in current saves");
+  {
+   auto older=s;older.game.bag.resize(25);older.game.bag.back()=item(Kind::Sword);
+   auto pack=saves::decode(envelope(older,68)).game;
+   check(pack.bag.size()==30&&pack.bag[24].kind==Kind::Sword&&pack.bag[29].empty(),"legacy normal character gains a free row");
+   for(int n=30;n<=45;n+=5){
+    auto expanded=s;expanded.game.bag.resize(n);expanded.game.bag.back()=item(Kind::Health,0,4);
+    auto restored=saves::decode(saves::encode(expanded)).game;
+    check(restored.bag.size()==n&&restored.bag.back().count==4&&restored.nextBagPrice()==(n==45?0:BagUpgradePrices[(n-30)/5]),"capacity, last item and next upgrade persist");
+   }
+   older.game.bag.resize(31);
+   rejects([&]{saves::encode(older);},"refuse partial normal rows");
+  }
   auto dev=s;dev.game.developerSession=true;dev.game.level=100;dev.game.hp=dev.game.maxHp();dev.game.mana=dev.game.maxMana();
   dev.game.bag.resize(2*BagSize);dev.game.bag.back()=item(Kind::DawnSpear,2);
   saves::Store standardStore(root/"profiles"),developerStore(root/"profiles",true);
   standardStore.save(0,s);developerStore.save(0,dev);
   auto ordinary=standardStore.load(0).game,restoredDev=developerStore.load(0).game;
-  check(!ordinary.developerSession&&ordinary.bag.size()==BagSize&&ordinary.hp==100&&ordinary.mana==100,
+  check(!ordinary.developerSession&&ordinary.bag.size()==InitialBagSlots&&ordinary.hp==100&&ordinary.mana==100,
         "developer saves leave normal progress and capacity in the ordinary slot");
   check(restoredDev.developerSession&&restoredDev.bag.size()==2*BagSize&&restoredDev.bag.back().kind==Kind::DawnSpear&&
         restoredDev.bag.back().tier==2&&restoredDev.hp==920&&restoredDev.mana==510,
         "developer slot roundtrips later pages, gear and developer resources");
+  for(int capacity:{400,405,410,415}){
+   auto staged=dev;staged.game.bag.resize(capacity);staged.game.bag.back()=item(Kind::Sword,1);
+   auto loaded=saves::decode(saves::encode(staged)).game;refreshDeveloperLoadout(loaded);
+   check(int(loaded.bag.size())==capacity&&loaded.bag.back().kind==Kind::Sword&&
+         loaded.nextBagPrice()==(capacity==415?0:BagUpgradePrices[(capacity-400)/5]),"DEV purchased rows survive a catalogue refresh");
+  }
+  refreshDeveloperLoadout(restoredDev);
+  check(restoredDev.bag.size()==400&&restoredDev.bag[49].kind==Kind::DawnSpear,"loading a legacy DEV pack reserves 400 slots");
   rejects([&]{standardStore.save(0,dev);},"developer session cannot overwrite a normal slot");
   saves::atomicWrite(standardStore.path(1),saves::encode(dev));
   rejects([&]{standardStore.load(1);},"a developer file copied into a normal slot is refused");
@@ -872,15 +947,37 @@ void snapshotSaveTests(const fs::path& root){
    g.ridgeLight.steps=g.ridgeLight.gate=true;g.collectedFragments=4;g.dawnQuest=DawnQuest::AtTower;
    auto bird=std::find_if(g.enemies.begin(),g.enemies.end(),[](const Enemy& e){return e.type==CopperOwl;});
    check(bird!=g.enemies.end()&&g.walkable(g.player),"the roost is a legal place to wait for the final shard");
+   {
+    auto copy=falling;auto& state=copy.game;
+    auto& perched=*state.findEnemy(bird->id);
+    perched.owlFlight=ridge::Flight::Gust;perched.owlClock=2.375f;perched.owlGustCd=0;
+    state.ridgeLight.fork=2;state.ridgeMelt[2]=.75f;
+    auto restored=saves::decode(saves::encode(copy)).game;
+    const auto* fan=restored.findEnemy(bird->id);
+    check(fan&&fan->owlFlight==ridge::Flight::Gust&&fan->owlClock==2.375f&&fan->owlGustCd==0,
+          "reloading preserves the remaining wind rather than restarting it");
+    restored.advanceSolarIce(.5f);
+    check(!restored.ridgeLight.vault&&restored.ridgeMelt[2]==.25f,"ice stays closed while thawing after reload");
+    restored.advanceSolarIce(.25f);
+    check(restored.ridgeLight.vault&&!restored.ridgeMelt[2],"reloaded ice clears when the last fragment melts");
+    auto older=saves::decode(envelope(falling,69)).game;
+    check(older.findEnemy(bird->id)->owlGustCd==ridge::GustDelay&&older.ridgeMelt[2]==0,
+          "older saves start with a full safety delay for the new gust");
+   }
    bird->owlFlight=ridge::Flight::Above;bird->owlClock=.3f;
    g.hit(*bird,10000,DamageType::Physical,false,{0,-1},HitSource::BowArrow,Kind::Arrow);
    g.advanceEnemyDeaths(.04f);
    const V midair=bird->pos;
    check(bird->dying()&&distance(midair,ridge::Roost)>2.5f&&!g.pickRidgeShard(),"the owl is still descending outside pickup range");
+   check(!g.openCorpse(bird->id)&&g.message=="Zaczekaj, aż Sowa osiądzie.","the waiting prompt applies only while the owl is landing");
    // Raw archive reproduces saves made before landing was resolved on write.
    for(const auto& bytes:{saves::encode(falling),envelope(falling,saves::CurrentVersion)}){
     auto loaded=saves::decode(bytes).game;
     const auto* body=loaded.findCorpse(bird->id);
+    loaded.player=ridge::Arrival;
+    check(body&&!body->dying()&&!loaded.openCorpse(bird->id)&&loaded.message=="Podejdź do Sowy (maks. 2,5 pola).",
+          "a distant landed owl asks for a closer approach rather than more waiting");
+    loaded.player=ridge::Roost;
     check(body&&distance(body->pos,ridge::Roost)<.001f&&loaded.pickRidgeShard()&&loaded.towerReturnPending&&
           loaded.recoveredDawnFragments()==5&&!loaded.pickRidgeShard(),"the owl lands at the roost and grants exactly one final shard on reload");
    }
@@ -1179,7 +1276,7 @@ void snapshotSaveTests(const fs::path& root){
          "loading a previous-format marsh keeps the existing chest's exact loot state");
    for(int id:{MarshFerryChestId,MarshMillChestId}){
     const auto* chest=field.findChest(id);
-    check(chest&&!chest->opened&&std::none_of(chest->loot.begin(),chest->loot.begin()+AmmoChestSlot,[](const Item& value){return value.empty();}),
+    check(chest&&!chest->opened&&Game::lootCount(chest->loot)>=1&&Game::lootCount(chest->loot)<=5&&regionalGear(chest->loot[0].kind),
           "both added marsh chests are stocked in previous-format saves");
     field.player=chest->pos+V{1.5f,0};
     check(field.openChest(id)&&field.quickTransfer({Place::Chest,0,id}),"added marsh treasure can be opened and collected");
@@ -1275,6 +1372,23 @@ void snapshotSaveTests(const fs::path& root){
          "v47 arrows retain the saved nock pose and ordinary level trajectory");
    check(oldFlight.game.arrows.at(0).launch.charge==-1&&oldFlight.game.arrows[0].remaining==restoredShot.game.arrows[0].remaining,
          "v29 in-flight arrows keep their trajectory without inventing a visual launch pose");
+  }
+  {
+   saves::Snapshot bank;
+   auto& g=bank.game;g.activateField(WorldLocation::Volcano);g.collectedFragments=2;
+   g.desertBossDead=true;g.dawnQuest=DawnQuest::AtTower;
+   auto& c=g.chests[RedPassChestId];g.player=c.pos;
+   c.pos={55,52};c.opened=true;c.loot[0]={};
+   g.bag[10]=item(Kind::CobraScale,0,9);g.bag[11]=item(Kind::CobraScale,0,3);
+   g.equipment[2]=item(Kind::EclipseTome);g.mana=float(g.maxMana());
+   auto migrated=saves::decode(envelope(bank,saves::CurrentVersion));
+   const auto& chest=migrated.game.chests[RedPassChestId];
+   check(chest.opened&&chest.loot[0].empty()&&distance(chest.pos,TreasureLayout[RedPassChestId].pos)==0&&
+         migrated.game.walkable(migrated.game.player)&&migrated.game.chestReachable(chest.id),
+         "a hero on the new bank chest lands on nearby dry ground and the chest stays looted");
+   check(migrated.game.mana==g.mana&&migrated.game.bag[10].count==12&&migrated.game.bag[11].empty(),
+         "a full enhanced mana pool survives loading and stray trophies merge");
+   roundtrip(migrated);
   }
   {
    saves::Snapshot beforeMove;
@@ -1395,6 +1509,26 @@ int main(int argc,char** argv){
  if(argc<2||std::string(argv[1])!="--no-audio")return 3;
  try{
   const fs::path root=argc>2?fs::path(argv[2]):fs::path("dist")/("qa-save-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+  {
+   saves::Snapshot named;
+   const std::string name="ŻółćŁĄŚŹĘąśźóńł";
+   check(heroNameLength(name)==15&&validHeroName(name)&&validHeroName("Łuk"),"3-15 letters counted as Unicode");
+   named.game.heroName=name;named.intro.begin(name);named.intro.advance();
+   auto loaded=saves::decode(saves::encode(named));
+   check(loaded.game.heroName==name&&std::string(loaded.intro.current().text).find(name)!=std::string::npos,"named prologue survives save");
+   check(saves::decode(envelope(named,70)).game.heroName=="Wędrowiec","old saves retain default name");
+   for(const auto& bad:std::array<std::string,8>{"","Aą",name+"a","Jan1","A-B","A B","ABC!","AŁ\xc5"}){
+    auto broken=named;broken.game.heroName=bad;
+    rejects([&]{saves::decode(envelope(broken,saves::CurrentVersion));},"invalid names rejected");
+   }
+   named.intro={};named.tower.beginReturn(5,false,false,name);named.tower.enter(TowerPhase::Dialogue);named.tower.line=3;
+   loaded=saves::decode(saves::encode(named));
+   check(std::string(loaded.tower.current().text).find(name)!=std::string::npos,"finale restored with the same name");
+   named.tower={};check(developerStart(named.game,0,false),"named DEV session");
+   named.game.xp=252;named.game.explosions.push_back({named.game.player,.1f,Spell::Fireball,.8f,.3f,true});
+   loaded=saves::decode(saves::encode(named));
+   check(loaded.game.xp==252&&loaded.game.heroName==name&&loaded.game.explosions.front().wraith,"DEV experience, name and wraith burst survive loading");
+  }
   campaignSaveTests(root);
   snapshotSaveTests(root);
   std::ofstream report(root/"report.txt");report<<"PASS: "<<checks<<" persistence checks\nAudio device opened: no\n";std::cout<<"PASS: "<<checks<<" persistence checks; "<<root.string()<<'\n';return 0;

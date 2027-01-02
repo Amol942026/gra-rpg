@@ -7,11 +7,11 @@ namespace ember::hero_carry {
 // Equipment needs a carrying grip: a free wrist swing can put an upright
 // blade through the elbow even when it clears the head and breastplate.
 inline void placeGrip(hero_motion::Pose& pose,bool left,hero_motion::Vec target,hero_motion::Vec pole,
-                      hero_motion::Quat orientation){
+                      hero_motion::Quat orientation,float elbowSlack=.15f){
  using namespace hero_motion;
  int upper=left?data::UpperArmL:data::UpperArmR,fore=left?data::ForearmL:data::ForearmR,hand=left?data::HandL:data::HandR;
  Vec shoulder=pose.world[upper].p;
- auto arm=sword_pose::solveArm({shoulder.x,shoulder.y,shoulder.z},{target.x,target.y,target.z},{pole.x,pole.y,pole.z});
+ auto arm=sword_pose::solveArm({shoulder.x,shoulder.y,shoulder.z},{target.x,target.y,target.z},{pole.x,pole.y,pole.z},elbowSlack);
  Vec elbow{arm.elbow.r,arm.elbow.f,arm.elbow.z},wrist{arm.hand.r,arm.hand.f,arm.hand.z};
  attach(pose,upper,shoulder,elbow,restHead(fore));
  attach(pose,fore,elbow,wrist,restHead(hand));

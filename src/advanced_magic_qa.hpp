@@ -107,13 +107,13 @@ bool runAdvancedMagicQA(const fs::path& output){
   select(spell);mouse={};
   check(castGameplaySpell()&&game.enchantmentTime(spell)==15,"C casts enchantment without a target");
   for(int n=0;n<29;n++)game.update(1.f/60,{},false);
-  check(game.enchantmentTime(spell)<14.6&&game.enchantmentTime(spell)>14.5&&shrine_art::overTimer({60,117}),"active HUD timer follows game clock");
+  check(game.enchantmentTime(spell)<14.6&&game.enchantmentTime(spell)>14.5&&shrine_art::overTimer({60,shrine_art::timerArea(0).y+14}),"active HUD timer follows game clock");
   tile(i?"furia.png":"skora.png",screen(game.player),390+i*180,180);
  }
  check(ExportImage(sample,(output/"czary.png").string().c_str()),"export spell effects");
  UnloadImage(sample);
  select(Spell::StoneSkin);mouse={};
- check(castGameplaySpell()&&shrine_art::overTimer({60,149}),"both enchantments stay visible");
+ check(castGameplaySpell()&&shrine_art::overTimer({60,shrine_art::timerArea(1).y+14}),"both enchantments stay visible");
  save("obie-premie.png");
  openSpellBook();save("odnowienia.png");
  point(spellBookClose());clickProgression();

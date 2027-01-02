@@ -74,8 +74,10 @@ template<class Check>inline void checkRidgeResidents(const Game& baseline,Check 
   auto restored=saves::decode(saves::encode(s)).game;
   check(restored.enemies[0].type==SlateIbex&&restored.enemies[1].activeAbility()==EnemyAbility::LunarPollen&&restored.enemies[1].abilityAge==.24f,"resident slots and a pending pollen cast survive loading");
  }catch(const std::exception&){check(false,"resident save round trip");}
+#ifndef EMBERFALL_PLAYER_BUILD
  saved=baseline;saved.developerSession=true;saved.player=ridge::Arena+V{2,2};
  check(summonDeveloperEnemy(saved,SlateIbex)&&summonDeveloperEnemy(saved,EclipseMoth)&&summonDeveloperEnemy(saved,FrostLynx)&&summonDeveloperEnemy(saved,ShardHedgehog),"developer bestiary creates all four ordinary ridge species");
+#endif
  for(int k=0;k<2;k++){
   const auto& material=ridge_residents::material;
   check(material.paint.id&&material.mask.id&&material.shader.id&&material.paint.mipmaps>1,
@@ -177,10 +179,15 @@ template<class Check>inline void checkRidgeWaypoints(const Game& baseline,Check 
    waypointClicks={};game.player={1,1};mouse=fieldMinimapPoint(minimapRect(),site.position);
    leftClickGameplay({},1);const bool oneClick=distance(game.player,{1,1})<.001f;
    leftClickGameplay({},1.18);
+#ifndef EMBERFALL_PLAYER_BUILD
    check(oneClick&&developerSpawnSafe(game,game.player)&& &fieldRegion(realm,game.player)==&site&&distance(game.player,site.position)<9,
          site.name);
    const V landing=game.player;game.player={1,1};leftClickGameplay({},1.25);
    check(distance(game.player,{1,1})<.001f&&distance(landing,site.position)<9,"a third click starts a fresh pair");
+#else
+   // Standalone graphics tests may compile without the developer UI.
+   check(oneClick&&distance(game.player,{1,1})<.001f,"a disabled developer interface cannot teleport");
+#endif
   }
   check(game.hp==hp&&game.mana==mana&&game.enemies.size()==population&&game.dawnQuest==quest,"teleport preserves health, mana, encounter and quest");
  }

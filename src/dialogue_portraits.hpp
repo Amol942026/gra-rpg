@@ -2,17 +2,18 @@
 #include "generated/dialogue_articulation.hpp"
 
 namespace dialogue_portraits {
-enum class Speaker {Eldrin,Wanderer,Miron};
+enum class Speaker {Eldrin,Wanderer,Miron,Samir};
 enum class Mouth {Open,Spread,Rounded,Teeth,Consonant,Closed,Silent};
-inline Texture2D portraits{},hudPortrait{};
+inline Texture2D portraits{},samir{},hudPortrait{},hudNative{};
 inline Shader speech{};
 inline int tileLoc=-1,mouthLoc=-1,poseLoc=-1;
 inline constexpr int Size=384,Stride=388;
 // Centre, half width and slant of the neutral lip seam in each painting.
-inline constexpr std::array<Vector4,3> LipSeams{{
+inline constexpr std::array<Vector4,4> LipSeams{{
  {204.5f/Size,192.f/Size,24.5f/Size,.052f},
  {214.f/Size,171.f/Size,22.f/Size,-.054f},
- {208.5f/Size,169.5f/Size,22.f/Size,.095f}
+ {208.5f/Size,169.5f/Size,22.f/Size,.095f},
+ {451.f/800,438.f/800,58.f/800,-.09f}
 }};
 
 inline Mouth articulation(char32_t c){
@@ -65,8 +66,10 @@ inline Vector4 pose(std::string_view text,float age,bool complete){
  return {jaw*mixed,width*mixed/weight,rounding/weight,teeth/weight};
 }
 
-inline constexpr Rectangle portraitSource(Speaker speaker){return {float(2+int(speaker)*Stride),2,Size,Size};}
+inline constexpr Rectangle portraitSource(Speaker speaker){return speaker==Speaker::Samir?Rectangle{0,0,Size,Size}:Rectangle{float(2+int(speaker)*Stride),2,Size,Size};}
 inline void load(){
+ samir=LoadTexture("assets/media/samir/samir-face.png");
+ if(samir.id){SetTextureFilter(samir,TEXTURE_FILTER_BILINEAR);SetTextureWrap(samir,TEXTURE_WRAP_CLAMP);}
  Image sheet=LoadImage("assets/media/portrety-dialogowe/portrety.png");
  if(!sheet.data)return;
  portraits=LoadTextureFromImage(sheet);
@@ -91,11 +94,14 @@ inline void load(){
     pixels[y*Size+x]=ColorLerp(sky,pixels[row+x],weight);
    }
   }
-  hudPortrait=ornament_art::reduced(face,int(frame.width)*2,int(frame.height)*2);
+  hudNative=ornament_art::reduced(face,int(frame.width),int(frame.height),.7f);
+  hudPortrait=ornament_art::reduced(face,int(frame.width)*2,int(frame.height)*2,.65f);
   UnloadImage(face);
+  if(hudNative.id)SetTextureWrap(hudNative,TEXTURE_WRAP_CLAMP);
   if(hudPortrait.id){
    GenTextureMipmaps(&hudPortrait);
    SetTextureFilter(hudPortrait,TEXTURE_FILTER_TRILINEAR);SetTextureWrap(hudPortrait,TEXTURE_WRAP_CLAMP);
+   rlTextureParameters(hudPortrait.id,RL_TEXTURE_MIPMAP_BIAS_RATIO,-32);
   }
  }
  if(!portraits.id)return;
@@ -107,9 +113,11 @@ inline void load(){
 }
 inline bool ready(){return portraits.id&&portraits.width==3*Stride&&portraits.height==Stride&&tileLoc>=0&&mouthLoc>=0&&poseLoc>=0;}
 inline void unload(){
+ if(samir.id)UnloadTexture(samir);samir={};
  if(portraits.id)UnloadTexture(portraits);
  if(hudPortrait.id)UnloadTexture(hudPortrait);
- hudPortrait={};
+ if(hudNative.id)UnloadTexture(hudNative);
+ hudPortrait=hudNative={};
  if(speech.id&&speech.id!=rlGetShaderIdDefault())UnloadShader(speech);
  portraits={};speech={};tileLoc=mouthLoc=poseLoc=-1;
 }
@@ -121,19 +129,20 @@ inline Rectangle imageRect(Rectangle frame){
 inline void draw(Speaker speaker,Rectangle frame,Color accent,Vector4 mouthPose={}){
  panel(frame,rgb(26,24,28));
  uiFrameBorder(frame,1.f,Fade(accent,.68f));
- if(!portraits.id)return;
+ const auto sheet=speaker==Speaker::Samir?samir:portraits;
+ if(!sheet.id)return;
  const int index=int(speaker);
  const Rectangle src=portraitSource(speaker);
  const bool talking=ready()&&mouthPose.x>.004f;
  if(talking){
-  const Vector4 tile{src.x/portraits.width,src.y/portraits.height,
-                     src.width/portraits.width,src.height/portraits.height};
+  const Vector4 tile{src.x/sheet.width,src.y/sheet.height,
+                     src.width/sheet.width,src.height/sheet.height};
   BeginShaderMode(speech);
   SetShaderValue(speech,tileLoc,&tile,SHADER_UNIFORM_VEC4);
   SetShaderValue(speech,mouthLoc,&LipSeams[index],SHADER_UNIFORM_VEC4);
   SetShaderValue(speech,poseLoc,&mouthPose,SHADER_UNIFORM_VEC4);
  }
- DrawTexturePro(portraits,src,imageRect(frame),{},0,WHITE);
+ DrawTexturePro(sheet,src,imageRect(frame),{},0,WHITE);
  if(talking)EndShaderMode();
  for(float dx:{0.f,frame.width-5.f})for(float dy:{0.f,frame.height-5.f})
   rect(frame.x+dx,frame.y+dy,5,5,Fade(accent,.59f));

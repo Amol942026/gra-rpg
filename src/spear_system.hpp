@@ -4,8 +4,9 @@
 // across saves. Crossing the impact time resolves the thrust exactly once.
 bool spearActive()const{return meleeDuration==SpearDuration&&swing>0&&
                                archetype(equipment[0].kind)==Kind::Spear;}
+static constexpr float PunchDuration=.4f,PunchImpact=.15f,PunchReach=1.38f;
 void cancelTimedWeaponAttack(){
- if(spearActive()||meleeDuration==AxeAttackDuration||meleeDuration==DaggerAttackDuration||activePowerMelee()!=PowerStyle::Count)swing=0;
+ if((equipment[0].empty()&&meleeDuration==PunchDuration)||spearActive()||meleeDuration==AxeAttackDuration||meleeDuration==DaggerAttackDuration||activePowerMelee()!=PowerStyle::Count)swing=0;
 }
 Cue spearSound(bool impact)const{
  return Cue(int(Cue::SpearThrust)+2*(int(spearModel(equipment[0].kind))-FirstSpear)+int(impact));
@@ -102,6 +103,7 @@ MeleeContact meleeContact(const MeleeStep& step,float at)const{
 std::pair<float,float> strikeTimes(PowerStyle style)const{
  if(style!=PowerStyle::Count)return {powerAttack(style).contact,powerAttack(style).second};
  const Kind weapon=archetype(equipment[0].kind);
+ if(weapon==Kind::None&&meleeDuration==PunchDuration)return {PunchImpact,0};
  if(weapon==Kind::Spear&&meleeDuration==SpearDuration)return {SpearImpactFrame/60.f,0};
  if(weapon==Kind::Axe&&meleeDuration==AxeAttackDuration)return {AxeImpactFrame/60.f,0};
  if(weapon==Kind::Dagger&&meleeDuration==DaggerAttackDuration)return {DaggerImpactFrame/60.f,swingStrong?SkillDaggerSecond:0.f};
@@ -115,6 +117,7 @@ float pendingStrikeReach(const MeleeStep& step)const{
  auto pending=[&](float at){return at>0&&crossesStrike(step,at);};
  if(!pending(strikes.first)&&!pending(strikes.second))return 0;
  const auto weapon=archetype(equipment[0].kind);
+ if(weapon==Kind::None)return PunchReach;
  if(weapon==Kind::Spear)return length(spearContact(style==PowerStyle::Spear).ray);
  const float padding=weapon==Kind::Dagger?SpearTipRadius:0.f;
  if(style!=PowerStyle::Count)return powerAttack(style).reach+padding;
@@ -165,6 +168,17 @@ void updateTimedWeaponAttack(const MeleeStep& step){
   if(first)hitWeapon(*first,amount,critical,ray,when);
   if(spear)sound(spearSound(true),origin+ray*std::min(1.f,block));
   if(second)sound(Cue::Swing,origin);
+  return;
+ }
+ if(weapon==Kind::None){
+  Enemy* first=nullptr;float closest=PunchReach+ImpactEdge;V contact{},axis=normalized(facing);
+  for(auto& enemy:enemies)if(enemy.alive&&!enemy.highOwl()){
+   const V offset=targetAt(enemy,when)-origin;
+   const float reach=length(offset);
+   if(reach>closest||offset.x*axis.x+offset.y*axis.y<reach*.68f-ImpactEdge)continue;
+   if(weaponContactBlock(origin,offset,MeleeCoverPadding)>1){first=&enemy;closest=reach;contact=offset;}
+  }
+  if(first)hitWeapon(*first,float(damage()),false,contact,when);
   return;
  }
  if(axe){hitMeleeArea(origin,float(damage()),when);return;}

@@ -2,7 +2,7 @@
 #include "wind_motion.hpp"
 // Native geometry: sand, waxy cactus ribs, weathered stone and oasis fronds.
 namespace desert_art {
-RenderTexture2D terrain{};Texture2D minimap{};
+RenderTexture2D terrain{},sunDial{};Texture2D minimap{};
 inline const auto& ovalCircle(){static const auto circle=[](){std::array<Vector2,128> points{};for(int i=0;i<128;i++)points[i]={std::cos(i*2*PI/128),std::sin(i*2*PI/128)};return points;}();return circle;}
 void duneFootDust(const DuneDust& dust){
  const Vector2 origin=screen(dust.center());
@@ -146,8 +146,82 @@ void groundTile(int x,int y,float sx,float sy){
   if(path&&k%3==0){oval(sx+dx,sy+dy,2.3f,1.2f,shade(c,.72f));line(sx+dx-1,sy+dy-1,sx+dx+1,sy+dy-1,rgb(225,198,151),.8f);}
  }
 }
+// A partly buried solar compass. Only the broken lips and facets are
+// painted, leaving the same wind-scoured sand visible between the stones.
+void duneSunDial(float x,float y){
+ const auto at=[&](float a,float r){
+  return Vector2{x+r*std::cos(a),y+.49f*r*std::sin(a)};
+ };
+ const auto tri=[](Vector2 a,Vector2 b,Vector2 c,Color tint){
+  if((b.x-a.x)*(c.y-a.y)>(b.y-a.y)*(c.x-a.x))std::swap(a,b);
+  DrawTriangle(a,b,c,tint);
+ };
+ const auto edge=[](Vector2 a,Vector2 b,float w,Color tint){DrawLineEx(a,b,w,tint);};
+ beginTransparentLayer();
+ for(int j=0;j<48;j++){
+  const auto seed=Game::hash(107,j);
+  const float a=j*PI/24,b=a+PI/24;
+  const float wear=std::clamp(.80f+.22f*std::sin(a*5)+.28f*std::cos(a*3)-.007f*(seed%64),.05f,.97f);
+  for(int ring=0;ring<2;ring++){
+   if((seed>>(ring*4))%11==0)continue;
+   const float r=ring?149:192;
+   for(int n=0;n<5;n++){
+    float angle=a+n*PI/120;
+    auto u=at(angle,r),v=at(angle+PI/120,r);
+    edge(u,v,ring?2.45f:3.35f,Fade(rgb(99,57,33),.81f*wear));
+    u.y+=1.36f;v.y+=1.36f;
+    edge(u,v,1.3f,Fade(rgb(255,221,157),.85f*wear));
+   }
+  }
+  if(seed%8==0)continue;
+  const float start=a+.004f,end=b-.005f,radius=182+int(seed%7);
+  const auto out=at(start,radius),finish=at(end,radius-1),in=at(start,162),toe=at(end,162+(seed%5));
+  const auto facet=at((start+end)*.5f,175);
+  tri(in,out,finish,Fade(rgb(114,65,41),.47f*wear));
+  tri(in,finish,toe,Fade(rgb(123,74,45),.51f*wear));
+  tri(in,out,facet,Fade(rgb(243,192,119),.78f*wear));
+  tri(out,facet,finish,Fade(rgb(244,205,149),.73f*wear));
+  edge(in,toe,1.25f,Fade(rgb(96,55,34),.72f*wear));
+  edge(out,finish,1.65f,Fade(rgb(255,230,174),wear));
+  if(j%3==1){
+   const auto med=at((a+b)*.5f,174);
+   tri(at(a+.038f,173),at(a+.066f,166),at(a+.092f,173),Fade(rgb(111,62,39),wear));
+   tri(at(a+.038f,173),at(a+.066f,181),at(a+.092f,173),Fade(rgb(252,216,143),wear));
+   edge(med,at((a+b)*.5f,178),1.25f,Fade(rgb(185,112,54),wear));
+  }
+  edge(finish,toe,1.6f,Fade(rgb(85,42,21),.55f*wear));
+  if(j%3==0){
+   const auto spike=at(a,j%6?132:107),base=at(a,157);
+   tri(at(a-.055f,153),spike,base,Fade(rgb(255,214,139),.85f*wear));
+   tri(at(a+.055f,153),spike,base,Fade(rgb(123,64,28),.75f*wear));
+  }
+  for(int n=0;n<14;n++){
+   const unsigned h=Game::hash(j+83,n+72);
+   auto p=at(a+(h%100)*.0014f,142+((h>>9)%78));
+   float r=.66f+.48f*((h>>6)%5);
+   edge({p.x-r,p.y},{p.x+r,p.y-.65f},1.6f,Fade(rgb(131,79,43),wear*.65f));
+   edge({p.x-r,p.y-.85f},{p.x,p.y-1.42f},1.2f,Fade(rgb(255,223,174),.85f*wear));
+  }
+ }
+ native_world::endBlendMode();
+}
+// Do not bake the fine compass cuts into the reduced whole-map texture.
+void drawSunDial(){
+ if(!sunDial.id)return;
+ const auto p=screen(DesertBossHome);
+ if(p.x<-232||p.y<-150||p.x>WorldW+232||p.y>WorldH+150)return;
+ DrawTexturePro(sunDial.texture,{0,0,float(sunDial.texture.width),-float(sunDial.texture.height)},
+                {p.x-232,p.y-116,464,232},{},0,WHITE);
+}
 void make(){
  makeScenery();
+ sunDial=render_targets::colorOnly(1856,928);
+ if(sunDial.id){
+  BeginTextureMode(sunDial);ClearBackground(BLANK);
+  BeginMode2D({{0,0},{0,0},0,4});duneSunDial(232,116);EndMode2D();EndTextureMode();
+  GenTextureMipmaps(&sunDial.texture);
+  SetTextureFilter(sunDial.texture,TEXTURE_FILTER_TRILINEAR);
+ }
  oasis_water::init();
  terrain=render_targets::colorOnly(TerrainCacheWidth,TerrainCacheHeight);BeginTextureMode(terrain);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,TerrainBakeScale});
  const bool painted=terrain_paint::bake(false);
@@ -167,13 +241,12 @@ void make(){
  if(!oasis_water::ready())oval(x,y,137,68,rgb(46,99,102));
  native_world::endBlendMode();
  x=TerrainOriginX+(DesertBossHome.x-DesertBossHome.y)*40;y=90+(DesertBossHome.x+DesertBossHome.y)*20;
- oval(x,y,213,105,rgb(189,136,79));oval(x-8,y-6,194,91,rgb(220,174,108));for(int i=0;i<4;i++)ovalOutline(x,y,173-i*9,82-i*4,rgb(200-i*3,145-i*2,81));
- for(int i=0;i<12;i++){float a=i*PI/6;diamond(x+std::cos(a)*192,y+std::sin(a)*94,5,3,rgb(148,104,66));}
+ if(!sunDial.id)duneSunDial(x,y);
  EndMode2D();EndTextureMode();SetTextureFilter(terrain.texture,TEXTURE_FILTER_BILINEAR);
  terrain_surface::prepare(WorldLocation::Desert,terrain);
  minimap=terrain_masks::Field.bake([](V p){return desertWater(p)?rgb(64,168,181):desertPath(p)?rgb(136,100,64):rgb(202,160,101);});
 }
-void unload(){unloadScenery();oasis_water::unload();if(terrain.id)UnloadRenderTexture(terrain);if(minimap.id)UnloadTexture(minimap);terrain={};minimap={};}
+void unload(){if(sunDial.id)UnloadRenderTexture(sunDial);sunDial={};unloadScenery();oasis_water::unload();if(terrain.id)UnloadRenderTexture(terrain);if(minimap.id)UnloadTexture(minimap);terrain={};minimap={};}
 void atmosphere(){
  drawSandWind();
  Vector2 p=screen(DesertPortal);if(p.x>-90&&p.x<WorldW+90){ovalOutline(p.x,p.y-82,27+std::sin(game.time*1.4f)*2,49,Fade(rgb(194,158,244),.55f));for(int i=0;i<8;i++){float age=std::fmod(game.time*.19f+i*.125f,1.f);oval(p.x+std::sin(i*2.4f+game.time)*24,p.y-13-age*140,1.5f,2,Fade(rgb(231,203,250),(1-age)*.8f));}}

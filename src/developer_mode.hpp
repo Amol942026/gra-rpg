@@ -16,7 +16,11 @@ inline constexpr auto DeveloperDestinations=[] {
  constexpr const char* towerIds[]={"tower-1","tower-2","tower-3","tower-4","tower-5"};
  for(int floor=0;floor<TowerFloorCount;floor++)result[next++]={towerIds[floor],TowerFloors[floor].name,WorldLocation::MageTower,{12,14},floor};
  for(size_t i=8;i<std::size(FieldSites);i++){
-  const auto& site=FieldSites[i];result[next++]={site.id,site.name,site.realm,site.position,0};
+  const auto& site=FieldSites[i];
+  // The marker is at the centre, but a warp must land clear of the boss.
+  const V spawn=site.realm==WorldLocation::Volcano&&site.position.x==VolcanoBossHome.x&&site.position.y==VolcanoBossHome.y?
+      V{VolcanoBossHome.x+3.9f,VolcanoBossHome.y+.2f}:site.position;
+  result[next++]={site.id,site.name,site.realm,spawn,0};
  }
  return result;
 }();
@@ -48,32 +52,42 @@ inline constexpr auto DeveloperSupplies=[]{
  for(size_t i=0;i<std::size(PotionTypes);i++)supplies[i+AmmoTypes.size()]={PotionTypes[i].kind,50};
  return supplies;
 }();
-inline Item& developerBagSlot(Game& game){
- auto slot=std::find_if(game.bag.begin(),game.bag.end(),[](Item value){return value.empty();});
- if(slot!=game.bag.end())return *slot;
- const auto nextPage=game.bag.size();
- game.bag.resize(nextPage+BagSize);
- return game.bag[nextPage];
+constexpr int DeveloperMaxSummon=999;
+inline int summonDeveloperItem(Game& g,Kind kind,int count,int fragment=1){
+ if(!g.developerSession||kind<=Kind::None||kind>=Kind::Count||count<1||count>DeveloperMaxSummon)return -1;
+ if(kind==Kind::DawnShard&&(fragment<1||fragment>5))return -1;
+ Item pending=item(kind,kind==Kind::DawnShard?fragment+1:0,count);
+ auto result=g.bag;
+ Game::packItems(result,pending);
+ if(!pending.empty())return -1; // Refuse the entire order, including partial stacks.
+ size_t i=0;
+ while(i<g.bag.size()&&g.bag[i].count==result[i].count)++i;
+ g.bag.swap(result);
+ return int(i);
+}
+inline bool giveDeveloperItem(Game& game,Item value){
+ auto slot=std::find_if(game.bag.begin(),game.bag.end(),[](Item i){return i.empty();});
+ if(slot==game.bag.end())return false;
+ *slot=value;
+ return true;
 }
 inline void replenishDeveloperItems(Game& game){
+ game.consolidateMaterials();
  std::array<bool,ItemKindCount> owned{};
  for(const auto& value:game.bag)if(!value.empty())owned[int(value.kind)]=true;
  for(const auto& value:game.equipment)if(!value.empty())owned[int(value.kind)]=true;
  // A complete test copy never changes the quest flags or consumes a shard.
- if(!owned[int(Kind::DawnHeart)])developerBagSlot(game)=item(Kind::DawnHeart);
+ if(!owned[int(Kind::DawnHeart)])giveDeveloperItem(game,item(Kind::DawnHeart));
  for(int slot=0;slot<EquipSize;slot++)for(int id=1;id<ItemKindCount;id++){
   const Kind kind=Kind(id);
-  if(!owned[id]&&gearSlot(kind)==slot)developerBagSlot(game)=item(kind);
+  if(!owned[id]&&gearSlot(kind)==slot)giveDeveloperItem(game,item(kind));
  }
  for(int id=1;id<ItemKindCount;id++){
   const Kind kind=Kind(id);
   // Fragments must still be collected from their guardians to test the quest.
   if(!owned[id]&&gearSlot(kind)<0&&!dawnArtifact(kind)&&!isAmmo(kind)&&potionSlotFor(kind)<0)
-   developerBagSlot(game)=item(kind);
+   giveDeveloperItem(game,item(kind));
  }
- // Leave room to test picking up loot even when the catalogue fills a page.
- if(std::none_of(game.bag.begin(),game.bag.end(),[](const Item& value){return value.empty();}))
-  game.bag.resize(game.bag.size()+BagSize);
 }
 inline void replenishDeveloperSupplies(Game& game){
  std::array<int,DeveloperSupplies.size()> missing{};
@@ -100,12 +114,16 @@ inline void replenishDeveloperSupplies(Game& game){
   int remaining=missing[i];
   while(remaining>0){
    int added=std::min(remaining,99);
-   developerBagSlot(game)=item(kind,0,added);
+   if(!giveDeveloperItem(game,item(kind,0,added)))break;
    remaining-=added;
   }
  }
 }
 inline void refreshDeveloperLoadout(Game& game){
+ // Keep older oversized inventories intact if the tail still holds items.
+ if(game.bag.size()<DeveloperBagLimit||
+    (game.bag.size()>MaxDeveloperBagSlots&&std::all_of(game.bag.begin()+DeveloperBagLimit,game.bag.end(),[](Item v){return v.empty();})))
+  game.bag.resize(DeveloperBagLimit);
  for(int& rank:game.skillRanks)rank=std::max(rank,1);
  game.learnedSpells=AllSpells;
  if(!game.knowsSpell(game.selectedSpell))game.chooseSpell(Spell::Fireball);
@@ -249,6 +267,7 @@ inline bool summonDeveloperEnemy(Game& game,int type){
 inline bool developerStart(Game& current,int destination,bool reset,unsigned seed=12593){
  if(destination<0||destination>=DeveloperDestinationCount)return false;
  Game candidate=reset?Game(seed,current.difficulty):current;const auto& target=DeveloperDestinations[destination];
+ if(reset)candidate.equipment[4]=item(Kind::ScoutBoots); // DEV also has the complete equipment catalogue.
  if(target.location==WorldLocation::MageTower){candidate.enterMageTower();candidate.towerFloor=target.floor;candidate.dawnQuest=DawnQuest::AtTower;}
  else{candidate.activateField(target.location);candidate.towerFloor=0;if(target.location==WorldLocation::Ridge){candidate.collectedFragments=std::max(4,candidate.collectedFragments);candidate.bossDead=candidate.desertBossDead=candidate.volcanoBossDead=candidate.marshBossDead=true;candidate.dawnQuest=DawnQuest::AtTower;}
  if(target.location==WorldLocation::Swamp){candidate.collectedFragments=std::max(3,candidate.collectedFragments);candidate.desertBossDead=candidate.volcanoBossDead=true;candidate.dawnQuest=DawnQuest::AtTower;}if(target.location==WorldLocation::Desert||target.location==WorldLocation::Volcano){candidate.collectedFragments=std::max(target.location==WorldLocation::Volcano?2:1,candidate.collectedFragments);candidate.dawnQuest=DawnQuest::AtTower;if(target.location==WorldLocation::Volcano)candidate.desertBossDead=true;}if(candidate.storyBlocked())candidate.dawnQuest=DawnQuest::AtTower;}
@@ -258,17 +277,25 @@ inline bool developerStart(Game& current,int destination,bool reset,unsigned see
  candidate.cancelEnemyAttacks();candidate.clearSandPrison();
  candidate.player=spawn;candidate.travelRemainder={};candidate.facing={0,-1};candidate.animation={};candidate.animation.face(0,-1);
  candidate.resetShieldGuard();candidate.cancelBow();candidate.closeCorpse();candidate.openedChest=-1;candidate.towerReturnPending=false;
- candidate.rollRemaining=candidate.rollCd=candidate.swing=candidate.attackCd=candidate.spellCd=candidate.potionCd=candidate.strongCutCd=candidate.piercingArrowCd=candidate.healingCd=candidate.healingPulse=candidate.hurt=candidate.stepDistance=0;
+ candidate.rollRemaining=candidate.rollCd=candidate.spellGesture=candidate.swing=candidate.attackCd=candidate.spellCd=candidate.potionCd=candidate.strongCutCd=candidate.piercingArrowCd=candidate.healingCd=candidate.healingPulse=candidate.hurt=candidate.stepDistance=0;
  candidate.meleeDuration=SwingDuration;candidate.swingStrong=candidate.lastBowPiercing=false;candidate.manaRegenTime=0;
  candidate.weaponSkillCds={};
  candidate.rain={};candidate.arrows.clear();candidate.fireballs.clear();candidate.explosions.clear();candidate.effects.clear();candidate.combatImpacts.clear();candidate.duneDust.clear();candidate.pierceFlashes.clear();candidate.sounds.clear();
- candidate.developerSession=true;
- candidate.level=DeveloperLevel;
- candidate.hp=float(candidate.maxHp());candidate.mana=float(candidate.maxMana());
- candidate.xp=0;
+ if(!candidate.developerSession||candidate.level<DeveloperLevel){
+  candidate.level=DeveloperLevel;
+  candidate.xp=0;
+ }
  candidate.allocationRequired=false;
+ candidate.developerSession=true;
+ candidate.hp=float(candidate.maxHp());candidate.mana=float(candidate.maxMana());
  candidate.skillAssigned.fill(true);
  refreshDeveloperLoadout(candidate);
+ if(reset){
+  // The catalogue includes a spendable sample coin. Count it in the budget.
+  int budget=0;
+  for(int cost:BagUpgradePrices)budget+=cost;
+  candidate.gold=std::max(0,budget-candidate.bagCount(Kind::Gold));
+ }
  candidate.say(std::string("DEV — ")+target.name);
  current=std::move(candidate);return true;
 }

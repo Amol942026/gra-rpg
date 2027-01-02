@@ -9,7 +9,7 @@ void clearStoryMenus(){
     game.cancelBow();game.closeCorpse();welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=weaponWheelOpen=false;
     towerPanelOpen=false;towerPanelObject=-1;towerPage=0;dragging={};audioDragging=-1;nearbyPage=0;hovered={};
 }
-void startTowerReturn(){if(game.takeTowerReturn()){clearStoryMenus();towerStory.beginReturn(game.dawnFragments(),game.dawnShardUnclaimed(WorldLocation::Desert),game.dawnShardUnclaimed(WorldLocation::Volcano));}}
+void startTowerReturn(){if(game.takeTowerReturn()){clearStoryMenus();towerStory.beginReturn(game.dawnFragments(),game.dawnShardUnclaimed(WorldLocation::Desert),game.dawnShardUnclaimed(WorldLocation::Volcano),game.heroName);}}
 bool talkToMage(){
     if(!gameplayInputAllowed()||dragging.place!=Place::None||!game.inTower())return false;
     if(!game.mageReachable()){game.say("Podejdź bliżej Eldrina, aby porozmawiać (E / PPM).");return false;}
@@ -73,7 +73,7 @@ void drawMageTravelChoice(){
 }
 void drawTowerDialogue(){
     if(towerStory.phase!=TowerPhase::Dialogue)return;
-    drawStoryDialogue(towerStory.current(),towerStory.line,towerStory.lineCount(),towerStory.visibleText(),towerStory.textComplete(),true,towerStory.age);
+    drawStoryDialogue(towerStory.current(),towerStory.visibleText(),towerStory.textComplete(),true,towerStory.age);
 }
 void drawTowerActors(const ChamberCast& cast,float casting){
     actor_art::shadowCacheKey=0;

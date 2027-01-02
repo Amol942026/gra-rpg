@@ -38,6 +38,8 @@ bool searchRoute(const Enemy& e,V goal,float stop,const std::vector<const Prop*>
   if(stayOnBank&&ridge::bridgeDeck(b))return false;
   for(const auto* other:blockers)
    if(segmentCircle(a,b-a,other->pos,radius+other->radius())<=1)return false;
+  // Except for the initial feet, each start was already checked
+  // as the destination of an edge with this radius in this search.
   const bool first=a.x==e.pos.x&&a.y==e.pos.y;
   if(first){
    // A narrow tongue of water can fit between the first two path samples.
@@ -45,7 +47,7 @@ bool searchRoute(const Enemy& e,V goal,float stop,const std::vector<const Prop*>
    if(blockedGround(stepStart,radius))return false;
   }
   return b.x>=MapWalkMin+radius&&b.y>=MapWalkMin+radius&&b.x<=MapWalkMax-radius&&b.y<=MapWalkMax-radius&&
-         clearEnemySegment(a,b,radius,&nearby,&obstacles);
+         clearEnemySegment(a,b,radius,&nearby,&obstacles,!first);
  };
  // Bounded A* starting at the actual feet, including diagonal edge checks.
  struct Node {
@@ -239,10 +241,12 @@ bool planAbilityRoute(const Enemy& e,V goal,std::vector<V>& turns)const{
 // without fitting at its usual windup distance from the centre. Never
 // change the contact test, ranged attacks or the specialised bite/punch.
 bool canReachHeroEdge(const Enemy& e)const{
- return !usesCinders(e)&&e.type!=MarshLeech&&e.type!=BellKeeper;
+ return !usesCinders(e)&&e.type!=MarshLeech&&e.type!=BellKeeper&&e.type!=MarshLight;
 }
 bool blockedMeleeApproach(const Enemy& e,float d,float reach)const{
- if(!canReachHeroEdge(e)||d>=blockedMeleeLimit(e.type))return false;
+ return canReachHeroEdge(e)&&d<blockedMeleeLimit(e.type)&&blockedAttackStep(e,d,reach);
+}
+bool blockedAttackStep(const Enemy& e,float d,float reach)const{
  // A direct step can graze an obstacle for a fraction of a turn even
  // when the planned route already reaches normal attack range. Finish
  // that approach rather than firing a premature swing on the tangent.
@@ -493,7 +497,7 @@ bool nearCrossing(const Enemy& e)const{
  return inBridgeQueue(e)&&ridge::bridge(e.patrolGoal)<=5.f;
 }
 // A group longer than sight range can otherwise turn back into oncoming
-// traffic. Share only an advancing last sighting with a visible neighbour.
+// traffic. Share advancing sightings or confirm an occupied position.
 // This cannot start a chase, grant sight or let an enemy attack through cover.
 void followBridgeTrail(Enemy& e)const{
  if(!e.patrolGoalActive||!nearCrossing(e))return;
@@ -505,7 +509,22 @@ void followBridgeTrail(Enemy& e)const{
   if(!b.alive||b.id==e.id||b.owlOverhead()||b.behavior!=EnemyBehavior::Chase||!b.patrolGoalActive||b.patrolWait<=0)continue;
   const V gap=b.pos-e.pos;
   if(outsideCircleBounds(gap,EnemySightRange)||length(gap)>EnemySightRange)continue;
-  if(ridge::dot(b.patrolGoal-e.patrolGoal,forward)<.18f||ridge::bridge(b.patrolGoal)>5.f)continue;
+  if(ridge::bridge(b.patrolGoal)>5.f)continue;
+  const V advance=b.patrolGoal-e.patrolGoal;
+  if(ridge::dot(advance,forward)<.18f){
+   // A stationary hero can hold a long pack at the posts. Only an
+   // actual witness in view can confirm the same sighting. Keep the
+   // route and the finite queue budget, even through a double turn.
+   if(e.detour.queueDelay>=BridgeQueueBudget&&e.patrolWait<.5f&&length(advance)<.18f&&
+      canSeePlayer(b)&&distance(player,e.patrolGoal)<.18f&&clearEnemySegment(e.pos,b.pos,0))
+    e.patrolWait=pursuitMemory(e);
+   continue;
+  }
+  // Without a direct view, only a scout ahead of our footprint can
+  // relay a sighting. Those beside us may still hold an older one.
+  // Alternating that hint with a direct sighting at a post can make
+  // a pursuer drop and rebuild the same route every collision slice.
+  if(ridge::dot(gap,forward)<e.radius()&&!canSeePlayer(b))continue;
   if(!clearEnemySegment(e.pos,b.pos,0))continue;
   e.patrolGoal=b.patrolGoal;
   e.detour.queueDelay=0;
@@ -773,6 +792,21 @@ V pursuitVelocity(Enemy& e,float dt,float attackRange,bool visible,V heroTravel,
   if(distance(route.target,last)>=sight-.001f||canLeaveLastTurn(e,e.pos,target,approach))
    route.turns.clear();
  }
+ // The first terminal waypoint may only be a vantage point. Let the
+ // planner try to get closer once. Only reuse a confirmed stationary
+ // result while the pursuer and the last sighting are still unchanged.
+ auto noFurtherStep=[&](){
+  // A melee enemy in recovery may already reach the hero's edge from
+  // here. While both stand still, a blocked closer step needs no retry.
+  const bool holding=hold>0&&heroTravel.x==0&&heroTravel.y==0;
+  return !intermediate&&(!visible||holding)&&
+         (route.turns.empty()||(route.turns.size()==1&&reachedTurn(e,e.pos)));
+ };
+ if(route.inspected){
+  if(route.target.x==target.x&&route.target.y==target.y&&
+     e.pos.x==route.progressFrom.x&&e.pos.y==route.progressFrom.y&&noFurtherStep())return {};
+  route.inspected=false;
+ }
  // Even the last few millimetres can decide whether the next leg
  // clears the corner. Keep this waypoint if turning now would force
  // a fresh route around the other side of the obstacle.
@@ -856,6 +890,14 @@ V pursuitVelocity(Enemy& e,float dt,float attackRange,bool visible,V heroTravel,
     route.unreachable=true;
     return {};
    }
+  }
+  // At a narrow corner the closest legal spot may be our current
+  // position. No movement means no new pursuit time or progress timer.
+  if(noFurtherStep()){
+   route.inspected=true;
+   route.progressFrom=e.pos;
+   route.progressTime=0;
+   return {};
   }
   e.patrolWait=std::max(e.patrolWait,pursuitMemory(e));
   if(route.turns.empty())return {};

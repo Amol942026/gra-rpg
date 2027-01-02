@@ -5,7 +5,7 @@
 #include <cmath>
 
 namespace minimap_marker {
-inline Shader shape{},frameShader{};
+inline Shader shape{},frameShader{},chart{},symbols{};
 inline int frameSizeLoc=-1,rimLoc=-1;
 inline void frame(Rectangle r,float radius,Color fill,Color rim){
  if(frameSizeLoc<0){
@@ -28,7 +28,29 @@ inline InstancedTriangles dots;
 inline int centersLoc=-1,siteMode=-1;
 constexpr int BatchSize=128;
 
+// Use local signed coordinates for small HUD symbols. Both shapes can
+// share a batch (the second interval denotes the treasure diamond).
+inline void pin(Vector2 p,float radius,Color tint,bool treasure=false){
+ if(!symbols.id||symbols.id==rlGetShaderIdDefault()){
+  DrawCircleV(p,radius,tint);return;
+ }
+ const Texture2D white{rlGetTextureIdDefault(),1,1,1,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
+ const float s=radius*1.72f;
+ DrawTexturePro(white,{treasure?4.28f:-1.72f,-1.72f,3.44f,3.44f},{p.x-s,p.y-s,s*2,s*2},{},0,tint);
+}
 inline void load(){
+ symbols=LoadShaderFromMemory(nullptr,R"GLSL(#version 330
+in vec2 fragTexCoord;
+in vec4 fragColor;
+out vec4 finalColor;
+void main(){
+ bool treasure=fragTexCoord.x>3.;
+ vec2 p=abs(fragTexCoord-vec2(treasure?6.:0.,0.));
+ float d=treasure?p.x+p.y:length(p);
+ float aa=max(.02,.53*length(vec2(dFdx(d),dFdy(d))));
+ finalColor=vec4(fragColor.rgb,fragColor.a*(1.-smoothstep(1.-aa,1.+aa,d)));
+}
+)GLSL");
  frameShader=LoadShaderFromMemory(nullptr,R"GLSL(#version 330
 in vec2 fragTexCoord;
 in vec4 fragColor;
@@ -51,38 +73,46 @@ void main(){
   frameSizeLoc=GetShaderLocation(frameShader,"halfSizeRadius");
   rimLoc=GetShaderLocation(frameShader,"rim");
  }
- // Match the exact 36-point circles of the CPU fallback. A location
- // uses two consecutive instances so intersecting rims keep their order.
+ // One analytic disc per marker. Compute coverage only in a narrow
+ // one-pixel rim, so a moving centre never snaps between raster cells.
  if(dots.load(R"GLSL(#version 330
 uniform mat4 mvp;
 uniform vec2 centers[128];
-uniform vec2 perimeter[108];
 uniform int siteMode;
-flat out vec4 paint;
+out vec2 delta;
 void main(){
- int triangle=gl_VertexID/3,corner=gl_VertexID%3;
- int layer=siteMode!=0?1+gl_InstanceID%2:0;
- vec2 p=centers[siteMode!=0?gl_InstanceID/2:gl_InstanceID];
- paint=(layer==0?vec4(255.,49.,44.,255.):layer==1?vec4(15.,23.,25.,255.):vec4(231.,219.,186.,255.))/255.;
- if(corner!=0)p+=perimeter[layer*36+(triangle+2-corner)%36];
- gl_Position=mvp*vec4(p,0.,1.);
+ const vec2 quad[6]=vec2[](vec2(-1,-1),vec2(-1,1),vec2(1,1),vec2(-1,-1),vec2(1,1),vec2(1,-1));
+ delta=quad[gl_VertexID]*(siteMode!=0?4.5:2.9);
+ gl_Position=mvp*vec4(centers[gl_InstanceID]+delta,0.,1.);
 }
 )GLSL",R"GLSL(#version 330
 out vec4 finalColor;
-flat in vec4 paint;
-void main(){finalColor=paint;}
+in vec2 delta;
+uniform int siteMode;
+void main(){
+ float r=length(delta);
+ float aa=max(.12,.55*length(vec2(dFdx(r),dFdy(r))));
+ float radius=siteMode!=0?3.:1.4;
+ vec3 tint=siteMode!=0?mix(vec3(231,219,186),vec3(15,23,25),smoothstep(1.7-aa,1.7+aa,r)):vec3(255,49,44);
+ finalColor=vec4(tint/255.,1.-smoothstep(radius-aa,radius+aa,r));
+}
 )GLSL")){
   centersLoc=GetShaderLocation(dots.shader,"centers[0]");
-  const int perimeter=GetShaderLocation(dots.shader,"perimeter[0]");
   siteMode=GetShaderLocation(dots.shader,"siteMode");
-  if(centersLoc>=0&&perimeter>=0&&siteMode>=0){
-   std::array<Vector2,108> ring{};
-   int at=0;
-   for(float r:{1.4f,3.f,1.7f})for(int i=0;i<36;i++)
-    ring[at++]={r*std::cos((10*i)*DEG2RAD),r*std::sin((10*i)*DEG2RAD)};
-   SetShaderValueV(dots.shader,perimeter,ring.data(),SHADER_UNIFORM_VEC2,int(ring.size()));
-  }else dots.unload();
+  if(centersLoc<0||siteMode<0)dots.unload();
  }
+ // Resolve four subpixel samples of the original chart at each zoom.
+ // Never feed the previous HUD image back into the pan.
+ chart=LoadShaderFromMemory(nullptr,R"GLSL(#version 330
+uniform sampler2D texture0;
+in vec2 fragTexCoord;
+out vec4 finalColor;
+void main(){
+ vec2 x=dFdx(fragTexCoord)*.25, y=dFdy(fragTexCoord)*.25;
+ finalColor=.25*(texture(texture0,fragTexCoord+x+y,-1.)+texture(texture0,fragTexCoord+x-y,-1.)+
+                 texture(texture0,fragTexCoord-x+y,-1.)+texture(texture0,fragTexCoord-x-y,-1.));
+}
+)GLSL");
  shape=LoadShaderFromMemory(R"GLSL(#version 330
 in vec3 vertexPosition;
 uniform mat4 mvp;
@@ -127,7 +157,7 @@ void main(){
 inline void markers(const Vector2* points,int count,bool locations=false){
  if(!count)return;
  const int mode=locations?1:0;
- if(dots.draw(36*3,count*(1+mode),[&]{
+ if(dots.draw(6,count,[&]{
   rlSetUniform(centersLoc,points,SHADER_UNIFORM_VEC2,count);
   rlSetUniform(siteMode,&mode,SHADER_UNIFORM_INT,1);
  }))return;
@@ -156,7 +186,9 @@ inline void draw(Vector2 position,Vector2 heading){
 
 inline void unload(){
  if(frameShader.id&&frameShader.id!=rlGetShaderIdDefault())UnloadShader(frameShader);
- frameShader={};frameSizeLoc=rimLoc=-1;
+ if(chart.id&&chart.id!=rlGetShaderIdDefault())UnloadShader(chart);
+ if(symbols.id&&symbols.id!=rlGetShaderIdDefault())UnloadShader(symbols);
+ symbols={};chart={};frameShader={};frameSizeLoc=rimLoc=-1;
  dots.unload();centersLoc=siteMode=-1;
  if(shape.id&&shape.id!=rlGetShaderIdDefault())UnloadShader(shape);
  shape={};centerLoc=headingLoc=-1;

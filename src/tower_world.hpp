@@ -2,13 +2,17 @@
 #include "tower_rooms_art.hpp"
 
 void drawTowerFurniture(int index){
- const auto& object=towerFurnishings(game.towerFloor)[index];Vector2 p=screen(object.pos);
+ const auto& object=game.furnishings()[index];Vector2 p=screen(object.pos);
+ if(object.type==CharmerObjectType){
+  if(hovered.kind==HoverKind::TowerObject&&hovered.index==index)ellipseOutline(p.x,p.y,31,14,Gold);
+  charmer_art::draw(p,game.time);return;
+ }
  tower_furniture::draw(object.type,p,game.time,game.towerFloor,index,hovered.kind==HoverKind::TowerObject&&hovered.index==index);
 }
 // Local occlusion sits under feet and plinths. The longer directional
 // shadows are drawn later, independently of these small contact patches.
 void towerContacts(){
- for(const auto& item:towerFurnishings(game.towerFloor)){
+ for(const auto& item:game.furnishings()){
   const auto at=screen(item.pos);
   const auto shadeAt=[&](float x,float y,float w,float h){
    intro_art::glow(at.x+x,at.y+y,w,h,rgb(13,10,19,170));
@@ -29,7 +33,8 @@ void towerContacts(){
    case 10:
     for(int side:{-1,1})shadeAt(side*38.f,22,16,6);
     shadeAt(0,-3,27,9);break;
-   case MerchantObjectType:shadeAt(0,12,45,11);break;
+   case CharmerObjectType:shadeAt(0,0,24,7);shadeAt(22,-2,12,4);break;
+   case MerchantObjectType:shadeAt(0,8,28,7);break;
    case 12:case 9:shadeAt(0,5,60,21);break;
    default:shadeAt(0,5,42,18);break;
   }
@@ -70,15 +75,20 @@ void drawTowerForeground(){
     const bool balcony=game.towerFloor==TowerBalconyFloor;
     if(game.towerFloor==3){for(int i=0;i<3;i++)if(game.towerRuneMask&(1<<i)){Vector2 p=screen(towerFurnishings(3)[i].pos),q=screen({12,11.3f});line(p.x-1,p.y-67,q.x,q.y-90,Fade(towerAccent(3),.22f),2);}}
     for(const auto& item:game.ground)if(game.groundVisible(item)&&!item.value.empty()){
-        Vector2 p=screen(item.pos);ellipse(p.x,p.y,18,8,Fade(rarity(item.value),.18f));icon(item.value,p.x,p.y-14,.58f);
+        if(dragging.place==Place::Ground&&dragging.index==item.id&&item.value.count<2)continue;
+        const auto p=screen(item.pos);
+        ground_items::highlight(item,p);
+        const auto at=ground_items::place(item,p);
+        if(at.depth==1)ground_support::contact(item.pos,p,at.foot.width,at.foot.width*.47f,196);
+        ground_items::draw(item,at);
     }
     for(auto object:worldDrawOrder()){
         if(object.type==7)drawTowerFurniture(object.index);
         else if(object.type==8)drawTowerStairs(object.index);
         else if(object.type==6){
             Vector2 p=screen(MagePosition);if(hovered.kind==HoverKind::Mage)ellipseOutline(p.x,p.y,31,14,Gold);
-            eldrin_art::drawContact(p,1);
-            eldrin_art::draw(p,1,game.time,towerStory.phase==TowerPhase::TravelOut?storyEase(towerStory.age/.9f):0);
+            eldrin_art::drawContact(p,eldrin_art::WorldSize);
+            eldrin_art::draw(p,eldrin_art::WorldSize,game.time,towerStory.phase==TowerPhase::TravelOut?storyEase(towerStory.age/.9f):0);
         }else if(object.type==2){Vector2 p=screen(game.player);ellipseOutline(p.x,p.y+2,25,12,Fade(Gold,.6f));hero(p.x,p.y,1);}
     }
     if(balcony)tower_balcony::terrace(true);

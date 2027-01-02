@@ -6,7 +6,7 @@ void expandedLootTests(){
  static_assert(int(Kind::BriarSword)==119&&RealmWeaponCount==10);
  static_assert(int(Kind::Spear)==129&&int(Kind::DawnSpear)==133&&FirstProtectiveGear==134);
  static_assert(FirstRegionalGear==140&&ProtectiveGearCount==6);
- check(FirstTrophyIcon==323&&FirstSpecialArrow==320&&EquipmentKindCount==296,"trophies append after all previous equipment and ammunition IDs");
+ check(FirstTrophyIcon==323&&FirstSpecialArrow==320&&int(Kind::SunPrimer)==int(Kind::DawnHeart)+1&&EquipmentKindCount==297+BookCount,"trophies append after all previous equipment and ammunition IDs");
  for(int type=0;type<EnemyTypeCount;type++){
   const auto home=enemyInfo(type).realm;
   for(const auto& rule:enemyLootTable(type))if(regionalGear(rule.kind))

@@ -66,7 +66,7 @@ inline void load(){
     finalColor=vec4(fill?pose.rgb/pose.a:fragColor.rgb,pose.a*fragColor.a);
  }
  )GLSL";
- program=LoadShaderFromMemory(nullptr,fragment);
+ program=startup_shaders::memory("imp",nullptr,fragment);
  if(!ready())return;
  const auto at=[](const char* name){return GetShaderLocation(program,name);};
  locations={at("axisU[0]"),at("axisV[0]"),at("tiles[0]"),at("paint[0]"),at("coreArt"),at("count"),at("mode")};

@@ -65,6 +65,21 @@ bool interactInReach(bool alternate){
  if(game.useNearestFountain())return true;
  return game.inRidge()&&game.useRidgeMirror(game.reachableRidgeMirror(),alternate);
 }
+// Keyboard interaction has no explicit target. Only a pointer click on
+// the actual gate should offer directions when the hero is far away.
+bool useNearbyFieldExit(){
+ if(game.inRidge())return game.pickRidgeShard()||game.useRidgePortal();
+ if(game.inMarsh())return game.useMarshPortal();
+ if(game.inVolcano())return game.portalReachable(VolcanoPortal)&&game.useVolcanoPortal();
+ return game.inDesert()&&game.portalReachable(DesertPortal)&&game.useDesertPortal();
+}
+bool activatePortal(){
+    if(game.location==WorldLocation::Forest){game.say("Ten portal jest wygaszony.");return true;}
+    const bool ok=game.inRidge()?game.useRidgePortal():game.inMarsh()?game.useMarshPortal():
+                  game.inVolcano()?game.useVolcanoPortal():game.useDesertPortal();
+    if(ok){dragging={};nearbyPage=0;hovered={};}
+    return ok;
+}
 bool clickWorldOrInventory(double now=GetTime()) {
     if(!gameplayInputAllowed()||dragging.place!=Place::None){inventoryClicks.clear();return false;}
     if(!worldPointerAllowed(mouse)){
@@ -76,7 +91,7 @@ bool clickWorldOrInventory(double now=GetTime()) {
     Slot slot=hoverSlot(&hit);Item* value=game.get(slot);
     if(slot.place!=Place::None){
         if(value&&!value->empty()){
-            bool quick=slot.place==Place::Corpse||slot.place==Place::Chest||(slot.place==Place::Bag&&(gearSlot(value->kind)>=0||isAmmo(value->kind)));
+            bool quick=slot.place==Place::Equip||slot.place==Place::Corpse||slot.place==Place::Chest||(slot.place==Place::Bag&&(gearSlot(value->kind)>=0||isAmmo(value->kind)));
             if(quick){if(inventoryClicks.press(slot,*value,now,mouse.x,mouse.y))return game.quickTransfer(slot);}
             else inventoryClicks.clear();
             beginDrag(slot);
@@ -91,7 +106,7 @@ bool clickWorldOrInventory(double now=GetTime()) {
     if(hit.kind==HoverKind::Chest)return game.openChest(hit.index);
     if(hit.kind==HoverKind::TowerObject||hit.kind==HoverKind::TowerStair)return useTowerTarget(hit);
     if(hit.kind==HoverKind::Prop&&game.props[hit.index].type==RidgeMirror)return game.useRidgeMirror(game.ridgeMirrorAt(game.props[hit.index].pos,.01f),gameplayShiftDown());
-        if(hit.kind==HoverKind::Prop&&game.props[hit.index].type==13){bool ok=game.inRidge()?game.useRidgePortal():game.inMarsh()?game.useMarshPortal():game.inVolcano()?game.useVolcanoPortal():game.useDesertPortal();if(ok){dragging={};nearbyPage=0;hovered={};}return ok;}
+    if(hit.kind==HoverKind::Prop&&game.props[hit.index].type==13)return activatePortal();
     const Enemy* target=combatTarget(hit);
     const V aim=combatAim(target);
     return archetype(game.equipment[0].kind)==Kind::Bow?game.beginBow(aim,target):game.beginMeleeHold(aim);
@@ -109,7 +124,7 @@ bool rightClickWorldOrInventory(){
         if(hit.kind==HoverKind::Mage)return talkToMage();
         if(hit.kind==HoverKind::TowerObject||hit.kind==HoverKind::TowerStair)return useTowerTarget(hit);
         if(hit.kind==HoverKind::Prop&&game.props[hit.index].type==RidgeMirror)return game.useRidgeMirror(game.ridgeMirrorAt(game.props[hit.index].pos,.01f),true);
-        if(hit.kind==HoverKind::Prop&&game.props[hit.index].type==13){bool ok=game.inRidge()?game.useRidgePortal():game.inMarsh()?game.useMarshPortal():game.inVolcano()?game.useVolcanoPortal():game.useDesertPortal();if(ok){dragging={};nearbyPage=0;hovered={};}return ok;}
+    if(hit.kind==HoverKind::Prop&&game.props[hit.index].type==13)return activatePortal();
         if(hit.kind==HoverKind::Corpse)return game.openCorpse(hit.index);
         if(hit.kind==HoverKind::Forage)return game.use({Place::Forage,hit.index});
         if(hit.kind==HoverKind::Ground)return game.use({Place::Ground,hit.index});

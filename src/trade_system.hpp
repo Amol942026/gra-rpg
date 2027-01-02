@@ -18,6 +18,31 @@ const char* merchantMessage(TradeResult result)const{
 std::int64_t goldBalance()const{
  std::int64_t balance=gold;for(const auto& value:bag)if(!value.empty()&&value.kind==Kind::Gold)balance+=value.count;return balance;
 }
+// A permanent row is a service. Its price depends only on the saved capacity.
+int baseBagSize()const{return developerSession?DeveloperBagLimit:InitialBagSlots;}
+int nextBagPrice()const{
+ const int extra=int(bag.size())-baseBagSize();
+ if(extra<0||extra%BagUpgradeSlots||extra>=UpgradeCapacity)return 0;
+ return BagUpgradePrices[extra/BagUpgradeSlots];
+}
+TradeResult bagUpgradeStatus(int quotedSlots)const{
+ if(!merchantReachable())return TradeResult::Unavailable;
+ if(!nextBagPrice()||int(bag.size())!=quotedSlots)return TradeResult::InvalidItem;
+ return goldBalance()<nextBagPrice()?TradeResult::NotEnoughGold:TradeResult::Success;
+}
+TradeResult buyBagUpgrade(int quotedSlots){
+ auto status=bagUpgradeStatus(quotedSlots);
+ std::vector<Item> next;
+ auto wallet=gold;
+ if(status==TradeResult::Success&&!planBagExchange(Kind::Gold,nextBagPrice(),{},next,&wallet))
+  status=TradeResult::NotEnoughGold;
+ if(status!=TradeResult::Success){say(merchantMessage(status));sound(Cue::Reject,player);return status;}
+ next.resize(next.size()+BagUpgradeSlots);
+ bag.swap(next);gold=wallet;
+ sound(Cue::MerchantBuy,player);
+ say("Plecak powiększony do "+std::to_string(bag.size())+" pól.");
+ return status;
+}
 TradeResult merchantPurchasePlan(int index,int quantity,std::vector<Item>& result,std::int64_t& wallet)const{
  if(!merchantReachable())return TradeResult::Unavailable;
  Item offer=merchantOfferItem(index);if(offer.empty())return TradeResult::InvalidItem;
@@ -52,6 +77,8 @@ TradeResult sellMerchantItem(Slot source,int quantity=1){
  if(status!=TradeResult::Success){say(tradeMessage(status));sound(Cue::Reject,player);return status;}
  Item* value=get(source);std::string name=itemName(*value);
  gold+=std::int64_t(itemSellValue(*value))*quantity;
- value->count-=quantity;if(value->empty())*value={};cancelBow();sound(Cue::MerchantSell,player);
+ value->count-=quantity;if(value->empty())*value={};cancelBow();
+ if(source.place==Place::Equip&&source.index==2)offhandChanged();
+ sound(Cue::MerchantSell,player);
  say("Sprzedano: "+name+" × "+std::to_string(quantity)+".");return status;
 }

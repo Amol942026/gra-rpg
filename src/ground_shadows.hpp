@@ -36,7 +36,7 @@ uniform vec2 logicalSize;
 out vec4 finalColor;
 void main(){
  // Four symmetric bilinear taps keep a soft penumbra with less bandwidth.
- vec2 d=texel*.76;
+ vec2 d=texel*.34;
  float a=(texture(texture0,fragTexCoord+d).a+texture(texture0,fragTexCoord-d).a+
           texture(texture0,fragTexCoord+vec2(d.x,-d.y)).a+texture(texture0,fragTexCoord+vec2(-d.x,d.y)).a)*.25;
  if(receiver.z>0.0){
@@ -188,8 +188,12 @@ inline void mage(Vector2 p,float size,float time,float casting){
  billboard(p.y,[&]{eldrin_art::draw(p,size,time,casting,false);});visibleCasters++;
 }
 inline void furniture(int type,Vector2 base,float time,int floor){
- if(type==MerchantObjectType&&tower_furniture::sprites[tower_furniture::MerchantSprite].animated){
-  billboard(base.y+14.f,[&]{tower_furniture::drawSprite(tower_furniture::MerchantSprite,base,1,WHITE,false,time);});
+ if(type==CharmerObjectType){
+  billboard(base.y,[&]{charmer_art::draw(base,time);});++visibleCasters;return;
+ }
+ if(type==MerchantObjectType){
+  constexpr float size=tower_furniture::MerchantScale;
+  billboard(base.y+14.f*size,[&]{tower_furniture::drawSprite(tower_furniture::MerchantSprite,base,size,WHITE,false,time);});
   ++visibleCasters;return;
  }
  auto parts=tower_furniture::parts(type,time,floor);
@@ -369,7 +373,7 @@ inline void marshActorShadow(const Enemy& enemy,Vector2 base){
  for(const auto& foot:feet){
   if(foot.rx<=0)continue;
   // The lantern often rests on a single filament. Keep its contact visible after the
-  // half-resolution mask is softened, centered on that frame's actual touching tip.
+  // mask is filtered, centered on that frame's actual touching tip.
   const bool filament=enemy.type==MarshLight;
   const float rx=std::max(filament?3.6f:1.7f,foot.rx*scale*1.25f);
   const float ry=std::max(filament?2.65f:1.35f,rx*.40f);
@@ -448,7 +452,7 @@ inline void prepare(bool chamber=false){
  // Snap the mask origin to the chosen grid so it cannot shimmer when the
  // camera moves by one native pixel. The composite restores the remainder.
  const float divisor=float(graphicsQuality.detail().shadowDivisor);
- maskScale=chamber?.8f:renderScale/divisor;maskOffset={};
+ maskScale=chamber?1.f:renderScale/divisor;maskOffset={};
  int width=int(std::ceil((chamber?W:WorldW)*double(maskScale)-.001)),height=int(std::ceil((chamber?H:WorldH)*double(maskScale)-.001));
  if(!chamber){
   const auto camera=cameraPixels();
@@ -474,19 +478,18 @@ inline void prepare(bool chamber=false){
   float charge=intro.chamber()?(intro.phase==IntroPhase::Charging?storyEase(intro.age/IntroSequence::ChargeTime):intro.phase==IntroPhase::Departing?1:0):0;
   const ChamberCast cast(time);
   actor_art::shadowElevation=charge*24;player({cast.hero.x,cast.hero.y-charge*24},cast.heroSize,&cast.pose);actor_art::shadowElevation=0;
-  if(intro.chamber()){billboard(505,[&]{intro_art::mage(930,505,2.7f,time,charge);});++visibleCasters;}
-  else mage(cast.mage,cast.mageSize,time,charge);
+  mage(cast.mage,cast.mageSize,time,charge);
   // The finale's masonry and lights already cast shadows on the painted floor.
-  if(intro.chamber()||!towerStory.finale()){
+  if((intro.chamber()&&!eldrin_art::chamber.id)||(!intro.chamber()&&!towerStory.finale())){
    for(float x:{242.f,1200.f})billboard(511,[&]{intro_art::pillar(x,181,330);});
    billboard(490,[&]{intro_art::candle(329,490,time);});billboard(494,[&]{intro_art::candle(1118,494,time+2);});
   }
  }else if(game.inTower()){
   player(screen(game.player));
-  const auto& furnishings=towerFurnishings(game.towerFloor);
+  const auto& furnishings=game.furnishings();
   for(const auto& object:furnishings)furniture(object.type,screen(object.pos),game.time,game.towerFloor);
   for(int dir:{1,-1})if(game.stairPresent(dir)){shadow_geometry::draw(tower_stairs::groundShadows[tower_stairs::index(dir)],screen(towerStairBase(dir)));visibleCasters++;}
-  if(game.towerFloor==0)mage(screen(MagePosition),1,game.time,towerStory.phase==TowerPhase::TravelOut?storyEase(towerStory.age/.9f):0);
+  if(game.towerFloor==0)mage(screen(MagePosition),eldrin_art::WorldSize,game.time,towerStory.phase==TowerPhase::TravelOut?storyEase(towerStory.age/.9f):0);
  }else{
   const WorldView view;
   for(const auto& p:game.props){
@@ -605,8 +608,10 @@ inline void prepare(bool chamber=false){
    Vector2 p=screen(item.pos);billboard(p.y,[&]{icon(item.value,p.x,p.y-12,.68f);});visibleCasters++;
   }
  }
- for(const auto& item:game.ground)if(game.groundVisible(item)&&!item.value.empty()&&near(screen(item.pos),40)&&(dragging.place!=Place::Ground||dragging.index!=item.id)){
-  Vector2 p=screen(item.pos);billboard(p.y,[&]{icon(item.value,p.x,p.y-14,.58f);});visibleCasters++;
+ for(const auto& item:game.ground)if(game.groundVisible(item)&&!item.value.empty()&&near(screen(item.pos),110)&&(dragging.place!=Place::Ground||dragging.index!=item.id||item.value.count>1)){
+  if(ground_items::laidOut(item.value.kind))continue; // Contact shadow is drawn with the lying item.
+  const auto at=ground_items::place(item,screen(item.pos));
+  billboard(at.pivot.y,[&]{ground_items::draw(item,at);});visibleCasters++;
  }
  actor_art::creaturePreparation.finish();
  shadow_geometry::flushBatch();
@@ -623,8 +628,9 @@ inline void soften(){
   SetTextureWrap(softMask.texture,TEXTURE_WRAP_CLAMP);
  }
  BeginTextureMode(softMask);
- // Preserve the previous physical penumbra width at every display scale.
- float texel[]={1.f/((chamberFrame?W:WorldW)*.8f),1.f/((chamberFrame?H:WorldH)*.8f)};
+ // One sampling grid for both axes, including the elevated terrain padding.
+ // A narrow, symmetric coverage filter keeps contours legible in motion.
+ float texel[]={1.f/mask.texture.width,1.f/mask.texture.height};
  float strength=chamberFrame?.32f:game.inDesert()?.34f:game.inTower()?.30f:.32f;
  float ink[]={.025f,.04f,.05f};
  SetShaderValue(softShader,uniforms.texel,texel,SHADER_UNIFORM_VEC2);

@@ -33,6 +33,7 @@ constexpr int DecorationsPerRealm=5,VolcanoLandmarkCount=4;
 constexpr int VolcanoLandmarkStart=VolcanoDecorationStart+DecorationsPerRealm;
 constexpr int MarshPropStart=VolcanoLandmarkStart+VolcanoLandmarkCount;
 constexpr int MarshFishingHut=MarshPropStart+2;
+constexpr int MarshSilentBell=MarshPropStart+3;
 constexpr int MarshFerryBoat=MarshPropStart+4;
 constexpr int MarshFishTrap=MarshPropStart+8,MarshPeatCart=MarshPropStart+9;
 constexpr int MarshCausewayLantern=MarshPropStart+10,MarshSluice=MarshPropStart+11,RidgePropStart=MarshSluice+1;
@@ -62,7 +63,7 @@ inline const EnemyInfo& enemyInfo(int type) {
         {"Szlam","Śluzowiec",WorldLocation::Forest,36,1.85f,9,0,0,DamageType::Physical,.48f,25,1.2f,45},
         {"Wilk","Bestia",WorldLocation::Forest,55,2.6f,12,1,0,DamageType::Physical,.8f,35,1.2f,76},
         {"Szkielet","Nieumarły",WorldLocation::Forest,80,1.85f,15,4,0,DamageType::Physical,.46f,45,1.2f,86},
-        {"Kamienny Strażnik","Konstrukt · boss",WorldLocation::Forest,260,1.35f,25,8,6,DamageType::Magic,.84f,120,1.5f,126},
+        {"Kamienny Strażnik","Konstrukt · boss",WorldLocation::Forest,240,1.35f,23,8,6,DamageType::Magic,.84f,120,1.5f,126},
         {"Dzik","Bestia",WorldLocation::Forest,86,2.25f,16,4,1,DamageType::Physical,.8f,42,1.25f,69},
         {"Leśny pająk","Jadowita bestia",WorldLocation::Forest,53,2.8f,13,1,3,DamageType::Magic,.86f,38,1.1f,55},
         {"Leśny rozbójnik","Człowiek",WorldLocation::Forest,101,1.85f,18,4,3,DamageType::Physical,.48f,55,1.1f,92},
@@ -70,28 +71,28 @@ inline const EnemyInfo& enemyInfo(int type) {
         {"Skorpion bursztynowy","Pustynny pajęczak",WorldLocation::Desert,122,2.35f,20,5,5,DamageType::Magic,.85f,48,1.35f,93},
         {"Skarabeusz miedziany","Pustynny owad",WorldLocation::Desert,138,2.1f,22,9,4,DamageType::Physical,.72f,52,1.2f,67},
         {"Kobra piaskowa","Pustynny gad",WorldLocation::Desert,132,2.7f,22,4,7,DamageType::Magic,.64f,56,1.35f,112},
-        {"Żywa Wydma","Duch piasku · boss",WorldLocation::Desert,500,1.45f,34,12,9,DamageType::Magic,1.45f,220,1.8f,190},
+        {"Żywa Wydma","Duch piasku · boss",WorldLocation::Desert,530,1.45f,34,12,9,DamageType::Magic,1.45f,220,1.8f,190},
         {"Żużlowy pełzacz","Pancernik kaldery",WorldLocation::Volcano,189,1.9f,29,12,7,DamageType::Physical,.68f,72,1.4f,66},
-        {"Salamandra lawowa","Ognisty gad",WorldLocation::Volcano,171,2.9f,27,7,10,DamageType::Magic,.68f,76,1.1f,70},
+        {"Salamandra lawowa","Ognisty gad",WorldLocation::Volcano,171,2.9f,27,7,10,DamageType::Magic,.68f,76,1.3f,70},
         {"Ognisty chochlik","Demon żaru",WorldLocation::Volcano,168,2.35f,27,6,12,DamageType::Magic,.46f,82,2.1f,119},
-        {"Popielny upiór","Duch pogorzeliska",WorldLocation::Volcano,202,1.75f,31,7,15,DamageType::Magic,.5f,90,2.5f,129},
+        {"Popielny upiór","Duch pogorzeliska",WorldLocation::Volcano,202,1.75f,29,7,15,DamageType::Magic,.5f,90,2.5f,129},
         {"Obsydianowy wojownik","Strażnik kuźni",WorldLocation::Volcano,221,1.65f,34,15,9,DamageType::Physical,.62f,100,1.55f,109*SentinelArtScale},
-        {"Żarowy drak","Skrzydlata bestia",WorldLocation::Volcano,200,2.65f,32,9,12,DamageType::Magic,.83f,96,1.2f,126},
+        {"Żarowy drak","Skrzydlata bestia",WorldLocation::Volcano,200,2.65f,30,9,12,DamageType::Magic,.83f,96,1.35f,126},
         {"Varkhor, Serce Kaldery","Władca wulkanu · boss",WorldLocation::Volcano,800,1.3f,44,17,14,DamageType::Magic,1.3f,390,1.85f,205},
         {"Zarodnik kniei","Zarodnikowiec",WorldLocation::Forest,61,2.2f,13,1,4,DamageType::Magic,.55f,39,1.45f,92,1.45f},
         {"Oko Wydm","Konstrukt piaskowca",WorldLocation::Desert,148,1.65f,24,7,9,DamageType::Magic,.64f,62,1.7f,112,2.05f},
         {"Rogacz Żaru","Bestia wulkaniczna",WorldLocation::Volcano,214,1.95f,33,13,10,DamageType::Physical,.75f,95,1.65f,145,1.55f},
         {"Szakal wydmowy","Bestia pustyni",WorldLocation::Desert,124,2.65f,20,5,4,DamageType::Physical,.64f,57,1.35f,82,1.60f},
         {"Szklany żniwiarz","Widmo mirażu",WorldLocation::Desert,159,1.78f,26,10,7,DamageType::Physical,.54f,76,1.55f,115,1.95f},
-        {"Ropucha torfowa","Płaz mokradeł",WorldLocation::Swamp,270,2.15f,39,16,12,DamageType::Physical,.76f,111,1.45f,66,1.5f},
-        {"Pijawka denna","Pasożyt moczarów",WorldLocation::Swamp,237,2.05f,35,12,10,DamageType::Physical,.57f,104,1.02f,MarshLeechVisualHeight,1.35f},
-        {"Błędnik trzcinowy","Bagienny ognik",WorldLocation::Swamp,291,2.05f,42,11,21,DamageType::Magic,.49f,120,2.1f,97,3.6f},
-        {"Dzwonnik Topieli","Strażnik dzwonnicy · boss",WorldLocation::Swamp,1040,1.38f,52,21,18,DamageType::Magic,1.2f,500,2.25f,175,1.72f},
-        {"Kozioróg łupkowy","Rogata bestia grani",WorldLocation::Ridge,340,2.45f,44,22,17,DamageType::Physical,.8f,140,1.4f,107,1.55f},
-        {"Ćma zaćmieniowa","Ćma księżycowa",WorldLocation::Ridge,394,2.12f,46,16,25,DamageType::Magic,.49f,155,1.65f,102,1.55f},
-        {"Miedziana Sowa","Strażniczka obserwatorium · boss",WorldLocation::Ridge,1280,1.5f,56,35,32,DamageType::Physical,1.05f,660,1.7f,145,2.1f},
-        {"Ryś szronny","Drapieżnik śnieżnych półek",WorldLocation::Ridge,367,2.92f,47,19,19,DamageType::Physical,.66f,150,1.26f,78,1.48f},
-        {"Jeż odłamkowy","Bestia kryształowych piargów",WorldLocation::Ridge,376,1.84f,48,25,18,DamageType::Physical,.58f,162,1.54f,62,1.32f}
+        {"Ropucha torfowa","Płaz mokradeł",WorldLocation::Swamp,270,2.15f,41,16,12,DamageType::Physical,.76f,111,1.45f,66,1.5f},
+        {"Pijawka denna","Pasożyt moczarów",WorldLocation::Swamp,237,2.05f,40,12,10,DamageType::Physical,.57f,104,1.02f,MarshLeechVisualHeight,1.35f},
+        {"Błędnik trzcinowy","Bagienny ognik",WorldLocation::Swamp,291,2.05f,43,11,21,DamageType::Magic,.49f,120,2.1f,97,3.6f},
+        {"Dzwonnik Topieli","Strażnik dzwonnicy · boss",WorldLocation::Swamp,1040,1.38f,55,21,18,DamageType::Magic,1.2f,500,1.9f,175,1.72f},
+        {"Kozioróg łupkowy","Rogata bestia grani",WorldLocation::Ridge,340,2.45f,49,22,17,DamageType::Physical,.8f,140,1.3f,107,1.55f},
+        {"Ćma zaćmieniowa","Ćma księżycowa",WorldLocation::Ridge,394,2.12f,48,18,25,DamageType::Magic,.49f,155,1.55f,102,1.55f},
+        {"Miedziana Sowa","Strażniczka obserwatorium · boss",WorldLocation::Ridge,1280,1.5f,68,35,32,DamageType::Physical,1.05f,660,1.7f,145,2.1f},
+        {"Ryś szronny","Drapieżnik śnieżnych półek",WorldLocation::Ridge,367,2.92f,52,19,19,DamageType::Physical,.66f,150,1.2f,78,1.48f},
+        {"Jeż odłamkowy","Bestia kryształowych piargów",WorldLocation::Ridge,376,1.84f,52,25,18,DamageType::Physical,.58f,162,1.4f,62,1.32f}
     };
     static_assert(sizeof(entries)/sizeof(entries[0])==EnemyTypeCount);
     return entries[std::clamp(type,0,EnemyTypeCount-1)];

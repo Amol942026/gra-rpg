@@ -5,7 +5,7 @@
 // Preloaded 2D item illustrations. Each atlas follows stable Kind ordering;
 // the equipment cells stay fixed as the remaining item art is introduced.
 namespace inventory_icons {
-inline Texture2D atlas{},lootAtlas{},ammoAtlas{},trophyAtlas{};
+inline Texture2D shard{},scoutAtlas{},bookAtlas{},atlas{},lootAtlas{},ammoAtlas{},trophyAtlas{};
 inline constexpr int TrophyColumns=6,TrophyRows=4;
 static_assert(TrophyColumns*TrophyRows==ember::TrophyIconCount);
 inline constexpr int AmmoCell=256,AmmoColumns=2,AmmoRows=2;
@@ -23,14 +23,15 @@ inline int weaponCell(ember::Kind kind){
     return id>=0&&id<ember::ItemKindCount?weaponCells[id]:-1;
 }
 inline constexpr int Cell=128,Columns=12,Width=Columns*Cell;
-inline constexpr int LegacyEquipmentCount=ember::EquipmentKindCount-ember::ProtectiveGearCount-ember::RegionalGearCount;
+inline constexpr int LegacyEquipmentCount=ember::EquipmentKindCount-ember::BookCount-ember::ProtectiveGearCount-ember::RegionalGearCount;
 inline constexpr int Height=(LegacyEquipmentCount+Columns-1)/Columns*Cell;
 inline constexpr int GearColumns=ember::ProtectiveGearCount+ember::OpenHelmetKinds.size();
 inline constexpr int RegionalWeapons=5,RegionalWear=ember::SetWidth-RegionalWeapons;
-inline constexpr int GearCells=GearColumns+RegionalWear*ember::RegionalGearCount/ember::SetWidth;
+inline constexpr int GearCells=GearColumns+RegionalWear*ember::RegionalGearCount/ember::SetWidth+1;
 inline constexpr int GearWidth=Cell*GearColumns,GearHeight=Cell*((GearCells+GearColumns-1)/GearColumns);
 static_assert(GearWidth<=2048&&GearHeight<=2048&&WeaponCell*((ember::WeaponKindCount+WeaponColumns-1)/WeaponColumns)<=2048);
 inline constexpr int gearCell(ember::Kind kind){
+    if(kind==ember::Kind::ScoutBoots)return GearCells-1;
     if(ember::regionalGear(kind)){
         const int offset=(int(kind)-ember::FirstRegionalGear)%ember::SetWidth-RegionalWeapons;
         return offset<0?-1:GearColumns+ember::regionalSet(kind)*RegionalWear+offset;
@@ -60,8 +61,48 @@ inline void loadAtlas(Texture2D& texture,const char* path,int width,int height){
     if(texture.id)SetTextureFilter(texture,TEXTURE_FILTER_BILINEAR);
 }
 inline void load(){
+    if(!scoutAtlas.id){
+        Image set=LoadImage("assets/media/zestaw-zwiadowcy/wyprawa.png");
+        if(set.data&&set.width==1536&&set.height==1024){
+            ImageAlphaPremultiply(&set);
+            scoutAtlas=LoadTextureFromImage(set);
+        }
+        if(set.data)UnloadImage(set);
+        if(scoutAtlas.id){
+            GenTextureMipmaps(&scoutAtlas);
+            SetTextureFilter(scoutAtlas,TEXTURE_FILTER_TRILINEAR);
+            SetTextureWrap(scoutAtlas,TEXTURE_WRAP_CLAMP);
+        }
+    }
+    if(!bookAtlas.id){
+        loadAtlas(bookAtlas,"assets/media/grimuar/codices.png",512,512);
+        if(bookAtlas.id){
+            GenTextureMipmaps(&bookAtlas);
+            SetTextureFilter(bookAtlas,TEXTURE_FILTER_TRILINEAR);
+            SetTextureWrap(bookAtlas,TEXTURE_WRAP_CLAMP);
+        }
+    }
     loadAtlas(atlas,"assets/sprites/equipment-icons.png",Width,Height);
-    loadAtlas(lootAtlas,"assets/sprites/loot-icons.png",LootWidth,LootHeight);
+    if(!lootAtlas.id){
+        Image loot=LoadImage("assets/sprites/loot-icons.png");
+        if(loot.data&&loot.width==LootWidth&&loot.height==LootHeight){
+            lootAtlas=LoadTextureFromImage(loot);
+            if(lootAtlas.id)SetTextureFilter(lootAtlas,TEXTURE_FILTER_BILINEAR);
+        }
+        // Filter the isolated shard before releasing the CPU copy of the atlas.
+        const int i=lootCell(ember::Kind::DawnShard);
+        if(lootAtlas.id&&!shard.id&&i>=0){
+            ImageCrop(&loot,{float(i%LootColumns*Cell),float(i/LootColumns*Cell),Cell,Cell});
+            ImageAlphaPremultiply(&loot);
+            shard=LoadTextureFromImage(loot);
+            if(shard.id){
+                GenTextureMipmaps(&shard);
+                SetTextureFilter(shard,TEXTURE_FILTER_TRILINEAR);
+                SetTextureWrap(shard,TEXTURE_WRAP_CLAMP);
+            }
+        }
+        if(loot.data)UnloadImage(loot);
+    }
     if(!trophyAtlas.id){
         loadAtlas(trophyAtlas,"assets/media/trofea/trophies.png",Cell*TrophyColumns,Cell*TrophyRows);
         if(trophyAtlas.id){
@@ -86,6 +127,42 @@ inline void load(){
 }
 inline bool draw(ember::Item value,float x,float y,float scale,float alpha,float pixelsPerUnit=1){
     if(value.empty())return false;
+    if(value.kind==ember::Kind::DawnShard&&shard.id){
+        const auto a=Fade(WHITE,alpha).a;
+        BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
+        DrawTexturePro(shard,{0,0,Cell,Cell},{x-24*scale,y-24*scale,48*scale,48*scale},{},0,{a,a,a,a});
+        native_world::endBlendMode();
+        return true;
+    }
+    if(scoutAtlas.id){
+        using ember::Kind;
+        int cell=-1;
+        switch(value.kind){
+        case Kind::Sword:cell=0;break;
+        case Kind::Armor:cell=1;break;
+        case Kind::ScoutBoots:cell=2;break;
+        case Kind::Shield:cell=3;break;
+        case Kind::Boots:cell=4;break;
+        case Kind::Bow:cell=5;break;
+        default:break;
+        }
+        if(cell>=0){
+            const auto opacity=Fade(WHITE,alpha).a;
+            const float size=scale*((cell==0||cell==5)?45.f:42.f);
+            BeginBlendMode(BLEND_ALPHA_PREMULTIPLY);
+            DrawTexturePro(scoutAtlas,{float(cell%3*512),float(cell/3*512),512,512},
+                           {x-size*.5f,y-size*.5f,size,size},{},0,{opacity,opacity,opacity,opacity});
+            native_world::endBlendMode();
+            return true;
+        }
+    }
+    if(ember::isGrimoire(value.kind)){
+        if(!bookAtlas.id)return false;
+        int n=ember::bookIndex(value.kind);
+        DrawTexturePro(bookAtlas,{float(n%2*256),float(n/2*256),256,256},
+                       {x-23*scale,y-23*scale,46*scale,46*scale},{},0,Fade(WHITE,alpha));
+        return true;
+    }
     if(ember::isAmmo(value.kind)){
         if(!ammoAtlas.id)return false;
         const int index=ember::ammoIndex(value.kind);
@@ -132,6 +209,12 @@ inline bool draw(ember::Item value,float x,float y,float scale,float alpha,float
     return true;
 }
 inline void unload(){
+    if(shard.id)UnloadTexture(shard);
+    shard={};
+    if(scoutAtlas.id)UnloadTexture(scoutAtlas);
+    scoutAtlas={};
+    if(bookAtlas.id)UnloadTexture(bookAtlas);
+    bookAtlas={};
     if(atlas.id)UnloadTexture(atlas);
     if(lootAtlas.id)UnloadTexture(lootAtlas);
     if(trophyAtlas.id)UnloadTexture(trophyAtlas);

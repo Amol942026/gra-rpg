@@ -1,8 +1,10 @@
 #pragma once
 // Third realm; coordinates and IDs are independent of existing saves.
-inline constexpr V VolcanoArrival{8,62},VolcanoPortal{8,65},VolcanoBossHome{60,15};
+inline constexpr V VolcanoArrival{8,62},VolcanoPortal{8,65},VolcanoBossHome{54.8f,18.2f};
+// The outer inlay and its glow fit entirely between the two foothills.
+inline constexpr float VolcanoSealRadius=3.18f;
 inline constexpr int VolcanoBossId=2099;
-inline constexpr int VolcanoSceneryRevision=8;
+inline constexpr int VolcanoSceneryRevision=9;
 // Visual channels continue beyond the playable field, with no exposed end cap.
 inline constexpr float VolcanoBridgeHalfSpan=5.3f,VolcanoBridgeHalfDepth=2.8f;
 inline constexpr float VolcanoRiverStart=-16,VolcanoRiverEnd=MapSize+16,VolcanoRiverDepth=38;
@@ -32,6 +34,45 @@ inline bool possibleLava(float start,float end,float pad){
  const float lo=std::min(start,end)-pad,hi=std::max(start,end)+pad;
  return LavaChannels[0].overlaps(lo,hi)||LavaChannels[1].overlaps(lo,hi);
 }
+// |dx/dy| of a river centreline is bounded by sway * frequency.
+// Use the closest quarter-tile sample only to reject distant segments.
+// Keep a small margin for rounding and the original test near the bank.
+inline bool touchesRiverStrip(int river,float lo,float hi,float a,float b){
+ const float mid=(a+b)*.5f;
+ if(!(mid>=0&&mid<=MapSize))return true;
+ static const auto samples=[]{
+  std::array<std::array<float,MapSize*4+1>,2> x{};
+  for(int r=0;r<2;++r)for(int j=0;j<=MapSize*4;++j)x[r][j]=lavaCenter(r,float(j)*.25f);
+  return x;
+ }();
+ const auto& channel=LavaChannels[river];
+ const float center=samples[river][int(4*mid+.5f)];
+ const float extent=LavaHalfWidth+.001f+channel.sway*channel.frequency*(.125f+.5f*std::abs(a-b));
+ return lo<=center+extent&&hi>=center-extent;
+}
+// A straight stride between the sides of a single bridge stays on
+// the deck wherever it crosses that river. Sweeping along a deck edge
+// otherwise splits the entire stride into fractions of a pixel.
+inline bool lavaStepPossible(V from,V to,float pad){
+ if(!possibleLava(from.x,to.x,pad))return false;
+ if(pad>VolcanoBridgeHalfDepth)return true;
+ static_assert(VolcanoBridgeHalfSpan>=LavaHalfWidth+VolcanoBridgeHalfDepth);
+ const float lo=std::min(from.x,to.x)-pad,hi=std::max(from.x,to.x)+pad;
+ for(size_t river=0;river<std::size(LavaChannels);river++){
+  if(!LavaChannels[river].overlaps(lo,hi))continue;
+  if(!touchesRiverStrip(int(river),lo,hi,from.y,to.y))continue;
+  bool covered=false;
+  for(size_t i=0;i<VolcanoBridges.size();i++){
+   if(VolcanoBridgeRivers[i]!=int(river))continue;
+   const float y=VolcanoBridges[i].y;
+   if(std::max(std::abs(from.y-y),std::abs(to.y-y))<=VolcanoBridgeHalfDepth-pad){
+    covered=true;break;
+   }
+  }
+  if(!covered)return true;
+ }
+ return false;
+}
 inline bool volcanoBridge(V p,float padding=0){
  for(size_t i=0;i<VolcanoBridges.size();i++){const auto bridge=VolcanoBridges[i];int river=VolcanoBridgeRivers[i];
   if(std::abs(p.y-bridge.y)<=VolcanoBridgeHalfDepth-padding&&std::abs(p.x-lavaCenter(river,p.y))<=VolcanoBridgeHalfSpan)return true;
@@ -42,8 +83,9 @@ inline bool volcanoLava(V p,float padding=0){
  // Skip the trigonometry for the other river even at a bridge.
  for(int river=0;river<2;river++){
   if(!LavaChannels[river].overlaps(p.x-padding,p.x+padding))continue;
+  if(!touchesRiverStrip(river,p.x-padding,p.x+padding,p.y,p.y))continue;
   if(std::abs(p.x-lavaCenter(river,p.y))<LavaHalfWidth+padding)
-   return distance(p,VolcanoBossHome)>=7.5f-padding&&!volcanoBridge(p,padding);
+   return !volcanoBridge(p,padding);
  }
  return false;
 }

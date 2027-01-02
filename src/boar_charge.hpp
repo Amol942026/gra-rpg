@@ -20,12 +20,21 @@ void cancelCharges(){
   e.boarWindup=e.boarRush=0;endChargeRecovery(e);
  }
 }
-bool prepareCharge(Enemy& e,float dt,bool visible,float range){
+V ridgeRushAim(const Enemy& e,V target,V velocity)const{
+ if(e.type!=FrostLynx&&e.type!=SlateIbex)return target;
+ const V delta=target-e.pos;
+ const float seconds=0.8f*length(delta)/chargeProfile(e.type).speed;
+ const V aim=leadAlongArc(delta,velocity,seconds,.29f);
+ if(aim.x==delta.x&&aim.y==delta.y)return target;
+ const V run=normalized(aim)*std::max(0.f,length(aim)-e.radius()-HeroBodyRadius);
+ return chargeObstacleTime(e,run)>1?e.pos+aim:target;
+}
+bool prepareCharge(Enemy& e,float dt,bool visible,float range,V velocity={}){
  if(!e.alive||!chargingSpecies(e.type)||
     !(testSummon(e.id)||enemyInfo(e.type).realm==location))return false;
  const auto& charge=chargeProfile(e.type);
  if(visible||e.chargeBusy())e.boarChargeCd=std::max(0.,e.boarChargeCd-dt);
- if(e.boarWindup>0){e.boarAim=player;faceCharge(e,e.boarAim-e.pos);return true;}
+ if(e.boarWindup>0){e.boarAim=ridgeRushAim(e,player,velocity);faceCharge(e,e.boarAim-e.pos);return true;}
  if(e.boarRush>0)return true;
  if(e.boarRecovery>0){
   if(e.boarRecovery>dt+ContactEpsilon)return true;
@@ -42,7 +51,7 @@ bool prepareCharge(Enemy& e,float dt,bool visible,float range){
   // Keep approaching until the whole body can reach first contact.
   const V run=normalized(player-e.pos)*std::max(0.f,range-e.radius()-HeroBodyRadius);
   if(chargeObstacleTime(e,run)<=1.f)return false;
-  e.boarAim=player;e.boarDirection=normalized(player-e.pos);e.boarHit=false;e.boarWindup=charge.windup;
+  e.boarAim=ridgeRushAim(e,player,velocity);e.boarDirection=normalized(e.boarAim-e.pos);e.boarHit=false;e.boarWindup=charge.windup;
   e.behavior=EnemyBehavior::Chase;e.patrolGoalActive=false;e.patrolBlocked=0;e.patrolWait=.7f;e.recoil={};
   faceCharge(e,e.boarDirection);return true;
  }
@@ -174,14 +183,16 @@ void resolveChargeContact(const Enemy& e,const ChargeContact& contact,CombatStep
   if(e.type==CinderhornType)sound(Cue::CinderhornAttack,contact.point);
  }
 }
-void advanceCharge(Enemy& e,float dt,V heroFrom,V heroTo,bool wasRolling,float rollAge,CombatStep* combat=nullptr,float offset=0,float planned=-1){
+void advanceCharge(Enemy& e,float dt,V heroFrom,V heroTo,bool wasRolling,float rollAge,CombatStep* combat=nullptr,float offset=0,float planned=-1,V velocity={}){
  if(dt<=0)return;
  const auto& charge=chargeProfile(e.type);
  float remaining=dt,elapsed=0;
  if(e.boarWindup>0){
   float used=std::min(remaining,e.boarWindup);e.boarWindup=std::max(0.f,e.boarWindup-used);remaining-=used;elapsed+=used;
   if(e.boarWindup<.000001f){
-   e.boarWindup=0;e.boarAim=heroFrom+(heroTo-heroFrom)*(elapsed/dt);e.boarDirection=normalized(e.boarAim-e.pos);
+   e.boarWindup=0;
+   e.boarAim=ridgeRushAim(e,heroFrom+(heroTo-heroFrom)*(elapsed/dt),velocity);
+   e.boarDirection=normalized(e.boarAim-e.pos);
    e.boarChargeCd=charge.cooldown;e.boarHit=false;
    if(length(e.boarDirection)<.5f||dead()){finishCharge(e);}
    else{

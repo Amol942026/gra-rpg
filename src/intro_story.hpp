@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 #include "story_speech.hpp"
+#include "hero_name.hpp"
 
 namespace ember {
 enum class IntroPhase { Finished, Opening, Dialogue, Charging, Departing, Arriving };
@@ -40,10 +41,17 @@ struct IntroSequence {
     float age=0,time=0;
     bool revealed=false,arrivalPending=false;
     static constexpr float OpeningTime=1.8f,ChargeTime=1.6f,DepartTime=.9f,ArrivalTime=2.f;
-    void begin(){phase=IntroPhase::Opening;line=0;age=time=0;revealed=arrivalPending=false;}
+    std::string greeting;
+    void begin(const std::string& name=DefaultHeroName){
+        greeting=addressedTo(IntroDialogue[0].text,name);
+        phase=IntroPhase::Opening;line=0;age=time=0;revealed=arrivalPending=false;}
     bool active()const{return phase!=IntroPhase::Finished;}
     bool chamber()const{return active()&&phase!=IntroPhase::Arriving;}
-    const StoryLine& current()const{return IntroDialogue[line];}
+    StoryLine current()const{
+        auto cue=IntroDialogue[line];
+        if(!line&&!greeting.empty())cue.text=greeting.c_str();
+        return cue;
+    }
     float readingTime()const{return std::max(5.f,story_speech::duration(current().text)+2.8f);}
     bool textComplete()const{return revealed||age>=story_speech::duration(current().text);}
     std::string visibleText()const{return revealed?current().text:story_speech::visible(current().text,age);}

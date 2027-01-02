@@ -74,9 +74,10 @@ void audioEventTests() {
     p.use({Place::Bag,0});check(cueCount(p,Cue::Potion)==1,"failed potion use is silent");
     p.sounds.clear();p.transfer({Place::Bag,2},{Place::Equip,2});
     check(cueCount(p,Cue::Equip)==1,"equipping emits gear sound");
+    const int picked=p.stowTarget().index;
     p.sounds.clear();p.addGround(item(Kind::Gold),p.player);p.transfer({Place::Ground,p.ground.back().id},{Place::Bag,10});
     check(cueCount(p,Cue::Pickup)==1,"ground to backpack emits pickup");
-    p.sounds.clear();p.drop({Place::Bag,10},p.player);
+    p.sounds.clear();p.drop({Place::Bag,picked},p.player);
     check(cueCount(p,Cue::Drop)==1,"dropping emits impact");
     p.sounds.clear();p.transfer({Place::Bag,0},{Place::Equip,0});
     check(p.sounds.empty(),"rejected inventory transfer emits no success sound");

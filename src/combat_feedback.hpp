@@ -163,8 +163,8 @@ void drawCombatEffects(){
  if(hovered.kind==HoverKind::Enemy)if(const Enemy* target=game.findEnemy(hovered.index)){
   const Vector2 p=screen(target->pos);
   const Rectangle bar=enemyHealthBar(*target,p);
-  const float width=std::max(bar.width+2,textWidth(enemyInfo(target->type).name,15)+12);
-  occupied.push_back({p.x-width/2,bar.y-22,width,29});
+  const float width=std::max(bar.width+2,textWidth(enemyInfo(target->type).name,15)+16);
+  occupied.push_back({p.x-width/2,bar.y-25,width,32});
  }
  for(const auto& effect:game.effects){
   float lift=0;
@@ -179,7 +179,6 @@ void drawCombatEffects(){
     if(next==box.y||next<90)break;box.y=next;
    }
    lift=base-box.y-(effect.critical?23:2);occupied.push_back(box);
-   if(lift>4)line(p.x,base+20,x,box.y+box.height,Fade(effect.critical?Gold:Text,std::min(.35f,effect.life*.35f)));
   }
   drawCombatEffect(effect,lift);
  }

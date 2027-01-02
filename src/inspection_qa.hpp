@@ -105,8 +105,26 @@ bool runInspectionQA(const fs::path& output) {
     if(portraits.data)UnloadImage(portraits);
     game.enemies.clear();
     for(auto difficulty:{Difficulty::Easy,Difficulty::Normal,Difficulty::Hard}){
-        game.difficulty=difficulty;game.enemies={game.makeEnemy(97,CopperOwl,spot)};
+        game.difficulty=difficulty;
+        for(int type=0;type<EnemyTypeCount;type++){
+            game.enemies={game.makeEnemy(97,type,spot)};
+            const auto& enemy=game.enemies.front();
+            const int power=enemy.damage()*(difficulty==Difficulty::Easy?8:difficulty==Difficulty::Hard?12:10);
+            const auto expected=std::to_string(power/10)+(power%10?","+std::to_string(power%10):"");
+            const auto card=inspectWorld({true,spot,HoverKind::Enemy,enemy.id});
+            check(enemyAttackText(enemy)==expected&&card.detail.find("  "+expected+"   ·")!=std::string::npos&&
+                  textWidth(card.detail,15)<=InspectionWidth,"the enemy's attack shows the difficulty-adjusted hit before armour, with room for XP");
+        }
+        game.enemies={game.makeEnemy(97,CopperOwl,spot)};
         auto& owl=game.enemies.front();
+        owl.owlFlight=ridge::Flight::Gust;owl.owlClock=2.5f;
+        const auto wind=inspectWorld({true,spot,HoverKind::Enemy,owl.id});
+        check(wind.secondary.find("Podmuch odpycha")!=std::string::npos&&wind.secondary.find("czaru")!=std::string::npos&&
+              textWidth(wind.secondary,15)<=InspectionWidth,"the grounded owl warns about the push and allows ranged magic");
+        owl.owlFlight=ridge::Flight::Storm;owl.owlClock=2.5f;
+        check(inspectWorld({true,spot,HoverKind::Enemy,owl.id}).secondary.find("użyj łuku")!=std::string::npos,
+              "only the high storm phase calls for a bow");
+        owl.owlClock=0;
         for(auto state:{ridge::Flight::Watch,ridge::Flight::Exposed}){
             owl.owlFlight=state;
             const auto card=inspectWorld({true,spot,HoverKind::Enemy,owl.id});

@@ -128,7 +128,9 @@ bool runEnvironmentQA(){
           "painted valley and its river bounds are available");
     int waterChanges=0,landChanges=0,waterPixels=0,landPixels=0,dryChanges=0,dryPixels=0;
     int cliffPixels=0,cliffChanges=0;
-    for(V camera:{V{3,15},ForestArrival}){
+    // Include the actual spawn and a view where the near cliff exposes
+    // the painted river. Moving the spawn inland need not expose any water.
+    for(V camera:{V{3,15},ForestArrival,V{MapWalkMin,MapWalkMax}}){
         game.player=camera;
         // The near cliff covers part of the valley. Its silhouette is
         // independent of the water shader and must itself stay still.

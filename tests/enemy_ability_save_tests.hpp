@@ -1,6 +1,44 @@
 #pragma once
 #include "enemy_ability_fixture.hpp"
 void enemyAbilitySaveTests(){
+ // Long-lived fans must survive an interrupted expedition, even when
+ // siblings already connected and can no longer damage the same hero.
+ for(int type:{SandCobraType,ShardHedgehog}){
+  const bool ice=type==ShardHedgehog;
+  saves::Snapshot active;auto& g=active.game;
+  g=enemyAbilityArena(type);g.shrines={};
+  if(ice)g.ridgeLight={true,true,true};
+  const V origin=ice?V{103,28}:V{36,34};
+  g.enemies={g.makeEnemy(1220,type,origin)};auto& e=g.enemies.front();
+  g.player=origin+V{11.5f,0};
+  check(g.walkable(g.player)&&g.walkable(origin),"both ends of the long test lane are on land");
+  e.abilityDirection={1,0};e.abilityCasts=3;e.abilityAge=enemyAbilityProfile(type).windup+.06f;e.abilityMask=1;
+  g.launchFan(e,e.pos,ice);
+  auto& shots=ice?g.shardBolts:g.venomGlobs;
+  check(shots.size()==(ice?5:3),"each released ray has a live projectile");
+  if(ice){
+   auto old=active;old.game.enemies.front().abilityMask=0;old.game.shardBolts.clear();
+   const auto before=saves::decode(envelope(old,71));
+   check(before.game.shardBolts.size()==5&&before.game.enemies.front().abilityMask==1,
+         "v71 mid-volley upgrades once with the five rays in flight");
+   roundtrip(before);
+  }
+  e.endAbility();
+  const float speed=ice?ShardSpeed:VenomSpeed;
+  g.updateVenomGlobs(8.f/speed,g.player,false,0);
+  check(shots.size()==(ice?5:3)&&distance(shots.front().pos,origin)>7,"misses travel past the former limit");
+  roundtrip(active);
+  const float before=g.hp;
+  g.updateVenomGlobs(4.f/speed,g.player,false,0);
+  check(g.hp<before&&g.explosions.size()==1&&g.explosions.front().fanBurst==(ice?2:1)&&
+        shots.size()==(ice?4:2)&&std::all_of(shots.begin(),shots.end(),[](const auto& b){return b.spent;}),
+        "one hit per fan with a visible burst and surviving side missiles");
+  roundtrip(active);
+  const float after=g.hp;
+  g.player=shots.back().pos;
+  g.updateVenomGlobs(.025f,g.player,false,0);
+  check(g.hp==after&&g.explosions.size()==2,"a spent ray still bursts on contact without stacking damage");
+ }
  // Check each clock on its own species. Flight fields, for example,
  // exist only in the owl's record on disk.
  for(int type:{BoarType,StoneGuardianType,VolcanoBossType,CopperOwl}){
@@ -25,11 +63,15 @@ void enemyAbilitySaveTests(){
  }
  // Save after a partial frame. Rounding just one recovery timer can
  // swap a regular swing with a simultaneous special after loading.
- {
+ // Also keep the older 0.9 s recovery: the third punch then starts
+ // before the roots are ready and delays them until its recovery ends.
+ for(bool simultaneous:{true,false}){
   saves::Snapshot active;auto& g=active.game;
   g=enemyAbilityArena(BellKeeper,1.6f);g.shrines={};
   g.player=marsh::Guardian+normalized(V{92,52}-marsh::Guardian)*1.6f;
-  auto& boss=g.enemies.front();boss.attack=.9;boss.abilityCd=6.;
+  auto& boss=g.enemies.front();
+  boss.attack=simultaneous?double(MarshRootsFirstDelay)-2*enemyInfo(BellKeeper).cooldown:.9;
+  boss.abilityCd=6.;
   g.attributes[int(Attribute::Vitality)]=40;g.hp=g.maxHp();
   g.update(1.f/115,{},false);
   auto now=saves::decode(saves::encode(active));
@@ -43,7 +85,14 @@ void enemyAbilitySaveTests(){
   for(int frame=1;frame<625;frame++){
    g.update(1.f/115,{},false);now.game.update(1.f/115,{},false);prior.game.update(1.f/115,{},false);
   }
-  check(boss.keeperRootsCasting&&old.keeperRootsCasting&&saves::encode(active)==saves::encode(now),
+  if(!simultaneous){
+   check(!boss.keeperRootsCasting&&!old.keeperRootsCasting&&boss.attack>0&&old.attack>0&&
+         saves::encode(active)==saves::encode(now),"a punch in progress delays roots across save formats");
+   for(int frame=625;frame<765;frame++){
+    g.update(1.f/115,{},false);now.game.update(1.f/115,{},false);prior.game.update(1.f/115,{},false);
+   }
+  }
+  check(boss.keeperRootsCasting&&exact.keeperRootsCasting&&old.keeperRootsCasting&&saves::encode(active)==saves::encode(now),
         "the keeper binds on schedule after reloading the current or previous format");
  }
  {

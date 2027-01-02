@@ -4,19 +4,21 @@
 namespace enemy_ability_art {
 inline bool showCastNames=true;
 inline Color color(EnemyAbility ability){return ability==EnemyAbility::ShardVolley?rgb(146,199,225):ability==EnemyAbility::LunarPollen?rgb(241,201,133):ability==EnemyAbility::VenomFan?rgb(144,231,103):ability==EnemyAbility::CopperWave?rgb(242,177,103):ability==EnemyAbility::ObsidianCleave?rgb(196,175,253):rgb(255,154,69);}
-inline void ring(V center,float radius,Color tint,float width=2){
- for(int i=0;i<48;i++){float a=i*2*PI/48,b=(i+1)*2*PI/48;DrawLineEx(screen(center+V{std::cos(a),std::sin(a)}*radius),screen(center+V{std::cos(b),std::sin(b)}*radius),width,tint);}
-}
 inline void cone(V center,V direction,float radius,float angle,Color fill,Color edge){
- Vector2 root=screen(center);for(int i=0;i<20;i++){
-  V a=center+rotateAbilityDirection(direction,-angle+i*2*angle/20)*radius,b=center+rotateAbilityDirection(direction,-angle+(i+1)*2*angle/20)*radius;
-  poly({root,screen(a),screen(b)},fill);DrawLineEx(screen(a),screen(b),1.8f,edge);
+ std::array<Vector2,42> outline{};
+ outline[0]=combat_markers::project(center);
+ for(int i=0;i<=40;++i){
+  outline[i+1]=combat_markers::project(center+rotateAbilityDirection(direction,-angle+i*angle/20)*radius);
+  if(i)poly({outline[0],outline[i],outline[i+1]},fill);
  }
- DrawLineEx(root,screen(center+rotateAbilityDirection(direction,-angle)*radius),1.7f,edge);DrawLineEx(root,screen(center+rotateAbilityDirection(direction,angle)*radius),1.7f,edge);
+ combat_markers::stroke(outline,true,1.8f,edge);
 }
 inline void cleave(const Enemy& e,Color fill,Color edge){
- V side{-e.abilityDirection.y*.72f,e.abilityDirection.x*.72f},a=e.pos+e.abilityDirection*.3f,b=e.pos+e.abilityDirection*5.2f;
- Vector2 p[]={screen(a-side),screen(b-side),screen(b+side),screen(a+side)};poly({p[0],p[1],p[2],p[3]},fill);for(int i=0;i<4;i++)DrawLineEx(p[i],p[(i+1)%4],2,edge);
+ using combat_markers::project;
+ const V side{-e.abilityDirection.y*.72f,e.abilityDirection.x*.72f},a=e.pos+e.abilityDirection*.3f,b=e.pos+e.abilityDirection*5.2f;
+ std::array<Vector2,4> p{project(a-side),project(b-side),project(b+side),project(a+side)};
+ poly({p[0],p[1],p[2],p[3]},fill);
+ combat_markers::stroke(p,true,2,edge);
 }
 inline bool breathBehind(const Enemy& e){
  return e.type==EmberDrakeType&&caldera_quadruped::pose(e.type,e.animation,-1,-1).axes.y<-.42f;
@@ -39,19 +41,9 @@ inline void ground(){
    for(float angle:ShardAngles){
     const V dir=rotateAbilityDirection(e.abilityDirection,angle);
     if(warning){
-     const auto end=screen(e.pos+dir*ShardReach);
-     DrawLineEx(screen(e.pos+dir*ShardOrigin),end,1.1f,Fade(tint,.21f+.36f*progress));
-    }else if(active){
-     const float t=(e.abilityAge-spec.windup)/spec.active;
-     const float reach=ShardOrigin+(ShardReach-ShardOrigin)*t;
-     if(!game.clearShardRay(e.pos,dir,reach))continue;
-     const V atWorld=e.pos+dir*reach;
-     auto tip=screen(atWorld+dir*.16f),back=screen(atWorld-dir*.23f);
-     tip.y-=12+5*std::sin(t*PI);back.y-=12+5*std::sin(t*PI);
-     const Vector2 mid{(tip.x+back.x)*.5f,(tip.y+back.y)*.5f};
-     const float dx=tip.x-back.x,dy=tip.y-back.y,n=std::max(1.f,std::hypot(dx,dy));
-     const Vector2 a{mid.x-dy/n*2.7f,mid.y+dx/n*2.7f},b{mid.x+dy/n*2.7f,mid.y-dx/n*2.7f};
-     poly({tip,a,back},rgb(188,216,226));poly({tip,back,b},rgb(86,125,158));
+     const auto end=combat_markers::project(e.pos+dir*ShardReach);
+     combat_markers::strokeLine(combat_markers::project(e.pos+dir*ShardOrigin),end,1.1f,Fade(tint,.21f+.36f*progress));
+
     }
    }
   }else if(ability==EnemyAbility::LunarPollen){
@@ -59,7 +51,7 @@ inline void ground(){
    const float opacity=warning?.32f+.56f*progress:std::max(0.f,1.f-after/.62f);
    for(auto patch:PollenPatches){
     const V patchAt=e.pos+e.abilityDirection*patch.ahead;
-    ring(patchAt,patch.radius,Fade(tint,opacity),1.4f);
+    combat_markers::ring(patchAt,patch.radius,Fade(tint,opacity),1.4f);
     for(int i=0;i<16;++i){
      const float angle=i*2.399963f+float(e.id%11)*.4f+e.abilityAge*.42f;
      const float radius=patch.radius*(.22f+.72f*float((i*7)%16)/15.f)*(warning?1.f:1.f+after*.65f);
@@ -69,20 +61,28 @@ inline void ground(){
     }
    }
   }else if(ability==EnemyAbility::VenomFan){
-   if(warning){cone(e.pos,e.abilityDirection,6,.34f,Fade(tint,alpha*.65f),Fade(tint,.7f));for(float angle:{-.28f,0.f,.28f})DrawLineEx(screen(e.pos+e.abilityDirection*.5f),screen(e.pos+rotateAbilityDirection(e.abilityDirection,angle)*6),1.3f,Fade(tint,.55f));}
+   if(warning)cone(e.pos,e.abilityDirection,6,.34f,Fade(tint,.16f+.10f*progress),Fade(tint,.78f));
   }else if(ability==EnemyAbility::CopperWave){
-   if(e.type==BellKeeper){float phase=std::clamp((e.abilityAge-spec.windup)/spec.active,0.f,1.f);float radius=warning?CopperWaveOuter*(1-progress)+CopperWaveInner*progress:copperWaveRadius(phase);terrain_surface::ring(e.pos,radius,Fade(rgb(180,218,183),active?.91f:.30f));terrain_surface::ring(e.pos,radius+.11f,Fade(rgb(104,160,143),.55f));}
+   if(e.type==BellKeeper){
+    const float phase=std::clamp((e.abilityAge-spec.windup)/spec.active,0.f,1.f);
+    const float radius=copperWaveRadius(warning?1-progress:phase,waveReach(e.type));
+    terrain_surface::ring(e.pos,radius,Fade(rgb(180,218,183),active?.91f:.30f));
+    terrain_surface::ring(e.pos,radius+.11f,Fade(rgb(104,160,143),.55f));
+   }
    else scarab_wave_art::draw(e,spec);
   }else if(ability==EnemyAbility::ObsidianCleave){
    cleave(e,Fade(tint,alpha),Fade(tint,warning?.8f:active?1.f:.18f));
    if(warning){
     for(int i=0;i<5;i++){
      Vector2 p=screen(e.pos+e.abilityDirection*(.7f+i));
-     diamond(p.x,p.y,6+progress*4,3,Fade(tint,.28f+.56f*progress));
+     const float r=5+progress*4;
+     const Color mark=Fade(tint,.28f+.56f*progress);
+     diamond(p.x,p.y,r,2.4f,mark);
+     combat_markers::stroke(std::array<Vector2,4>{{{p.x-r,p.y},{p.x,p.y-2.4f},{p.x+r,p.y},{p.x,p.y+2.4f}}},true,1.1f,mark);
     }
    }else if(active){
     Vector2 a=screen(e.pos+e.abilityDirection*.4f),b=screen(e.pos+e.abilityDirection*5.2f);
-    DrawLineEx(a,b,4,Fade(WHITE,.82f));
+    combat_markers::strokeLine(a,b,4,Fade(WHITE,.82f));
    }
   }else{
    if(warning||active)cone(e.pos,e.abilityDirection,4.8f,.610865f,Fade(tint,alpha),Fade(tint,warning?.8f:.45f));
@@ -105,8 +105,18 @@ inline void castNames(){
   txt(spec.name,at.x-width/2,y+3,15,color(enemyAbility(e.type)));
  }
 }
-inline void glob(const VenomGlob& value){
- Vector2 p=screen(value.pos),d{(value.velocity.x-value.velocity.y)*40,(value.velocity.x+value.velocity.y)*20};float n=std::hypot(d.x,d.y);if(n<.001f)return;d.x/=n;d.y/=n;p.y-=35;
+inline void shard(const FanBolt& value){
+ const V dir=normalized(value.velocity);
+ auto tip=combat_markers::project(value.pos+dir*.16f),back=combat_markers::project(value.pos-dir*.23f);
+ tip.y-=16;back.y-=16;
+ const Vector2 mid{(tip.x+back.x)*.5f,(tip.y+back.y)*.5f};
+ const float dx=tip.x-back.x,dy=tip.y-back.y,n=std::max(1.f,std::hypot(dx,dy));
+ const Vector2 a{mid.x-dy/n*2.7f,mid.y+dx/n*2.7f},b{mid.x+dy/n*2.7f,mid.y-dx/n*2.7f};
+ poly({tip,a,back},rgb(188,216,226));poly({tip,back,b},rgb(86,125,158));
+ combat_markers::strokeLine(tip,back,1,Fade(WHITE,.85f));
+}
+inline void glob(const FanBolt& value){
+ Vector2 p=combat_markers::project(value.pos),d{(value.velocity.x-value.velocity.y)*40,(value.velocity.x+value.velocity.y)*20};float n=std::hypot(d.x,d.y);if(n<.001f)return;d.x/=n;d.y/=n;p.y-=35;
  for(int i=4;i>=1;i--)ellipse(p.x-d.x*i*4,p.y-d.y*i*4,5-i*.65f,4-i*.5f,Fade(rgb(110,199,76),.6f-i*.09f));
  ellipse(p.x,p.y,5.5f,5,rgb(118,204,69));ellipse(p.x-1,p.y-1.5f,2.7f,2.4f,rgb(225,255,159));
 }

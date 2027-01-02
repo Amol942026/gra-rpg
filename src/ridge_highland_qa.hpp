@@ -134,7 +134,11 @@ template<class Check>inline void checkHighlandBeasts(const Game& baseline,Check 
    for(int f=0;f<145;++f){
     const float hp=arena.hp;
     if(lynx)arena.advanceCharge(beast,1.f/60,arena.player,arena.player,mode==1,0);
-    else arena.advanceEnemyAbility(beast,1.f/60,beast.pos,arena.player,mode==1,0);
+    else{
+     // Released shards travel independently of their owner's animation.
+     arena.updateVenomGlobs(1.f/60,arena.player,mode==1,0);
+     arena.advanceEnemyAbility(beast,1.f/60,beast.pos,arena.player,mode==1,0);
+    }
     hits+=hp>arena.hp;
    }
    check(ready&&hits==(mode?0:1)&&(mode?arena.hp==health:arena.hp<health),

@@ -352,7 +352,7 @@ inline void subtitles(){
         line(x,y,x,y-17*dy,accent,1.7f);
     }
     constexpr float left=339;
-    const char* name=cue.mage?"Eldrin":"Wędrowiec";
+    const char* name=cue.mage?"Eldrin":game.heroName.c_str();
     txt(name,left,646,30,accent,true);
     const float notch=left+textWidth(name,30,true)+21;
     diamond(notch,664,4,6,accent);

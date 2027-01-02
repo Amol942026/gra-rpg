@@ -27,8 +27,51 @@ void drawFireball(const Fireball& ball){
         Vector2 spark{p.x-direction.x*(8+age*23)-direction.y*side,p.y-30-direction.y*(8+age*23)+direction.x*side-age*6};
         DrawCircleV(spark,1.4f-age*.7f,Fade(rgb(255,207,112),(1-age)*.7f));}
 }
+void ashBurst(Vector2 hit,float age){
+    const float r=sun_wind::at(sun_wind::burst,age),a=sun_wind::at(sun_wind::ash,age);
+    const Color fire=rgb(255,97,30),light=rgb(255,218,132);
+    const float lift=age*17;
+    // The short fire front breaks into hot cinders and slower rising ash.
+    for(int k=0;k<8;++k){
+        const float angle=k*2.39996f,rad=(13+3*(k%4))*r;
+        const Vector2 p{hit.x+std::cos(angle)*rad,hit.y+std::sin(angle)*rad*.80f-lift};
+        const float size=(9+k%4)*(.55f+r);
+        DrawCircleGradient(int(p.x),int(p.y),size,Fade(rgb(45,40,52),.76f*a),BLANK);
+    }
+    intro_art::glow(hit.x,hit.y-lift,44*r,36*r,Fade(fire,a*.85f));
+    for(int k=0;k<15;++k){
+        const float angle=k*2.39996f+.38f,rad=(25+(k*13)%26)*r,dx=std::cos(angle),dy=std::sin(angle)*.76f;
+        const Vector2 end{hit.x+dx*rad,hit.y+dy*rad-lift+age*age*(11+k%7)};
+        const float tail=3+9*(1-age);
+        DrawLineEx({end.x-tail*dx,end.y-tail*dy},end,1.8f,Fade(fire,.83f*a));
+        DrawCircleV(end,k%3==0?1.8f:1.13f,Fade(light,a));
+    }
+    caldera_attack_art::fireOrb({hit.x,hit.y-lift},.7f+1.6f*r,a*(1-age),age*3);
+    intro_art::glow(hit.x,hit.y-lift,24*r,20*r,Fade(rgb(255,239,188),a*(1-age)));
+}
 void drawExplosion(const Explosion& blast){
     Vector2 p=screen(blast.pos);float age=1-blast.life/spellDefinition(blast.spell).impactLife;
+    if(blast.fanBurst){
+        const bool ice=blast.fanBurst==2;
+        const Color edge=ice?rgb(146,205,252):rgb(139,214,58),hot=ice?rgb(225,252,255):rgb(226,254,144);
+        const float t=std::clamp(age,0.f,1.f),fade=1-t,spread=t*(2-t);
+        p.y-=ice?16:35;
+        ellipse(p.x,p.y,7+14*spread,6+10*spread,Fade(edge,.33f*fade*fade));
+        for(int i=0;i<13;++i){
+            const float a=i*2.4f,reach=spread*(12+i*7%16);
+            const float x=p.x+std::cos(a)*reach,y=p.y+std::sin(a)*reach*.78f+16*t*t;
+            if(ice)diamond(x,y,1.8f*fade,4*fade,Fade(i%3?edge:hot,fade));
+            else{
+                ellipse(x,y,2.4f*fade,2.8f*fade,Fade(edge,fade));
+                ellipse(x-.4f,y-.7f,1.2f*fade,1.3f*fade,Fade(hot,fade));
+            }
+        }
+        return;
+    }
+    if(blast.wraith){
+        ashBurst(volcano_art::wraithOrb(blast.pos,blast.cinderFacing,blast.cinderHandWeight),age);
+        return;
+    }
     if(blast.cinderHandWeight>=0){
         p=volcano_art::cinderScreen(blast.pos);
         const auto muzzle=volcano_actors::impMuzzleAtHeading(blast.cinderFacing);

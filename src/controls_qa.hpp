@@ -3,11 +3,138 @@
 bool runControlsQA(){
     fs::create_directories("qa-v13");std::ofstream report("qa-v13/controls-tests.txt");int checks=0,failures=0;
     auto check=[&](bool ok,const char* label){checks++;if(!ok)failures++;report<<(ok?"PASS: ":"FAIL: ")<<label<<'\n';report.flush();};
-    auto reset=[](){playClock.cancel();game=Game{};game.props.clear();game.enemies.clear();game.ground.clear();game.player={15,15};
+    auto reset=[](){playClock.cancel();game=Game{};bagScroll={};game.props.clear();game.enemies.clear();game.ground.clear();game.player={15,15};
         game.learnedSpells=spellBit(Spell::Fireball);game.chooseSpell(Spell::Fireball);
         welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=spellLessonOpen=false;quickPickerSlot=-1;dragging={};inventoryClicks.clear();mouse={0,0};nearbyPage=0;};
     auto pointAt=[](Rectangle r){mouse={r.x+r.width/2,r.y+r.height/2};};
+    for(auto here:{WorldLocation::Desert,WorldLocation::Volcano}){
+        reset();game.activateField(here);game.player={73,73};game.messageTime=0;
+        check(!useNearbyFieldExit()&&!game.messageTime&&!game.inTower(),"E away from the gate never prompts for Eldrin");
+        check(!activatePortal()&&game.messageTime>0,"direct click still explains an out-of-reach gate");
+        game.player=game.inVolcano()?VolcanoPortal:DesertPortal;
+        check(useNearbyFieldExit()&&game.inTower(),"E at the gate still takes the hero to Eldrin");
+    }
     reset();prepareCanvas(1.f);
+    {
+        game.bag[12]=item(Kind::Arrow,0,20);
+        const Slot pack{Place::Bag,12};
+        const V origin=game.player;
+        const double before=game.time;
+        auto dropPart=[&]{
+            beginDrag(pack);mouse=screen(origin+V{-1,1});
+            finishGameplayFrame(.03,{1,0},false,true,false);
+        };
+        dropPart();
+        finishGameplayFrame(.10,{1,0},true,false,false);
+        check(stack_picker::active()&&!gameplayInputAllowed()&&game.time==before&&distance(game.player,origin)==0&&
+              game.ground.empty()&&game.bag[12].count==20,"pending stack drop stops the clock before the release frame");
+        pointAt(stack_picker::back);stack_picker::pointer(true,true,false);
+        check(!stack_picker::active()&&game.bag[12].count==20&&game.ground.empty(),"cancel preserves the whole stack");
+        dropPart();
+        mouse={stack_picker::centerX(),473};stack_picker::pointer(true,true,false);
+        mouse.x=stack_picker::startX+stack_picker::span*6/19;stack_picker::pointer(false,false,true);
+        const bool released=stack_picker::pending.amount==7&&stack_picker::confirm();
+        check(released&&game.bag[12].count==13&&game.ground.size()==1&&game.ground.front().value.count==7,
+              "dragging the horizontal handle releases exactly seven arrows");
+        if(released&&game.ground.size()==1){
+            const Slot pile{Place::Ground,game.ground.front().id};
+            auto take=[&](Slot target){
+                beginDrag(pile);pointAt(target.place==Place::Equip?equipRect(target.index):bagRect(target.index));finishDrag();
+            };
+            take(pack);
+            stack_picker::change(-4);
+            check(stack_picker::confirm()&&game.bag[12].count==13&&game.bag[5].count==23&&game.get(pile)&&game.get(pile)->count==4,
+                  "partial pickup retains ground identity and fills the first compatible stack");
+            const int prior=game.ammoCount();
+            take({Place::Equip,0});
+            check(stack_picker::active()&&stack_picker::confirm()&&!game.get(pile)&&game.equipment[0].kind==Kind::Sword&&
+                  game.ammoCount()==prior+4,"last portion clears ground and selects ammo without displacing a weapon");
+        }
+        stack_picker::cancel();
+        game.addGround(item(Kind::Mana,0,12),origin);
+        const Slot ground{Place::Ground,game.ground.back().id};
+        for(auto& it:game.bag)it=item(Kind::Helmet);
+        game.bag[0]=item(Kind::Mana,0,96);
+        stack_picker::request(ground,{Place::Bag,0});
+        check(!stack_picker::active()&&game.get(ground)&&game.get(ground)->count==12&&game.bag[0].count==96&&
+              game.message=="Brak miejsca w plecaku."&&game.messageTime>0,"full backpack rejects a pickup before the quantity prompt");
+        game.bag[4]={};
+        game.get(ground)->count=111; // a legacy pile requires two cells plus the existing stack
+        stack_picker::request(ground,{Place::Bag,1});
+        check(stack_picker::pending.limit==102&&stack_picker::confirm()&&game.get(ground)&&
+              game.get(ground)->count==9&&game.bag[0].count==99&&game.bag[4].count==99&&game.bag[1].kind==Kind::Helmet,
+              "picker offers precisely the available capacity and keeps occupied cells intact");
+        stack_picker::request(ground,{Place::Bag,0});
+        check(!stack_picker::active()&&game.get(ground)&&game.get(ground)->count==9,"full backpack leaves the pile in place");
+        stack_picker::cancel();reset();
+        game.addGround(item(Kind::Mana,0,96),origin);
+        game.bag[10]=item(Kind::Mana,0,7);
+        const Slot destination{Place::Ground,game.ground.back().id};
+        stack_picker::request({Place::Bag,10},destination);
+        check(stack_picker::pending.limit==3&&stack_picker::confirm()&&game.get(destination)->count==99&&
+              game.bag[10].count==4,"a partial drop tops up a matching pile without losing the remainder");
+        game.bag[10]=item(Kind::Shield);
+        pointAt(lootRect(0));
+        check(hoverSlot().place==Place::Ground,"pile in first nearby slot");
+        beginDrag({Place::Bag,10});finishDrag();
+        check(game.bag[10].empty()&&game.get(destination)&&game.get(destination)->count==99&&
+              game.ground.size()==2&&game.ground.back().value.kind==Kind::Shield,
+              "dropping gear over a stack cannot bypass the pickup dialog by swapping");
+        reset();
+    }
+    {
+        bool grounded=true;
+        for(int i=1;i<ItemKindCount;i++){
+            const auto contact=ground_items::feet[i];
+            const auto target=ground_items::wornSpan(Kind(i));
+            grounded&=contact.bottom>0&&contact.bottom<28*contact.scale&&contact.extent>0&&
+                       (target>0?std::abs(contact.extent-target)<.01f:contact.bottom<=15);
+        }
+        check(grounded,"all ground icons have a measured visible bottom, including vials and books");
+        auto halo=LoadImageFromTexture(ground_items::selection);
+        int edge=0;
+        if(halo.data){
+            for(int y=0;y<halo.height;y++)for(int x=0;x<halo.width;x++){
+                const auto a=GetImageColor(halo,x,y).a;
+                edge+=a>48&&a<248;
+            }
+            UnloadImage(halo);
+        }
+        check(edge>400&&ground_items::selection.mipmaps>1,"ground selection has smooth coverage and mipmaps");
+        for(int slots=InitialBagSlots;slots<=MaxBagSlots;slots+=BagUpgradeSlots){
+            game.bag.assign(slots,{});
+            std::fill_n(game.bag.begin(),BagSize,item(Kind::Sword));
+            check(!bagScroll.last(),"25 occupied slots fit without a scrollbar");
+            game.bag.back()=item(Kind::Armor);
+            check(bagScroll.last()>0,"26 occupied slots enable scroll");
+            pointAt(bagRect(4));
+            bagScroll.pointer(false,-10,false,false,false);pointAt(bagRect(24));
+            check(hoverSlot().index==slots-1&&bagScroll.first()==slots-25,"last purchased row is clickable");
+            game.bag[3]={};
+            bagScroll.pointer(false,10,false,false,false);
+            pointAt(bagRect(3));
+            check(!bagScroll.last()&&bagScroll.first()==0&&hoverSlot().index==slots-1&&game.bag[3].empty(),
+                  "a late item stays visible in the gap with its own drag index");
+            game.bag[4]={};game.bag[slots-2]=item(Kind::Ring);
+            check(bagIndex(3)==slots-2&&bagIndex(4)==slots-1&&bagIndex(5)==5,
+                  "sparse backpack projects two distinct items without moving neighbours");
+        }
+        reset();
+        using namespace hero_motion;
+        for(int frame=0;frame<=24;frame++){
+            auto pose=evaluate(0,0,0,0);
+            const auto key=scout_gesture::sample(scout_keys::jab,frame/24.f);
+            scout_gesture::body(pose,key,true);
+            scout_gesture::looseHand(pose,false,0,0);scout_gesture::looseHand(pose,true,0,0);
+            scout_gesture::rightJab(pose,key);
+            scout_gesture::unarmedStance(pose,nullptr);
+            const auto shoulder=pose.world[data::UpperArmL].p,elbow=pose.world[data::ForearmL].p;
+            const auto fist=pose.world[data::HandL].p,idle=pose.world[data::HandR].p;
+            check(shoulder.x<0&&idle.x>0&&idle.z<33&&std::abs(length(shoulder-elbow)-13)<.01f&&
+                  std::abs(length(elbow-fist)-13)<.01f,"anatomical right hand only, both arm segments retain their lengths");
+            if(frame==9)check(fist.y>32&&length(fist-shoulder)>25.96f,"full right extension on the exact damage frame");
+        }
+    }
     {
         const float initialScale=renderScale;
         const int initialWidth=WorldW,initialHeight=WorldH;
@@ -22,6 +149,7 @@ bool runControlsQA(){
             mouse=screen(to);
             check(game.canDropAt(to)&&!game.canDropAt(toWorld(mouse)),"Only the edge of the cursor pixel is within reach");
             beginDrag({Place::Bag,12});finishDrag();
+            check(stack_picker::active()&&stack_picker::confirm(),"full drop after confirming a stack on a boundary");
             const auto& ground=game.ground;
             check(game.bag[12].empty()&&ground.size()==before+1&&ground.back().value.count==9&&
                   game.canDropAt(ground.back().pos)&&screen(ground.back().pos).x==mouse.x&&screen(ground.back().pos).y==mouse.y,
@@ -30,12 +158,13 @@ bool runControlsQA(){
             const Slot onGround{Place::Ground,ground.back().id};
             mouse=screen(from+normalized(to-from)*3.f);
             if(hoverSlot().place==Place::Ground){
-                // The icon extends above its footprint, so it can intercept
-                // a longer drag. It remains a valid swap target in that case.
+                // Do not implicitly collect a different stack behind the pointer.
                 game.bag[13]=item(Kind::Health);
                 beginDrag({Place::Bag,13});finishDrag();
-                check(game.bag[13].kind==Kind::Mana&&game.bag[13].count==9&&ground.size()==before+1&&
-                      ground.back().value.kind==Kind::Health,"Swapping with the icon of an accessible stack keeps both items");
+                check(game.bag[13].empty()&&game.get(onGround)&&game.get(onGround)->count==9&&ground.size()==before+2&&
+                      ground.back().value.kind==Kind::Health,"unrelated piles remain separate on the same spot");
+                if(ground.size()==before+2)check(game.transfer({Place::Ground,ground.back().id},{Place::Bag,13}),
+                      "the other pile remains separately accessible");
             }
             check(game.transfer(onGround,{Place::Bag,12})&&ground.size()==before,
                   "Item placed at the edge can be retrieved");
@@ -205,7 +334,15 @@ bool runControlsQA(){
     check(!castGameplaySpell()&&game.mana==100,"C cannot cast while an item is being dragged");
     game.learnedSpells=AllSpells;gameplayShortcuts(key(KEY_SIX));
     check(game.selectedSpell==Spell::Fireball,"inventory drag blocks switching");
-    pointAt(bagRect(7));finishDrag();check(game.bag[7].kind==Kind::Sword&&dragging.place==Place::None,"ground loot still drops into the backpack");
+    const int firstFree=game.stowTarget().index;
+    pointAt(bagRect(7));finishDrag();
+    check(firstFree>=0&&game.bag[firstFree].kind==Kind::Sword&&dragging.place==Place::None,"a loose weapon goes to the first free cell");
+    const auto potionCount=game.bag[0].count;
+    const auto nextFree=game.stowTarget().index;
+    game.addGround(item(Kind::Axe),game.player);
+    beginDrag({Place::Ground,game.ground.back().id});pointAt(bagRect(0));finishDrag();
+    check(game.bag[0].kind==Kind::Health&&game.bag[0].count==potionCount&&nextFree>=0&&game.bag[nextFree].kind==Kind::Axe,
+          "dropping on a potion stows the axe without displacing the potion");
     check(game.ground.empty()&&nearby().empty(),"dragging into the bag clears the ground and nearby list");
     pointAt(bagRect(0));leftClickGameplay({});
     check(dragging.place==Place::Bag&&game.swing==0,"LPM on a backpack item keeps inventory drag behavior");
@@ -283,6 +420,15 @@ bool runControlsQA(){
     check(helpAction(true,false)&&help,"F1 opens the guide");
     check(helpAction(true,false)&&!help&&!helpAction(false,false),"closing the guide consumes that frame only");
     check(helpAction(true,false)&&helpAction(false,true)&&!help,"the guide consumes its dismiss button");
+    for(int target:{0,4,22}){
+        reset();game.bag[6]={};const auto previous=game.bag[target];
+        beginDrag({Place::Equip,0});pointAt(bagRect(target));finishDrag();
+        check(game.equipment[0].empty()&&game.bag[6].kind==Kind::Sword&&game.bag[target].kind==previous.kind,
+              "an occupied or empty bag target stows the equipped weapon in the first free slot");
+    }
+    reset();for(auto& it:game.bag)it=item(Kind::Bow);
+    beginDrag({Place::Equip,0});pointAt(bagRect(4));finishDrag();
+    check(game.equipment[0].kind==Kind::Sword&&game.bag[4].kind==Kind::Bow,"a full bag cannot swap or lose worn gear");
     reset();beginDrag({Place::Bag,4});openWeaponWheel(false);
     check(weaponWheelOpen&&dragging.place==Place::None,"Q on the release frame discards a finished drag");
     pointAt(equipRect(0));finishDrag();
@@ -293,6 +439,45 @@ bool runControlsQA(){
           "holding LMB through Q still binds the dragged weapon");
     closeWeaponWheel();
 
+    {
+        reset();
+        game=Game::newAdventure(12593,Difficulty::Normal);
+        game.props.clear();game.enemies.clear();game.player={15,15};
+        check(game.equipment[4].kind==Kind::Boots&&!game.bagCount(Kind::ScoutBoots)&&!game.bagCount(Kind::Boots),
+              "a campaign begins with one pair of traveller boots and no spare");
+        prepareCanvas(1.f);
+        auto pair=[&](Rectangle box,double time){
+            pointAt(box);
+            for(double t:{time,time+.18}){
+                leftClickGameplay({},t);
+                if(dragging.place!=Place::None)finishDrag();
+            }
+        };
+        const auto initial=game.equipment;
+        for(int slot:{0,3,4}){
+            pair(equipRect(slot),100+slot);
+            check(game.equipment[slot].empty()&&game.bagCount(initial[slot].kind)==1,"double-click unequips a starter item once");
+        }
+        mouse={};game.animation.facingInitialized=false;game.animation.face(1,1);
+        renderScene();saveTexture(canvas,"qa-v13/controls-scout.png");
+        mouse={675,390};leftClickGameplay({});
+        check(releaseWorldAttack()&&game.swing>0&&game.meleeDuration==Game::PunchDuration,"empty hands use a jab from the regular world mouse handler");
+        for(int i=0;i<9;i++)game.update(1.f/60,{},false);
+        renderScene();saveTexture(canvas,"qa-v13/controls-jab.png");
+        for(int slot:{0,3,4}){
+            for(int index=0;index<BagSize;index++)if(game.bag[index].kind==initial[slot].kind){
+                pair(bagRect(index),120+slot);break;
+            }
+            check(game.equipment[slot].kind==initial[slot].kind,"backpack double-click restores the starter item");
+        }
+        for(auto kind:{Kind::Shield,Kind::SunPrimer}){
+            reset();game.equipment[2]=item(kind);mouse={645,480};
+            check(castGameplaySpell()&&game.spellGesture>0,"normal spell input starts a hand gesture with off-hand gear");
+            for(int i=0;i<10;i++)game.update(1.f/60,{},false);
+            check(game.equipment[2].kind==kind&&game.spellGestureProgress()>0,"spell keeps the equipped off-hand item");
+            renderScene();saveTexture(canvas,kind==Kind::Shield?"qa-v13/controls-guard-cast.png":"qa-v13/controls-book-cast.png");
+        }
+    }
     reset();game.startRoll({1,-1});mouse={650,450};leftClickGameplay({});
     check(!castGameplaySpell()&&game.swing==0&&game.mana==100,"the existing roll blocks sword and spell actions");
     for(int i=0;i<8;i++)game.update(.05f,{},false,true);

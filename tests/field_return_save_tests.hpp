@@ -366,7 +366,7 @@ void fieldReturnSaveTests(){
  }
  {
   auto g=hub;check(g.travelToRidge(),"travel to the summoned owl's landing");
-  g.developerSession=true;g.props.clear();g.shrines={};
+  g.developerSession=true;g.level=DeveloperLevel;g.props.clear();g.shrines={};
   const V bank{28.782312f,120.52774f},gap{32.51323f,122.6125f};
   const int id=FirstSummonedEnemyId;
   g.player=bank;g.enemies={g.makeEnemy(id,CopperOwl,bank)};

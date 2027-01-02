@@ -28,7 +28,7 @@
 namespace ember::saves {
 namespace fs=std::filesystem;
 constexpr size_t MaxBytes=4*1024*1024,MaxEntries=8192;
-constexpr int CurrentVersion=67;
+constexpr int CurrentVersion=72;
 constexpr int AllChestsVersion=46;
 struct Error:std::runtime_error {using std::runtime_error::runtime_error;};
 inline void require(bool ok){if(!ok)throw Error("Nieprawidłowy lub niezgodny zapis gry.");}
@@ -113,6 +113,15 @@ inline void visit(Archive& a,Enemy& v){
   a(v.owlFlight,v.owlClock);enemyCooldown(a,v.owlCooldown);a(v.owlFrom,v.owlTarget,v.owlWhistled);
   // Older saves stored elapsed seconds on the original, slower dive.
   if(a.reading&&a.version<62&&v.owlFlight==ridge::Flight::Dive)v.owlClock*=ridge::Dive/.54f;
+  if(a.reading&&a.version<69){
+   // Keep the moment of impact and rescale only the remaining recovery.
+   if(v.owlFlight==ridge::Flight::Exposed&&v.owlClock>ridge::StaggerLanding)
+    v.owlClock=ridge::StaggerLanding+(v.owlClock-ridge::StaggerLanding)*
+        (ridge::Land-ridge::StaggerLanding)/(2.65f-ridge::StaggerLanding);
+   if(v.owlFlight==ridge::Flight::Watch&&v.owlWhistled&&v.owlCooldown>ridge::OwlCooldown-.47f&&v.owlCooldown<=ridge::OwlCooldown)
+    v.owlCooldown=ridge::OwlCooldown-(ridge::OwlCooldown-v.owlCooldown)*ridge::OwlRecovery/.47f;
+  }
+  if(a.version>=70)enemyCooldown(a,v.owlGustCd);
   if(a.version>=50){enemyCooldown(a,v.owlStormCd);a(v.owlStormHit,v.owlStormVelocity);}
   else require(int(v.owlFlight)<=int(ridge::Flight::Exposed));
  }
@@ -158,10 +167,10 @@ inline void visit(Archive& a,Enemy& v){
 }
 EF_SAVE(FieldState,v.enemies,v.props,v.forage)
 EF_SAVE(Effect,v.pos,v.text,v.life,v.color,v.damageNumber,v.critical,v.height)
-inline void flightRemainder(Archive& a,FlightRemainder& v){
+inline void flightRemainder(Archive& a,FlightRemainder& v,float limit=.000002f){
  if(a.version>=60){
   a(v.offset,v.range);
-  require(std::abs(v.offset.x)<=.00002f&&std::abs(v.offset.y)<=.00002f&&std::abs(v.range)<=.000002f);
+  require(std::abs(v.offset.x)<=.00002f&&std::abs(v.offset.y)<=.00002f&&std::abs(v.range)<=limit);
  }else if(a.reading)v={};
 }
 inline void visit(Archive& a,Fireball& v){
@@ -182,16 +191,30 @@ inline void visit(Archive& a,Arrow& v){
  if(a.version>=66)a(v.clearing);else if(a.reading)v.clearing.clear();
 }
 EF_SAVE(PierceFlash,v.pos,v.life)
-inline void visit(Archive& a,Explosion& v){a(v.pos,v.life);if(a.version>=15)a(v.spell);if(a.version>=31)a(v.cinderHandWeight,v.cinderFacing);}
+inline void visit(Archive& a,Explosion& v){a(v.pos,v.life);if(a.version>=15)a(v.spell);if(a.version>=31)a(v.cinderHandWeight,v.cinderFacing);if(a.version>=71)a(v.wraith);if(a.version>=72)a(v.fanBurst);}
 EF_SAVE(Boulder,v.origin,v.target,v.pos,v.age,v.duration,v.height,v.startHeight,v.damage,v.owner)
 EF_SAVE(BoulderImpact,v.pos,v.life)
-inline void visit(Archive& a,CinderBolt& v){
- a(v.pos,v.velocity,v.remaining,v.damage,v.owner);if(a.version>=31)a(v.aimRange,v.castFacing);
- flightRemainder(a,v.flight);
+template<class Shot>
+inline void hostileFlight(Archive& a,Shot& v){
+ // Old projectiles counted down from seven. Keep their muzzle phase
+ // without shortening the new flight after loading an earlier game.
+ float left=v.remaining;
+ if(!a.reading&&a.version<72&&left>7)left=std::max(.0001f,7.f-(HostileFlight-left));
+ a(v.pos,v.velocity,left,v.damage,v.owner);
+ if(a.reading){
+  require(left>0&&left<=(a.version<72?7.f:HostileFlight));
+  v.remaining=a.version<72?HostileFlight-(7.f-left):left;
+ }
 }
-inline void visit(Archive& a,VenomGlob& v){
- a(v.pos,v.velocity,v.remaining,v.damage,v.owner);
- flightRemainder(a,v.flight);
+inline void visit(Archive& a,CinderBolt& v){
+ hostileFlight(a,v);
+ if(a.version>=31)a(v.aimRange,v.castFacing);
+ flightRemainder(a,v.flight,.000016f);
+}
+inline void visit(Archive& a,FanBolt& v){
+ hostileFlight(a,v);
+ flightRemainder(a,v.flight,.000016f);
+ if(a.version>=72)a(v.volley,v.spent);
 }
 EF_SAVE(LavaFissure,v.pos,v.age,v.delay,v.damage,v.owner,v.struck)
 EF_SAVE(SoundEvent,v.cue,v.x,v.y)
@@ -212,7 +235,8 @@ inline void visit(Archive& a,Game& v){
   }
  }
  if(a.version>=22)a(v.developerSession,v.bag);
- else for(auto& item:v.bag)a(item);
+ else for(int i=0;i<BagSize;++i)a(v.bag[i]); // Fixed 25-entry prefix through v21.
+ if(a.reading&&v.bag.size()==BagSize)v.bag.resize(InitialBagSlots);
  a(v.equipment,v.ground,v.forage,v.enemies,v.props,v.effects,v.weaponWheel,v.arrows,v.bowDrawing,v.bowDrawTime,v.bowReleaseTime,v.lastBowCharge,v.bowAim,v.fireballs,v.explosions,v.attributes,v.attributePoints,v.allocationRequired);
  if(a.version>=48)a(v.bowRisePerTile);
  for(int i=0;i<SkillSlotCount;i++)a(v.skillRanks[i]);
@@ -233,11 +257,14 @@ inline void visit(Archive& a,Game& v){
  if(a.version>=7)a(v.merchantArrows);
  if(a.version>=9)a(v.volcanoCreated,v.volcanoBossDead,v.volcanoState,v.volcanoFountainUsed,v.volcanoFountainDrain,v.cinders,v.fissures);
  if(a.reading&&a.version<31)for(auto& b:v.cinders)if(const auto* e=v.findEnemy(b.owner))v.setCinderLaunch(b,*e,v.player);
+ if(a.version>=70)a(v.ridgeMelt);
+ if(a.version>=71)a(v.heroName);else if(a.reading)v.heroName=DefaultHeroName;
  if(a.version>=46)a(v.ridgeCreated,v.owlFreed,v.ridgeState,v.ridgeLight.steps,v.ridgeLight.gate,v.ridgeLight.vault,v.ridgeLight.fork,v.ridgeLight.arena);
  if(a.version>=34)a(v.marshCreated,v.marshBossDead,v.marshState);
  if(a.version>=38)a(v.marshFountainUsed,v.marshFountainDrain);
  if(a.version>=10)a(v.volcanoSceneryVersion);
  if(a.version>=11)a(v.venomGlobs);
+ if(a.version>=72)a(v.shardBolts);
  if(a.version>=12)a(v.worldExpansionVersion);else if(a.reading)v.worldExpansionVersion=0;
  if(a.version>=15)a(v.learnedSpells,v.spellCooldownTotal);
  else if(a.reading){v.learnedSpells=0;v.spellCooldownTotal=std::max(FireballCooldown,v.spellCd);}
@@ -263,7 +290,8 @@ inline void visit(Archive& a,Game& v){
   v.selectedAmmo=Kind::Arrow;
   // Sealed legacy chests get the same chance without advancing the saved loot RNG.
   auto local=v.rng;
-  for(auto& chest:v.chests){
+  for(int n=0;n<chestCount;++n){
+   auto& chest=v.chests[n];
    const auto bonus=rollBonusAmmo(local,v.difficulty);
    chest.loot[AmmoChestSlot]=chest.opened?Item{}:bonus;
   }
@@ -298,6 +326,7 @@ inline void visit(Archive& a,Game& v){
   if(a.reading&&a.version<63&&!v.rolling())v.travelRemainder={};
  }else if(a.reading)v.travelRemainder={};
  // Earlier saves have only the time left. Preserve their HUD scale and the actual lock.
+ if(a.version>=68)a(v.cobraQuest);else if(a.reading)v.cobraQuest=CobraQuest::Available;
  if(a.version>=67)a(v.attackCooldownTotal);
  else if(a.reading)v.attackCooldownTotal=std::max(SwingCooldown,v.attackCd);
  if(a.reading&&a.version<7){
@@ -313,7 +342,13 @@ inline void visit(Archive& a,Game& v){
   if(a.version>=4)v.heroKnockdownRemaining*=HeroKnockdownDuration/1.2f;
  }
 }
-EF_SAVE(Snapshot,v.game,v.intro,v.tower,v.date)
+inline void visit(Archive& a,Snapshot& v){
+ a(v.game,v.intro,v.tower,v.date);
+ if(a.reading){
+  v.intro.greeting=addressedTo(IntroDialogue[0].text,v.game.heroName);
+  v.tower.addressHero(v.game.heroName);
+ }
+}
 #undef EF_SAVE
 
 template<class E>inline bool range(E value,int count){return int(value)>=0&&int(value)<count;}
@@ -364,7 +399,8 @@ inline void validateField(const std::vector<Enemy>& enemies,const std::vector<Pr
  }
  for(const auto& e:enemies)if(e.type==CopperOwl){
   require(std::abs(e.owlClockCarry)<=.000001f);
-  require(range(e.owlFlight,int(ridge::Flight::Settle)+1)&&e.owlClock>=0&&e.owlClock<=ridge::duration(e.owlFlight)+.1f&&e.owlCooldown>=0&&e.owlCooldown<=2);
+  require(range(e.owlFlight,int(ridge::Flight::Gust)+1)&&e.owlClock>=0&&e.owlClock<=ridge::duration(e.owlFlight)+.1f&&e.owlCooldown>=0&&e.owlCooldown<=2);
+  require(e.owlGustCd>=0&&e.owlGustCd<=ridge::GustCooldown);
   require(e.owlStormCd>=0&&e.owlStormCd<=ridge::StormCooldown&&e.owlStormHit>=0&&e.owlStormHit<=ridge::StormHitInterval);
   require(length(e.owlStormVelocity)<=ridge::StormSpeed+.001f);
   validatePos(e.owlFrom);validatePos(e.owlTarget);
@@ -391,6 +427,7 @@ inline void validateField(const std::vector<Enemy>& enemies,const std::vector<Pr
 }
 inline void validate(const Snapshot& s){
  const auto& g=s.game;require(range(g.difficulty,3)&&isAmmo(g.selectedAmmo));
+ require(range(g.cobraQuest,3));
  require(range(g.location,6)&&range(g.fieldLocation,6)&&g.fieldLocation!=WorldLocation::MageTower&&range(g.dawnQuest,3)&&range(g.selectedSpell,int(Spell::Count)));
  require(g.bowDrawTime>=-BowNockDuration&&g.bowDrawTime<=BowDrawDuration);
  require(!g.bowReleaseQueued||(g.bowDrawing&&g.bowDrawTime<=BowMinDrawTime));
@@ -423,15 +460,21 @@ inline void validate(const Snapshot& s){
  }else require(!g.rain.critical&&length(g.rain.center)==0);
  require(g.fireballs.size()<=MaxEntries&&g.explosions.size()<=MaxEntries);
  for(const auto& projectile:g.fireballs){validatePos(projectile.pos);require(projectileSpell(projectile.spell)&&projectile.age>=0&&projectile.age<=30&&projectile.remaining>=0&&projectile.remaining<=spellDefinition(projectile.spell).range+.001f&&length(projectile.velocity)<=20&&projectile.damage>=0&&projectile.damage<=1000000000);}
- for(const auto& impact:g.explosions){validatePos(impact.pos);require((impact.cinderHandWeight==-1||(impact.spell==Spell::Fireball&&impact.cinderHandWeight>=0&&impact.cinderHandWeight<=1))&&projectileSpell(impact.spell)&&impact.life>=0&&impact.life<=spellDefinition(impact.spell).impactLife+.001f);}
+ for(const auto& impact:g.explosions){validatePos(impact.pos);require(impact.fanBurst>=0&&impact.fanBurst<=2);require(!impact.wraith||impact.cinderHandWeight>=0);require((impact.cinderHandWeight==-1||(impact.spell==Spell::Fireball&&impact.cinderHandWeight>=0&&impact.cinderHandWeight<=1))&&projectileSpell(impact.spell)&&impact.life>=0&&impact.life<=spellDefinition(impact.spell).impactLife+.001f);}
  require(g.towerFloor>=0&&g.towerFloor<5&&g.towerRuneMask>=0&&g.towerRuneMask<16&&g.collectedFragments>=0&&g.collectedFragments<=5);
+ require(validHeroName(g.heroName));
  require(g.level>=1&&g.level<=100000&&g.xp>=0&&g.xp<experienceForLevel(g.level)&&g.gold>=0&&g.gold<=1000000000000LL&&g.kills>=0&&g.nextGround>=1);
  require(g.merchantArrows>=0&&g.merchantArrows<=MerchantArrowCapacity);
  for(int n:g.attributes)require(n>=0&&n<=1000000);for(int n:g.skillRanks)require(n>=0&&n<=1000000);
  for(float cd:g.weaponSkillCds)require(cd>=0&&cd<=2.f);
  require(g.attributePoints>=0&&g.attributePoints<=1000000&&g.skillPoints>=0&&g.skillPoints<=1000000&&g.hp>=0&&g.hp<=g.maxHp()&&g.mana>=0&&g.mana<=g.maxMana());
  require(g.manaRegenTime>=0&&g.manaRegenTime<=ManaRegenInterval);
- require(g.bag.size()==BagSize||(g.developerSession&&g.bag.size()>BagSize&&g.bag.size()<=MaxEntries&&g.bag.size()%BagSize==0));
+ // The serialized vector already records every purchased row. Older DEV
+ // inventories can have more than 400 entries and must remain recoverable.
+ const auto size=g.bag.size();
+ require((size>=InitialBagSlots&&size<=MaxBagSlots&&(size-InitialBagSlots)%BagUpgradeSlots==0)||
+         (g.developerSession&&size>=DeveloperBagLimit&&size<=MaxDeveloperBagSlots&&size%BagUpgradeSlots==0)||
+         (g.developerSession&&size>=2*BagSize&&size<=MaxEntries&&size%BagSize==0));
  validatePos(g.player);validateAnimation(g.animation);for(auto& i:g.bag)validateItem(i);
  for(int n=0;n<EquipSize;n++){validateItem(g.equipment[n]);require(g.equipment[n].empty()||gearSlot(g.equipment[n].kind)==n);}
  for(int i=0;i<int(g.potionAssigned.size());i++)require(g.potionAssigned[i]==Kind::None||potionSlotFor(g.potionAssigned[i])==i);
@@ -441,13 +484,23 @@ inline void validate(const Snapshot& s){
  validateField(g.enemies,g.props,g.forage);validateField(g.forestState.enemies,g.forestState.props,g.forestState.forage);validateField(g.desertState.enemies,g.desertState.props,g.desertState.forage);
  validateField(g.volcanoState.enemies,g.volcanoState.props,g.volcanoState.forage);
  validateField(g.ridgeState.enemies,g.ridgeState.props,g.ridgeState.forage);
+ for(float left:g.ridgeMelt)require(left>=0&&left<=ridge::MeltDuration);
  require((!g.inRidge()||g.ridgeCreated)&&g.ridgeLight.fork>=0&&g.ridgeLight.fork<3&&g.ridgeLight.arena>=0&&g.ridgeLight.arena<4);
  validateField(g.marshState.enemies,g.marshState.props,g.marshState.forage);require(!g.inMarsh()||g.marshCreated);
- require(!g.inVolcano()||g.volcanoCreated);require(g.cinders.size()<=24&&g.fissures.size()<=12);
- require(g.venomGlobs.size()<=24);for(const auto& p:g.venomGlobs){validatePos(p.pos);require((g.inDesert()||g.testSummon(p.owner))&&std::abs(length(p.velocity)-6)<.01f&&p.remaining>0&&p.remaining<=7&&p.damage>=0&&p.damage<=1000&&std::any_of(g.enemies.begin(),g.enemies.end(),[&](const Enemy& e){return e.id==p.owner&&e.alive&&e.type==10;}));}
+ require(!g.inVolcano()||g.volcanoCreated);require(g.cinders.size()<=MaxHostileShots&&g.fissures.size()<=12);
+ auto validateFan=[&](const std::vector<FanBolt>& shots,bool ice){
+  require(shots.size()<=MaxHostileShots);
+  for(const auto& p:shots){
+   validatePos(p.pos);
+   require(((ice?g.inRidge():g.inDesert())||g.testSummon(p.owner))&&std::abs(length(p.velocity)-(ice?ShardSpeed:VenomSpeed))<.01f&&
+           p.remaining>0&&p.remaining<=HostileFlight&&p.volley>=0&&p.damage>=0&&p.damage<=1000&&
+           std::any_of(g.enemies.begin(),g.enemies.end(),[&](const Enemy& e){return e.id==p.owner&&e.type==(ice?ShardHedgehog:SandCobraType);}));
+  }
+ };
+ validateFan(g.venomGlobs,false);validateFan(g.shardBolts,true);
  require(g.volcanoSceneryVersion>=0&&g.volcanoSceneryVersion<=VolcanoSceneryRevision);
  require(g.worldExpansionVersion>=0&&g.worldExpansionVersion<=WorldExpansionRevision);
- for(const auto& b:g.cinders){validatePos(b.pos);require((g.inVolcano()||g.testSummon(b.owner))&&std::abs(length(b.velocity)-7.5f)<.01f&&b.aimRange>=0&&b.aimRange<=7&&b.remaining>0&&b.remaining<=7&&b.damage>=0&&b.damage<=1000&&std::any_of(g.enemies.begin(),g.enemies.end(),[&](const Enemy& e){return e.id==b.owner&&e.alive&&Game::volcanoRanged(e.type);}));}
+ for(const auto& b:g.cinders){validatePos(b.pos);require((g.inVolcano()||g.testSummon(b.owner))&&std::abs(length(b.velocity)-7.5f)<.01f&&b.aimRange>=0&&b.aimRange<=7&&b.remaining>0&&b.remaining<=HostileFlight&&b.damage>=0&&b.damage<=1000&&std::any_of(g.enemies.begin(),g.enemies.end(),[&](const Enemy& e){return e.id==b.owner&&Game::volcanoRanged(e.type);}));}
  for(const auto& f:g.fissures){validatePos(f.pos);require((g.inVolcano()||g.testSummon(f.owner))&&f.age>=0&&f.delay>=.9f&&f.delay<=1.5f&&f.age<=f.delay+.651f&&f.damage>=0&&f.damage<=1000&&f.struck==(f.age>=f.delay)&&std::any_of(g.enemies.begin(),g.enemies.end(),[&](const Enemy& e){return e.id==f.owner&&e.alive&&e.type==VolcanoBossType;}));}
  for(int i=0;i<FountainCount;i++){
   const auto validateDrain=[](float drain,bool used){require(drain>=0&&drain<=FountainDrainDuration&&(!drain||used));};
@@ -521,6 +574,10 @@ inline Snapshot decode(std::string bytes){
   if(result.tower.line<oldCount&&result.tower.line>=result.tower.lineCount())result.tower.line=result.tower.lineCount()-1;
  }
  bool movedCircleChest=false;
+ auto& bankChest=result.game.chests[RedPassChestId];
+ const bool movedBankChest=bankChest.id==RedPassChestId&&bankChest.location==WorldLocation::Volcano&&
+                           bankChest.pos.x==55&&bankChest.pos.y==52;
+ if(movedBankChest)bankChest.pos=TreasureLayout[RedPassChestId].pos;
  if(version<46&&result.tower.active()&&!result.tower.returning)result.tower.offerRidge=result.game.canTravelRidge();
  if(version<34&&result.tower.active()&&!result.tower.returning){result.tower.offerMarsh=result.game.canTravelMarsh();}
  if(version<25){
@@ -531,6 +588,7 @@ inline Snapshot decode(std::string bytes){
   }
  }
  validate(result);
+ result.game.consolidateMaterials();
  // Older eruptions could put a delayed flank directly on the central
  // warning. Keep the original warning, including its already struck state.
  auto& fissures=result.game.fissures;
@@ -613,7 +671,7 @@ inline Snapshot decode(std::string bytes){
  for(const auto& chest:result.game.chests){
   const bool movedCircle=movedCircleChest&&chest.id==ForestCircleChestId;
   const bool addedMarshChest=version<37&&chest.location==WorldLocation::Swamp&&chest.id>=MarshFerryChestId;
-  if((movedCircle||addedMarshChest)&&chest.location==result.game.location)keepHeroClear(chest.pos,ChestRadius);
+  if((movedCircle||addedMarshChest||(movedBankChest&&chest.id==RedPassChestId))&&chest.location==result.game.location)keepHeroClear(chest.pos,ChestRadius);
  }
  if(version<38&&result.game.inMarsh())for(V center:marsh::Fountains)keepHeroClear(center,FountainRadius);
  // Old saves only checked the hero's centre against scenery. Keep a legal
@@ -621,17 +679,22 @@ inline Snapshot decode(std::string bytes){
  auto& game=result.game;
  if(version<56)game.placeShrines(true);
  if(!game.inTower())repairFooting(game.player,[&](V p){return game.walkable(p);});
- else if(game.towerFloor==0){
-  // Old saves could place the hero inside the outer stones of the hearth.
-  for(const auto& f:towerFurnishings(0))if(f.type==3&&hearthContact(f.pos,[&](V p,float r){return distance(game.player,p)<r;}))
-   repairFooting(game.player,[&](V p){return towerWalkable(p,0);});
+ else if(game.towerFloor>=0&&game.towerFloor<TowerFloorCount){
+  // Rails on both flights, the hearth and Samir can cover an older save point.
+  auto clear=[&](V p){return towerWalkable(p,game.towerFloor,game.charmerVisiting());};
+  if(!clear(game.player))repairFooting(game.player,clear);
  }
  // Stairs and Miron moved between versions. The tower geometry
  // is available for every floor, even when this save starts in the wilds.
  for(auto& drop:game.ground)if(drop.location==WorldLocation::MageTower&&!drop.value.empty())
-  repairFooting(drop.pos,[&](V at){return towerWalkable(at,drop.floor);});
+  repairFooting(drop.pos,[&](V at){return towerWalkable(at,drop.floor,game.charmerVisiting());});
  validate(result);
  // Older saves can contain one empty record per previously picked-up item.
+ if(version<72)for(auto& e:game.enemies)
+  if(e.alive&&e.activeAbility()==EnemyAbility::ShardVolley&&!e.abilityMask&&
+     e.abilityAge>=ShardVolley.windup&&e.abilityAge<ShardVolley.windup+ShardVolley.active){
+   e.abilityMask=1;game.launchFan(e,e.pos,true,(e.abilityAge-ShardVolley.windup)*ShardSpeed);
+  }
  game.discardEmptyGround();
  return result;
 }
@@ -723,7 +786,7 @@ inline void SaveGuard::write(const fs::path& path,const std::string& bytes)const
  }catch(...){std::error_code ignored;fs::remove(temp,ignored);throw;}
 }
 inline void atomicWrite(const fs::path& path,const std::string& bytes){SaveGuard{}.write(path,bytes);}
-struct Entry {bool exists=false,valid=false,backup=false;std::string date,location,error;int level=0;Difficulty difficulty=Difficulty::Normal;};
+struct Entry {bool exists=false,valid=false,backup=false;std::string date,location,error;int level=0;Difficulty difficulty=Difficulty::Normal;std::string heroName;};
 struct Store {
  fs::path root;
  bool developer;
@@ -770,7 +833,7 @@ struct Store {
    entry.exists=fs::exists(file)||fs::exists(backup);
    if(!entry.exists)return entry;
    auto s=load(slot,&entry.backup);
-   entry.valid=true;entry.date=s.date;entry.level=s.game.level;entry.difficulty=s.game.difficulty;
+   entry.valid=true;entry.heroName=s.game.heroName;entry.date=s.date;entry.level=s.game.level;entry.difficulty=s.game.difficulty;
    entry.location=s.intro.active()?"Prolog":s.game.inTower()?"Wieża Eldrina · piętro "+std::to_string(s.game.towerFloor+1):s.game.currentRegion();
   }catch(const Defeat& e){
    entry.exists=true;entry.location="Wyprawa zakończona";entry.error=e.what();

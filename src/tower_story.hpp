@@ -1,4 +1,5 @@
 #pragma once
+#include <vector>
 #include "intro_story.hpp"
 
 namespace ember {
@@ -15,7 +16,7 @@ inline constexpr std::array<StoryLine,8> TowerReturnDialogue={{
 inline constexpr std::array<StoryLine,5> TowerTalkDialogue={{
     {true,"Umiesz czytać tropy w lesie. A jak sobie radzisz na piasku?"},
     {false,"Zależy, co tropię."},
-    {true,"Żywą Wydmę. Strzeże drugiego odłamka na południowym wschodzie Morza Piasków. Czasem przybiera postać olbrzyma."},
+    {true,"Żywą Wydmę. Ma swój tron na południowy wschód od Bramy Piasków. Strzeże tam drugiego odłamka, czasem pod postacią olbrzyma."},
     {false,"A kiedy zniknie mi z oczu?"},
     {true,"Wtedy pewnie masz ją pod stopami. Potrafi uwięzić człowieka w piasku. Tam, gdzie cię przeniosę, zostawię otwartą bramę do wieży."}
 }};
@@ -48,7 +49,7 @@ inline constexpr std::array<StoryLine,3> VolcanoTalkDialogue={{
 inline constexpr std::array<StoryLine,3> VolcanoRevisitTalk={{
     {true,"Co tak zgrzyta pod twoimi butami?"},
     {false,"Szkło. Widziałem, jak w jednej chwili stopił się piasek. Jak ja mam tamtędy dotrzeć do Varkhora?"},
-    {true,"Zostań na bazaltowych mostach, póki się da. Na północnym wschodzie, u stóp jego tronu, wypatruj pęknięć. Gdy zaczynają świecić, uskocz."}
+    {true,"Zostań na bazaltowych mostach, póki się da. U stóp Tronu Serca Kaldery wypatruj pęknięć. Gdy zaczynają świecić, uskocz."}
 }};
 
 inline constexpr std::array<StoryLine,4> VolcanoReturnDialogue={{
@@ -193,9 +194,18 @@ struct TowerSequence {
     static constexpr float FadeTime=.9f,OpeningTime=1.4f,ClosingTime=.45f,RevealTime=.7f;
     void enter(TowerPhase next){phase=next;age=0;revealed=false;}
     bool missingDesertShard=false,missingVolcanoShard=false,offerRidge=false,travelRidge=false;
-    void beginReturn(int parts=1,bool missingDesert=false,bool missingVolcano=false){
+    std::vector<std::string> finaleSpeech;
+    void beginReturn(int parts=1,bool missingDesert=false,bool missingVolcano=false,const std::string& name=DefaultHeroName){
         *this={};fragments=parts;missingDesertShard=missingDesert;missingVolcanoShard=missingVolcano;
         returning=true;enter(TowerPhase::FadeOut);
+        addressHero(name);
+    }
+    void addressHero(const std::string& name){
+        finaleSpeech.clear();
+        if(finale()&&name!=DefaultHeroName){
+            const auto script=dialogue();
+            for(size_t i=0;i<script.size;++i)finaleSpeech.push_back(addressedTo(script.lines[i].text,name));
+        }
     }
     void beginTalk(bool offer=false,int parts=1,bool volcano=false,bool missingDesert=false,bool missingVolcano=false,bool marsh=false,bool missingMarsh=false,bool ridgeAvailable=false){*this={};offerRidge=ridgeAvailable;offerMarsh=marsh;missingMarshShard=missingMarsh;offerDesert=offer;offerVolcano=volcano;fragments=parts;missingDesertShard=missingDesert;missingVolcanoShard=missingVolcano;enter(TowerPhase::Dialogue);}
     bool chooseRidge(){if(phase!=TowerPhase::Choice||!offerRidge)return false;travelRidge=true;enter(TowerPhase::TravelOut);return true;}
@@ -241,7 +251,11 @@ struct TowerSequence {
         return visit==TowerVisit::Repeat?storyDialogue(DesertRevisitTalk):storyDialogue(TowerTalkDialogue);
     }
     size_t lineCount()const{return dialogue().size;}
-    const StoryLine& current()const{return dialogue().lines[line];}
+    StoryLine current()const{
+        auto cue=dialogue().lines[line];
+        if(finale()&&line<finaleSpeech.size())cue.text=finaleSpeech[line].c_str();
+        return cue;
+    }
     bool finale()const{return returning&&fragments==5;}
     float readingTime()const{
         const float speech=story_speech::duration(current().text);

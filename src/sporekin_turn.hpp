@@ -35,21 +35,28 @@ struct Pose {
   const float t=a.phase*2*PI,move=a.motionInitialized?a.moveBlend:float(a.moving);
   const float step=std::sin(t)*move,lift=std::cos(t)*move;
   const float idle=std::sin(5.28f*a.idleTime)*(1-move);
-  const float cast=e.windup>0?.66f*(1-e.windup/.42f):e.strike>0?1-.34f*e.strike/.22f:0;
-  const float ready=enemy_death::window(cast,0,.51f)*(1-enemy_death::window(cast,.51f,.69f));
-  const float hit=enemy_death::window(cast,.48f,.68f)*(1-enemy_death::window(cast,.75f,1));
+  // Key 34 is the damage event. Scale the anticipation and follow-through
+  // separately so a timer adjustment cannot move the contact off the beat.
+  const float cast=e.windup>0?34*std::clamp(1-e.windup/meleeWindup(e.type),0.f,1.f):
+                   e.strike>0?34+18*std::clamp(1-e.strike/meleeRecovery(e.type),0.f,1.f):0;
+  auto sample=[&](int channel){
+   const int f=std::min(51,int(cast));
+   const auto& keys=charmer_motion::Strike;
+   return keys[f][channel]+(keys[f+1][channel]-keys[f][channel])*(cast-f);
+  };
+  const float ready=sample(0),raised=sample(1),hit=sample(2),weight=sample(3);
   const float hurt=e.flash>0&&cast==0?std::sin(PI*std::clamp(e.flash/EnemyHitRecovery,0.f,1.f)):0;
-  const float reach=7*hit-4*ready-4*hurt;
-  const float tilt=(2.8f*z*step+x*(24*hit-19*ready-10*hurt));
+  const float reach=19*hit-7*ready-4*hurt;
+  const float tilt=(2.8f*z*step+x*(22*hit-13*ready-10*hurt));
   const float sn=std::sin(tilt*DEG2RAD),cs=std::cos(tilt*DEG2RAD);
   const Vector2 p{1.35f*z*step+x*reach,-55+1.35f*idle+1.85f*std::cos(2*t)*move+
-                             3*ready+2*hit+2*hurt+ActorGroundSquash*z*reach};
+                             4*ready+6*weight-4*raised+2*hurt+ActorGroundSquash*z*reach};
   auto mount=[&](float lateral,float depth,float down){
    const float u=lateral*z+depth*x,v=down+ActorGroundSquash*(depth*z-lateral*x);
    return Vector2{p.x+u*cs-v*sn,p.y+v*cs+u*sn};
   };
   auto leg=[&](float side){
-   const float stride=side*10*step+4*hit;
+   const float stride=side*10*step+(side>0?8.f:-1.f)*hit;
    const float up=6*std::max(0.f,side*lift);
    const float depth=stride*z-side*11*x;
    const Vector2 foot{side*11*z+x*stride,-16.5f+ActorGroundSquash*depth-up};
@@ -58,14 +65,18 @@ struct Pose {
   auto arm=[&](float side,bool foreground){
    // Pivot at the painted shoulder. The forearm swings about the same
    // joint on the far side. Only occlusion changes as it passes the trunk.
-   const float depth=9*z-side*22*x;
+   // Both roots follow the cap. The claws open on the lift, then sweep
+   // together towards the hero. A profile still shows two separate hands.
+   const float lateral=side*(22+4*raised-3*hit);
+   const float forward=9+13*hit-4*ready;
+   const float depth=forward*z-lateral*x;
    const float near=enemy_death::window(depth,-7.f,6.f);
    if(foreground?near<=0:near>=1)return;
-   const Vector2 pivot=mount(side*22,9,2);
-   const float swing=side*(4*idle-13*ready)+x*(side*18*step+22*ready-76*hit);
-   // A claw points outwards at rest. Its root-to-fingers vector is
-   // already offset by ~31 degrees in the painted plate.
-   const float angle=side*(31-35*z)+swing-20*side*hit*z+tilt;
+   const Vector2 pivot=mount(lateral,forward,2-6*raised-weight*3);
+   const float walking=side*(4*idle+18*x*step)*(1-std::max(ready,hit));
+   const float pull=-(x*118+side*z*88)*raised;
+   const float drive=(side*z*54-x*73)*hit;
+   const float angle=side*(31-35*z)+walking+pull+drive+tilt*(1-hit);
    const float c=std::cos(angle*DEG2RAD),s=std::sin(angle*DEG2RAD);
    const Vector2 center{pivot.x+side*9*c-15*s,pivot.y+side*9*s+15*c};
    add(Turns,center,-side*33,44,angle,.83f+.17f*near,foreground?near:1.f);

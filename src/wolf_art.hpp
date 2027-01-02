@@ -2,7 +2,7 @@
 
 // Included inside actor_art::forest_detail after the shared material layer helper.
 namespace wolf_art {
-inline constexpr Color Coat{108,114,106,255}, Silver{174,174,153,255};
+inline constexpr Color Coat{108,114,106,255}, Silver{119,124,111,255};
 inline constexpr Color Charcoal{64,66,60,255}, Umber{124,111,86,255}, Lining{112,81,66,255};
 
 inline float mix(float a,float b,float t){return a+(b-a)*t;}
@@ -19,6 +19,7 @@ inline wolf_motion::Key sample(const wolf_motion::Key (&track)[N],float phase){
             mix(a.clearance,b.clearance,t),mix(a.weight,b.weight,t),mix(a.sway,b.sway,t)};
 }
 
+// The same guard hairs continue across the jaw, ankles and tail, also on the fallen pose.
 inline constexpr int Hair=creature_paint::WolfLeg, Bib=creature_paint::WolfRuff;
 inline void coat(Rig& rig,float hip,float chest,float weight,float sway,bool flash){
     const std::array<pelts::Section,9> silhouette{{
@@ -29,10 +30,11 @@ inline void coat(Rig& rig,float hip,float chest,float weight,float sway,bool fla
     }};
     pelts::draw(rig,silhouette,sway,weight,flash,creature_paint::WolfPelt,Coat);
     // Long guard hairs run back from the withers and melt into the ruff.
-    for(float side:{-1.f,1.f})for(int i=0;i<4;i++){
-        const P3 base{side*(6.8f+i*.72f)+sway,22.f+weight-i*2.6f,chest+12.9f-i*1.9f};
-        const P3 point=base+P3{side*(1.05f+i*.35f),-5.3f-i*.45f,-2.9f};
-        rig.spike(base,point,1.42f,1.18f,flash?Text:shade(Coat,.81f+i*.085f));
+    for(float side:{-1.f,1.f})for(int i=0;i<13;i++){
+        const float k=i*.26f;
+        const P3 base{side*(6.8f+k*.72f)+sway,22.f+weight-k*2.6f,chest+12.9f-k*1.9f};
+        const P3 point=base+P3{side*(1.05f+k*.35f),-4.1f-k*.45f-float(i*7%5)*.51f,-2.9f-.32f*(i%3)};
+        rig.tapered(base,point,.77f,.08f,flash?Text:shade(Coat,.73f+(i*3%7)*.09f));
     }
 }
 
@@ -100,6 +102,14 @@ inline void face(Rig& rig,P3 pivot,float pitch,float mouth,float ears,bool flash
 
     for(float side:{-1.f,1.f}){
         surface(rig,p(side*5.9f,-1.5f,-.9f),{6.7f,13.9f,8.5f},Silver,Bib,flash);
+        // Short guard hairs at the cheeks follow the pitch of the head.
+        for(int i=0;i<26;i++){
+            const float u=((i*19+5)%27)/26.f,v=((i*31+2)%23)/22.f;
+            const P3 root=p(side*(8.1f-.9f*v),3.7f-7*u,.7f-4*v);
+            const P3 end=p(side*(9.6f+.85f*u),1-8*u,-2.4f-4.1f*v);
+            const P3 w{0,0,side*(.4f+.32f*v)};
+            rig.surfaceQuad(root,root+w,end+w*.12f,end,shade(under,.55f),under,shade(under,1.08f),shade(under,.75f));
+        }
         const P3 ear=p(side*5.5f,-4.6f,4.2f);
         const P3 end=p(side*(6.2f-ears*.055f),-4.5f+ears*.26f,15.5f+ears*.18f);
         rig.spike(ear,end,7.1f,5.8f,shade(tip,1.16f));
@@ -162,5 +172,17 @@ inline void draw(Rig& rig,const AnimationState& state,float walk,float phase,boo
     rig.rounded(look.brush,{6.5f,7.8f,6.4f},shade(fur,1.06f),flash?-1:100+Hair,false,-1,true);
     rig.tapered(look.brush,look.end,6.5f,7.35f,fur,.29f,paint);
     rig.spike(look.end,look.tailTip,2.5f,2.5f,fur);
+    // Bridge the segments of the brush with overlapping silver-tipped hairs.
+    for(int i=0;i<80;i++){
+        const float u=(i+.5f)/80,arc=(i*41%79)*2*PI/79;
+        const P3 normal{std::cos(arc),0,std::sin(arc)};
+        const P3 w{-normal.z*.5f,0,normal.r*.5f};
+        const P3 center=u<.5f?look.curve*(1-2*u)+look.brush*(2*u):look.brush*(2-2*u)+look.end*(2*u-1);
+        const float coat=3.15f-std::max(0.f,u-.5f)*3.95f;
+        const P3 start=center+normal*(coat-.43f);
+        const P3 end=center+normal*(coat+.95f-u)+P3{0,-3.3f-.3f*(i%7),-2.6f};
+        const auto tip=flash?Text:shade(Coat,(.77f+.12f*(i%6))*(1-.46f*u));
+        rig.surfaceQuad(start,start+w,end+w*.08f,end,fur,tip,tip,fur);
+    }
 }
 }

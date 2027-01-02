@@ -18,6 +18,9 @@ void developerTests(){
  {
   Game test;
   check(!test.bagCount(Kind::DawnHeart)&&developerStart(test,0,true),"the complete heart is reserved for DEV");
+  check(test.goldBalance()==1700&&test.bagCount(Kind::Gold)==1,"DEV budget includes the sample coin");
+  refreshDeveloperLoadout(test);
+  check(test.goldBalance()==1700,"refresh cannot duplicate the starting budget");
   refreshDeveloperLoadout(test);
   const auto found=std::find_if(test.bag.begin(),test.bag.end(),[](Item v){return v.kind==Kind::DawnHeart;});
   check(found!=test.bag.end()&&test.bagCount(Kind::DawnHeart)==1&&!test.dawnFragments()&&
@@ -217,9 +220,9 @@ void developerTests(){
         rock.effects.size()==1&&rock.effects[0].text=="TRAFIENIE",
         "rock impact keeps its knockdown for testing without reducing developer HP");
  }
- Game g;check(!g.developerSession&&g.bag.size()==BagSize&&g.level==1&&g.skillRanks==SkillRanks{}&&g.learnedSpells==0&&g.ammoCount()==20,"normal character starts with ordinary progression and one page");
+ Game g;check(!g.developerSession&&g.bag.size()==InitialBagSlots&&g.level==1&&g.skillRanks==SkillRanks{}&&g.learnedSpells==0&&g.ammoCount()==20,"normal character starts with ordinary progression and six rows");
  check(developerStart(g,10,true)&&g.inTower()&&g.towerFloor==2&&unlocked(g),"developer tower start grants the standard test character");
- check(catalogueComplete(g)&&g.bag.size()>BagSize&&g.bag.size()%BagSize==0,"fresh DEV session contains every ordinary item across full pages");
+ check(catalogueComplete(g)&&g.bag.size()==DeveloperBagLimit,"fresh DEV session contains every ordinary item across full pages");
  Game earlierCatalogue=g;
  for(auto& value:earlierCatalogue.bag)if(protectiveGear(value.kind))value={};
  check(!catalogueComplete(earlierCatalogue)&&developerStart(earlierCatalogue,11,false)&&catalogueComplete(earlierCatalogue),
@@ -237,7 +240,7 @@ void developerTests(){
  const int laterIndex=int(later-g.bag.begin());
  check(later!=g.bag.end()&&g.bindWeapon({Place::Bag,laterIndex},7)&&g.weaponSource(7).index==laterIndex&&g.selectWeapon(7),
        "a weapon on a later page can be assigned and equipped through the wheel");
- g.skillRanks={3,2};g.level=7;g.xp=56;g.attributes={8,7,6,5,4,3};auto attrs=g.attributes;g.towerRuneMask=7;developerBagSlot(g)=item(Kind::DawnShard);developerBagSlot(g)=item(Kind::Sword,2);g.addGround(item(Kind::Gold),g.player);int dropped=g.ground.back().id;auto supplies=g.bag;
+ g.skillRanks={3,2};g.level=7;g.xp=56;g.attributes={8,7,6,5,4,3};auto attrs=g.attributes;g.towerRuneMask=7;giveDeveloperItem(g,item(Kind::DawnShard));giveDeveloperItem(g,item(Kind::Sword,2));g.addGround(item(Kind::Gold),g.player);int dropped=g.ground.back().id;auto supplies=g.bag;
  g.bag[0].count-=5;g.bag[1].count-=4;g.bag[5].count-=7;
  check(developerStart(g,12,false)&&same(g.bag,supplies)&&unlocked(g)&&g.xp==0&&g.attributes==attrs&&g.skillRanks==SkillRanks{3,2,1,1,1,1}&&g.towerRuneMask==7,"moving upgrades the character and preserves gear, attributes and higher ranks");
  check(!g.get({Place::Ground,dropped})&&developerStart(g,10,false)&&g.get({Place::Ground,dropped}),"developer transitions retain floor-local ground items for return");
@@ -271,13 +274,21 @@ void developerTests(){
   check(caster.boulderWindup==0&&caster.boulderCd>=BoulderFirstDelay&&jump.boulders.size()==1&&
         distance(jump.boulders.front().target,oldTarget)<.001f,"a far jump cancels tracking but not a previously released boulder");
  }
+ const auto reward=enemyInfo(g.findEnemy(13)->type).experience;
  if(auto* guardian=g.findEnemy(13))g.hit(*guardian,10000);
- check(g.bossDead&&g.level==100&&g.xp==0&&!g.allocationRequired,"developer combat preserves level 100 without triggering mandatory progression");
+ check(g.bossDead&&g.level==100&&g.xp==reward&&!g.allocationRequired,"developer combat grants full experience");
+ {auto jump=g;
+  check(developerStart(jump,0,false)&&jump.xp==reward,"developer travel preserves experience");
+  jump.xp=experienceForLevel(jump.level)-1;
+  Enemy victim{907,0,jump.player,jump.player,1,1};jump.hit(victim,10000);
+  check(jump.level==101&&jump.xp==enemyInfo(0).experience-1&&jump.allocationRequired,"DEV level up awards points and carries XP");
+  check(developerStart(jump,0,false)&&jump.level==101&&jump.xp==enemyInfo(0).experience-1,"warp retains earned level");
+ }
  auto before=g.bag;V pos=g.player;check(!developerStart(g,-1,true)&&!developerStart(g,DeveloperDestinationCount,true)&&same(before,g.bag)&&distance(pos,g.player)==0,"invalid developer destination is rejected without modifying game state");
  g.props.push_back({DeveloperDestinations[0].spawn,0,1});g.enemies.clear();check(developerStart(g,0,false)&&distance(g.player,DeveloperDestinations[0].spawn)>.1f&&g.walkable(g.player),"blocked preset position falls back to the nearest safe point");
  g=Game{};for(auto& value:g.bag)value=item(Kind::Sword,2);g.bag.back()=item(Kind::DawnShard);
  check(developerStart(g,10,false)&&g.ammoCount()==100&&g.bagCount(Kind::Health)==50&&g.bagCount(Kind::Mana)==50&&g.bagCount(Kind::DawnShard)==1,"full pack receives all supplies and keeps its quest item");
- check(g.ground.empty()&&g.bagCount(Kind::Sword)==BagSize-1&&catalogueComplete(g),"full backpack adds pages while preserving the existing gear");
+ check(g.ground.empty()&&g.bagCount(Kind::Sword)==InitialBagSlots-1&&g.bag.size()==DeveloperBagLimit&&catalogueComplete(g),"full backpack adds pages while preserving the existing gear");
  g=Game{};std::fill(g.bag.begin(),g.bag.end(),item(Kind::Health,0,1));
  check(developerStart(g,10,false)&&g.ammoCount()==100&&g.bagCount(Kind::Health)==50&&g.bagCount(Kind::Mana)==50&&g.ground.empty(),"fragmented potion stacks consolidate before reserving space for supplies");
  auto parse=[](std::vector<std::string> arguments){std::vector<char*> argv;for(auto& s:arguments)argv.push_back(s.data());DeveloperLaunch launch;for(int i=1;i<int(argv.size());i++)parseDeveloperArgument(argv[i],i,int(argv.size()),argv.data(),launch);return launch;};

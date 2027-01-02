@@ -19,7 +19,7 @@ PixelBounds innerPixels(){
 }
 void drawModel(){
  const Rectangle r=portraitRect();
- const Texture2D portrait=dialogue_portraits::hudPortrait;
+ const Texture2D portrait=renderScale<=1.015f&&dialogue_portraits::hudNative.id?dialogue_portraits::hudNative:dialogue_portraits::hudPortrait;
  if(!portrait.id){hero(r.x+30,r.y+r.height+1,.8f,true);return;}
  DrawTexturePro(portrait,{0,0,float(portrait.width),float(portrait.height)},r,{},0,WHITE);
 }

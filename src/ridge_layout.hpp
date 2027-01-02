@@ -365,9 +365,10 @@ struct Light {
   return Mirrors[2]+directions[arena]*12.f;
  }
 };
-inline constexpr float Lift=.64f,High=.76f,Dive=.38f,Land=2.65f;
+inline constexpr float MeltDuration=1.75f;
+inline constexpr float Lift=.64f,High=.76f,Dive=.38f,Land=2.f;
 inline constexpr float OwlWhistlePhase=.70f,OwlWhistleTime=OwlWhistlePhase*High;
-inline constexpr float OwlRecovery=.47f,OwlCooldown=1.35f;
+inline constexpr float OwlRecovery=.30f,OwlCooldown=1.35f;
 inline constexpr float OwlSight=16.f,OwlLeash=20.f,OwlStrikeRange=5.8f,OwlCruiseSpeed=5.4f;
 // The forward rush finishes above the target. The last part of the motion
 // opens the talons and brakes the wings during the nearly vertical strike.
@@ -375,7 +376,7 @@ inline float diveRemaining(float t){return 1-field_motion::sample(field_motion::
 inline float divePose(float t){return field_motion::sample(field_motion::owlMotion,t);}
 // The last stroke is vertical. Keep the approach high until the owl is
 // above the locked target, then bring the toes all the way down to the snow.
-inline constexpr float StaggerLanding=.26f;
+inline constexpr float StaggerLanding=.26f,StaggerTakeoff=.80f;
 inline float plungeWeight(float t){
  return observatory_motion::at(observatory_motion::plunge,(t-.49f)/.51f);
 }
@@ -402,9 +403,16 @@ inline bool withinTalons(V player,V target,V direction,float tolerance=0){
  return segment(player,target-span,target+span)<=reach;
 }
 // The ten seconds start at full height. Telegraph and descent are harmless.
-inline constexpr float StormDelay=7.5f,StormCooldown=18.f,StormDuration=10.f;
-inline constexpr float StormSpeed=3.55f,StormRadius=.84f,StormHitInterval=.75f,StormDamage=26.f;
-enum class Flight{Watch,Rise,Above,Dive,Exposed,StormRise,Storm,Settle};
+inline constexpr float StormDelay=5.f,StormCooldown=18.f,StormDuration=10.f;
+inline constexpr float StormBaseSpeed=2.95f,StormSpeed=5.48f,StormRadius=.84f,StormHitInterval=.75f,StormDamage=23.f;
+inline constexpr float StormLead=.14f;
+inline float stormPace(float elapsed){
+ // A two-second swell. The peak beats walking boots, but even a barefoot sprint can escape.
+ const float gust=.5f-.5f*std::cos(AnimationPi*elapsed);
+ return StormBaseSpeed+(StormSpeed-StormBaseSpeed)*gust;
+}
+inline constexpr float GustDelay=10.f,GustCooldown=21.f,GustDuration=5.f,GustReach=9.f;
+enum class Flight{Watch,Rise,Above,Dive,Exposed,StormRise,Storm,Settle,Gust};
 inline bool stormPhase(Flight phase){
  return phase==Flight::StormRise||phase==Flight::Storm||phase==Flight::Settle;
 }
@@ -412,6 +420,7 @@ inline float duration(Flight phase){
  switch(phase){case Flight::Rise:return Lift;case Flight::Above:return High;case Flight::Dive:return Dive;
  case Flight::StormRise:return Lift;case Flight::Storm:return StormDuration;
  case Flight::Settle:return copper_owl_motion::SettleSeconds;
+ case Flight::Gust:return GustDuration;
  case Flight::Exposed:return Land;default:return 1.f;}
 }
 }

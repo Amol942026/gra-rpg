@@ -26,6 +26,11 @@ bool runProgressionQA(){
     check(!confirmStats()&&statsOpen&&game.allocationRequired,"confirm cannot bypass unspent level points");
     pointAt(statAdjust(0,true));clickProgression();
     check(statDraft[0]==1&&game.attributePoints==5&&game.attribute(Attribute::Strength)==0,"DODAJ action changes only the allocation preview");
+    const auto savedWeapon=game.equipment[0];
+    game.equipment[0]={};
+    check(attributePreviewValue(int(Attribute::Strength))==game.displayedAttack()&&game.displayedAttack()==2,
+          "the stats panel keeps unarmed damage unchanged in the strength draft");
+    game.equipment[0]=savedWeapon;
     pointAt(statAdjust(0,false));clickProgression();
     check(statDraft[0]==0&&draftRemaining()==5,"COFNIJ action returns a pending point");
     pointAt(statAdjust(0,false));clickProgression();check(statDraft[0]==0,"COFNIJ cannot remove points from earlier levels");

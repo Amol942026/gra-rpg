@@ -1,5 +1,7 @@
 #pragma once
 #include "ember_motion.hpp"
+#include "varkhor_seal.hpp"
+#include "sprite_outline.hpp"
 namespace volcano_actors {inline Vector2 impReleasePoint(const Enemy& owner);inline Vector2 impMuzzleAtHeading(float angle);}
 namespace wraith_death_art {inline Vector2 releaseAtHeading(float angle);}
 namespace tower_balcony {extern Texture2D valley;}
@@ -27,6 +29,10 @@ inline void drawPortal(const Prop& p,bool outline,Color tint){
  Vector2 at=screen(p.pos);Rectangle bounds{at.x-90*p.size,at.y-208*p.size,180*p.size,230*p.size};
  const bool alpine=game.inRidge()&&ridgeGateFrame.id;
  if(outline){DrawTexturePro(alpine?ridgeGateOutline:game.inDesert()?desertPortalOutline:portalOutline,{0,0,360,460},bounds,{0,0},0,tint);return;}
+ if(game.location==WorldLocation::Forest){
+  DrawTexturePro(gateFrame(),{0,0,360,460},bounds,{0,0},0,ColorTint(tint,rgb(184,200,177)));
+  return;
+ }
  const Texture2D aperture=alpine?ridgeAperture:game.inDesert()?desertPortalAperture:portalAperture;
  const Vector3 light=alpine?Vector3{.32f,.74f,1.f}:game.inDesert()?Vector3{.23f,.86f,.77f}:
                      game.inMarsh()?Vector3{.31f,.80f,.76f}:Vector3{.62f,.43f,1.f};
@@ -419,6 +425,7 @@ inline void drawAbyssFaces(Texture2D texture,const std::vector<CanyonFace>& face
 }
 #include "volcano_road_art.hpp"
 inline void make(){
+ varkhor_seal::load();
  eruptionFlame=LoadTexture("assets/media/iskry-kniei/plomien.png");
  if(eruptionFlame.id){
   GenTextureMipmaps(&eruptionFlame);SetTextureFilter(eruptionFlame,TEXTURE_FILTER_TRILINEAR);
@@ -427,11 +434,11 @@ inline void make(){
    eruptionLoc=GetShaderLocation(eruptionShader,"eruption");
  }
  if(terrain.id)return;
- portalFrame=LoadTexture("assets/volcano/portal-frame.png");portalOutline=LoadTexture("assets/volcano/portal-outline.png");
- desertPortalFrame=LoadTexture("assets/sprites/desert-portal-frame.png");desertPortalOutline=LoadTexture("assets/sprites/desert-portal-outline.png");
+ portalFrame=LoadTexture("assets/volcano/portal-frame.png");portalOutline=sprite_outline::loadWhite("assets/volcano/portal-outline.png");
+ desertPortalFrame=LoadTexture("assets/sprites/desert-portal-frame.png");desertPortalOutline=sprite_outline::loadWhite("assets/sprites/desert-portal-outline.png");
  portalAperture=LoadTexture("assets/volcano/portal-aperture.png");desertPortalAperture=LoadTexture("assets/sprites/desert-portal-aperture.png");
  for(auto t:{portalFrame,portalLoop,portalOutline,desertPortalFrame,desertPortalOutline,portalAperture,desertPortalAperture})if(t.id)SetTextureFilter(t,TEXTURE_FILTER_BILINEAR);
- ridgeGateFrame=LoadTexture("assets/media/niebo-grani/brama.png");ridgeGateOutline=LoadTexture("assets/media/niebo-grani/obrys.png");
+ ridgeGateFrame=LoadTexture("assets/media/niebo-grani/brama.png");ridgeGateOutline=sprite_outline::loadWhite("assets/media/niebo-grani/obrys.png");
  ridgeAperture=LoadTexture("assets/media/niebo-grani/otwor.png");thresholdGlow=LoadTexture("assets/media/niebo-grani/poswiata.png");
  for(auto tex:{ridgeGateFrame,ridgeGateOutline,ridgeAperture,thresholdGlow})if(tex.id)SetTextureFilter(tex,TEXTURE_FILTER_BILINEAR);
  portalClip=LoadShader(nullptr,"assets/shaders/brama-eldrina.fs");
@@ -474,19 +481,25 @@ inline void make(){
  solidBasalt=tiles.id!=0;
  if(!solidBasalt)tiles=LoadTexture("assets/volcano/ground.png");
  scenery=loadScenery("assets/volcano/scenery.png",sceneryAlpha);
- sceneryEdge=LoadTexture("assets/volcano/scenery-edge.png");
- sky=LoadTexture("assets/volcano/sky.png");
  macro=solidBasalt?Texture2D{}:LoadTexture("assets/volcano/macro.png");
  road=terrain_paint::load("caldera-path.png",true);
  if(!road.id)road=LoadTexture("assets/volcano/road.png");
- bank=LoadTexture("assets/volcano/bank.png");
  bridge=LoadTexture("assets/volcano/bridge.png");
  steam=LoadTexture("assets/volcano/steam-flow.png");
  channelWall=LoadTexture("assets/volcano/channel-wall.png");SetTextureFilter(channelWall,TEXTURE_FILTER_BILINEAR);SetTextureWrap(channelWall,TEXTURE_WRAP_REPEAT);
  extraScenery=loadScenery("assets/volcano/scenery-extra.png",extraSceneryAlpha);
- extraSceneryEdge=LoadTexture("assets/volcano/scenery-extra-edge.png");
+ {
+  std::vector<unsigned char> coverage;
+  sceneryEdge=sprite_outline::loadWhite("assets/volcano/scenery-edge.png",&coverage);
+  extraSceneryEdge=sprite_outline::loadWhite("assets/volcano/scenery-extra-edge.png",&coverage,sceneryEdge);
+ }
  SetTextureFilter(extraScenery,TEXTURE_FILTER_BILINEAR);SetTextureFilter(extraSceneryEdge,TEXTURE_FILTER_BILINEAR);
- abyssCliff=terrain_paint::load("caldera-cliff.png");abyssDistance=terrain_paint::load("caldera-distance.png");
+ // The distant panorama covers the viewport. Keep the sky underlay for
+ // transparent and missing panoramas, including older asset sets.
+ bool solidPanorama=false;
+ abyssCliff=terrain_paint::load("caldera-cliff.png");
+ abyssDistance=terrain_paint::load("caldera-distance.png",false,&solidPanorama);
+ if(!solidPanorama)sky=LoadTexture("assets/volcano/sky.png");
  if(!abyssCliff.id)abyssCliff=LoadTexture("assets/volcano/abyss-cliff.png");
  if(!abyssDistance.id)abyssDistance=LoadTexture("assets/volcano/abyss-distance.png");
  SetTextureFilter(abyssCliff,TEXTURE_FILTER_BILINEAR);
@@ -497,8 +510,9 @@ inline void make(){
  if(!lava.id)lava=LoadTexture("assets/volcano/lava-surface.png");
  if(lava.id){SetTextureFilter(lava,TEXTURE_FILTER_BILINEAR);SetTextureWrap(lava,TEXTURE_WRAP_REPEAT);}
  initLavaMaterial();
+ if(lavaClock<0)bank=LoadTexture("assets/volcano/bank.png");
  for(Texture2D t:{tiles,scenery,sceneryEdge,sky,macro,road,bank,bridge,steam})if(t.id)SetTextureFilter(t,TEXTURE_FILTER_BILINEAR);
- for(Texture2D t:{tiles,road,bank,bridge})SetTextureWrap(t,TEXTURE_WRAP_REPEAT);
+ for(Texture2D t:{tiles,road,bank,bridge})if(t.id)SetTextureWrap(t,TEXTURE_WRAP_REPEAT);
  initBridgeBlend();
  prepareFaults();
  terrain=render_targets::colorOnly(TerrainCacheWidth,TerrainCacheHeight);BeginTextureMode(terrain);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,TerrainBakeScale});
@@ -533,12 +547,11 @@ inline void make(){
    canyonFronts.push_back({{{strip[3],strip[3]-inset,strip[2]-inset,strip[2]}},{{h,h,h,h}},y/2,z/2});
   }
  }
- // The boss's ritual arena uses the same prepainted basalt, with a clear centre.
- Vector2 centre{float(TerrainOriginX+(VolcanoBossHome.x-VolcanoBossHome.y)*40),float(90+(VolcanoBossHome.x+VolcanoBossHome.y)*20)};
- for(int ring=0;ring<3;ring++)ellipseOutline(centre.x,centre.y,180-ring*10,90-ring*5,rgb(128-ring*10,85-ring*6,77-ring*5));
- for(int n=0;n<12;n++){float a=n*PI/6;diamond(centre.x+std::cos(a)*165,centre.y+std::sin(a)*82,5,4,rgb(203,120,68));}
  bakeBoundary();
  EndBlendMode();EndMode2D();EndTextureMode();SetTextureFilter(terrain.texture,TEXTURE_FILTER_BILINEAR);
+ // The baked land owns all these layers from now on. Live lava, cliffs
+ // and the bridge use their own textures.
+ for(Texture2D* layer:{&tiles,&road,&macro,&bank})if(layer->id){UnloadTexture(*layer);*layer={};}
  terrain_surface::prepare(WorldLocation::Volcano,terrain);
  minimap=terrain_masks::Field.bake([](V p){
   if(std::min({p.x-BoundaryLow,p.y-BoundaryLow,BoundaryHigh-p.x,BoundaryHigh-p.y})<1.f)return rgb(157,131,108);
@@ -679,13 +692,24 @@ inline void varkhorSlams(){
  }
 }
 inline void groundAttacks(){
+ if(game.inVolcano()){
+  const auto p=screen(VolcanoBossHome);
+  if(p.x>-215&&p.x<WorldW+215&&p.y>-145&&p.y<WorldH+145){
+   const float heat=game.volcanoBossDead?.08f:.46f+.26f*std::sin(game.time*2.3f)+(game.fissures.empty()?0.f:.27f);
+   constexpr float radius=VolcanoSealRadius;
+   if(!varkhor_seal::draw(VolcanoBossHome,radius,-1,heat,0,1))
+    terrain_surface::ring(VolcanoBossHome,radius,rgb(190,116,69));
+  }
+ }
  varkhorSlams();
  for(const auto& f:game.fissures){
   Vector2 p=screen(f.pos);
   if(p.x<-115||p.x>WorldW+115||p.y<-70||p.y>WorldH+80)continue;
   float t=std::clamp(f.age/f.delay,0.f,1.f);
   float fade=f.struck?1-std::clamp((f.age-f.delay)/.65f,0.f,1.f):1.f;
-  const float ignite=enemy_death::ease(t);
+  const float ignite=sun_wind::at(sun_wind::fracture,t);
+  const float seed=std::fmod(f.pos.x*.61f+f.pos.y*.44f,2*PI);
+  if(varkhor_seal::draw(f.pos,VarkhorFissureReach,t,ignite,seed,fade))continue;
   ellipse(p.x,p.y,36+24*ignite,14+12*ignite,Fade(rgb(126,46,34),(.14f+.22f*ignite)*fade));
   terrain_surface::ring(f.pos,VarkhorFissureReach,Fade(rgb(255,168,85),(.57f+.39f*ignite)*fade));
   terrain_surface::ring(f.pos,VarkhorFissureReach*(.21f+.73f*ignite),Fade(rgb(255,224,151),.62f*ignite*fade));
@@ -694,11 +718,20 @@ inline void groundAttacks(){
 }
 inline void eruptionJet(Vector2 p,float t,float seed){
  const auto motion=ember_curves::at(t);
- const float heat=motion.heat;
+ const float burst=sun_wind::at(sun_wind::emberJet,t);
+ const float heat=motion.heat*(.81f+.19f*burst);
  if(heat<=0)return;
  // The mouth of the vent keeps its width as the jet clears it.
  intro_art::glow(p.x,p.y,79,31,Fade(rgb(250,61,13),.68f*heat));
  intro_art::glow(p.x,p.y-4,46,16,Fade(rgb(255,172,26),.8f*heat));
+ // The ground stays hot after the column breaks into rising ribbons.
+ for(int i=0;i<11;++i){
+  const float a=i*2.4f+seed,r=9+(i*19%34);
+  const Vector2 foot{p.x+r*std::cos(a),p.y+.34f*r*std::sin(a)};
+  const Vector2 tip{foot.x+(7+15*burst)*std::cos(a+.12f),foot.y+5*std::sin(a)};
+  combat_markers::strokeLine(foot,tip,2.4f,Fade(rgb(252,94,12),heat*.84f));
+  combat_markers::strokeLine(foot,tip,1,Fade(rgb(255,215,95),burst));
+ }
  const Vector2 phase{t,seed};
  BeginShaderMode(eruptionShader);
  SetShaderValue(eruptionShader,eruptionLoc,&phase,SHADER_UNIFORM_VEC2);
@@ -710,9 +743,13 @@ inline void eruptionJet(Vector2 p,float t,float seed){
   const float offset=.09f+.052f*std::sin(seed+4*i);
   const auto branch=ember_curves::at(std::clamp((t-offset)*1.22f,0.f,1.f));
   const float alpha=branch.heat*std::clamp((t-offset)*14,0.f,1.f);
-  if(alpha>0)jet(p.x+19*i,p.y+4,62*branch.width,(88+13*i)*branch.height,21*i,i>0,alpha*.88f);
+  if(alpha>0)jet(p.x+19*i,p.y+4,(56+10*burst)*branch.width,(102+16*i)*branch.height,(26-11*burst)*i,i>0,alpha*.92f);
  }
- jet(p.x,p.y+3,119*motion.width,163*motion.height,4*std::sin(seed+4*t),std::cos(seed)<0,heat);
+ jet(p.x,p.y+3,111*motion.width,(151+29*burst)*motion.height,5*std::sin(seed+4*t),std::cos(seed)<0,heat);
+ for(int i:{-1,1}){
+  const float kick=sun_wind::at(sun_wind::emberJet,(t-.13f+.062f*i)*1.28f);
+  if(kick>0)jet(p.x+29*i,p.y+7,25+14*kick,(55+21*std::cos(seed+i))*kick,34*i,i<0,kick*.86f);
+ }
  EndShaderMode();
  // The smaller incandescent fragments rise on different ballistic paths.
  for(int i=0;i<27;i++){
@@ -723,7 +760,7 @@ inline void eruptionJet(Vector2 p,float t,float seed){
   const Vector2 at{p.x+s*(9+64*u),p.y+9*std::cos(a)-4*height*u*(1-u)};
   const float glow=std::sin(PI*u)*heat;
   const Vector2 trail{s*3,11*(2*u-1)};
-  DrawLineEx(at-trail,at,1.65f,Fade(rgb(255,114,25),glow*.92f));
+  combat_markers::strokeLine(at-trail,at,1.65f,Fade(rgb(255,114,25),glow*.92f));
   DrawCircleV(at,.85f+.38f*(i%3),Fade(rgb(255,237,147),glow));
  }
 }
@@ -766,12 +803,15 @@ inline constexpr float CinderChestHeight=39.f;
 inline Vector2 cinderHeightOffset(Vector2 muzzle,float weight){
  return {muzzle.x*weight,(muzzle.y+CinderChestHeight)*weight-CinderChestHeight};
 }
+inline Vector2 wraithOrb(V point,float facing,float weight){
+ const auto p=cinderScreen(point);
+ const auto muzzle=wraith_death_art::releaseAtHeading(facing);
+ return {p.x+muzzle.x*weight,p.y-35.f+(muzzle.y+35.f)*weight};
+}
 inline Vector2 boltAnchor(const CinderBolt& b,const Enemy* owner){
  Vector2 p=cinderScreen(b.pos);
  if(owner&&owner->type==AshWraithType){
-  const auto muzzle=wraith_death_art::releaseAtHeading(b.castFacing);
-  const float weight=std::clamp(1.f-(7.f-b.remaining)/2.8f,0.f,1.f);
-  return {p.x+muzzle.x*weight,p.y-35.f+(muzzle.y+35.f)*weight};
+  return wraithOrb(b.pos,b.castFacing,std::clamp(1.f-b.flown()/2.8f,0.f,1.f));
  }
  if((!owner||owner->type!=FireImpType)&&b.aimRange<=0){p.y-=35;return p;}
  // The muzzle and target were fixed at release. Offset decays linearly
@@ -787,7 +827,7 @@ inline void bolt(const CinderBolt& b){
  Vector2 v{(b.velocity.x-b.velocity.y)*40,(b.velocity.x+b.velocity.y)*20};
  const float n=std::hypot(v.x,v.y);if(n<=0)return;v.x/=n;v.y/=n;
  if(owner&&owner->type==FireImpType){
-  const float age=std::max(0.f,(7-b.remaining)/7.5f);
+  const float age=b.flown()/CinderSpeed;
   const float trail=enemy_death::window(age,0,.12f);
   if(trail>0){
    Vector2 smoke{p.x-v.x*6,p.y-v.y*6};
@@ -799,15 +839,18 @@ inline void bolt(const CinderBolt& b){
   caldera_attack_art::fireOrb(p,orbScale,1,1+age*4,trail);
   return;
  }
- float phase=std::fmod(std::max(0.f,7-b.remaining)*.29f,1.f);
+ float phase=std::fmod(b.flown()*.29f,1.f);
  if(caldera_attack_art::draw(caldera_attack_art::Clip::Cinder,p,{80,48},std::atan2(v.y,v.x)*RAD2DEG,phase,1,{.64f,.5f}))return;
  for(int i=4;i>=0;i--)ellipse(p.x-v.x*i*5,p.y-v.y*i*5,6-i*.7f,5-i*.6f,Fade(rgb(255,110+i*15,48),1-i*.16f));ellipse(p.x,p.y,2.3f,2.3f,rgb(255,239,183));
 }
 inline void unload(){
+ varkhor_seal::unload();
  if(eruptionFlame.id)UnloadTexture(eruptionFlame);
  if(eruptionLoc>=0)UnloadShader(eruptionShader);
  eruptionFlame={};eruptionShader={};eruptionLoc=-1;
  for(auto t:{cracks,chasms})if(t.id)UnloadTexture(t);
  cracks=chasms={};smallPatches.clear();widePatches.clear();faults.clear();
- for(auto t:{ridgeGateFrame,ridgeGateOutline,ridgeAperture,thresholdGlow})if(t.id)UnloadTexture(t);ridgeGateFrame=ridgeGateOutline=ridgeAperture=thresholdGlow={};ridgePortalMask.clear();for(auto t:{tiles,scenery,sceneryEdge,extraScenery,extraSceneryEdge,sky,lava,minimap,macro,road,bank,bridge,steam,channelWall,portalFrame,portalLoop,portalOutline,desertPortalFrame,desertPortalOutline,portalAperture,desertPortalAperture,abyssCliff,abyssDistance})if(t.id)UnloadTexture(t);if(terrain.id)UnloadRenderTexture(terrain);if(IsShaderValid(bridgeBlend))UnloadShader(bridgeBlend);bridgeBlend={};if(lavaClock>=0)UnloadShader(lavaMaterial);lavaMaterial={};lavaClock=-1;if(IsShaderValid(portalClip))UnloadShader(portalClip);portalClip={};tiles=scenery=sceneryEdge=extraScenery=extraSceneryEdge=sky=lava=minimap=macro=road=bank=bridge=steam=channelWall=portalFrame=portalLoop=portalOutline=desertPortalFrame=desertPortalOutline=portalAperture=desertPortalAperture=abyssCliff=abyssDistance={};terrain={};lavaStrips.clear();canyonFronts.clear();abyssFaces.clear();abyssFalls.clear();abyssLips.clear();sceneryAlpha.clear();extraSceneryAlpha.clear();portalMask.clear();desertPortalMask.clear();}
+ for(auto t:{ridgeGateFrame,ridgeGateOutline,ridgeAperture,thresholdGlow})if(t.id)UnloadTexture(t);ridgeGateFrame=ridgeGateOutline=ridgeAperture=thresholdGlow={};ridgePortalMask.clear();
+ if(extraSceneryEdge.id==sceneryEdge.id)extraSceneryEdge={};
+ for(auto t:{tiles,scenery,sceneryEdge,extraScenery,extraSceneryEdge,sky,lava,minimap,macro,road,bank,bridge,steam,channelWall,portalFrame,portalLoop,portalOutline,desertPortalFrame,desertPortalOutline,portalAperture,desertPortalAperture,abyssCliff,abyssDistance})if(t.id)UnloadTexture(t);if(terrain.id)UnloadRenderTexture(terrain);if(IsShaderValid(bridgeBlend))UnloadShader(bridgeBlend);bridgeBlend={};if(lavaClock>=0)UnloadShader(lavaMaterial);lavaMaterial={};lavaClock=-1;if(IsShaderValid(portalClip))UnloadShader(portalClip);portalClip={};tiles=scenery=sceneryEdge=extraScenery=extraSceneryEdge=sky=lava=minimap=macro=road=bank=bridge=steam=channelWall=portalFrame=portalLoop=portalOutline=desertPortalFrame=desertPortalOutline=portalAperture=desertPortalAperture=abyssCliff=abyssDistance={};terrain={};lavaStrips.clear();canyonFronts.clear();abyssFaces.clear();abyssFalls.clear();abyssLips.clear();sceneryAlpha.clear();extraSceneryAlpha.clear();portalMask.clear();desertPortalMask.clear();}
 }

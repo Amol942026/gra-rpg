@@ -2,6 +2,18 @@
 
 Walka i wyposażenie mają pięć stopni progresji. W lesie, na pustyni, w Kalderze, na Mokradłach i na Grani Zaćmienia rosną wytrzymałość przeciwników, siła ich ciosów oraz szansa na rzadszy sprzęt. W obrębie krainy szanse zależą od statystyk danego gatunku. Bossowie mają osobne pule nagród. [Szanse dla każdego przeciwnika](LOOT.md).
 
+## Rozbudowa plecaka
+
+W zwykłej grze zaczynasz z **30 polami**. U Mirona w pracowni alchemicznej kliknij **Powiększ plecak** pod swoimi przedmiotami i potwierdź zakup lub kliknij ofertę dwukrotnie. Każda kieszeń dodaje na stałe 5 pól, nawet przy pełnym plecaku. Kolejne kosztują **200, 500 i 1000 złota**. Po zakupie trzeciej kieszeni masz **45 pól**, a oferta znika. W starszych zapisach plecak z 25 polami automatycznie zyskuje pierwsze 5 pól bez opłaty.
+
+## Zdejmowanie wyposażenia i walka bez broni
+
+Na początku wyprawy masz na sobie zbroję zwiadowcy i buty podróżnika. W dłoni trzymasz miecz wędrowca.
+
+**Kliknij dwa razy lewym przyciskiem** na założony przedmiot, by zdjąć go do plecaka. Możesz też przeciągnąć go na dowolny slot plecaka, również zajęty. Sprzęt trafi do pierwszego wolnego slotu. Jeśli plecak jest pełny, przedmiot pozostanie założony. Dwuklik na sprzęcie w plecaku zakłada go ponownie. Wszystkie sześć miejsc wyposażenia może pozostać pustych.
+
+Bez broni **LPM** wyprowadza prawy prosty. Trafia jednego przeciwnika z przodu w zasięgu 1,38 pola i zadaje 2 punkty obrażeń przed modyfikatorami. Nadal możesz rzucać poznane czary. **O** otwiera Dziennik Wyprawy.
+
 ## Obrona tarczą
 
 Załóż tarczę, wskaż przeciwnika lub wolne miejsce na mapie i **przytrzymaj PPM**. Możesz chodzić i obracać się w stronę kursora. Puść PPM, żeby zaatakować, rzucić czar lub pobiec. Kliknięcie PPM na przedmiocie, skrzyni lub ciele wciąż służy do interakcji.
@@ -26,9 +38,11 @@ Możesz też wybrać stałą jakość **Niską**, **Średnią**, **Wysoką** alb
 
 ## Grań Zaćmienia
 
-Po zdobyciu czwartego odłamka porozmawiaj z Eldrinem w wieży. Szlak prowadzi od Zasypanego Schroniska przez Schody Astronomów i Most nad Chmurami do obserwatorium. Przy zwierciadle użyj **E**. Na Tarasie Zwierciadeł **E** kieruje wiązkę na bramę, a **Shift+E** na boczny Skarbiec Kartografów. Oba przejścia można otworzyć podczas jednej wyprawy.
+Po zdobyciu czwartego odłamka porozmawiaj z Eldrinem w wieży. Szlak prowadzi od Zasypanego Schroniska przez Schody Astronomów i Most nad Chmurami do obserwatorium. Przy zwierciadle użyj **E**. Na Tarasie Zwierciadeł **E** kieruje wiązkę na bramę, a **Shift+E** na boczny Skarbiec Kartografów. Oba przejścia można otworzyć podczas jednej wyprawy. Po skierowaniu światła na ścianę poczekaj 1,75 sekundy, aż lód stopnieje.
 
-Cień na śniegu i świst skrzydeł zapowiadają nalot Miedzianej Sowy. Gdy dostrzeżesz krąg na śniegu, wyjdź poza niego, zanim Sowa spadnie na ciebie szponami. Możesz też zwabić ją w promień ostatniego zwierciadła. Gdy Sowa osiądzie przy kopule, podnieś piąty odłamek. Po ostatnim spojrzeniu w dolinę wrócisz do Eldrina. W menu deweloperskim zakładka **Grań Zaćmienia** prowadzi bezpośrednio do siedmiu miejsc na szlaku.
+Ryś i Kozioróg potrafią przeciąć ci drogę podczas szarży. Gdy ruszą, odskocz w bok. Ćma i Jeż szybciej szykują pierwszy atak i celują z wyprzedzeniem. Gdy zobaczysz, w którą stronę zaatakują, zmień kierunek biegu.
+
+Cień na śniegu i świst skrzydeł zapowiadają nalot Miedzianej Sowy. Gdy dostrzeżesz krąg na śniegu, wyjdź poza niego, zanim Sowa spadnie na ciebie szponami. Możesz też zwabić ją w promień ostatniego zwierciadła. Kiedy Sowa zawiśnie wysoko i wznieci tornado, uciekaj sprintem. Wir przyspiesza i słabnie co dwie sekundy. W tej fazie przez dziesięć sekund dosięgniesz Sowy tylko z łuku. Kiedy Sowa przysiądzie i zacznie szybko bić skrzydłami w twoją stronę, przez 5 sekund będzie odpychać cię podmuchem bez obrażeń. Zachowaj dystans i skorzystaj z łuku lub czarów. Po pokonaniu Sowy podnieś piąty odłamek przy kopule. Po ostatnim spojrzeniu w dolinę wrócisz do Eldrina. W menu deweloperskim zakładka **Grań Zaćmienia** prowadzi bezpośrednio do siedmiu miejsc na szlaku.
 
 Po zebraniu wszystkich pięciu części Serca Świtu automatycznie rozpocznie się finał w wieży. **Enter**, **Spacja** lub **LPM** odsłaniają całą kwestię, a kolejne naciśnięcie przechodzi do następnej. Możesz też wybrać **Pomiń scenę**.
 
@@ -91,7 +105,9 @@ Aktualizacja 08.11.2026: po dwa silne gatunki pustyni i Kaldery mają własne
 zdolności. Kobra piaskowa rzuca **Jadowity wachlarz**, skarabeusz miedziany
 wypuszcza **Miedzianą falę**, obsydianowy wojownik wykonuje **Rozłupujący cios**,
 a żarowy drak zionie **Żarowym oddechem**. Znacznik na ziemi zapowiada zasięg
-i kierunek ataku; można wyjść ze strefy, użyć uniku lub osłony. Po ataku
+i kierunek ataku. Kobra i drak potrafią wycelować przed biegnącego bohatera.
+Kiedy zobaczysz ostrzeżenie, zmień kierunek biegu albo schowaj się za przeszkodą.
+Przed jadem wykonaj unik tuż przed kontaktem z pociskiem. Po ataku
 przeciwnik przez chwilę pozostaje odsłonięty. Zapis v11 zachowuje fazę walki
 i pociski, a wcześniejsze zapisy v1–v10 nadal działają.
 Szczegóły: [zdolności przeciwników](art/gameplay/elite-abilities/README.md).
@@ -101,7 +117,7 @@ Windows. Przywraca normalny tryb myszy, natywny uchwyt kursora i jego licznik
 widoczności przy wejściu nad okno oraz po zmianie aktywności lub trybu ekranu.
 Nie rysuje własnego kursora, nie przechwytuje myszy ani jej nie centruje.
 
-**Mokradła Cichych Dzwonów** to czwarta kraina. Po zabraniu odłamka ze szczątków Varkhora wróć do Eldrina i wybierz „Przenieś mnie na mokradła”. Grobla prowadzi przez Przystań Przewoźnika i Zatopioną Osadę do Dzwonnicy Topieli. Kręgi na wodzie zapowiadają uderzenie dzwonu. Czwartą część Serca Świtu zabierzesz po walce z ciała Dzwonnika. Do wieży możesz też wrócić przez bramę przy miejscu przybycia.
+**Mokradła Cichych Dzwonów** to czwarta kraina. Po zabraniu odłamka ze szczątków Varkhora wróć do Eldrina i wybierz „Przenieś mnie na mokradła”. Grobla prowadzi przez Przystań Przewoźnika i Zatopioną Osadę do Dzwonnicy Topieli. Kręgi na wodzie zapowiadają uderzenie dzwonu. Fala dosięga także łucznika oddalonego o cztery pola. Użyj uniku, gdy zbliży się do ciebie. Czwartą część Serca Świtu zabierzesz po walce z ciała Dzwonnika. Do wieży możesz też wrócić przez bramę przy miejscu przybycia.
 
 W menu deweloperskim zakładka **Mokradła** zawiera wszystkie osiem miejsc. Parametry `--start swamp` i `--start swamp-boss` prowadzą odpowiednio na groblę i pod dzwonnicę.
 
@@ -110,7 +126,8 @@ Po pokonaniu Żywej Wydmy porozmawiaj z Eldrinem i wybierz podróż do kaldery.
 Nadal można wracać na pustynię. Nowy poziom ma rzeki animowanej lawy,
 bazaltowe przejścia, 6 nowych gatunków (po 5 osobników), bossa
 **Varkhora, Serce Kaldery**, dwie skrzynie i osobne jednorazowe kapliczki
-many/HP. Chochliki i upiory rzucają pociski. Varkhor najpierw uderza w środek
+many/HP. Chochliki i upiory celują przed biegnącego bohatera. Po rzucie
+możesz zmylić je zmianą kierunku. Varkhor najpierw uderza w środek
 oznaczonego obszaru, a po 0,23 s wybuchają boczne szczeliny. Pełny przewrót
 ze środka pozwala wylądować poza ich zasięgiem. Po wybuchach masz czas na ponowne
 użycie uniku przed ciosem pięścią. Na trudnym poziomie to okno jest najkrótsze.
@@ -135,9 +152,9 @@ Grywalny prototyp RPG 2.5D w C++17 i raylib 5.5, przygotowany dla Windows x64. A
 
 ## Zachodni start i rzut kamieniem — 23.10.2026
 
-Nowa wyprawa i teleport po prologu rozpoczynają się przy skrajnie lewym,
-południowo-zachodnim narożniku lasu. Bezpieczna przesieka łączy się ścieżką
-z zagajnikiem. Kamienny Strażnik pozostaje w ruinach, ponad 65 pól dalej.
+Eldrin przenosi Wędrowca na Przesiekę Wędrowca, kilka pól w głębi lasu.
+Wygaszony portal na skraju polany wskazuje miejsce przybycia. Powrót do wieży
+odblokujesz później. Z przesieki prowadzi ścieżka do zagajnika. Kamienny Strażnik pozostaje w ruinach, ponad 65 pól dalej.
 
 Pierwszy boss przykuca, wyrywa duży głaz z ziemi i podnosi go obiema rękami
 nad głowę. Przygotowanie trwa 2,2 s i oznacza cel na ziemi; potem głaz leci
@@ -164,7 +181,7 @@ Menu startowe przedstawia **leśną Bramę Świtu**, narysowaną warstwowo w Kri
 
 ## Menu i zapis wyprawy — 22.10.2026
 
-**Nowa gra** otwiera wybór poziomu trudności. Kliknij kartę albo użyj strzałek i zatwierdź Enterem, aby rozpocząć prolog Eldrina. Domyślnie zaznaczony jest **Normalny**. **Łatwy** osłabia przeciwników i zwiększa szansę na rzadszy ekwipunek. **Trudny** wzmacnia przeciwników oraz ich umiejętności i zmniejsza szansę na rzadszy sprzęt. W każdej kolejnej krainie rośnie siła wrogów. [Szczegóły balansu i łupów](LOOT.md)
+**Nowa gra** otwiera wybór poziomu trudności. Kliknij kartę albo użyj strzałek i Enteru. Przed prologiem wpisz imię bohatera (3–15 liter, w tym polskie znaki). Zatwierdź je Enterem lub przyciskiem **Rozpocznij wyprawę**. Imię zostaje w zapisie. W starszych zapisach bohater pozostaje Wędrowcem. Domyślnie zaznaczony jest **Normalny**. **Łatwy** osłabia przeciwników i zwiększa szansę na rzadszy ekwipunek. **Trudny** wzmacnia przeciwników oraz ich umiejętności i zmniejsza szansę na rzadszy sprzęt. W każdej kolejnej krainie rośnie siła wrogów. [Szczegóły balansu i łupów](LOOT.md)
 
 Poziom trudności pozostaje przypisany do wyprawy. Sprawdzisz go w menu pauzy oraz przy zapisach. Starsze zapisy korzystają z poziomu normalnego.
 
@@ -310,7 +327,7 @@ Po pokonaniu Kamiennego Strażnika **zbierz pierwszą część Serca Świtu do p
 
 Na pustyni żyje **27 zwykłych przeciwników**: skorpiony bursztynowe, skarabeusze miedziane i kobry piaskowe. Mają własne modele w **ośmiu kierunkach**, animacje chodu, ataku i bezczynności, patrolowanie oraz rozdzielanie ciał przy zderzeniu. Łup zostaje w ciałach i jest zbierany przez **PPM → przeciągnięcie do plecaka**. Nowe materiały: **żądło skorpiona 60%**, **pancerz skarabeusza 60%**, **łuska kobry 60%** i esencja piasku. Szanse i ilości: `LOOT.md`.
 
-Drugi boss, **Żywa Wydma**, czeka na **południowym wschodzie**. Jest dużą, asymetryczną masą piasku z grzbietem, piaskowymi podporami i smugami ataku. Ma **560 HP**, atak magiczny **31**, obronę **10**, obronę magiczną **7** i doświadczenie **220**. Pozostawia rozsypane piaskowe ciało, losowy sprzęt, esencję, mikstury i gwarantowaną **drugą część Serca Świtu (100%)**. Zbierz inne nagrody przed fragmentem; jego przeciągnięcie uruchamia nową scenkę powrotu, dialog o pokonanej wydmie i postęp **2 / 5**. Oba fragmenty są chronione w plecaku.
+Drugi boss, **Żywa Wydma**, czeka przy **Tronie Żywej Wydmy**, na południowy wschód od Bramy Piasków. Jest dużą, asymetryczną masą piasku z grzbietem, piaskowymi podporami i smugami ataku. Na normalnym poziomie trudności ma **530 HP**, atak magiczny **34**, obronę **12** i obronę magiczną **9**. Za zwycięstwo dostajesz **220 PD**. Pozostawia rozsypane piaskowe ciało, losowy sprzęt, esencję, mikstury i gwarantowaną **drugą część Serca Świtu (100%)**. Zbierz inne nagrody przed fragmentem; jego przeciągnięcie uruchamia nową scenkę powrotu, dialog o pokonanej wydmie i postęp **2 / 5**. Oba fragmenty są chronione w plecaku.
 
 **Brama Eldrina w miejscu przybycia** pozwala wracać do wieży przez **E / LPM / PPM** z odległości do 2,8 pola. Zdrowie, mana, poziom, umiejętności i ekwipunek są zachowane. Ponowna podróż przywraca stan pustyni: martwe potwory, ciała i pozostawione przedmioty. Las zachowuje swój własny stan i grzyby; łup nie przenika między krainami ani piętrami.
 
@@ -357,7 +374,7 @@ Naciśnij **F3** albo kliknij **Tryb deweloperski** w menu głównym. Wybór dzi
 
 Każdy start odnawia HP i manę oraz usuwa stary naciąg, unik, pociski, efekty i otwarte menu łupu. Bohater pojawia się w najbliższym bezpiecznym miejscu, poza przeszkodami i ciałami żywych przeciwników. Wieża jest w sesji testowej odblokowana bez walki z bossem; powrót do lasu z zachowaną postacią zachowuje również postęp zadania. **Nowa sesja przy bossie** pozwala ponownie testować zabicie Strażnika, łup i powrót do Eldrina.
 
-Każda sesja DEV ustawia **poziom 100**, odblokowuje wszystkie umiejętności oraz czary i uzupełnia zdrowie oraz manę. Standardowa postać DEV ma **920 HP i 510 many**, z zachowaniem wyższych wartości wynikających z jej atrybutów. Postać DEV jest odporna na obrażenia. Trafienia nadal mogą ją odrzucić lub przewrócić. Start, przeniesienie postaci i wczytanie zapisu DEV uzupełniają zapasy do 100 zwykłych strzał, po 50 cierniowych, księżycowych i feniksa oraz po 50 mikstur zdrowia i many. Zużycie działa podczas walki. Plecak DEV uzupełnia brakujące rodzaje broni, pancerzy i pozostałego wyposażenia z aktualnego katalogu gry. Strzałki pod plecakiem przełączają strony po 25 pól. Zapisy w menu pauzy podczas sesji DEV korzystają z osobnych slotów.
+Nowa sesja DEV ustawia **poziom 100**, odblokowuje wszystkie umiejętności oraz czary i uzupełnia zdrowie oraz manę. Standardowa postać DEV ma **920 HP i 510 many**, z zachowaniem wyższych wartości wynikających z jej atrybutów. Pokonanie wroga w DEV daje tyle samo PD co w zwykłej grze. Bohater może awansować powyżej poziomu 100. Przeniesienie postaci DEV i wczytanie jej zapisu zachowują zdobyte poziomy oraz PD. Postać DEV jest odporna na obrażenia. Trafienia nadal mogą ją odrzucić lub przewrócić. Start, przeniesienie postaci i wczytanie zapisu DEV uzupełniają zapasy do 100 zwykłych strzał, po 50 cierniowych, księżycowych i feniksa oraz po 50 mikstur zdrowia i many. Zużycie działa podczas walki. Plecak DEV uzupełnia brakujące rodzaje broni, pancerzy i pozostałego wyposażenia z aktualnego katalogu gry. W DEV zaczynasz z **400 polami**. U Mirona możesz dokupić trzy kieszenie po 5 pól, do **415 pól**. Nowa postać testowa dostaje na to 1700 złota. Wczytanie i przeniesienie postaci zachowują jej złoto. W HUD i u Mirona przewijasz je kółkiem myszy lub suwakiem. Gdy zabraknie miejsca, przyzwanie przedmiotów zostaje anulowane. Zapisy w menu pauzy podczas sesji DEV korzystają z osobnych slotów.
 
 W aktywnej sesji DEV kliknij **Przyzywanie bestii** pod minimapą, a następnie nazwę przeciwnika. Listę można też otworzyć przez **F3 → Przyzwij potwora**. Każde kliknięcie tworzy na wolnym terenie kolejnego wrogiego przeciwnika. Po wybraniu **Wróć do walki** przeciwnicy atakują bohatera. Trafienia wywołują reakcję postaci i komunikat „TRAFIENIE”. Ochrona DEV zachowuje punkty życia. Lista zawiera wszystkie typy z katalogu gry, także bossów. Przyzwani bossowie zachowują swoje ataki, a ich pokonanie nie zalicza starć fabularnych. Przyzywanie działa we wszystkich trzech krainach walki.
 
@@ -587,7 +604,7 @@ Pociski celują w stronę kursora, zatrzymują się na przeszkodach i współdzi
 
 Kamienna Skóra i Furia działają na bohatera. Możesz używać ich jednocześnie, także w połączeniu z kapliczkami. Premie do tej samej statystyki sumują się wtedy do +50%. Trzy zaawansowane czary odnawiają się osobno od chwili rzucenia. Zmiana czaru ani zapis i wczytanie gry nie resetują ich liczników.
 
-Strażnik ruin zadaje obrażenia magiczne, oznaczone niebieskim ostrzeżeniem; od wersji 0.20 dotyczy to także jadu leśnych pająków. Pozostałe potwory atakują fizycznie. HUD przeciwnika pokazuje typ ataku i obronę magiczną. Fala żaru została zastąpiona Kulą ognia.
+Kamienny Strażnik w Kniei na normalnym poziomie trudności ma **240 HP** i atak magiczny **23**. Niebieskie ostrzeżenie oznacza obrażenia magiczne, w tym jad leśnych pająków. Panel przeciwnika pokazuje typ ataku, jego siłę na wybranym poziomie trudności przed uwzględnieniem obrony bohatera oraz obronę magiczną przeciwnika.
 
 ## Wersja 0.9 — osobne przełączniki dźwięku w HUD
 
@@ -613,7 +630,7 @@ Bohater wysuwa rękę i prowadzi miecz szerokim cięciem przed sobą. Ostrze prz
 
 **Przytrzymaj LPM przez co najmniej 0,52 s i puść**, aby wykonać mocny atak bez wydawania many. Przed uwzględnieniem obrony miecz zadaje 200% ataku, topór 250%, a sztylet dwa razy po 140%. Włócznia zadaje 250% pierwszemu celowi i 155% drugiemu w linii. Obrona każdego celu działa osobno przy każdym trafieniu.
 
-Sekcja **POD KURSOREM** na dole prawego HUD pokazuje nazwę, rodzaj, aktualne/maksymalne HP, pasek zdrowia, atak, obronę, szybkość i zasięg trafienia wskazanego przeciwnika. Dla drzewa, skały, krzewu lub kolumny pokazuje nazwę i rodzaj; dla łupu także ilość i rzadkość. Dane znikają po odsunięciu kursora lub śmierci celu. Plecak zachowuje 25 pól, a wyposażenie 6 miejsc.
+Sekcja **POD KURSOREM** na dole prawego HUD pokazuje nazwę, rodzaj, aktualne/maksymalne HP, pasek zdrowia, atak, obronę, szybkość i zasięg trafienia wskazanego przeciwnika. Dla drzewa, skały, krzewu lub kolumny pokazuje nazwę i rodzaj; dla łupu także ilość i rzadkość. Dane znikają po odsunięciu kursora lub śmierci celu. Widać 25 pól plecaka i 6 miejsc wyposażenia. Pozostałe rzędy plecaka możesz przewijać.
 
 Statystyki przeciwników są wspólne dla HUD i walki. Szlam ma atak 9 / obronę fizyczną 0, wilk 12 / 1, szkielet 15 / 3, strażnik ruin magiczny atak 25 / obronę fizyczną 8 / obronę magiczną 6. Obrona odpowiedniego rodzaju zmniejsza otrzymane obrażenia o 0,45 punktu na punkt obrony, z minimum 2 obrażeń.
 
@@ -645,7 +662,7 @@ Bohater, szlam, wilk, szkielet i strażnik mają po osiem kierunków: E, SE, S, 
 
 Kliknij dwukrotnie **Uruchom.bat** w Eksploratorze Windows albo uruchom **dist/Emberfall.exe**. Gra zaczyna się menu głównym. Po wybraniu poziomu trudności w nowej grze rozpoczyna się prolog. Enter, Spacja lub LPM przyspieszają dialog, przycisk POMIŃ go pomija, a Escape otwiera menu pauzy. Folder `assets` musi pozostać obok pliku EXE. Cały folder `dist` jest przenośną wersją gry.
 
-`build.ps1` buduje jeden plik `dist/Emberfall.exe`. W menu głównym wybierz **Nowa gra** albo **Wczytaj grę**, aby zagrać w zwykłą wyprawę. Przycisk **Tryb deweloperski** i skrót **F3** otwierają wybór sesji testowej w tym samym programie.
+`build.ps1` buduje jeden plik `dist/Emberfall.exe`. W menu głównym wybierz **Nowa gra** albo **Wczytaj grę**, aby zagrać w zwykłą wyprawę. Przycisk **Tryb deweloperski** i skrót **F3** otwierają wybór sesji testowej w tym samym programie. Dwukrotne kliknięcie nazwy lokacji z menu startowego tworzy nową sesję testową. Podczas gry przenosi tam obecną postać.
 
 ## Sterowanie
 
@@ -663,6 +680,7 @@ Kliknij dwukrotnie **Uruchom.bat** w Eksploratorze Windows albo uruchom **dist/E
 | 1–6 / Num 1–6 | Wybierz poznany czar według numeru w księdze |
 | K / kliknięcie kafelka czaru | Księga czarów i wybór czaru |
 | P / STATYSTYKI w prawym HUD | Karta statystyk bohatera |
+| O / kliknięcie dziennika w lewym dolnym rogu | Dziennik wyprawy. Wybierz wpis myszą lub strzałkami. Listę przewiniesz kółkiem myszy albo suwakiem. O lub Esc przywraca grę. |
 | R / F | Wypij przypisaną miksturę zdrowia / many |
 | LPM na kafelku mikstury | Menu przypisania mikstury do klawisza R / F |
 | PPM na miksturze w plecaku lub panelu przedmiotów na ziemi | Wypicie wskazanej mikstury |
@@ -682,16 +700,26 @@ Klikalne przyciski akcji na dole pozwalają wybierać czar, przypisywać mikstur
 
 - PPM na ciele potwora otwiera jego łup w HUD. Przeciągnij przedmioty z panelu do plecaka lub kliknij je dwukrotnie LPM. Ciała można ponownie otwierać.
 - Każdy pokonany przeciwnik, w tym boss, zostawia dokładnie jedno własne trofeum. Im groźniejszy gatunek, tym więcej złota płaci za trofeum Miron w wieży. W sklepie kliknij dwukrotnie LPM na trofeum w plecaku, aby sprzedać jedną sztukę. Aby sprzedać cały stos, wybierz go, kliknij **MAX** i **Sprzedaj**. Trofea służą wyłącznie do sprzedaży.
-- Podejdź do łupu na maksymalnie 2,5 pola. Przeciągnij przedmiot bezpośrednio z mapy lub z sekcji **Na ziemi** do plecaka albo na pasujące miejsce sprzętu.
-- 25 pól plecaka; 6 miejsc wyposażenia: broń, hełm, tarcza, zbroja, buty, pierścień. Ekwipunek znajduje się stale po prawej stronie.
+- Podejdź do łupu na maksymalnie 2,5 pola. Przeciągnij przedmiot bezpośrednio z mapy lub z sekcji **W zasięgu** do plecaka albo na pasujące miejsce sprzętu.
+- Od 30 do 45 pól plecaka i 6 miejsc wyposażenia. Dostępne są broń, hełm, tarcza, zbroja, buty, pierścień. Ekwipunek znajduje się stale po prawej stronie.
 - Przeciąganie na zajęte miejsce zamienia przedmioty. Nieprawidłowe przeniesienie pozostawia przedmiot na swoim miejscu. Mikstury, skarby i materiały łączą się w stosy do 99 sztuk; reszta zostaje w źródle.
 - Przeciągnij przedmiot z plecaka na wolną ziemię blisko postaci, by go odłożyć. Można także przesuwać łup na ziemi.
+- Przy odkładaniu lub podnoszeniu stosu gra zatrzymuje się. Wybierz ilość suwakiem, kółkiem myszy albo strzałkami. Enter zatwierdza, a Esc lub PPM anuluje przenoszenie. Pozostałe sztuki zostają na miejscu. Pojedynczy przedmiot przenosisz od razu.
+- Przeciągnięcie strzał z ziemi na ekwipunek umieszcza wybraną liczbę w plecaku i przełącza kołczan na ten rodzaj strzał.
 - Jeśli w pobliżu leży więcej niż 5 przedmiotów, przewijaj listę kółkiem myszy lub strzałkami pod nią.
 - Najedź na przedmiot, aby sprawdzić jego nazwę, rzadkość i statystyki. Nazwy: biały — pospolity, niebieski — rzadki, żółty — bardzo rzadki, fioletowy — niezwykle rzadki.
 - Broń i pierścień zwiększają atak, pozostały sprzęt pancerz. Buty zwiększają również szybkość ruchu.
 - Czerwona mikstura odnawia 50 HP, niebieska 35 many. Pełne zdrowie lub mana nie zużywają mikstury.
 
 ## Wyprawa
+
+**Księgi czarów.** Załóż księgę w miejscu tarczy, aby zwiększyć maksymalną manę. Elementarz Słońca daje 20 punktów, Kodeks Korzeni 35, Atlas Półksiężyca 55, a Księga Zaćmienia 80. Księgą nie można blokować uderzeń prawym przyciskiem myszy. Znajdziesz je u przeciwników, w skrzyniach i na ostatniej stronie oferty Mirona.
+
+**Przyzwanie przedmiotu w trybie deweloperskim.** Pod minimapą wybierz przycisk pod przyzwaniem bestii. Wyszukaj przedmiot po nazwie lub wybierz kategorię. Kliknij pole ilości, wpisz od 1 do 999 i zatwierdź Enterem albo przyciskiem „Dodaj do plecaka”. Trofea i materiały trafiają do stosów po 99 sztuk. Sprzęt zawsze zajmuje osobne miejsca.
+
+**Pięć łusek dla Samira.** Po odzyskaniu pierwszego odłamka poszukaj zaklinacza kobr przy kominku w Sali przybycia. Rozmowę otworzysz klawiszem E lub kliknięciem postaci. Po odmowie możesz wrócić i przyjąć zlecenie. W dzienniku pod O sprawdzisz liczbę łusek w plecaku i nagrodę.
+
+Każda kobra piaskowa zostawia łuskę. Wróć z pięcioma przez Bramę Eldrina i oddaj je Samirowi **przed zabraniem odłamka Żywej Wydmy**. Wtedy karawana odjeżdża. Samir płaci 160 sztuk złota na poziomie łatwym, 180 na normalnym i 210 na trudnym.
 
 Las ma 72 × 72 pola. Pokonuj szlamy, wilki i szkielety, zdobywaj doświadczenie oraz ulepszaj sprzęt. Silny kamienny strażnik czeka w północnych ruinach (złoty punkt na minimapie). Zawsze zostawia fragment Serca Świtu, a pozostały sprzęt losuje według rzadkości. Zamach fizyczny sygnalizuje czerwony okrąg, magiczny — niebieski; można od niego odejść lub wykonać unik. Awans odnawia zdrowie i manę oraz daje punkty statystyk.
 

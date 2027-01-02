@@ -67,10 +67,10 @@ void ammunitionTests(){
   std::mt19937 rng(21704);
   std::array<int,4> corpses{},caches{};
   constexpr int seeds=3000;
-  bool valid=true;
+  bool valid=true;int eligible=0;
   for(int i=0;i<seeds;i++)for(auto& chest:makeTreasure(i,mode)){
-   const auto& reward=chest.loot[AmmoChestSlot];
-   if(!reward.empty())caches[ammoIndex(reward.kind)]++;
+   eligible+=Game::lootCount(chest.loot)>(chest.id==RidgeVaultChest?2:1);
+   for(auto reward:chest.loot)if(specialArrow(reward.kind))caches[ammoIndex(reward.kind)]++;
    const int type=(i+chest.id)%EnemyTypeCount;
    int bundles=0;
    for(auto item:rollEnemyLoot(type,rng,enemyInfo(type).realm,mode))if(specialArrow(item.kind)){
@@ -79,8 +79,9 @@ void ammunitionTests(){
    valid&=bundles<=1;
   }
   check(valid,"no duplicate bonus bundles on a corpse");
-  for(auto observed:{corpses,caches})for(int n=1;n<=SpecialAmmoCount;n++){
-   double p=percent[n]*factor/100,trials=seeds*TreasureCount;
+  for(const auto* pool:{&corpses,&caches})for(int n=1;n<=SpecialAmmoCount;n++){
+   const auto& observed=*pool;
+   double p=percent[n]*factor/100,trials=pool==&corpses?seeds*TreasureCount:eligible;
    check(std::abs(observed[n]-trials*p)<5*std::sqrt(trials*p*(1-p))&&
          (n==1||observed[n]<observed[n-1]),"stronger ammunition drops less often in both enemy and chest loot");
   }

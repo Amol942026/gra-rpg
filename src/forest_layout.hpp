@@ -2,7 +2,8 @@
 
 // Included inside ember after V. Layout is independent of both loot and plant
 // randomness, so a new expedition keeps its roads and distinct encounters.
-inline constexpr V ForestArrival{MapWalkMin,MapWalkMax};
+inline constexpr V ForestArrival{7,136};
+inline constexpr V ForestThreshold{5.15f,136.45f};
 inline constexpr V PreviousForestArrival{MapWalkMin,PreviousMapSize-2.6f};
 inline constexpr V ForestRitualCircle{59,57};
 inline constexpr V ForestRitualApproach{ForestRitualCircle.x+1.5f,ForestRitualCircle.y};
@@ -116,8 +117,8 @@ inline constexpr std::array<ForestSpawn,180> ForestSpawns={{
     {6,{57.2f,107.4f}},{6,{65.3f,107.2f}},{6,{77.5f,105.6f}},{1,{85.8f,108.2f}},{0,{95.9f,106.2f}},
     {1,{9.7f,116.9f}},{2,{17.8f,116}},{1,{27.8f,116.9f}},{7,{37.1f,115.2f}},{7,{48.8f,117.7f}},
     {4,{57.8f,116.2f}},{4,{66.5f,115.2f}},{6,{77.2f,115.6f}},{4,{85.3f,116.3f}},{6,{94.8f,117.6f}},
-    {5,{9.2f,126.5f}},{2,{19,126.5f}},{7,{28.9f,124.9f}},{2,{38.8f,126.1f}},{4,{48,126.7f}},
+    {5,{9.95f,125.85f}},{2,{19,126.5f}},{7,{28.9f,124.9f}},{2,{38.8f,126.1f}},{4,{48,126.7f}},
     {4,{58.2f,125.7f}},{5,{68.2f,124.8f}},{7,{77.5f,126.2f}},{2,{87.2f,124.2f}},{6,{97.3f,125.3f}},
-    {5,{9.4f,134.7f}},{5,{19.4f,136.5f}},{0,{28.4f,136.8f}},{7,{37.8f,134.6f}},{2,{46.9f,135.2f}},
+    {5,{2.55f,121.55f}},{5,{19.4f,136.5f}},{0,{28.4f,136.8f}},{7,{37.8f,134.6f}},{2,{46.9f,135.2f}},
     {5,{58.2f,133.8f}},{4,{66.3f,136.7f}},{5,{76.4f,135.1f}},{6,{88,135.1f}},{1,{97.4f,134.5f}}
 }};

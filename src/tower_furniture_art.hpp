@@ -220,9 +220,9 @@ void make(){
    if(s.mask[n]&&top==s.h)top=n/s.w;
   }
   s.opaqueTop=top;
-  UnloadImageColors(pixels);UnloadImage(source);Image border=GenImageColor(s.w,s.h,BLANK);auto* out=static_cast<Color*>(border.data);
-  sprite_outline::paint(out,s.w,s.w,s.h,sprite_outline::Tower,[&](int n){return s.mask[n];});
-  s.outline=sprite_outline::uploadMask(border);SetTextureFilter(s.outline,TEXTURE_FILTER_BILINEAR);UnloadImage(border);
+  UnloadImageColors(pixels);UnloadImage(source);sprite_outline::Rim border(s.w,s.h);
+  sprite_outline::paint(border.pixels.data(),s.w,s.w,s.h,sprite_outline::Tower,[&](int n){return s.mask[n];});
+  s.outline=border.upload();SetTextureFilter(s.outline,TEXTURE_FILTER_BILINEAR);
  }
 }
 void unload(){if(relics.id)UnloadTexture(relics);relics={};for(auto& s:groundShadows)shadow_geometry::unload(s);for(auto& s:sprites){if(s.art.id)UnloadRenderTexture(s.art);if(s.outline.id)UnloadTexture(s.outline);s={};}tower_hearth::unload();miron_idle::unload();}
@@ -233,8 +233,11 @@ struct Parts {
   if(count<int(values.size()))values[count++]={id,shift,scale,tint,angle};
  }
 };
+constexpr float MerchantScale=.69f;
 Parts parts(int type,float time,int floor){
- Parts p;p.add(type==MerchantObjectType?MerchantSprite:type==1&&floor==2?AlchemyTable:type);
+ Parts p;
+ if(type==MerchantObjectType){p.add(MerchantSprite,{},MerchantScale);return p;}
+ p.add(type==1&&floor==2?AlchemyTable:type);
  const auto air=atelier_motion::breeze(time);
  if(type==0)p.add(Crystal,{0,-191+air.z*2.7f},.91f,WHITE,air.w*6);
  if(type==1&&floor!=2)p.add(Flame,{44,-60},.41f+.055f*air.y,WHITE,air.y*8);

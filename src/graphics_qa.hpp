@@ -4829,7 +4829,7 @@ bool runGraphicsQA(const char* marshReview=nullptr){
  verifyMarshLanternReceivers(check,report);
  check(marsh_art::scenery.id&&marsh_art::scenery.width==1800&&marsh_art::scenery.height==1380&&
        propArt[MarshFishingHut].texture.width==720&&propArt[MarshFishingHut].texture.height==920&&
-       std::any_of(propMasks[MarshFishingHut].begin(),propMasks[MarshFishingHut].end(),[](auto pixel){return pixel!=0;}),
+       std::any_of(propMasks[MarshFishingHut].begin(),propMasks[MarshFishingHut].end(),[](auto pixel){return pixel>=160;}),
        "fishing hut has its high-resolution scenery cell and a selectable silhouette");
  check(!audioSystem.available,"graphics diagnostic opens no audio device");
  verifySprintArt(check);

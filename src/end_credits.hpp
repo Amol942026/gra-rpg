@@ -107,7 +107,7 @@ inline void draw(){
     text(card.name,index?469:437,index?39:76,rgb(255,241,207),true);
     for(int sign:{-1,1})line(x+sign*17,544,x+sign*163,544,Fade(Gold,.58f*a));
     diamond(x,544,5,7,Fade(Gold,a));
-    text(card.line,573,24,Text);
+    text(addressedTo(card.line,game.heroName).c_str(),573,24,Text);
     text(card.detail,614,20,rgb(191,205,202));
     const auto button=skipButton();
     const bool hot=inside(button);

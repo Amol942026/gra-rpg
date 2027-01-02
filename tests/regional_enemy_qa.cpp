@@ -5,15 +5,16 @@
 #undef main
 
 int main(int argc,char** argv){
- if(argc!=3||std::string(argv[1])!="--no-audio")return 3;
+ if((argc!=3&&argc!=4)||std::string(argv[1])!="--no-audio"||
+    (argc==4&&std::string(argv[3])!="--background-test"))return 3;
  const fs::path output=fs::absolute(argv[2]);
  if(!fs::create_directory(output))return 4;
  fs::current_path(fs::absolute(argv[0]).parent_path());
  SetTraceLogLevel(LOG_ERROR);
- SetConfigFlags(FLAG_WINDOW_HIDDEN);
+ SetConfigFlags(FLAG_WINDOW_HIDDEN|FLAG_WINDOW_ALWAYS_RUN);
  sync_present::useOpenGL();
  InitWindow(W,H,"Emberfall regional creatures --no-audio");
- if(!IsWindowReady())return 5;
+ if(!IsWindowReady()||!IsWindowHidden()||IsAudioDeviceReady())return 5;
  audioSystem.init(false,false);
  makeArt();fallen_art::init();desert_art::make();sand_prison::make();initHoverArt();
  makeSkillArt();makeTowerRoomArt();tower_stairs::make();tower_furniture::make();prepareCanvas(1);
@@ -30,6 +31,7 @@ int main(int argc,char** argv){
  auto playCount=[](const Game& world,Cue cue){
   return std::count_if(world.sounds.begin(),world.sounds.end(),[cue](const SoundEvent& e){return e.cue==cue;});
  };
+ regional_enemy_art::loadBaseSheets(true);
  const auto& hornBack=regional_enemy_art::cinderhornBack;
  check(hornBack.art.id&&hornBack.silhouette.id&&
        hornBack.alpha.size()==size_t(hornBack.art.width)*hornBack.art.height,

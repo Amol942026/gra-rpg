@@ -6,7 +6,7 @@ Rectangle introDialogueBox(){return {112,626,1216,222};}
 Rectangle introNextButton(){Rectangle box=introDialogueBox();return {box.x+box.width-34-162,794,162,40};}
 void startIntro(){
     quickPickerSlot=-1;developerActive=developerMenuOpen=false;developerError.clear();
-    towerPanelOpen=false;towerPanelObject=-1;towerPage=0;game.cancelBow();intro.begin();towerStory={};welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=weaponWheelOpen=false;
+    towerPanelOpen=false;towerPanelObject=-1;towerPage=0;game.cancelBow();intro.begin(game.heroName);towerStory={};welcome=help=paused=audioOpen=statsOpen=skillsOpen=spellBookOpen=weaponWheelOpen=false;
     dragging={};audioDragging=-1;nearbyPage=0;hovered={};
 }
 void applyIntroArrival(){
@@ -63,16 +63,15 @@ void storyWrappedText(const std::string& text,float x,float y,float width,float 
 Rectangle storyPortraitFrame(){const auto box=introDialogueBox();return {box.x+21,box.y+21,180,180};}
 constexpr float StoryTextLeft=345.f,StoryTextWidth=947.f;
 
-void drawStoryDialogue(const StoryLine& current,size_t turn,size_t total,const std::string& text,bool complete,bool controls,float age){
+void drawStoryDialogue(const StoryLine& current,const std::string& text,bool complete,bool controls,float age){
     Rectangle box=introDialogueBox();panel(box,rgb(15,20,31,248));uiFrameBorder(box,1.5f,rgb(104,88,121));
     Color speaker=current.mage?rgb(191,148,243):Gold;
     rect(box.x,box.y,4,box.height,speaker);
     dialogue_portraits::draw(current.mage?dialogue_portraits::Speaker::Eldrin:dialogue_portraits::Speaker::Wanderer,
                              storyPortraitFrame(),speaker,dialogue_portraits::pose(current.text,age,complete||!controls));
     line(329,649,329,824,Fade(speaker,.29f));
-    txt(current.mage?"ELDRIN":"WĘDROWIEC",StoryTextLeft,647,23,speaker,true);
+    txt(current.mage?"ELDRIN":game.heroName,StoryTextLeft,647,23,speaker,true);
     txt(current.mage?"Strażnik Pieczęci Popiołu":"Strażnik żaru",StoryTextLeft,678,15,Muted);
-    txt(TextFormat("%02d / %02d",int(turn)+1,int(total)),1222,653,14,Muted);
     line(StoryTextLeft,706,1294,706,Fade(speaker,.23f));
     // Break the complete line first so a word never jumps rows as it appears.
     size_t consumed=0;float y=718;
@@ -92,26 +91,121 @@ void drawStoryDialogue(const StoryLine& current,size_t turn,size_t total,const s
 void drawIntroDialogue(){
     if(intro.phase!=IntroPhase::Dialogue&&intro.phase!=IntroPhase::Charging)return;
     const bool charging=intro.phase==IntroPhase::Charging;
-    drawStoryDialogue(intro.current(),intro.line,IntroDialogue.size(),charging?intro.current().text:intro.visibleText(),
+    drawStoryDialogue(intro.current(),charging?intro.current().text:intro.visibleText(),
                       charging||intro.textComplete(),!charging,intro.age);
+}
+void drawPrologueRoom(float t){
+    const auto sky=eldrin_art::chamber;
+    if(!sky.id){intro_art::observatory(t,false);return;}
+    const float h=1440.f*sky.height/sky.width;
+    const auto off=panelOrigin();
+    rect(-off.x,-off.y,viewWidth(),900+2*off.y,rgb(10,12,23));
+    DrawTexturePro(sky,{0,0,float(sky.width),float(sky.height)},{0,17,1440,h},{},0,WHITE);
+    // Keep the architecture and the horizon fixed even on very wide displays.
+    for(int side:{0,1})
+        DrawRectangleGradientH(side?1272:0,17,168,int(h),side?BLANK:rgb(10,12,23,255),side?rgb(10,12,23,255):BLANK);
+    DrawRectangleGradientV(0,17,1440,126,rgb(9,12,24,202),BLANK);
+    DrawRectangleGradientV(0,520,1440,125,BLANK,rgb(10,12,23));
+    DrawRectangleGradientH(0,55,395,102,rgb(8,10,20,208),BLANK);
+    for(float x:{40.f,89.f,1349.f,1382.f}){
+        float pulse=.14f+.034f*std::sin(t*6+x)+.021f*std::sin(t*9.3f+x);
+        intro_art::glow(x,294,94,105,Fade(rgb(250,148,60),pulse));
+        intro_art::glow(x,490,80,40,Fade(Gold,pulse*.55f));
+    }
+    for(int i=0;i<48;i++){
+        float f=std::fmod(t*(.052f+i%5*.006f)+i*.237f,1.f);
+        float x=210+(i*137)%1030+13*std::sin(t*.53f+i);
+        intro_art::star(x,491-365*f,.85f+.36f*(i%3),Fade(rgb(255,215,146),.54f*std::sin(PI*f)));
+    }
+    // Cracks in the seal, seen above the distant ridge.
+    for(int i=0;i<3;i++){
+        const V a{515.f+196*i,127.f+46*(i%2)};
+        float pulse=.64f+.2f*std::sin(t*2.7f+i*3)+.09f*std::sin(t*7.7f+i);
+        const auto fissure=[&](V from,int count,float dx,float dy,int n){
+            for(int j=0;j<count;j++){
+                float s=std::sin((j+1)*1.72f+i*6.6f+n);
+                V to=from+V{dx+8*s,dy+2*std::cos(j*3.4f)};
+                float k=(1-float(j)/count)*pulse;
+                for(int l=3;l>=0;l--)line(from.x,from.y,to.x,to.y,
+                    Fade(l?rgb(248,34,32):rgb(255,192,151),k*(l?.225f:1.f)),(l?l*3.8f:1.75f)*k+.4f);
+                from=to;
+            }
+        };
+        fissure(a,7,1,8,1);fissure(a,5,-4,-7,4);fissure(a,4,7,-4,2);
+    }
+}
+void drawStageSpeech(Vector2 hero,const ChamberCast& cast,float t){
+    if(intro.phase!=IntroPhase::Dialogue||intro.textComplete())return;
+    const auto& cue=intro.current();
+    const auto words=dialogue_portraits::pose(cue.text,intro.age,false);
+    if(words.x<.025f)return;
+    const bool mage=cue.mage;
+    Vector2 at=hero;
+    if(mage){
+        if(!eldrin_art::paint.id)return;
+        const auto& rig=tower_idle_data::Eldrin;
+        const Vector2 pin=tower_idle::pose(rig,t).points[4*rig.cols+6];
+        at=eldrin_art::contactPoint(cast.mage,cast.mageSize,{pin.x-9.f,pin.y+6.6f});
+    }
+    if(!mage){
+        // Right-facing profile. Keep the corner fixed inside the cheek.
+        // Articulation happens at the front edge, just below the nose.
+        const float u=std::clamp(words.x,0.f,1.f)*.5f;
+        const float gap=3.52f*sun_wind::at(sun_wind::lipDrop,u);
+        const float reach=sun_wind::at(sun_wind::lipReach,u);
+        const float x=at.x,y=at.y;
+        const Vector2 corner{x-2.65f-.35f*words.y,y+.30f};
+        const Vector2 upper{x+1.93f+(.2f+.64f*words.z)*reach,y-.19f};
+        const Vector2 lower{upper.x-.14f-.60f*reach,y+.26f+gap};
+        const auto profile=[&]{
+            intro_art::shape({x,y+gap*.38f},{
+              {corner,{x-.90f,y+.35f},{x+.64f,y-.47f},upper},
+              {upper,{upper.x-.28f,y+.1f},{lower.x-.32f,lower.y-.23f},lower},
+              {lower,{x+.14f,y+.40f+gap*.97f},{x-1.42f,y+.46f},corner}},rgb(69,32,25));
+            intro_art::stroke(corner,{x-1,y+.63f},{x+.32f,lower.y+.65f},lower,.9f,rgb(172,100,72));
+            intro_art::stroke({x-.39f,y-.47f},{x+.45f,y-.77f},{upper.x-.7f,y-.66f},upper,.75f,rgb(190,123,88));
+            if(words.w>.1f&&gap>1)line(upper.x-1.65f,y+.29f,upper.x-.36f,y+.16f,Fade(rgb(241,201,156),words.w*.64f),.61f);
+        };
+        if(!actor_art::drawWithEdgeCoverage(BLANK,{x-6,y-3},{x+6,y+6},profile))profile();
+        return;
+    }
+    const float open=sun_wind::at(sun_wind::jaw,std::clamp(words.x,0.f,1.f)*5/12);
+    const float width=2.85f*(1+.18f*words.y-.18f*words.z);
+    const float drop=3.9f*open;
+    const float x=at.x,y=at.y;
+    const auto lips=[&]{
+        const Vector2 left{x-width,y},right{x+width,y+.3f};
+        intro_art::shape({x,y+drop*.44f},{{left,{x-width*.62f,y-.8f},{x+width*.73f,y-1},right},
+           {right,{x+width*.65f,y+drop*1.21f},{x-width*.68f,y+drop*1.3f},left}},rgb(60,27,24));
+        intro_art::stroke(left,{x-width*.72f,y+drop*1.4f},{x+width*.5f,y+drop*1.26f},right,.92f,rgb(188,129,99));
+        if(words.w>.1f)line(x-width*.61f,y+.05f,x+width*.55f,y+.15f,Fade(rgb(243,212,176),words.w*.83f),.76f);
+    };
+    if(!actor_art::drawWithEdgeCoverage(BLANK,{x-7,y-3},{x+7,y+7},lips))lips();
 }
 void drawIntroChamber(){
     float t=intro.time,charge=intro.phase==IntroPhase::Charging?storyEase(intro.age/IntroSequence::ChargeTime):intro.phase==IntroPhase::Departing?1:0;
-    intro_art::observatory(t,false);world_shadows::draw();intro_art::observatoryObjects(t);
+    const ChamberCast cast(t);
+    drawPrologueRoom(t);world_shadows::draw();
+    if(!eldrin_art::chamber.id)intro_art::observatoryObjects(t);
     for(int i=0;i<5;i++){
         float a=-PI*.5f+i*2*PI/5+t*.12f,x=720+std::cos(a)*83,y=337+std::sin(a)*28+std::sin(t*2+i)*5;
         line(720,351,x,y,Fade(Gold,.18f));ellipse(x,y+12,15,5,Fade(rgb(169,126,216),.12f));
-        diamond(x,y,8,18,rgb(216,186,130));diamond(x-2,y-3,3,9,rgb(255,235,188));
+        intro_art::glow(x,y,33,38,Fade(Gold,.19f+.07f*std::sin(t*2+i)));
+        icon(item(Kind::DawnShard),x,y,.85f,1,false);
+        intro_art::star(x-3,y-9,1.8f,Fade(Text,.55f+.4f*std::sin(t*2+i)));
     }
     drawStoryPortal(510,539,1.2f,t,.25f+charge*.75f);
-    AnimationState pose;pose.direction=Direction::E;pose.idleTime=t;
+    const auto& pose=cast.pose;Vector2 mouth{};actor_art::storyLipAnchor=&mouth;
     actor_art::shadowCacheKey=0;
     actor_art::draw(0,510,532-charge*24,2.5f,pose,0,!game.equipment[1].empty(),!game.equipment[2].empty(),archetype(game.equipment[0].kind),false,BLANK,nullptr,-1,-1,-1,game.ammoCount(),false,&game.equipment);
     actor_art::shadowCacheKey=-1;
-    drawStoryMage(930,505,2.7f,t,charge);
+    actor_art::storyLipAnchor=nullptr;
+    eldrin_art::drawContact(cast.mage,cast.mageSize);
+    eldrin_art::draw(cast.mage,cast.mageSize,t,charge);
+    drawStageSpeech(mouth,cast,t);
     if(charge>0){
         for(int i=0;i<5;i++)ellipse(510,460-charge*50,58+i*13,90+i*16,Fade(rgb(168,116,242),charge*.025f));
-        intro_art::stroke({847-charge*24,373-charge*35},{741,349},{609,379},{510,482-charge*24},
+        intro_art::stroke(eldrin_art::contactPoint(cast.mage,cast.mageSize,{57,42}),{741,349},{609,379},{510,482-charge*24},
                           2+charge*3,Fade(rgb(191,153,250),charge*.45f));
     }
     rect(-panelOrigin().x,-panelOrigin().y,viewWidth(),55,rgb(5,8,16));rect(-panelOrigin().x,860+panelOrigin().y,viewWidth(),40,rgb(5,8,16));

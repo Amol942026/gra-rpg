@@ -12,12 +12,22 @@ std::string towerInteractionHint(WorldHover hit){
     if(const auto* keys=towerActionKeys(hit))return std::string("Użyj ")+keys+".";
     return game.towerUseAllowed()?"Podejdź bliżej.":"";
 }
+// Attack in the card is the basic, unblocked hit against zero armour.
+// Do not use rounded text for combat. The difficulty multiplier applies
+// once, after mitigation, and the same attack can be fractional here.
+std::string enemyAttackText(const Enemy& enemy){
+    const int tenths=int(std::lround(10.f*difficultyRules(game.difficulty).damage(float(enemy.damage()))));
+    std::string value=std::to_string(tenths/10);
+    if(tenths%10)value+=","+std::to_string(tenths%10);
+    return value;
+}
 std::string enemyTactic(const Enemy& enemy){
     if(enemy.highOwl())return "Wysoko w locie · użyj łuku.";
     if(enemy.type==CopperOwl){
+        if(enemy.owlFlight==ridge::Flight::Gust)return "Podmuch odpycha · użyj łuku lub czaru.";
         if(enemy.owlFlight==ridge::Flight::Exposed)return "Oślepiona światłem · osłabiona obrona.";
         if(enemy.owlFlight==ridge::Flight::Dive)return "Pikuje · zejdź z linii uderzenia.";
-        return "Atak szponami i wir powietrzny";
+        return "Szpony, tornado i odpychający podmuch.";
     }
     if(enemy.type==BellKeeper&&!enemy.abilityBusy())return "Głos zatopionego dzwonu i więzy topieli";
     if(enemy.activeAbility()!=EnemyAbility::None){
@@ -42,8 +52,8 @@ Inspection inspectWorld(WorldHover hit) {
         info.hp=enemy->hp;info.maxHp=enemy->maxHp;
         info.armor=game.enemyDefense(*enemy,DamageType::Physical);
         info.ward=game.enemyDefense(*enemy,DamageType::Magic);
-        info.detail=std::string(enemy->attackType()==DamageType::Magic?"Atak magiczny  ":"Atak fizyczny  ")+std::to_string(enemy->damage());
-        if(!game.developerSession)info.detail+="   ·   "+std::to_string(stats.experience)+" PD";
+        info.detail=std::string(enemy->attackType()==DamageType::Magic?"Atak magiczny  ":"Atak fizyczny  ")+enemyAttackText(*enemy);
+        info.detail+="   ·   "+std::to_string(stats.experience)+" PD";
         info.secondary=enemyTactic(*enemy);
     }else if(hit.kind==HoverKind::Shrine&&game.shrine(hit.index)){
         const auto& desc=Game::ShrineTypes[hit.index];
@@ -60,9 +70,12 @@ Inspection inspectWorld(WorldHover hit) {
         info.source=hit.kind;info.name=hit.index==1?"Schody w górę":"Schody w dół";info.kind="Przejście między piętrami";
         info.detail=std::string("Cel: ")+TowerFloors[std::clamp(game.towerFloor+hit.index,0,TowerFloorCount-1)].name;
         info.secondary=towerInteractionHint(hit);
-    }else if(hit.kind==HoverKind::TowerObject&&game.inTower()&&hit.index>=0&&hit.index<int(towerFurnishings(game.towerFloor).size())){
-        int type=towerFurnishings(game.towerFloor)[hit.index].type;info.source=hit.kind;info.name=towerObjectName(type);info.kind=type==MerchantObjectType?"Handlarz / przyjazny NPC":TowerFloors[game.towerFloor].name;
+    }else if(hit.kind==HoverKind::TowerObject&&game.inTower()&&hit.index>=0&&hit.index<int(game.furnishings().size())){
+        int type=game.furnishings()[hit.index].type;info.source=hit.kind;info.name=towerObjectName(type);info.kind=type==MerchantObjectType?"Handlarz / przyjazny NPC":TowerFloors[game.towerFloor].name;
         switch(type){
+        case CharmerObjectType:
+         info.kind="Zaklinacz kobr / przyjazny NPC";
+         info.detail=game.cobraQuest==CobraQuest::Delivered?"Niedługo ruszy z karawaną.":"Szuka pięciu łusek kobry piaskowej.";break;
         case MerchantObjectType:info.detail="Kupuje i sprzedaje sprzęt oraz materiały.";break;
         case 4:info.detail="Odnawia całe zdrowie i manę.";break;
         case 5:case 6:info.detail="Kroniki krainy i jej strażników.";break;
@@ -83,7 +96,7 @@ Inspection inspectWorld(WorldHover hit) {
         if(e->type==CopperOwl&&e->dying())info.detail="Zaczekaj, aż Sowa osiądzie.";
         else if(!Game::lootCount(e->loot))info.detail=e->type==CopperOwl?"Sowa czuwa nad doliną.":"Ciało jest puste.";
         else if(!game.canUseFieldObject())info.detail=fieldWaitHint();
-        else if(!game.corpseReachable(e->id))info.detail="Podejdź bliżej (maks. 2,5 pola).";
+        else if(!game.corpseReachable(*e))info.detail="Podejdź bliżej (maks. 2,5 pola).";
         else if(game.openedCorpse==e->id)info.detail="Wybierz przedmiot lub „Weź wszystko”.";
         else info.detail="Kliknij PPM, aby zobaczyć łup.";
     }else if(hit.kind==HoverKind::Chest){
@@ -106,12 +119,13 @@ Inspection inspectWorld(WorldHover hit) {
             info.detail="Korba obraca miedziane zwierciadło.";
             const auto mirror=game.ridgeMirrorAt(game.props[hit.index].pos,.01f);
             if(mirror>=0&&game.canUseFieldObject()){
-                if(game.reachableRidgeMirror()!=mirror)info.secondary="Podejdź bliżej.";
-                else info.secondary=mirror==0?"E kieruje światło na schody.":mirror==1?
-                     "E otwiera bramę, Shift+E skarbiec.":"E obraca, Shift+E obraca wstecz.";
+                if(game.thawingBarrier(mirror)<0&&game.reachableRidgeMirror()!=mirror)info.secondary="Podejdź bliżej.";
+                else info.secondary=ridgeMirrorPrompt(game,mirror);
             }
         }else if(game.props[hit.index].type==13){
-            if(game.canUseFieldObject())info.secondary=game.portalReachable(game.props[hit.index].pos)?"Użyj E / LPM / PPM.":"Podejdź bliżej.";
+            if(game.location==WorldLocation::Forest){
+                info.name="Próg Eldrina";info.detail="Nieaktywny portal przybycia.";info.secondary="Nie prowadzi z powrotem do wieży.";
+            }else if(game.canUseFieldObject())info.secondary=game.portalReachable(game.props[hit.index].pos)?"Użyj E / LPM / PPM.":"Podejdź bliżej.";
         }else info.secondary="Blokuje ruch i przeturlanie.";
     }else if(hit.kind==HoverKind::Forage){
         const Item* value=game.get({Place::Forage,hit.index});if(!value||value->empty())return info;
@@ -124,6 +138,7 @@ Inspection inspectWorld(WorldHover hit) {
         info.detail=std::string(rarityName(itemRarity(*value)))+"  ·  Ilość: "+std::to_string(value->count);
         if(isAmmo(value->kind)&&ammoType(value->kind).bonus)
             info.detail+=" · Atak +"+std::to_string(ammoType(value->kind).bonus);
+        if(isGrimoire(value->kind))info.detail=bookBonus(value->kind)+" · bez bloku PPM";
         if(shieldCapacity(value->kind))info.detail=std::string(rarityName(itemRarity(*value)))+" · "+shieldCondition(*value);
         if(isTrophy(value->kind))info.detail="Miron zapłaci "+std::to_string(itemStackValue(*value))+" złota za "+std::to_string(value->count)+" szt.";
         info.secondary=game.reachable({Place::Ground,hit.index})?"Przeciągnij łup do plecaka.":"Podejdź bliżej, aby podnieść.";

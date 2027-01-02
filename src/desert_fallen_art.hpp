@@ -103,12 +103,12 @@ inline void scarab(Rig& rig,Pose pose){
  const Color seam=rgb(64,39,40);
  const auto p=[&](float r,float f,float z){return pose.point(r,f,z);};
  const auto& ability=enemyAbilityProfile(9);
- const float recover=pose.special-ability.windup;
- const float charge=(pose.special<0?0:recover<0?enemy_death::window(pose.special,0,ability.windup):
-                  1-enemy_death::window(recover,0,.24f))*(1-pose.fold);
- const float stomp=(pose.special<0?0:enemy_death::window(recover,0,.085f)*
-                         (1-enemy_death::window(recover,.085f,.30f)))*(1-pose.fold);
- const float walk=pose.stride()*(1-charge),front=pose.attack*(1-pose.fold);
+ const float t=pose.special<0?0.f:pose.special/(ability.windup+.4f);
+ const float charge=sun_wind::at(sun_wind::shellRise,t)*(1-pose.fold);
+ const float stomp=sun_wind::at(sun_wind::shellSlam,t)*(1-pose.fold);
+ const float raise=sun_wind::at(sun_wind::clawLift,t)*(1-pose.fold);
+ const float walk=pose.stride()*(1-std::max(charge,stomp));
+ const float front=pose.special<0?pose.attack*(1-pose.fold):0.f;
  const float walkBob=std::cos(pose.state.phase*4*PI)*.85f*walk;
  const auto walkAxis=desert_motion::scarabStepAxis(pose.state);
  const float tip=pose.lower(.18f,.88f),release=pose.lower(.03f,.24f)*(1-pose.lower(.28f,.60f));
@@ -119,12 +119,13 @@ inline void scarab(Rig& rig,Pose pose){
   const float stride=step.travel*walk*desert_motion::ScarabStride;
   const float right=stride*walkAxis.x*pose.side,forward=stride*walkAxis.y;
   const float lift=step.lift*walk*8.3f;
-  const float brace=(i==2?charge*3+stomp*3:0);
-  const auto root=p(side*11.5f,f,17+walkBob-(uphill?3:9)*tip);
+  const float toe=i==2?raise:0.f;
+  const float brace=(i==2?3*raise+4*stomp:1.75f*charge);
+  const auto root=p(side*11.5f,f,17+walkBob-(uphill?3:9)*tip+(2+3*i)*charge-3*stomp);
   const auto knee=p(side*(25+brace-fold*(uphill?6:1.5f))+right*.56f,
-                    f+forward*.58f-fold*(i==1?5:8),10+lift*.24f+3*release-(uphill?2.4f:6)*fold);
-  const auto ankle=p(side*(33+brace-(uphill?12:3)*fold)+right,f+forward-7+(uphill?10:14)*fold,
-                    2.7f+lift+release*(uphill?6:2)+(uphill?2:0)*tip);
+                    f+forward*.58f-fold*(i==1?5:8),10+lift*.24f+3*release+13*toe+3*charge-2*stomp-(uphill?2.4f:6)*fold);
+  const auto ankle=p(side*(33+brace-(uphill?12:3)*fold)+right,f+forward-7+(uphill?10:14)*fold+11*toe+6*stomp*(i==2),
+                    2.7f+lift+15*toe+release*(uphill?6:2)+(uphill?2:0)*tip);
   rig.tapered(root,knee,5.3f,4.8f,deep,.83f);
   rig.tapered(root+(knee-root)*.20f,knee,4.8f,4.6f,copper,.73f,9);
   rig.rounded(knee,{5.3f,4.9f,5.0f},under);
@@ -132,13 +133,15 @@ inline void scarab(Rig& rig,Pose pose){
   rig.tapered(ankle,ankle+p(-side*4,4+fold*(uphill?1:3),-1.25f),2.2f,2.0f,under,.22f);
   if(i!=1)rig.spike(ankle,ankle+p(side*2.0f,-2,-.65f),1.4f,1.4f,patina);
  }
- const auto bank=pose.tilt({2*pose.recoil+3*tip,-3+2*tip,25+walkBob-10.1f*tip+4.5f*charge-2.8f*stomp},
-                            48*tip-12*pose.recoil,-12*tip,13*charge-7*stomp-5*tip);
+ const auto bank=pose.tilt({2*pose.recoil+3*tip,-3+2*tip,25+walkBob-10.1f*tip+6.2f*charge-4.1f*stomp},
+                            48*tip-12*pose.recoil,-12*tip,18*charge-9*stomp-5*tip);
  rig.setAttachment(&bank);
  rig.rounded({0,-1,-5.5f},{38,44,16},under);
  rig.rounded({0,-1,-1},{41,48,24},deep);
  for(float side:{-1.f,1.f}){
-  const float gap=1.6f*tip+1.15f*charge;
+  const float gap=1.6f*tip+2.25f*charge;
+  if(charge>.025f)rig.tapered({side*gap,-17,10},{side*gap,10,10.5f},1.6f*charge,1.3f,
+        rgb(235,143+int(charge*92),73+int(charge*76)),.54f);
   rig.rounded({side*(9.6f+gap),-3+side*.9f,3+side*.48f},{18.7f,42.8f,28.5f},copper,109);
   rig.tube({{side*6,-23,7},{side*13,-19,10.7f},{side*17,-12,13},
             {side*18,-3,14},{side*16,7,13.1f},{side*11,15,9}},1.35f,1.34f,bright);
@@ -156,8 +159,8 @@ inline void scarab(Rig& rig,Pose pose){
  rig.tube({{-12,16,7},{-7,14,11},{0,14,12.3f},{7,14,11},{12,16,7}},
           1.5f,1.5f,bright);
  rig.setAttachment(nullptr);
- const auto head=pose.tilt({5*tip,20+4.5f*front+stomp*3,19-11.9f*tip+6*charge-3.6f*stomp},
-                           19*tip,-16*tip,11*charge-9*stomp);
+ const auto head=pose.tilt({5*tip,20+4.5f*front+stomp*3,19-11.9f*tip+10*charge-5*stomp},
+                           19*tip,-16*tip,18*charge-11*stomp);
  rig.setAttachment(&head);
  rig.rounded({0,0,0},{23,20,14},deep);
  rig.rounded({0,2,2.6f},{18,16,10.7f},shade(copper,1.16f),109);
@@ -328,12 +331,21 @@ inline void cobra(Rig& rig,Pose pose){
  rig.setAttachment(nullptr);
 }
 
+// Map both timers onto one continuous clip. Death samples the same
+// position at the start of collapse. Sand prison has its own gesture.
+inline float duneTime(float windup,float strike){
+ const float prepare=meleeWindup(DesertBossType),span=prepare+meleeRecovery(DesertBossType);
+ return windup>0?(prepare-windup)/span:strike>0?1-strike/span:-1;
+}
 inline void dune(Rig& rig,Pose pose){
  const Color sand=pose.flash?Text:rgb(219,175,108),dark=pose.flash?Text:rgb(144,93,54),amber=rgb(246,202,105);
- const float walk=pose.stride(),front=pose.attack*(1-pose.fold);
+ const float walk=pose.stride(),gesture=pose.special<0?pose.attack:0.f;
+ const float lift=(sun_wind::at(sun_wind::duneLift,pose.special)+gesture*.62f)*(1-pose.fold);
+ const float front=sun_wind::at(sun_wind::duneReach,pose.special)*(1-pose.fold);
+ const float clasp=sun_wind::at(sun_wind::duneClasp,pose.special)*(1-pose.fold);
  const float collapse=pose.lower(.06f,.91f);
  const float sway=std::sin(pose.state.idleTime*1.5f)*3*(1-pose.fold)
-                  +creature_motion::sample(5,pose.state.phase).sway*walk*4-8*pose.recoil;
+                  +creature_motion::sample(5,pose.state.phase).sway*walk*4-8*pose.recoil+3*lift-6*front;
  const auto at=[&](P3 p){return sandCollapse(p,collapse,pose.side);};
  sandMound(rig,sway,sand,collapse,pose.side,pose.flash);
  // The limbs run into the same sand surface as the moving crest.
@@ -348,11 +360,33 @@ inline void dune(Rig& rig,Pose pose){
    rig.tapered(knee,foot,21*shrink,18*shrink,dark,.35f,pose.flash?-1:creature_paint::SandCell);
   }
   for(float side:{-1.f,1.f}){
-   const auto shoulder=at({side*42,6,49+sway});
-   const auto hand=at({side*(64-front*29-25*sink),27+front*48-12*sink,16+front*15});
-   rig.tapered(shoulder,hand,28*shrink,23*shrink,sand,.35f,pose.flash?-1:creature_paint::SandCell);
-   for(int i=0;i<4;i++)rig.form(hand+P3{(i-1.5f)*7,10+i*3.f,-4+i%2*3.f}*shrink,
-                               P3{6,8,4}*shrink,shade(sand,.83f+i*.08f));
+   // Splayed elbows keep the palm outside the wide base of the dune.
+   // Fold the knuckles first, then extend them along the sand at impact.
+   const int paint=pose.flash?-1:creature_paint::SandCell;
+   // Rounded joints also support hero skins. Their creature tiles start at 100.
+   const int joint=pose.flash?-1:100+creature_paint::SandCell;
+   const P3 shoulder=at({side*42-6,9+10*front,50+sway+4*lift});
+   const P3 elbow=at({side*(66+6*lift-19*front-16*sink),15+36*front,31+21*lift-6*front});
+   const P3 wrist=at({side*(68-10*lift-40*front-21*sink),35+45*front+6*lift,16+51*lift-9*front});
+   auto segment=[&](P3 a,P3 b,float w,float h,float taper,float light){
+    rig.tapered(a,b,w*shrink,h*shrink,shade(sand,light),taper,paint);
+   };
+   segment(shoulder,elbow,30,27,.73f,.98f);
+   rig.rounded(elbow,P3{22,22,20}*shrink,shade(sand,.95f),joint);
+   segment(elbow,wrist,22,20,.62f,.98f);
+   const P3 palm=wrist+P3{-side*3,6+clasp,2*lift-1}*shrink;
+   rig.rounded(palm,P3{20,17,11}*shrink,sand,joint);
+   for(int i=0;i<4;i++){
+    const float offset=i-1.5f,len=(i==1?14:i==3?9:12);
+    const P3 base=palm+P3{side*offset*4.15f,3.8f,0}*shrink;
+    const P3 bend=base+P3{side*offset*1.35f,len*.54f,1.5f*lift-1.4f}*shrink;
+    const P3 tip=bend+P3{side*offset*.55f,len*(.51f-.34f*clasp),-2-5*clasp}*shrink;
+    segment(base,bend+(bend-base)*.10f,4.5f,5.1f,.86f,1.02f);
+    segment(bend,tip,3.95f,4.3f,.53f,.93f);
+   }
+   const P3 thumb=palm+P3{-side*11,2,-1}*shrink;
+   segment(palm,thumb,7,6,.76f,.99f);
+   segment(thumb,thumb+P3{side*(clasp*4-1),7,-1-clasp*3}*shrink,5.2f,5,.54f,.91f);
   }
  }
  const float open=1-pose.lower(.16f,.78f);
@@ -402,5 +436,6 @@ inline void buildDesertDeath(Rig& rig,const Enemy& e,float progress){
  const float fold=enemy_death::window(time,.06f,.89f);
  const float recoil=.45f*enemy_death::window(time,0,.21f)*(1-enemy_death::window(time,.24f,.58f));
  desert_fallen_art::drawPose(rig,e.type,{float(e.deathSide()),time,fold,recoil,e.deathMotion,std::max(0.f,e.deathAttack),
-                                       false,(e.type==CopperScarabType||e.type==SandCobraType)?e.deathSpecial:-1.f});
+                                       false,e.type==DesertBossType?desert_fallen_art::duneTime(e.deathWindup,e.deathStrike):
+                                       (e.type==CopperScarabType||e.type==SandCobraType)?e.deathSpecial:-1.f});
 }

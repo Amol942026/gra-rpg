@@ -5,6 +5,16 @@
 void closeWeaponTests(){
     auto base=emptyArena();base.shrines={};base.player={44,45};base.level=15;
     base.learnedSpells=AllSpells;base.skillRanks.fill(1);
+    for(int id=1;id<int(Spell::Count);++id){
+        auto g=base;g.selectedSpell=Spell(id);g.mana=0;
+        check(!g.spell({1,0})&&g.spellGestureProgress()<0,"failed spell has no hand animation");
+        g.mana=g.maxMana();
+        check(g.spell({1,0})&&g.spellGestureProgress()==0,"all spells start the two-hand cast");
+        for(int i=0;i<15;i++)g.update(1.f/60,{},false);
+        check(g.spellGestureProgress()>.35f&&g.spellGestureProgress()<.5f,"cast advances with simulation time");
+        for(int i=0;i<25;i++)g.update(1.f/60,{},false);
+        check(g.spellGestureProgress()<0,"the casting hands return to the equipped grip");
+    }
     base.bag[10]=item(Kind::Arrow,0,20);
     const V axis{1,0};
     for(float dt:{.05f,1.f/60,1.f/240}){
@@ -149,17 +159,33 @@ void combatPressTests() {
         check(reach.beginMeleeHold(direction*-1)&&reach.releaseMeleeHold(direction)&&reach.enemies[0].hp<100,
               "a sword tap reaches 2.06 map units forward in each direction, using the release aim");
         check(reach.enemies[1].hp==100&&reach.combatImpacts.size()==1,"a sword tap leaves the nearer rear enemy unharmed");
-        for(Kind weapon:{Kind::None,Kind::Axe,Kind::CopperHatchet,Kind::BasaltCleaver}){
+        Game fists=emptyArena();fists.equipment[0]={};
+        for(float distance:{.96f,1.14f,-.87f,1.55f}){
+            const V at=fists.player+normalized(direction)*distance;
+            fists.enemies.push_back({100+int(fists.enemies.size()),2,at,at,200,200});fists.enemies.back().windup=.8f;
+        }
+        check(fists.beginMeleeHold(direction*-1)&&fists.releaseMeleeHold(direction)&&fists.enemies[0].hp==200,"jab winds up before hitting");
+        for(int i=0;i<10;i++)fists.update(1.f/60,{},false);
+        check(fists.enemies[0].hp<200&&fists.enemies[0].hp>=198&&fists.enemies[1].hp==200&&fists.enemies[2].hp==200&&fists.enemies[3].hp==200,"only one close enemy ahead takes the weak fist hit");
+        for(float reach:{1.32f,1.48f}){
+            Game jab=emptyArena();jab.equipment[0]={};
+            V at=jab.player+normalized(direction)*reach;
+            jab.enemies.push_back({100,2,at,at,200,200});jab.enemies.back().windup=.8f;
+            jab.beginMeleeHold(direction);jab.releaseMeleeHold(direction);
+            for(int i=0;i<10;i++)jab.update(1.f/60,{},false);
+            check((jab.enemies[0].hp<200)==(reach<Game::PunchReach),"right jab contact follows its extended reach");
+        }
+        for(Kind weapon:{Kind::Axe,Kind::CopperHatchet,Kind::BasaltCleaver}){
             Game group=emptyArena();
-            group.equipment[0]=weapon==Kind::None?Item{}:item(weapon);
+            group.equipment[0]=item(weapon);
             const V forward=normalized(direction),side{-forward.y,forward.x};
             for(V offset:{forward*1.55f+side*.68f,forward*1.55f-side*.68f,forward*-1.45f}){
                 const V at=group.player+offset;
                 group.enemies.push_back({100+int(group.enemies.size()),2,at,at,200,200});
                 group.enemies.back().windup=.8f;
             }
-            check(group.beginMeleeHold(direction*-1)&&group.releaseMeleeHold(direction),"aim a short chop or unarmed swing on release");
-            if(weapon!=Kind::None)for(int i=0;i<AxeImpactFrame;i++)group.update(1.f/60,{},false);
+            check(group.beginMeleeHold(direction*-1)&&group.releaseMeleeHold(direction),"aim a short chop on release");
+            for(int i=0;i<AxeImpactFrame;i++)group.update(1.f/60,{},false);
             check(group.enemies[0].hp<200&&group.enemies[1].hp<200&&group.enemies[2].hp==200,
                   "both enemies in front take damage without striking a closer enemy behind the hero");
         }

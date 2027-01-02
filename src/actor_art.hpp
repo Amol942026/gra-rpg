@@ -6,10 +6,12 @@
 #include "raymath.h"
 #include "sword_pose.hpp"
 #include "hero_motion.hpp"
+#include "inventory_icons.hpp"
 #include "hero_bow_motion.hpp"
 #include "hero_quiver.hpp"
 #include "hero_sheath.hpp"
 #include "shield_stow.hpp"
+#include "scout_gesture.hpp"
 #include "weapon_profiles.hpp"
 #include "weapon_stow.hpp"
 #include "spear_motion.hpp"
@@ -45,6 +47,7 @@ inline int sceneDepthOrder=0;
 inline float sceneDepthStep=.01f;
 inline RenderTexture2D edgeCoverage{};
 inline Shader actorResolve{},actorRim{};
+inline int resolveProfile=-1;
 inline int rimSampleBounds=-1,rimFootprint=-1;
 inline void initEdgeCoverage(){
  // One shared scratch target, even on high DPI displays. Only the current
@@ -61,6 +64,7 @@ inline void initEdgeCoverage(){
  actorResolve=LoadShaderFromMemory(nullptr,R"GLSL(#version 330
 in vec2 fragTexCoord;
 uniform sampler2D texture0;
+uniform vec2 profile;
 out vec4 finalColor;
 vec4 row(vec2 uv,vec2 dx){
  return (texture(texture0,uv-dx)+2.0*texture(texture0,uv)+texture(texture0,uv+dx))*0.25;
@@ -68,9 +72,26 @@ vec4 row(vec2 uv,vec2 dx){
 void main(){
  vec2 stepUV=vec2(1.5625)/vec2(textureSize(texture0,0));
  vec2 dx=vec2(stepUV.x,0.0),dy=vec2(0.0,stepUV.y);
- finalColor=(row(fragTexCoord-dy,dx)+2.0*row(fragTexCoord,dx)+row(fragTexCoord+dy,dx))*0.25;
+ finalColor=profile.y<3.0?texture(texture0,fragTexCoord):
+    (row(fragTexCoord-dy,dx)+2.0*row(fragTexCoord,dx)+row(fragTexCoord+dy,dx))*0.25;
+ if(profile.x<0.5)return;
+ vec2 d=vec2(profile.y)/vec2(textureSize(texture0,0));
+ vec4 a=texture(texture0,fragTexCoord+vec2(d.x,0)),b=texture(texture0,fragTexCoord-vec2(d.x,0));
+ vec4 c=texture(texture0,fragTexCoord+vec2(0,d.y)),e=texture(texture0,fragTexCoord-vec2(0,d.y));
+ vec4 avg=(a+b+c+e)*.25;
+ if(profile.x<1.5){
+    // Filter coverage only at an outer edge, in premultiplied space.
+    float slope=max(abs(a.a-b.a),abs(c.a-e.a));
+    finalColor=mix(finalColor,avg,.25*smoothstep(.12,.75,slope));
+ }else{
+    // Keep the obsidian highlights, never sharpen across the silhouette.
+    float inner=min(min(a.a,b.a),min(c.a,e.a));
+    vec3 relief=clamp(finalColor.rgb-avg.rgb,vec3(-.12),vec3(.12));
+    finalColor.rgb=clamp(finalColor.rgb+relief*.92*smoothstep(.78,.97,min(finalColor.a,inner)),vec3(0),vec3(finalColor.a));
+ }
 })GLSL");
  if(actorResolve.id==rlGetShaderIdDefault())actorResolve={};
+ resolveProfile=actorResolve.id?GetShaderLocation(actorResolve,"profile"):-1;
  // An offset copy of every translucent part can tint the whole body. For
  // painted layers, dilate the completed silhouette and keep only its outside.
  actorRim=LoadShaderFromMemory(nullptr,R"GLSL(#version 330
@@ -120,7 +141,7 @@ inline Vector2 reserveSpriteDepth(){
  if(clear)clear(0x00000100); // GL_DEPTH_BUFFER_BIT
  return {-.95f,.90f};
 }
-template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 depthMin,Vector2 depthMax,Paint&& paint,float rimRadius,Rectangle visible={},bool fixedProjection=false){
+template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 depthMin,Vector2 depthMax,Paint&& paint,float rimRadius,Rectangle visible={},bool fixedProjection=false,int finish=0){
     static const auto get=reinterpret_cast<void(*)(unsigned,int*)>(glfwGetProcAddress("glGetIntegerv"));
     static const auto enabled=reinterpret_cast<unsigned char(*)(unsigned)>(glfwGetProcAddress("glIsEnabled"));
     if(shadowBuilding||!get||!enabled||!edgeCoverage.id||depthMax.x<depthMin.x)return false;
@@ -240,10 +261,15 @@ template<class Paint>inline bool drawWithEdgeCoverage(Color outline,Vector2 dept
         DrawTexturePro(edgeCoverage.texture,src,dst,{},0,outline);
         EndShaderMode();
     }
-    if(n==4)BeginShaderMode(actorResolve);
+    const bool resolve=n==4||(finish&&resolveProfile>=0);
+    if(resolve){
+        BeginShaderMode(actorResolve);
+        const Vector2 profile{float(finish),float(n)};
+        SetShaderValue(actorResolve,resolveProfile,&profile,SHADER_UNIFORM_VEC2);
+    }
     DrawTexturePro(edgeCoverage.texture,src,dst,{},0,WHITE);
     if(!ground.level())rlPopMatrix();
-    if(n==4)EndShaderMode();
+    if(resolve)EndShaderMode();
     native_world::endBlendMode();
     if(mask)restoreScissor();
     return true;
@@ -272,6 +298,7 @@ struct Face {
     std::array<Vector2,4> uv{};
 };
 inline bool paintCovers(const Face& face,Vector2 uv){
+    if(face.textureId&&face.textureId==inventory_icons::bookAtlas.id)return true;
     if(creature_paint::opaqueCobraTexture(face.textureId)||creature_paint::forestTexture(face.textureId))return true;
     if(face.textureId==hero_paint::turn::atlas.id)return hero_paint::turn::opaque(uv,face.color.r);
     return face.textureId==creature_paint::atlas.id?creature_paint::opaque(uv):hero_paint::opaque(uv);
@@ -423,6 +450,8 @@ inline void drawActorOutline(const std::vector<Face>& faces,Color color){
  }
  submitActorBatch(rlGetTextureIdDefault(),count);
 }
+// The profile in the prologue follows the head bone, including its idle lean.
+inline thread_local Vector2* storyLipAnchor=nullptr;
 class Rig {
 public:
     using Deform=P3(*)(P3,const void*);
@@ -441,12 +470,13 @@ private:
     float shadowLift=shadowElevation;
     Vector2 hitLean{};
     Vector2 depthMin{1e9f,1e9f},depthMax{-1e9f,-1e9f};
-    bool filterEdges=false;
+    bool filterEdges=false,skinAA=false;
     void includePoint(Vector2 p){
         depthMin.x=std::min(depthMin.x,p.x);depthMin.y=std::min(depthMin.y,p.y);
         depthMax.x=std::max(depthMax.x,p.x);depthMax.y=std::max(depthMax.y,p.y);
     }
 public:
+    Vector2 lipAnchor{};
     Rig(float px,float py,float size,Direction dir,bool collect=false):x(px),y(py),scale(size),collectShadow(collect||(shadowBuilding&&shadowCasting)) {
         setFacing(int(dir)*PI/4);
     }
@@ -467,6 +497,7 @@ public:
     void moveAnchor(float px,float py){
         float dx=px-x,dy=py-y;if(std::abs(dx)+std::abs(dy)<.00001f)return;
         for(auto& face:faces)for(auto& p:face.points){p.x+=dx;p.y+=dy;}
+        lipAnchor.x+=dx;lipAnchor.y+=dy;
         depthMin.x+=dx;depthMin.y+=dy;depthMax.x+=dx;depthMax.y+=dy;x=px;y=py;
     }
     void fitProjectedBounds(Rectangle body,Rectangle shadow,float amount){
@@ -501,7 +532,7 @@ public:
     }
     void setSmoothSurfaces(){smoothSurfaces=true;}
     void setCreatureSurfaces(){smoothSurfaces=true;softBeams=true;}
-    void setEdgeCoverage(){filterEdges=true;}
+    void setEdgeCoverage(bool bare=false){filterEdges=true;skinAA=bare;}
     void setHitLean(Vector2 lean){hitLean=lean;}
     void setGroundBounded(){groundBounded=true;}
     void setRun(float amount){runLean=std::clamp(amount,0.f,1.f)*.12f;runSin=std::sin(runLean);runCos=std::cos(runLean);}
@@ -543,7 +574,6 @@ public:
     }
     const shadow_geometry::Polygons& shadows()const{return shadowFaces;}
     void drawShadow(float opacity=1)const{shadow_geometry::raster(shadowFaces,opacity);}
-private:
     // Adjacent faces of a curved part share these values for this pose only.
     // Keep shading and coverage per face, including the original draw order.
     struct Corner {Vector2 body,shadow;float depth;};
@@ -553,6 +583,9 @@ private:
         if(groundBounded)p.z=std::max(.5f,p.z);
         return {project(p),collectShadow?groundProject(p):Vector2{},(p.r*ry+p.f*fy)*.86f+p.z*.52f};
     }
+private:
+    // Reuse vertices projected for a single part, before any pose change.
+    static const Corner& corner(const Corner& p){return p;}
     void projectedFace(const Corner& a,const Corner& b,const Corner& c,const Corner& d,Color col,float lighting=1){
         // Capture every physical surface, including surfaces hidden from the camera.
         if(collectShadow&&col.a>=160){
@@ -584,15 +617,18 @@ private:
         if(faces.size()!=before){auto& f=faces.back();f.smooth=true;f.vertexColors={ca,cb,cc,cd};}
     }
 public:
-    void face(P3 a,P3 b,P3 c,P3 d,Color col,float lighting=1) {
+    template<class Point=P3>
+    void face(const Point& a,const Point& b,const Point& c,const Point& d,Color col,float lighting=1) {
         projectedFace(corner(a),corner(b),corner(c),corner(d),col,lighting);
     }
-    void surfaceQuad(P3 a,P3 b,P3 c,P3 d,Color ca,Color cb,Color cc,Color cd){
+    template<class Point=P3>
+    void surfaceQuad(const Point& a,const Point& b,const Point& c,const Point& d,Color ca,Color cb,Color cc,Color cd){
         coloredFace(corner(a),corner(b),corner(c),corner(d),ca,cb,cc,cd);
     }
     // Opaque woven and forged panels use the existing face, so joints, picking,
     // anti-aliasing and the ground shadow all follow the same silhouette.
-    void attireQuad(P3 a,P3 b,P3 c,P3 d,Color ca,Color cb,Color cc,Color cd,
+    template<class Point=P3>
+    void attireQuad(const Point& a,const Point& b,const Point& c,const Point& d,Color ca,Color cb,Color cc,Color cd,
                     int cell,float u0,float v0,float u1,float v1,float topSpan=1,float bottomSpan=1){
         const auto before=faces.size();
         surfaceQuad(a,b,c,d,ca,cb,cc,cd);
@@ -605,6 +641,19 @@ public:
         f.uv={hero_paint::uv(cell,u(u0,topSpan),v0),hero_paint::uv(cell,u(u1,topSpan),v0),
               hero_paint::uv(cell,u(u1,bottomSpan),v1),hero_paint::uv(cell,u(u0,bottomSpan),v1)};
         for(Color& tint:f.vertexColors)tint=shade(tint,1.48f);
+    }
+    // Sample only the inked interior of each page. The binding is a
+    // separate, opaque silhouette and stays visible when seen edge-on.
+    void bookPage(int index,int half,const std::array<P3,4>& panel,Color fallback,bool flash){
+        const auto tex=inventory_icons::bookAtlas.id;
+        const Color page=tex&&!flash?WHITE:fallback;
+        const auto before=faces.size();
+        surfaceQuad(panel[0],panel[1],panel[2],panel[3],page,page,shade(page,.90f),shade(page,.90f));
+        if(before==faces.size()||!tex||flash)return;
+        auto& f=faces.back();f.textureId=tex;
+        const float u=(index%2)*.5f,v=(index/2)*.5f;
+        const float a=u+(half?.50f:.16f)*.5f,b=u+(half?.84f:.50f)*.5f;
+        f.uv={Vector2{a,v+.115f},Vector2{b,v+.115f},Vector2{b,v+.348f},Vector2{a,v+.348f}};
     }
     void paintedCreatureQuad(const std::array<P3,4>& points,const std::array<Vector2,4>& uv,
                              const std::array<float,4>& light,int cell,Color fallback){
@@ -646,7 +695,8 @@ public:
     }
     // Paint follows the same articulated surfaces and depth test as equipment.
     // Decals add no shadow geometry; their silhouette is already in the body.
-    void decal(P3 a,P3 b,P3 c,P3 d,int cell,float u0=0,float v0=0,float u1=1,float v1=1,Color tint=WHITE,bool back=false){
+    template<class Point=P3>
+    void decal(const Point& a,const Point& b,const Point& c,const Point& d,int cell,float u0=0,float v0=0,float u1=1,float v1=1,Color tint=WHITE,bool back=false){
         if(!hero_paint::atlas.id)return;
         bool saved=collectShadow;collectShadow=false;size_t before=faces.size();
         if(back)face(d,c,b,a,tint);else face(a,b,c,d,tint);
@@ -687,6 +737,8 @@ public:
             vertical={(edge.y-pivot.y)/len,(pivot.x-edge.x)/len};
         }
         const Vector2 horizontal{-vertical.y,vertical.x};
+        lipAnchor={pivot.x+scale*(horizontal.x*8.15f-vertical.x*5.7f),
+                             pivot.y+scale*(horizontal.y*8.15f-vertical.y*5.7f)};
         const float span=covered?22.4f:24.9f;
         const float height=span*(.88f+.12f*std::min(1.10f,projectedLength));
         // The gentle depth crown lets a weapon pass in front or behind the
@@ -1175,7 +1227,7 @@ public:
             // The contour belongs to the resolved silhouette. Packing faces
             // on the CPU must not switch it back to individual wire edges.
             const bool contour=outline.a&&opacity==255&&softBeams&&actorRim.id&&rimSampleBounds>=0;
-            if(drawWithEdgeCoverage(outline,depthMin,depthMax,[&]{draw(contour?BLANK:outline,false);},contour?2.f:0.f))return;
+            if(drawWithEdgeCoverage(outline,depthMin,depthMax,[&]{draw(contour?BLANK:outline,false);},contour?2.f:0.f,{},false,skinAA?1:0))return;
         }
         // In transparent targets material decals must not erase the solid
         // skin's alpha where their texture fades out.
@@ -1396,7 +1448,7 @@ inline bool drawLayeredActor(const Enemy& e,float x,float y,float size,Color out
   hit=paint(rim?BLANK:outline);
   varkhor_death_art::coverageBias=saved;
  };
- if(drawWithEdgeCoverage(outline,low,high,shaded,rim,coverage,!live||!e.alive))return hit;
+ if(drawWithEdgeCoverage(outline,low,high,shaded,rim,coverage,!live||!e.alive,e.type==ObsidianSentinelType&&e.alive?2:0))return hit;
  return paint(outline);
 }
 
@@ -1405,7 +1457,7 @@ inline bool draw(int species,float x,float y,float size,const AnimationState& st
                  float attack=0,bool helmet=false,bool shield=false,Kind weapon=Kind::Sword,bool flash=false,
                  Color outline=BLANK,const Vector2* probe=nullptr,float roll=-1,float swingProgress=-1,float bowDraw=-1,int quiverArrows=3,bool empowered=false,const std::array<Item,6>* equipment=nullptr,float guardianThrow=-1,float knockdown=-1,float fallR=0,float fallF=-1,
                  PowerStyle power=PowerStyle::Count,float powerAge=0,float windup=-1,float enemyMelee=-1,Vector2 hitLean={},
-                 Silhouette* fallbackSilhouette=nullptr,HeroReaction reaction={},float special=-1,float bowRelease=-1,float bowPreparation=1.f,Kind ammunition=Kind::Arrow) {
+                 Silhouette* fallbackSilhouette=nullptr,HeroReaction reaction={},float special=-1,float bowRelease=-1,float bowPreparation=1.f,Kind ammunition=Kind::Arrow,float casting=-1) {
     if(species-1==CopperOwl){
         Enemy e{};e.type=CopperOwl;e.animation=state;
         if(attack>0){e.owlFlight=ridge::Flight::Dive;e.owlClock=std::min(1.f,attack)*ridge::Dive;}
@@ -1438,7 +1490,7 @@ inline bool draw(int species,float x,float y,float size,const AnimationState& st
     if(species==0){appearance=equipment?heroAppearance(*equipment):legacyHeroAppearance(helmet,shield,weapon);weapon=appearance[0].shape;helmet=appearance[1].present();shield=appearance[2].present();}
     bool rolling=species==0&&roll>=0;
     bool archer=species==0&&weapon==Kind::Bow;
-    bool striking=species==0&&weapon!=Kind::None&&!archer&&!rolling&&(swingProgress>=0||attack>0);
+    bool striking=species==0&&!archer&&!rolling&&(swingProgress>=0||attack>0);
     float strikeProgress=swingProgress>=0?swingProgress:std::asin(std::clamp(attack,0.f,1.f))/PI;
     float tuck=rolling?std::clamp(std::min(roll,1-roll)/.18f,0.f,1.f):0;
     tuck=tuck*tuck*(3-2*tuck);
@@ -1459,11 +1511,11 @@ inline bool draw(int species,float x,float y,float size,const AnimationState& st
     if(cached)rig.moveAnchor(x,y);
     if(!cached){
     if(shadowBuilding&&!recycledRigs.empty()){working.reuseStorage(recycledRigs.back());recycledRigs.pop_back();}
-    rig.setEdgeCoverage();
+    rig.setEdgeCoverage(species==0&&!appearance[3].present());
     rig.setHitLean(hitLean);
 
     if(species==0){
-        buildHero(rig,lift,stride,cycle,tuck,helmet,shield,weapon,flash,rolling,striking,strikeProgress,bowDraw,quiverArrows,run,empowered,state,roll,appearance,knockdown,fallR,fallF,power,powerAge,windup,reaction,bowRelease,bowPreparation,ammunition);
+        buildHero(rig,lift,stride,cycle,tuck,helmet,shield,weapon,flash,rolling,striking,strikeProgress,bowDraw,quiverArrows,run,empowered,state,roll,appearance,knockdown,fallR,fallF,power,powerAge,windup,reaction,bowRelease,bowPreparation,ammunition,casting);
     } else {
         const CreaturePose pose{species-1,state,attack,flash,guardianThrow,enemyMelee,special};
         if(shadowBuilding&&!probe&&shadowCacheKey>=100&&creaturePreparation.queue(shadowCacheKey,working,pose))return false;
@@ -1496,6 +1548,7 @@ inline bool draw(int species,float x,float y,float size,const AnimationState& st
             first=second;
         }
     }
+    if(species==0&&storyLipAnchor)*storyLipAnchor=rig.lipAnchor;
     rig.draw(outline);
     return false;
 }
@@ -1521,7 +1574,7 @@ inline bool drawPlayer(const Game& g,float x,float y,float size=1,const Animatio
              &g.equipment,-1,fall,fallR,fallF,special?PowerStyle::Count:g.activePowerVisual(),g.powerVisualAge(),
              special?-1:g.powerWindupProgress(),-1,{},fallbackSilhouette,reaction,-1,
              !special&&g.bowReleaseTime>0?1-g.bowReleaseTime/(g.lastBowPower?powerAttack(PowerStyle::Bow).duration:.18f):-1,
-             special?-1.f:g.bowNockProgress(),ammo.kind);
+             special?-1.f:g.bowNockProgress(),ammo.kind,special?-1.f:g.spellGestureProgress());
 }
 template<class Draw> bool drawHitSprite(float y,Vector2 lean,const Vector2* probe,Draw draw){
  if(shadowBuilding||(lean.x==0&&lean.y==0))return draw(probe);
@@ -1558,7 +1611,8 @@ inline bool drawEnemy(const Enemy& e,float x,float y,Color outline=BLANK,const V
  int previous=shadowCacheKey;if(probe&&pickingFromPreparedFrame)shadowCacheKey=100+e.id;
  bool hit=draw(e.type+1,x,y,1,e.animation,e.attackPose(),false,false,Kind::Sword,false,outline,probe,-1,-1,-1,3,false,nullptr,
                e.boulderProgress(),-1,0,-1,PowerStyle::Count,0,-1,e.type==BoarType?e.boarVisualPhase():e.heavyMeleePhase(),lean,
-               nullptr,{},(e.type==CopperScarabType||e.type==SandCobraType)&&e.abilityBusy()?e.abilityAge:-1.f);
+               nullptr,{},e.type==DesertBossType?desert_fallen_art::duneTime(e.windup,e.strike):
+               (e.type==CopperScarabType||e.type==SandCobraType)&&e.abilityBusy()?e.abilityAge:-1.f);
  shadowCacheKey=previous;return hit;
 }
 }

@@ -78,21 +78,25 @@ void difficultyTests(std::ostream* report){
    for(int i=0;i<CorpseLootSize;i++)check(foe.loot[i].kind==predicted[i].kind,"corpse contains the selected roll");
   }
   constexpr int seeds=4000;
-  std::array<int,TreasureCount> rare{},local{},veryRare{};
+  std::array<int,TreasureCount> rare{},local{},veryRare{},rolls{},regionalRolls{};
   bool valid=true;
-  for(unsigned seed=0;seed<seeds;seed++)for(const auto& chest:makeTreasure(seed,mode)){
-   const auto bonus=chest.loot[RegionalChestSlot];
-   valid&=regionalGear(bonus.kind)&&regionalRealm(bonus.kind)==regionIndex(chest.location);
-   local[chest.id]+=itemRarity(bonus)>=Rarity::Rare;
-   veryRare[chest.id]+=itemRarity(bonus)>=Rarity::VeryRare;
-   if(chest.id!=RidgeVaultChest)for(int n=0;n<LegacyChestSlots;n++)
-    rare[chest.id]+=itemRarity(chest.loot[n])>=Rarity::Rare;
+  for(unsigned seed=0;seed<seeds;seed++)for(const auto& chest:makeTreasure(seed,mode))for(auto value:chest.loot){
+   if(value.empty()||specialArrow(value.kind))continue;
+   if(regionalGear(value.kind)){
+    valid&=regionalRealm(value.kind)==regionIndex(chest.location);
+    regionalRolls[chest.id]++;
+    local[chest.id]+=itemRarity(value)>=Rarity::Rare;
+    veryRare[chest.id]+=itemRarity(value)>=Rarity::VeryRare;
+   }else if(chest.id!=RidgeVaultChest){
+    rolls[chest.id]++;
+    rare[chest.id]+=itemRarity(value)>=Rarity::Rare;
+   }
   }
   check(valid,"regional items respect all eleven treasure locations");
   const auto chance=mode==Difficulty::Easy?1.2:mode==Difficulty::Hard?.8:1.;
   for(int i=0;i<TreasureCount;i++){
-   if(i!=RidgeVaultChest)check(std::abs(rare[i]/double(seeds*LegacyChestSlots)-.25*chance)<.018,"standard chest rarity matches difficulty");
-   check(std::abs(local[i]/double(seeds)-.45*chance)<.03&&std::abs(veryRare[i]/double(seeds)-.10*chance)<.018,
+   if(i!=RidgeVaultChest)check(rolls[i]>seeds&&std::abs(rare[i]/double(rolls[i])-.25*chance)<.018,"standard chest rarity matches difficulty");
+   check(regionalRolls[i]>seeds*.72&&std::abs(local[i]/double(regionalRolls[i])-.45*chance)<.03&&std::abs(veryRare[i]/double(regionalRolls[i])-.10*chance)<.018,
          "all regional chest slots including the vault scale their two rare tiers");
    if(report)*report<<"difficulty-chest\t"<<int(mode)<<'\t'<<i<<'\t'<<rare[i]<<'\t'<<local[i]<<'\t'<<veryRare[i]<<'\t'<<seeds<<'\n';
   }

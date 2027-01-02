@@ -67,8 +67,8 @@ int main(int argc,char** argv){
  check(game.equipment[1].empty()&&game.bag[10].kind==Kind::Helmet,"cursor movement resets a pending double click");
  inventoryClicks.clear();click(bagRect(10),83);paused=true;point(bagRect(10));leftClickGameplay({},83.15);paused=false;click(bagRect(10),83.25);
  check(game.equipment[1].empty()&&game.bag[10].kind==Kind::Helmet,"opening a menu invalidates an old click pair");
- inventoryClicks.clear();game.bag[11]=item(Kind::Boots);click(bagRect(10),84);click(bagRect(11),84.15);
- check(game.equipment[1].empty()&&game.equipment[4].empty(),"clicks on different backpack items cannot form an equip action");
+ inventoryClicks.clear();game.equipment[4]=item(Kind::ScoutBoots);game.bag[11]=item(Kind::Boots);click(bagRect(10),84);click(bagRect(11),84.15);
+ check(game.equipment[1].empty()&&game.equipment[4].kind==Kind::ScoutBoots,"clicks on different backpack items cannot form an equip action");
  inventoryClicks.clear();game.bag[12]=item(Kind::Health,0,3);game.hp=10;doubleClick(bagRect(12),85);
  check(game.bag[12].count==3&&game.hp==10,"non-equipment double clicks do not accidentally use potions");
  reset();game.bag[10]=item(Kind::Helmet);point(bagRect(10));leftClickGameplay({},90);point(bagRect(11));release();click(bagRect(11),90.15);

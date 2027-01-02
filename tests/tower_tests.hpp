@@ -3,6 +3,38 @@
 
 void towerTests(){
     {
+        Game base;base.enterMageTower();base.dawnQuest=DawnQuest::AtTower;
+        // The middle stones are occupied while Samir visits. Exercise both
+        // layouts, keeping the original trajectory after the caravan leaves.
+        Game guest=base;guest.collectedFragments=1;
+        base.collectedFragments=2;
+        check(!guest.walkable(CharmerPosition)&&base.walkable(CharmerPosition),"the guest leaves the hearth after the second shard");
+        for(int mode=0;mode<3;mode++)for(int hz:{20,30,60,72,144,240,360}){
+            Game g=guest;g.player=CharmerPosition+V{1.48f,-.4f};
+            V toward=normalized(CharmerPosition-g.player);
+            if(mode==2)check(g.startRoll(toward),"roll toward the guest");
+            for(int i=0;i<hz/2;++i){
+                g.update(1.f/hz,toward,false,mode==1);
+                check(g.walkable(g.player)&&distance(g.player,CharmerPosition)>=.8399f,"walking, running or rolling cannot pass through Samir");
+            }
+        }
+        // Move right along the oblique hearth, from the left-hand stones
+        // onto the raised centre. Short frames used to stick at their join.
+        const V landing[]={{11.929f,7.397f},{12.355f,7.335f},{12.915f,6.899f}};
+        for(int mode=0;mode<3;mode++)for(int hz:{20,30,60,72,144,240,360}){
+            Game g=base;g.player={11.225173f,7.29685688f};
+            const V right{1,-1};
+            if(mode==2)check(g.startRoll(right),"roll beside the hearth");
+            bool clear=true;
+            for(int i=0;i<hz/2;i++){
+                g.update(1.f/hz,right,false,mode==1);
+                clear=clear&&g.walkable(g.player);
+            }
+            check(clear&&distance(g.player,landing[mode])<.01f,
+                  "walk, sprint and roll follow the same hearth stones at every update rate");
+        }
+    }
+    {
         Game walk(12593);walk.enterMageTower();walk.finishTowerReturn();
         auto skirt=[&](int floor,V centre,float radius){
             walk.towerFloor=floor;
@@ -79,9 +111,9 @@ void towerTests(){
     g.finishTowerReturn();check(!g.storyBlocked()&&g.dawnQuest==DawnQuest::AtTower,"finishing the cinematic unlocks the tower instead of teleporting to the forest");
     check(!g.drop({Place::Bag,8},g.player)&&!g.use({Place::Bag,8})&&!g.transfer({Place::Bag,8},{Place::Equip,5}),"quest artifact cannot be discarded, consumed or equipped");
     g.addGround(item(Kind::Health),g.player);int towerDrop=g.ground.back().id;
-    check(!g.transfer({Place::Bag,8},{Place::Ground,towerDrop})&&!g.transfer({Place::Ground,towerDrop},{Place::Bag,8})&&g.bag[8].kind==Kind::DawnShard,"both swap directions protect the artifact from ending on the ground");
+    check(!g.transfer({Place::Bag,8},{Place::Ground,towerDrop})&&g.transfer({Place::Ground,towerDrop},{Place::Bag,8})&&g.bag[8].kind==Kind::DawnShard&&!g.get({Place::Ground,towerDrop}),"ground pickup leaves the artifact in place");
     check(g.transfer({Place::Bag,8},{Place::Bag,10})&&!g.towerReturnPending&&g.dawnFragments()==1,"reordering the artifact does not replay the cinematic or add progress");
-    check(g.transfer({Place::Ground,towerDrop},{Place::Bag,8}),"normal tower ground loot remains collectible");
+    check(!g.transfer({Place::Ground,towerDrop},{Place::Bag,8}),"tower ground loot cannot be collected twice");
     check(!g.mageReachable(),"Eldrin conversation requires actually approaching the NPC");
     for(int i=0;i<95;i++)g.update(1.f/60,{0,-1},false);
     check(g.mageReachable()&&distance(g.player,TowerArrival)>1,"tower supports walking from the arrival point into conversation range");

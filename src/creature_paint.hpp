@@ -8,10 +8,10 @@ inline constexpr int RockCell=17,SandCell=18;
 inline Texture2D atlas{};
 inline Texture2D cobraSkin{};
 inline Texture2D cobraParts{};
-inline Texture2D forestPaint{};
+inline Texture2D forestPaint{},flankPaint{};
 enum ForestPaint { WolfPelt=24,BoarPelt,OldBone,OldIron,WolfRuff,BoarMuzzle,WolfLeg,BoarLeg };
 inline bool forestCell(int cell){return cell>=WolfPelt&&cell<=BoarLeg;}
-inline bool forestTexture(unsigned id){return id&&id==forestPaint.id;}
+inline bool forestTexture(unsigned id){return id&&(id==forestPaint.id||id==flankPaint.id);}
 inline std::vector<unsigned char> alpha;
 inline bool detailed(){return atlas.width==4*DetailTile;}
 inline constexpr int CobraCell=10;
@@ -44,7 +44,14 @@ inline void filterAtlas(Texture2D& sheet,int bias){
 }
 inline void load(){
  if(atlas.id)return;
- constexpr const char* forest="assets/media/knieja-futro-kosci/okrywa.png";
+ constexpr const char* guardHair="assets/media/podszerstek/pelts.png";
+ if(!flankPaint.id&&FileExists(guardHair)){
+  flankPaint=LoadTexture(guardHair);
+  if(flankPaint.id&&flankPaint.width==1024&&flankPaint.height==512)filterAtlas(flankPaint,-43);
+  else if(flankPaint.id){UnloadTexture(flankPaint);flankPaint={};}
+ }
+ constexpr const char* coat="assets/media/kronika-kniei/okrywa.png";
+ const char* forest=FileExists(coat)?coat:"assets/media/knieja-futro-kosci/okrywa.png";
  if(!forestPaint.id&&FileExists(forest)){
   forestPaint=LoadTexture(forest);
   if(forestPaint.id){
@@ -78,12 +85,14 @@ inline void unload(){
  if(atlas.id)UnloadTexture(atlas);
  if(cobraSkin.id)UnloadTexture(cobraSkin);
  if(cobraParts.id)UnloadTexture(cobraParts);
+ if(flankPaint.id)UnloadTexture(flankPaint);flankPaint={};
  if(forestPaint.id)UnloadTexture(forestPaint);
  forestPaint={};
  atlas={};cobraSkin={};cobraParts={};alpha={};solidCobraSkin=false;
 }
 inline bool opaqueCobraTexture(unsigned id){return id&&(id==cobraSkin.id||id==cobraParts.id);}
 inline unsigned texture(int cell){
+ if(flankPaint.id&&(cell==WolfPelt||cell==WolfRuff||cell==WolfLeg||cell==BoarPelt))return flankPaint.id;
  if(forestCell(cell))return forestPaint.id;
  if(cell==CobraCell&&cobraSkin.id)return cobraSkin.id;
  if(cell>=CobraHoodFront&&cell<=CobraJaw)return cobraParts.id;
@@ -92,6 +101,16 @@ inline unsigned texture(int cell){
 }
 inline bool available(int cell){return texture(cell)!=0;}
 inline Vector2 uv(int cell,float u,float v){
+ if(flankPaint.id&&(cell==WolfRuff||cell==WolfLeg)){
+  // Legs, brush and muzzle take the midtones from the same coat as the
+  // flank. Wrapping the entire back-to-belly gradient on each small bone
+  // would repeat a bright stripe at every joint.
+  const float y=cell==WolfRuff?.25f+.30f*v:.24f+.23f*v;
+  return {(80+342*u)/1024.f,(18+476*y)/512.f};
+ }
+ if(flankPaint.id&&(cell==WolfPelt||cell==BoarPelt)){
+  return {((cell-WolfPelt)*512+18+476*u)/1024.f,(18+476*v)/512.f};
+ }
  if(forestCell(cell)){
   constexpr float inset=(DetailMargin+.5f)/DetailTile;
   const int index=cell-WolfPelt;

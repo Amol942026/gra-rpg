@@ -4,6 +4,7 @@
 #undef main
 #include <chrono>
 #include <cstring>
+#include <iostream>
 
 int main(int argc,char** argv){
  if(argc!=4||std::string_view(argv[1])!="--no-audio"||std::string_view(argv[2])!="--background-test")return 3;
@@ -13,6 +14,7 @@ int main(int argc,char** argv){
  if(!IsWindowReady()||!IsWindowHidden()||IsAudioDeviceReady())return 4;
  volcano_actors::cinderhorn_turn::load();
  regional_enemy_art::load();
+ regional_enemy_art::loadBaseSheets(true); // Original poses for the comparison below.
  if(!volcano_actors::cinderhorn_turn::ready())return 5;
 
  constexpr int width=230,height=225;

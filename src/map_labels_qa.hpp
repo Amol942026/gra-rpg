@@ -19,21 +19,41 @@ bool runMapLabelsQA(){
        "load the level, gold and armour icons");
  for(auto realm:{WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp,WorldLocation::Ridge}){
   game.activateField(realm);
+  if(game.inDesert()||game.inVolcano()){
+   const auto& throne=fieldRegion(realm,game.inDesert()?DesertBossHome:VolcanoBossHome);
+   const auto& entrance=fieldRegion(realm,game.inDesert()?DesertArrival:VolcanoArrival);
+   std::string objective=journal_ui::chapters[game.inDesert()?1:2].objective;
+   // Directions are relative to the portal. On the enlarged map both
+   // encounters are west of centre, far from the old compass quadrants.
+   check(std::string(dawnQuestHint(game)).find(game.inDesert()?"Tron Żywej Wydmy":"Tronu Serca Kaldery")!=std::string::npos&&
+         std::string(throne.id)==(game.inDesert()?"desert-boss":"volcano-boss")&&
+         objective.find(game.inDesert()?"Od Bramy Piasków":"Od Bramy Popiołu")!=std::string::npos&&
+         std::string(entrance.id)==(game.inDesert()?"desert":"volcano"),"journal directions match the entry and boss markers: "+std::string(throne.name));
+  }
   game.player=game.inRidge()?ridge::Roost:V{72,72};
-  game.enemies={game.makeEnemy(1220,game.enemies.front().type,game.player)};
+  // Test a plain red disc. Bosses have an extra gold diamond underneath.
+  const auto ordinary=std::find_if(game.enemies.begin(),game.enemies.end(),[](const auto& e){return !enemyBoss(e.type);});
+  check(ordinary!=game.enemies.end(),"an ordinary monster is available for the marker check");
+  if(ordinary==game.enemies.end())continue;
+  game.enemies={game.makeEnemy(1220,ordinary->type,game.player)};
   auto& e=game.enemies.front();
   auto at=[&](V position,bool visible){
    e.pos=position;
    BeginTextureMode(markers);ClearBackground(BLACK);drawEnemyMarkers(map);EndTextureMode();
    auto image=read(markers);
    const auto center=fieldMinimapPoint(map,position);
-   float sx=0,sy=0;int red=0;
+   // Coverage on black is proportional to the red channel. Counting
+   // opaque pixels alone biases the centroid at fractional coordinates.
+   float sx=0,sy=0,red=0;
    for(int y=0;y<image.height;++y)for(int x=0;x<image.width;++x){
     auto c=GetImageColor(image,x,y);
-    if(c.r>230&&c.g<70&&c.b<70){++red;sx+=x+.5f;sy+=y+.5f;}
+    if(c.r>0&&c.g<70&&c.b<70){
+     const float coverage=c.r/255.f;
+     red+=coverage;sx+=(x+.5f)*coverage;sy+=(y+.5f)*coverage;
+    }
    }
    UnloadImage(image);
-   return !visible?red==0:red>=4&&red<=9&&std::hypot(sx/red-center.x,sy/red-center.y)<.51f;
+   return !visible?red==0:red>5&&red<7.5f&&std::hypot(sx/red-center.x,sy/red-center.y)<.26f;
   };
   check(at(game.player+V{4,-2},true)&&at(game.player+V{-5,3},true),
         "small red marker follows both axes of field "+std::to_string(int(realm)));
@@ -52,8 +72,8 @@ bool runMapLabelsQA(){
  reset();
  for(int floor=0;floor<TowerFloorCount;floor++){
   game.towerFloor=floor;auto names=labels();
-  int stairs=0,merchants=0,mages=0;for(const auto& label:names){stairs+=label.name.find("SCHODY")==0;merchants+=label.name=="MIRON";mages+=label.name=="ELDRIN";}
-  check(stairs==0&&merchants==(floor==MerchantFloor)&&mages==(floor==0),"only NPCs get labels on floor "+std::to_string(floor+1));
+  int stairs=0,merchants=0,mages=0,guests=0;for(const auto& label:names){guests+=label.name=="SAMIR";stairs+=label.name.find("SCHODY")==0;merchants+=label.name=="MIRON";mages+=label.name=="ELDRIN";}
+  check(stairs==0&&merchants==(floor==MerchantFloor)&&mages==(floor==0)&&guests==(floor==0),"only NPCs get labels on floor "+std::to_string(floor+1));
  }
  // Check the actual key target where the cauldron and Miron are both in range.
  auto hint=[&](const char* name){
@@ -124,6 +144,33 @@ bool runMapLabelsQA(){
   check(!description.empty()&&(description.find("Shift+E")!=std::string::npos)==(i>0),
         "only a mirror with two directions advertises Shift+E");
  }
+ for(bool vaultFirst:{false,true}){
+  game.ridgeLight={};game.ridgeMelt={};
+  for(int barrier:{0,vaultFirst?2:1,vaultFirst?1:2}){
+   const int mirror=barrier==0?0:1;
+   game.player=ridge::Mirrors[mirror]+V{2,0};
+   const auto prop=std::find_if(game.props.begin(),game.props.end(),[&](const Prop& p){
+    return p.type==RidgeMirror&&distance(p.pos,ridge::Mirrors[mirror])<.01f;
+   });
+   WorldHover hit;hit.kind=HoverKind::Prop;hit.index=int(prop-game.props.begin());
+   check(game.useRidgeMirror(mirror,barrier==2),"begin melting the selected seal");
+   game.advanceSolarIce(ridge::MeltDuration*.5f);
+   const auto notice=hint("ZWIERCIADŁO");
+   check(game.thawingBarrier(mirror)==barrier&&notice.find("topnieje")!=std::string::npos&&
+         prop!=game.props.end()&&inspectWorld(hit).secondary==notice&&textWidth(notice,15)<=InspectionWidth,
+         "the mirror label and inspection describe the thaw instead of a blocked action");
+   if(!game.ridgeLight.gate)check(dawnQuestHint(game)==notice,"journal stops requesting a busy mirror");
+   const auto left=game.ridgeMelt;
+   check(game.useRidgeMirror(mirror,barrier!=2)&&left==game.ridgeMelt,"repeat or opposite input cannot restart a thaw");
+   game.advanceSolarIce(ridge::MeltDuration*.5f);
+   const auto after=hint("ZWIERCIADŁO");
+   check(game.thawingBarrier(mirror)<0&&after!=notice&&prop!=game.props.end()&&inspectWorld(hit).secondary==after&&
+         textWidth(after,15)<=InspectionWidth,"the same label and card change as soon as the ice is gone");
+   if(mirror==0||game.ridgeLight.gate==game.ridgeLight.vault)
+    check(after.find("E ·")==std::string::npos,"cleared targets have no redundant action hint");
+   else check((after.find("Shift+E")!=std::string::npos)==game.ridgeLight.gate,"only the unopened path is offered");
+  }
+ }
  game.player=ridge::Mirrors[0]+V{2,0};
  check(!hint("ZWIERCIADŁO").empty()&&game.startRoll({0,-1})&&hint("ZWIERCIADŁO").empty()&&
        !interactInReach(false),"a roll suspends both the mirror shortcut and its hint");
@@ -162,7 +209,8 @@ bool runMapLabelsQA(){
      for(const auto& label:names){
       const bool merchant=label.name=="MIRON";
       const auto box=mapNameplateBounds(label);
-      const auto foot=screen(merchant?MerchantPosition:MagePosition);
+      const bool samir=label.name=="SAMIR";
+      const auto foot=screen(samir?CharmerPosition:merchant?MerchantPosition:MagePosition);
       int inkBottom=-1,nameBottom=-1,hintTop=image.height;
       const int top=std::lround(box.y*renderScale),bottom=std::lround((box.y+box.height)*renderScale);
       for(int y=top;y<bottom;++y)for(int x=std::lround(box.x*renderScale);x<std::lround((box.x+box.width)*renderScale);++x){
@@ -177,10 +225,11 @@ bool runMapLabelsQA(){
             "the name sits immediately above its separate role or interaction prompt: "+label.name);
       int crown=overlay.texture.height;
       for(float phase:{0.f,.115f,.263f,.457f,.482f,.628f,.852f}){
-       const float t=phase*(merchant?miron_idle::Period:tower_idle_data::Eldrin.period);
+       const float t=phase*(merchant?miron_idle::Period:tower_idle_data::HallEldrin.period);
        BeginTextureMode(overlay);ClearBackground(BLANK);BeginMode2D({{0,0},{0,0},0,renderScale});
-       if(merchant)tower_furniture::drawSprite(tower_furniture::MerchantSprite,foot,1,WHITE,false,t);
-       else eldrin_art::draw(foot,1,t,0,false);
+       if(merchant)tower_furniture::drawSprite(tower_furniture::MerchantSprite,foot,tower_furniture::MerchantScale,WHITE,false,t);
+       else if(samir)charmer_art::draw(foot,t);
+       else eldrin_art::draw(foot,eldrin_art::WorldSize,t,0,false);
        EndMode2D();EndTextureMode();
        Image posed=read(overlay);
        // Restrict Eldrin's head measurement to the hood; his staff stands beside him.

@@ -42,8 +42,38 @@ void recoveryTimingTests(){
         check(activate(),"reactivate the skill on the first ready frame");
     }
 }
+void allocationPreviewTests(){
+    const auto base=emptyArena();
+    for(auto weapon:{Kind::None,Kind::Sword,Kind::Bow})for(const auto& ammo:AmmoTypes)for(bool gift:{false,true}){
+        auto g=base;
+        g.equipment[0]=weapon==Kind::None?Item{}:item(weapon);
+        if(weapon==Kind::Bow){
+            g.bag[10]=item(ammo.kind);
+            check(g.selectAmmo(ammo.kind),"preview uses the chosen ammunition");
+        }
+        earnLevel(g);
+        g.attackSeconds=gift?60:0;
+        const int shown=g.displayedAttack(5);
+        check(g.distribute({5,0,0,0,0,0})&&shown==g.displayedAttack(),"attack preview matches committed points with and without a weapon and shrine");
+        if(weapon==Kind::None){
+            check(shown==(gift?3:2)&&g.damage()==2,"fists do not get weapon strength or gear bonuses");
+            g.equipment[0]=item(Kind::Sword);
+            check(g.damage()==base.damage()+10,"equipping the sword applies the strength earned empty-handed");
+        }
+    }
+    for(bool developer:{false,true}){
+        auto g=base;
+        g.equipment[2]=item(Grimoires[0].kind);
+        g.developerSession=developer;
+        g.level=developer?100:2;
+        g.attributePoints=5;g.allocationRequired=true;
+        const int hp=g.maxHp(3),mana=g.maxMana(2);
+        check(g.distribute({0,0,0,0,3,2})&&hp==g.maxHp()&&mana==g.maxMana(),"HP and mana previews include current book and developer floors");
+    }
+}
 void progressionTests(){
     recoveryTimingTests();
+    allocationPreviewTests();
     check(experienceForLevel(1)==100&&experienceForLevel(2)==204&&experienceForLevel(3)==312&&experienceForLevel(5)==540,"new XP curve is slower with increasing per-level increments");
     for(int level=1;level<100000;level+=31)check(experienceForLevel(level+1)>experienceForLevel(level)&&experienceForLevel(level)>std::int64_t(level)*80,"XP cost rises and remains above the old curve across the supported save range");
     Game boundary=emptyArena();boundary.xp=experienceForLevel(1)-enemyInfo(0).experience-1;Enemy first{92,0,boundary.player,boundary.player,1,1};boundary.hit(first,10);

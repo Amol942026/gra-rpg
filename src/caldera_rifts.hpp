@@ -40,6 +40,18 @@ inline V unproject(float dx,float dy){return {dx/80+dy/40,dy/40-dx/80};}
 struct Outline {
  V lo{},hi{};
  std::vector<V> points;
+ // Bound the distance to the lip over a small square. Even with float
+ // roundoff its points are less than .18 tiles from the center. A cell
+ // can rule out contact, but the boundary still uses the original edges.
+ static constexpr int Scale=4;
+ static constexpr float Margin=.72f/Scale;
+ V origin{};
+ int stride=0,rows=0;
+ std::vector<float> cells;
+
+ static bool rayCrosses(V p,V a,V b){
+  return (a.y>p.y)!=(b.y>p.y)&&p.x<a.x+(b.x-a.x)*(p.y-a.y)/(b.y-a.y);
+ }
  template<size_t N> void trace(const Site& s,const V (&lip)[N]){
   lo=hi=s.center;
   for(V p:lip){
@@ -47,17 +59,41 @@ struct Outline {
    points.push_back(v);
    lo={std::min(lo.x,v.x),std::min(lo.y,v.y)};hi={std::max(hi.x,v.x),std::max(hi.y,v.y)};
   }
+  origin={std::floor(lo.x-2.f),std::floor(lo.y-2.f)};
+  stride=int(std::ceil(hi.x+2.f-origin.x))*Scale;
+  rows=int(std::ceil(hi.y+2.f-origin.y))*Scale;
+  cells.reserve(size_t(stride*rows));
+  for(int y=0;y<rows;y++)for(int x=0;x<stride;x++){
+   const V center=origin+V{(x+.5f)/Scale,(y+.5f)/Scale};
+   float gap=1e6f;
+   V a=points.back();
+   bool inside=false;
+   for(V b:points){
+    gap=std::min(gap,desertSegmentDistance(center,a,b));
+    if(rayCrosses(center,a,b))inside=!inside;
+    a=b;
+   }
+   cells.push_back(inside?-gap:gap);
+  }
  }
  bool overlaps(V a,V b,float pad)const{
   return a.x<=hi.x+pad&&a.y<=hi.y+pad&&b.x>=lo.x-pad&&b.y>=lo.y-pad;
  }
  bool blocks(V p,float pad)const{
   if(!overlaps(p,p,pad))return false;
+  if(pad>=0&&pad<=2.f){
+   const int x=int((p.x-origin.x)*Scale),y=int((p.y-origin.y)*Scale);
+   if(x>=0&&x<stride&&y>=0&&y<rows){
+    const float gap=cells[y*stride+x];
+    if(pad<gap-Margin)return false;
+    if(pad>=gap+Margin)return true;
+   }
+  }
   bool inside=false;
   V a=points.back();
   for(V b:points){
    if(desertSegmentDistance(p,a,b)<=pad)return true;
-   if((a.y>p.y)!=(b.y>p.y)&&p.x<a.x+(b.x-a.x)*(p.y-a.y)/(b.y-a.y))inside=!inside;
+   if(rayCrosses(p,a,b))inside=!inside;
    a=b;
   }
   return inside;

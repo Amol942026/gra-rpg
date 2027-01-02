@@ -82,15 +82,23 @@ inline void trunk(Rig& rig,float cycle,float rush,float wag,float flick,bool fla
 
 inline void head(Rig& rig,float earLag,bool flash,bool eyesClosed=false){
     const Color shoulder=finish(Shoulder,flash),bristle=finish(Bristle,flash);
-    const Color muzzle=finish(Muzzle,flash),nose=finish(Nose,flash);
+    const Color muzzle=finish({97,70,53,255},flash),nose=finish(Nose,flash);
     const Color hoofColor=finish(HoofColor,flash), ivory=finish(Ivory,flash);
-    const Color cheek=shade(shoulder,1.13f), gum=shade(muzzle,.44f);
-    forest_detail::surface(rig,{0,.6f,0.5f},{21,20.8f,19.8f},shoulder,Bristles,flash);
-    forest_detail::surface(rig,{0,7.4f,-2.7f},{17,17.1f,12.4f},cheek,Bristles,flash);
-    forest_detail::surface(rig,{0,13.7f,-5.f},{14.6f,13.7f,9.3f},muzzle,creature_paint::BoarMuzzle,flash);
+    const Color cheek=shade(shoulder,.98f), gum=shade(muzzle,.44f);
+    forest_detail::surface(rig,{0,.6f,0.5f},{21,20.8f,19.8f},shoulder,creature_paint::BoarPelt,flash);
+    forest_detail::surface(rig,{0,7.4f,-2.7f},{17,17.1f,12.4f},cheek,creature_paint::BoarPelt,flash);
+    forest_detail::surface(rig,{0,13.7f,-5.f},{14.6f,13.7f,9.3f},muzzle,creature_paint::BoarPelt,flash);
     rig.rounded({0,12.65f,-8.3f},{13.6f,11,4.8f},shade(bristle,1.23f));
     rig.rounded({0,19.1f,-5.4f},{14.6f,4.3f,8.5f},nose);
     for(float side:{-1.f,1.f}){
+        // Short bristles lie below the eyes, clear of tusk and snout.
+        for(int i=0;i<26;++i){
+            const float u=(i*23%29)/28.f,v=(i*17%27)/26.f;
+            const P3 root{side*(9.8f-.8f*u-1.6f*v),7*u,-4.8f*v};
+            const P3 end=root+P3{side*(1.7f+v),-2.4f-u,-1.15f-1.55f*v};
+            const P3 width{0,0,side*(.49f+.42f*u)};
+            rig.surfaceQuad(root,root+width,end+width*.12f,end,bristle,cheek,shade(cheek,1.44f),bristle);
+        }
         const P3 eye{side*7.9f,6.0f,2.6f};
         if(eyesClosed){
             const P3 lid=eye+P3{side*1.45f,.42f,-.32f};

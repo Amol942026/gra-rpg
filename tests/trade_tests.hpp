@@ -3,6 +3,28 @@ void tradeTests(){
  auto trader=[](){Game g;g.enterMageTower();g.towerFloor=MerchantFloor;g.dawnQuest=DawnQuest::AtTower;g.player=MerchantPosition+V{-1,0};return g;};
  auto same=[](const auto& a,const auto& b){for(size_t i=0;i<a.size();i++)if(a[i].kind!=b[i].kind||a[i].tier!=b[i].tier||a[i].count!=b[i].count)return false;return true;};
  Game g=trader();
+ {
+  auto pack=trader();
+  pack.bag.assign(InitialBagSlots,item(Kind::Sword));
+  pack.gold=150;pack.bag[27]=item(Kind::Gold,0,49);
+  check(pack.nextBagPrice()==200&&pack.buyBagUpgrade(30)==TradeResult::NotEnoughGold&&
+        pack.gold==150&&pack.bag[27].count==49&&pack.bag.size()==30,"insufficient funds leave full pack intact");
+  pack.bag[27].count=65;
+  check(pack.buyBagUpgrade(30)==TradeResult::Success&&pack.gold==0&&pack.bag[27].count==15&&
+        pack.bagCount(Kind::Sword)==29&&pack.bag.size()==35,"wallet and purse pay for five permanent slots");
+  pack.gold=1500;
+  check(pack.buyBagUpgrade(30)==TradeResult::InvalidItem&&pack.gold==1500,"stale quote cannot purchase another row");
+  check(pack.nextBagPrice()==500&&pack.buyBagUpgrade(35)==TradeResult::Success&&pack.nextBagPrice()==1000&&
+        pack.buyBagUpgrade(40)==TradeResult::Success&&pack.bag.size()==45&&pack.goldBalance()==15,"all three prices and rows");
+  check(!pack.nextBagPrice()&&pack.buyBagUpgrade(45)!=TradeResult::Success&&pack.bag.size()==45,"no fourth row");
+  pack=trader();pack.developerSession=true;pack.gold=10000;
+  pack.bag.resize(DeveloperBagLimit);
+  for(int n=0;n<3;n++)check(pack.nextBagPrice()==BagUpgradePrices[n]&&pack.buyBagUpgrade(400+5*n)==TradeResult::Success,"DEV buys the same row at the same price");
+  check(!pack.nextBagPrice()&&pack.bag.size()==415&&pack.gold==8300,"DEV fourth upgrade not available");
+  pack=trader();pack.gold=10000;
+  pack.developerSession=false;pack.towerFloor=0;
+  check(pack.buyBagUpgrade(30)==TradeResult::Unavailable&&pack.gold==10000,"only Miron can expand the pack");
+ }
  // Verify the exact offer used by the shop and transaction, on both axes.
  for(int cleared=0;cleared<=5;cleared++)for(int d=0;d<3;d++){
   g.collectedFragments=cleared;g.difficulty=Difficulty(d);

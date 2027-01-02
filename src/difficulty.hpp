@@ -10,6 +10,7 @@ struct DifficultyRules {
  const char* name;
  int healthPercent,damagePercent,defensePercent,rarePercent;
  float health(float base)const{return std::round(base*healthPercent/100.f);}
+ float damage(float amount)const{return amount*(damagePercent*.01f);}
  int defense(int base)const{
   // Round the modifier away from zero so the first Caldera enemies still
   // outlast the strongest ordinary desert enemy under the same damage.

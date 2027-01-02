@@ -78,6 +78,18 @@ inline OwlPose owlLivePose(const Enemy& e,const AnimationState& motion,float fla
    p.stroke-=12.f*thrust;p.pitch-=5.f*thrust;p.tail+=8.f*thrust;
   }
   break;
+ case Flight::Gust:{
+  const float cycle=e.owlClock*3-std::floor(e.owlClock*3);
+  const float drive=sun_wind::at(sun_wind::press,cycle);
+  auto bird=owlSample(Exposed,.56f);
+  bird.height=bird.surge=bird.bank=bird.lookAside=0;
+  bird.stroke=17.f+.74f*sun_wind::at(sun_wind::stroke,cycle);
+  bird.wrist=-bird.stroke*.28f+10*std::sin(2*PI*cycle-.9f);
+  bird.fold=.095f+.1f*(1-drive);bird.sweep=9-27*drive;
+  bird.pitch=4+6*drive;bird.chestTilt=4*drive;bird.headNod=3-5*drive;bird.tail=11+6*drive;
+  p=owlBlend(beat,bird,sun_wind::at(sun_wind::sit,t));
+  break;
+ }
  case Flight::StormRise:p=owlBlend(beat,owlSample(Rise,t),enemy_death::window(t,0,.34f));p.lookAside=beat.lookAside*(1-.30f*enemy_death::window(t,0,.78f));break;
  case Flight::Storm:
   p=owlSample(Storm,std::fmod(e.owlClock,StormSeconds)/StormSeconds);
@@ -99,7 +111,7 @@ inline OwlPose owlLivePose(const Enemy& e,const AnimationState& motion,float fla
   auto cut=owlSample(Dive,ridge::divePose(intercepted));
   cut.height*=1-ridge::plungeWeight(intercepted);
   p=owlBlend(cut,stunned,enemy_death::window(e.owlClock,0,ridge::StaggerLanding));
-  p=owlBlend(p,beat,enemy_death::window(t,.85f,1.f));break;
+  p=owlBlend(p,beat,enemy_death::window(t,ridge::StaggerTakeoff,1.f));break;
  }
  }
  if(e.owlFlight==Flight::Rise||e.owlFlight==Flight::Above){
@@ -150,8 +162,14 @@ inline OwlState owlState(const Enemy& e){
                    e.owlFlight==ridge::Flight::StormRise?enemy_death::window(e.owlClock,.33f,ridge::Lift):
                    e.owlFlight==ridge::Flight::Settle?1-enemy_death::window(e.owlClock,0,.4f):0.f;
  float ground=e.owlFlight==ridge::Flight::Exposed?
-    enemy_death::window(e.owlClock,.12f,ridge::StaggerLanding)*(1-enemy_death::window(e.owlClock/ridge::Land,.85f,1.f)):0;
+    enemy_death::window(e.owlClock,.12f,ridge::StaggerLanding)*(1-enemy_death::window(e.owlClock/ridge::Land,ridge::StaggerTakeoff,1.f)):0;
  if(e.alive){
+  if(e.owlFlight==ridge::Flight::Gust){
+   // Anchor on both talons, never on a wingtip. Cup the feathers on
+   // diagonal views as in the standing vortex pose.
+   const float fan=sun_wind::at(sun_wind::sit,e.owlClock/ridge::GustDuration);
+   return {owlLivePose(e,motion,e.flash,0),yaw,0,0,fan,fan};
+  }
   const float at=e.owlFlight==ridge::Flight::Exposed?ridge::diveFraction(e.pos,e.owlFrom,e.owlTarget):0;
   const float planted=e.owlFlight==ridge::Flight::Dive?ridge::plungeWeight(e.owlClock/ridge::Dive):
      e.owlFlight==ridge::Flight::Watch&&e.owlWhistled&&e.owlCooldown>ridge::OwlCooldown-ridge::OwlRecovery?

@@ -36,6 +36,12 @@ struct RealmWeaponPaint {
  equipment_paint_data::Paint colors;
  equipment_paint_data::Stroke motif[3];
 };
+inline constexpr std::array<RealmWeaponPaint,BookCount> bookPaints{{
+ {{0x943420,0x52241a,0xd39844,0xffdb70},{{6,4,2},{8,6,2},{6,8,2}}},
+ {{0x276049,0x16352b,0xb7bd9b,0x90d554},{{7,3,1},{5,5,2},{7,8,2}}},
+ {{0x34446f,0x151d3d,0xcacdd9,0x9fe5ff},{{7,3,2},{5,6,2},{7,9,2}}},
+ {{0x6a357b,0x301c46,0xecbd62,0xf192fb},{{5,4,1},{7,5,2},{9,7,1}}}
+}};
 inline constexpr std::array<RealmWeaponPaint,RealmWeaponCount> realmWeaponPaints{{
  {{0xa5b3a3,0x405841,0xa79665,0xd2dcb3},{{8,4,1},{7,5,2},{6,6,2}}},
  {{0x6a527d,0x344f4b,0x8e829d,0xd8a5ed},{{7,5,1},{8,7,1},{9,9,1}}},
@@ -132,8 +138,10 @@ struct GearInlay {
  auto end()const{return last;}
 };
 inline GearInlay equipmentInlay(Kind kind){
+ if(kind==Kind::ScoutBoots)kind=Kind::Boots;
  int index=int(kind);
  if(index<0||index>=ItemKindCount)return {nullptr,nullptr};
+ if(isGrimoire(kind)){const auto& strokes=bookPaints[bookIndex(kind)].motif;return {std::begin(strokes),std::end(strokes)};}
  if(regionalGear(kind)){
   const auto& strokes=regionalPaints[regionalSet(kind)].motif;
   return {std::begin(strokes),std::end(strokes)};
@@ -171,8 +179,9 @@ inline unsigned tierPaint(unsigned color,int tier){
 }
 inline GearAppearance gearAppearance(Item value){
  if(value.empty()||int(value.kind)<0||int(value.kind)>=ItemKindCount||gearSlot(value.kind)<0)return {};
- const int index=int(value.kind);
- auto paint=regionalGear(value.kind)?regionalPaints[regionalSet(value.kind)].colors:
+ const int index=int(value.kind==Kind::ScoutBoots?Kind::Boots:value.kind);
+ auto paint=isGrimoire(value.kind)?bookPaints[bookIndex(value.kind)].colors:
+            regionalGear(value.kind)?regionalPaints[regionalSet(value.kind)].colors:
             protectiveGear(value.kind)?protectivePaints[index-FirstProtectiveGear].colors:
             spearVariant(value.kind)?spearPaints[index-FirstSpear].colors:
             realmWeapon(value.kind)?realmWeaponPaints[index-FirstRealmWeapon].colors:

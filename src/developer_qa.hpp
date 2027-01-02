@@ -191,7 +191,7 @@ bool runDeveloperQA(const char* review){
    const auto found=std::find_if(game.props.begin(),game.props.end(),[&](const Prop& prop){return prop.type==type;});
    check(found!=game.props.end(),"new decoration is present in its native realm");
    if(found==game.props.end())continue;
-   check(std::count(propMasks[type].begin(),propMasks[type].end(),255)>500,"new decoration has a real GPU silhouette and mouse mask");
+   check(std::count_if(propMasks[type].begin(),propMasks[type].end(),[](auto a){return a>=160;})>500,"new decoration has a real GPU silhouette and mouse mask");
    game.player=found->pos+V{1.5f,1.5f};mouse={0,0};
    renderScene();saveTexture(canvas,qaDir+TextFormat("decoration-%d.png",type));
   }
@@ -210,6 +210,17 @@ bool runDeveloperQA(const char* review){
  reset();refreshDisplayLayout();check(!audioSystem.available,"developer tests open no audio device");startIntro();float age=intro.age;openDeveloperMenu();
  point(developerSummonTab());clickDeveloperMenu();
  check(!developerSummonMenu,"ordinary play cannot open the summon panel");
+ closeDeveloperMenu();welcome=true;openDeveloperMenu();
+ point(developerCard(0));clickDeveloperMenu(1.);clickDeveloperMenu(1.7);
+ check(developerMenuOpen,"slow choices only select a destination");
+ clickDeveloperMenu(1.84);
+ check(!developerMenuOpen&&game.developerSession,"double click from title creates a DEV hero");
+ game.gold=345;openDeveloperMenu();point(developerSummonTab());clickDeveloperMenu();
+ check(!developerSummonMenu&&developerMenuOpen,"removed summon tab has no hidden click action");
+ chooseTab(WorldLocation::Desert);const int pick=developerSelection;
+ point(developerCard(pick));clickDeveloperMenu(2);clickDeveloperMenu(2.2);
+ check(!developerMenuOpen&&game.inDesert()&&game.gold==345,"double click while playing travels with the current character");
+ reset();startIntro();age=intro.age;openDeveloperMenu();
  check(developerMenuOpen&&intro.active()&&!developerActive&&!gameplayInputAllowed()&&!worldPointerAllowed({525,428}),"opening developer picker during prologue blocks world input without prematurely replacing normal play");
  check(!castGameplaySpell()&&!clickWorldOrInventory()&&!rightClickWorldOrInventory(),"developer picker blocks spells, combat and inventory handlers");
  for(float s:{.8f,1.f,1.2f}){prepareCanvas(s);renderScene();saveTexture(canvas,qaDir+TextFormat("menu-%d.png",int(s*100)));check(canvas.texture.width==int(W*s),"developer picker renders at each supported interface scale");}
@@ -224,7 +235,7 @@ bool runDeveloperQA(const char* review){
   const Kind kind=Kind(id);const int slot=gearSlot(kind);if(slot<0)continue;
   ++gearCount;check(game.equipment[slot].kind==kind||game.bagCount(kind)>0,"all equipment kinds are available in DEV");
  }
- check(gearCount==EquipmentKindCount&&bagScroll.last()>5,"catalogue scrolls past one visible grid");
+ check(gearCount==EquipmentKindCount&&game.bag.size()==DeveloperBagLimit&&bagScroll.last()==75,"full DEV catalogue and all 400 slots are available");
  point(bagRect(0));
  for(int row=1;row<=bagScroll.last();row++){
   bagScroll.pointer(false,-1,false,false,false);
@@ -241,7 +252,13 @@ bool runDeveloperQA(const char* review){
  check(bagScroll.pointer(false,0,false,false,true)&&!bagScroll.held&&bagScroll.row==bagScroll.last(),"release keeps the last row without a world click");
  point(bagRect(0));bagScroll.pointer(false,5,false,false,false);
  check(bagScroll.row==bagScroll.last()-5,"return towards earlier rows");
+ // Empty space after the catalogue is deliberate. Find an occupied row
+ // below the initial viewport, then reach that slot through the wheel.
+ int gearRow=bagScroll.row;
+ while(gearRow>BagScroll::Rows&&gearSlot(game.bag[BagScroll::Columns*gearRow].kind)<0)--gearRow;
+ bagScroll.pointer(false,float(bagScroll.row-gearRow),false,false,false);
  const int index=bagIndex(0);
+ check(index==gearRow*BagScroll::Columns&&index>=BagSize&&hoverSlot().index==index,"lower backpack row targets the actual item");
  const Item gear=game.bag[index];
  const int gearIndex=gearSlot(gear.kind);
  check(gearIndex>=0,"a lower row contains gear");
@@ -249,11 +266,11 @@ bool runDeveloperQA(const char* review){
   point(bagRect(0));leftClickGameplay({},1);finishDrag();leftClickGameplay({},1.1);
   check(game.equipment[gearIndex].kind==gear.kind,"double click equips the item in the visible row");
  }
- openWeaponWheel();point(bagRect(0));bagScroll.pointer(false,-5,false,false,false);
+ openWeaponWheel();point(bagRect(0));bagScroll.pointer(false,-float(bagScroll.last()),false,false,false);
  check(bagScroll.row==bagScroll.last(),"weapon wheel permits bag scrolling");
  closeWeaponWheel();bagScroll={};
  mouse={107,170};check(worldPointerAllowed(mouse),"former DEV HUD area is usable world space");
- game.level=6;game.xp=17;developerBagSlot(game)=item(Kind::DawnShard);developerBagSlot(game)=item(Kind::Sword,2);game.skillRanks={3,2};game.attributes={4,3,2,1,3,4};auto old=game.bag;
+ game.level=6;game.xp=17;giveDeveloperItem(game,item(Kind::DawnShard));giveDeveloperItem(game,item(Kind::Sword,2));game.skillRanks={3,2};game.attributes={4,3,2,1,3,4};auto old=game.bag;
  openDeveloperMenu();chooseDestination(10);point(developerMoveButton());clickDeveloperMenu();
  bool same=true;for(int i=0;i<BagSize;i++)same&=game.bag[i].kind==old[i].kind&&game.bag[i].tier==old[i].tier&&game.bag[i].count==old[i].count;
  check(hasAmmo(),"transfer supplies all four ammo kinds");
@@ -261,8 +278,8 @@ bool runDeveloperQA(const char* review){
   auto k=Kind(i);
   check(game.bagCount(k)+(game.equipment[gearSlot(k)].kind==k)==1,"transfer preserves one copy of each regional item");
  }
- check(game.towerFloor==2&&game.level==100&&game.xp==0&&game.skillRanks==SkillRanks{3,2,1,1,1,1}&&same,"move button preserves gear and higher ranks while enabling the developer loadout");
- developerBagSlot(game)=item(Kind::Mushroom,0,3);game.player={11,10.7f};check(nearestTowerInteraction()&&towerPanelOpen&&!developerMenuOpen,"developer start can immediately use ordinary cauldron interaction");int potions=game.bagCount(Kind::Health);check(game.brewTowerPotion(towerPanelObject,Kind::Health)&&game.bagCount(Kind::Health)==potions+1,"ordinary alchemy works with materials obtained in a developer session");shot("alchemy-start");
+ check(game.bag.size()==DeveloperBagLimit&&game.towerFloor==2&&game.level==100&&game.xp==0&&game.skillRanks==SkillRanks{3,2,1,1,1,1}&&same,"move button preserves gear and higher ranks while enabling the developer loadout");
+ giveDeveloperItem(game,item(Kind::Mushroom,0,3));game.player={11,10.7f};check(nearestTowerInteraction()&&towerPanelOpen&&!developerMenuOpen,"developer start can immediately use ordinary cauldron interaction");int potions=game.bagCount(Kind::Health);check(game.brewTowerPotion(towerPanelObject,Kind::Health)&&game.bagCount(Kind::Health)==potions+1,"ordinary alchemy works with materials obtained in a developer session");shot("alchemy-start");
  closeTowerPanel();game.player=MerchantPosition;
  check(nearestTowerInteraction()&&towerPanelOpen&&towerFurnishings(game.towerFloor)[towerPanelObject].type==MerchantObjectType,"merchant interaction opens the actual trade panel");
  point(merchantBagRect(0));merchantBagPointer(-5,false,false,false);check(bagIndex(0)==BagSize,"merchant scrolls the hero bag");
@@ -285,7 +302,7 @@ bool runDeveloperQA(const char* review){
  for(auto& value:game.bag)if(protectiveGear(value.kind)||regionalGear(value.kind)||specialArrow(value.kind))value={};
  const V savedPosition=game.player;
  menuSave();menuLoad();
- check(game.skillRanks==SkillRanks{4,1,1,1,1,1}&&game.learnedSpells==AllSpells&&game.bagCount(Kind::Health)==50&&
+ check(game.bag.size()==DeveloperBagLimit&&game.skillRanks==SkillRanks{4,1,1,1,1,1}&&game.learnedSpells==AllSpells&&game.bagCount(Kind::Health)==50&&
        distance(game.player,savedPosition)<.001f&&paused,
        "real menu load refreshes developer unlocks and supplies while keeping saved position and higher ranks");
  bool protectiveGearAvailable=true;
@@ -409,7 +426,10 @@ bool runDeveloperQA(const char* review){
  closeDeveloperMenu();if(startedFull)toggleFullScreen();PollInputEvents();refreshDisplayLayout();
  openPauseMenu();menuHomeAction(3);activateMenuRow(0);
  check(welcome&&!paused&&!developerActive&&!developerMenuOpen&&!game.developerSession,"return to main menu clears the developer session and its protection");
- check(!bagScroll.last()&&!bagScroll.pointer(false,-1,true,true,false),"no scrollbar when all items fit");
+ check(game.bag.size()==InitialBagSlots&&bagScroll.last()==0&&bagScroll.first()==0,"title restores a fresh normal bag without scrolling");
+ point(bagRect(0));bagScroll.pointer(false,-1,false,false,false);
+ check(bagIndex(BagSize-1)==BagSize-1,"wheel leaves the first 25 slots in place after leaving DEV");
+ bagScroll.pointer(false,1,false,false,false);
  welcome=false;point(developerSummonHudRect());
  check(!developerSummonHudHit(mouse)&&worldPointerAllowed(mouse),"the DEV summon button leaves the same area playable in ordinary mode");
  menuNewGame();check(!game.developerSession&&game.maxHp()==100&&intro.active(),"a new expedition from the title uses normal resources and rules");

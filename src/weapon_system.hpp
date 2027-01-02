@@ -54,7 +54,7 @@ BowShot bowShot(bool allowPower)const{
  const bool power=allowPower&&!piercingArrowArmed&&bowDrawTime>=PowerHoldTime;
  return {charge,bowRange(charge,power),power};
 }
-float arrowDamage(float charge,Kind kind)const{return float(damage()+ammoType(kind).bonus)+12*std::clamp(charge,0.f,1.f);}
+float arrowDamage(float charge,Kind kind,int extraStrength=0)const{return float(damage(extraStrength)+ammoType(kind).bonus)+12*std::clamp(charge,0.f,1.f);}
 float arrowDamage(float charge)const{return arrowDamage(charge,activeAmmo().kind);}
 // Once the power shot is ready, the remaining draw trades time for ammunition.
 static float powerShotMultiplier(float charge){
@@ -63,8 +63,9 @@ static float powerShotMultiplier(float charge){
  return BowPowerThresholdMultiplier+(full-BowPowerThresholdMultiplier)*extra;
 }
 int displayedAttack(int extraStrength=0)const{
- const float raw=archetype(equipment[0].kind)==Kind::Bow?arrowDamage(0):float(damage());
- return int(std::lround((raw+extraStrength*2)*attackMultiplier()));
+ const float raw=archetype(equipment[0].kind)==Kind::Bow?
+  arrowDamage(0,activeAmmo().kind,extraStrength):float(damage(extraStrength));
+ return int(std::lround(raw*attackMultiplier()));
 }
 void cancelBow(){bowDrawing=false;bowReleaseQueued=false;bowDrawTime=0;bowReleaseTime=0;bowRisePerTile=0;piercingArrowArmed=false;lastBowPower=false;cancelMeleeHold();}
 void aimBow(V aim,const Enemy* target=nullptr){

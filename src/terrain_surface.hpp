@@ -26,10 +26,19 @@ inline bool folded(Texture2D t){
 inline Vector4 groundMapping(Texture2D t,bool flat=false){
  return folded(t)?Vector4{float(TerrainCacheHeight),.5f/t.width,flat?-2.f:-1.f,float(FoldRows)}:Vector4{};
 }
+// Shared between the baked ground and its live detail pass. The small
+// stationary displacement breaks up rows of identical clumps on long slopes.
+inline constexpr char GrassCoordinates[]=R"GLSL(
+vec2 grassUV(vec2 projected){
+ vec2 p=projected/7.15;
+ return p+.067*sin(p.yx*vec2(2.41,1.94)+p*vec2(.91,-1.23))
+         +.039*sin(p*vec2(3.43,2.77)-p.yx*vec2(1.81,2.94));
+}
+)GLSL";
 // Both the indexed batch and the fallback use identical coordinates.
 // sampling.z > 0 selects a live shadow, 0 an ordinary cache, negative
 // values a folded cache. The flat map export uses the unlit variant.
-constexpr const char* SurfaceFragment=R"GLSL(#version 330
+inline const std::string SurfaceFragment=std::string(R"GLSL(#version 330
 in vec2 fragTexCoord;
 in vec4 fragColor;
 uniform vec4 sampling;
@@ -38,6 +47,7 @@ uniform sampler2D texture0;
 uniform sampler2D blades;
 uniform vec4 bladeUV;
 out vec4 finalColor;
+)GLSL")+GrassCoordinates+R"GLSL(
 void main(){
  vec2 uv=fragTexCoord;
  // Only a rectangular map overview can see the unused corners.
@@ -61,17 +71,17 @@ void main(){
  // Recover the painted strands at display resolution, before lighting.
  // The unwrapped UV is continuous across the cache fold and all slopes.
  if(bladeUV.x>0. && sampling.z>=-1. && sampling.z<=0.){
-  vec2 p=fragTexCoord*bladeUV.xy+bladeUV.zw;
-  vec4 blade=texture(blades,p,-.40);
-  vec4 broad=textureLod(blades,p,2.1);
-  vec4 flank=texture(blades,p+vec2(.0016,.0023),-.22);
+  vec2 p=grassUV(fragTexCoord*bladeUV.xy+bladeUV.zw);
+  vec4 blade=texture(blades,p,-.54);
+  vec4 broad=textureLod(blades,p,3.35);
+  vec4 flank=texture(blades,p+vec2(.0012,.0018),-.36);
   float mask=smoothstep(.002,.047,c.g-c.r)*smoothstep(.0,.032,c.g-c.b);
   // Vary strand contrast between clearings without shifting the roots.
   float cover=textureLod(blades,mat2(.91,-.41,.41,.91)*p*.67+vec2(.34,.48),3.7).a;
-  vec3 fiber=(blade.rgb-broad.rgb)*vec3(1.32,1.42,1.19);
-  float relief=clamp(.24*(blade.a-broad.a)+.40*(blade.a-flank.a),-.072,.097);
+  vec3 fiber=(blade.rgb-broad.rgb)*vec3(1.26,1.30,1.13);
+  float relief=clamp(.18*(blade.a-broad.a)+.31*(blade.a-flank.a),-.046,.064);
   vec3 detail=fiber+vec3(1.,1.,.51)*relief;
-  c.rgb+=mask*mix(.60,1.,smoothstep(.21,.56,cover))*clamp(detail,-.46*c.rgb,vec3(.133,.145,.075));
+  c.rgb+=mask*mix(.39,.92,smoothstep(.22,.55,cover))*clamp(detail,-.38*c.rgb,vec3(.104,.115,.066));
  }
  finalColor=sampling.z>0.||sampling.z< -1.5?c:vec4(c.rgb*fragColor.rgb*1.3,c.a*fragColor.a);
 }
@@ -91,7 +101,7 @@ struct TurfPass {
  }
  TurfPass(Shader program,int loc,bool forest):shader(program),mapping(forest&&turf.id?loc:-1){
   if(mapping<0)return;
-  constexpr float tile=40*11.25f;
+  constexpr float tile=40.f;
   const Vector4 uv={TerrainWidth/tile,-TerrainHeight/tile,-TerrainOriginX/tile,(TerrainHeight-90)/tile};
   SetShaderValue(shader,mapping,&uv,SHADER_UNIFORM_VEC4);
   rlActiveTextureSlot(Slot);rlEnableTexture(turf.id);rlActiveTextureSlot(0);
@@ -217,7 +227,7 @@ void main(){
  }
  gl_Position=mvp*vec4(vertexPosition.xy+origin,0.,1.);
 }
-)GLSL",SurfaceFragment);
+)GLSL",SurfaceFragment.c_str());
   turfLoc=TurfPass::configure(projection);
   originLoc=GetShaderLocation(projection,"origin");
   samplingLoc=GetShaderLocation(projection,"sampling");
@@ -273,13 +283,12 @@ void main(){
 };
 inline GroundBatch batch;
 inline void ring(V center,float radius,Color color){
- static const auto circle=[](){std::array<V,32> points{};for(int i=0;i<32;i++){float a=i*2*PI/32;points[i]={std::cos(a),std::sin(a)};}return points;}();
- for(int i=0;i<32;i++){Vector2 a=screen(center+circle[i]*radius),b=screen(center+circle[(i+1)%32]*radius);DrawLineEx(a,b,1,color);}
+ combat_markers::ring(center,radius,color);
 }
 inline void init(){
  if(lighting.id)return;
  batch.init();
- lighting=LoadShaderFromMemory(nullptr,SurfaceFragment);
+ lighting=LoadShaderFromMemory(nullptr,SurfaceFragment.c_str());
  lightingMapping=GetShaderLocation(lighting,"sampling");
  turfMapping=TurfPass::configure(lighting);
 }

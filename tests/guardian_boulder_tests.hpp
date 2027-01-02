@@ -190,8 +190,8 @@ void guardianBoulderTests(){
   auto rock=Game::boulderHand(boss,BoulderWindup/(BoulderWindup+BoulderRecovery)),left=Game::guardianSocket(boss,-p.handSide,p.handForward,p.handUp),right=Game::guardianSocket(boss,p.handSide,p.handForward,p.handUp);
   check(distance((left.ground+right.ground)*.5f,rock.ground)<.00001f&&std::abs(left.height-right.height)<.00001f,"two-hand grip stays centered on release in every facing direction");
  }
- Game start;check(distance(start.player,ForestArrival)<.00001f&&start.walkable(start.player),"hero starts at walkable westernmost corner");
- check(start.player.x==MapWalkMin&&start.player.y==MapWalkMax&&distance(start.player,ForestGuardian)>65,"isometric x-y is minimal and guardian is over 65 tiles away");
+ Game start;check(distance(start.player,ForestArrival)<.00001f&&start.walkable(start.player),"hero starts at the walkable western clearing");
+ check(start.player.x>=MapWalkMin+5&&start.player.y<=MapWalkMax-5&&distance(start.player,ForestGuardian)>65,"arrival leaves room for a dormant threshold inside both cliffs");
  check(start.skillRanks==SkillRanks{}&&start.attributePoints==0,"new arrival grants no skills or developer equipment");
  Game natural=guardianArena();natural.player={22.3f,20};natural.enemies[0].boulderCd=BoulderFirstDelay;
  for(int i=0;i<240&&natural.enemies[0].boulderThrows==0;i++)natural.update(1.f/60,{},false);

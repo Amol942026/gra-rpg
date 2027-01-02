@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\sprites\\emberfall-podmuch-20270101-2250\\manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\zestaw-zwiadowcy",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\zestaw-zwiadowcy\\wyprawa.png",
+      "sha256": "87421bccfe921b8911a0f1ebc860f7b38f7703ed142a753d8681fb890d35dbf5",
+      "bytes": 1665424,
+      "role": "Ikony broni i ubioru na start, 3 × 2 pola po 512 px"
+    }
+  ],
+  "provenance": {
+    "source": "GPT Image, oryginalny atlas Emberfall",
+    "paint": "C:\\AI2D\\sprites\\emberfall-podmuch-20270101-2250\\wyprawa.kra",
+    "editor": "Krita 5.3.4.1",
+    "master": "76487785ebf941854121d07fcde7182d064920bf6a75665ae52daef9b30229b7",
+    "original": "1bbc1286971c5d243fb9c95e8ff634f5de7ad155a3635330f17fba73538a86b5"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

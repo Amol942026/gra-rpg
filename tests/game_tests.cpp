@@ -66,7 +66,9 @@ int total(const Game&g){int n=0;for(auto&i:g.bag)if(!i.empty())n+=i.count;for(au
 #include "difficulty_tests.hpp"
 #include "shield_guard_tests.hpp"
 #include "combat_timing_tests.hpp"
+#include "grimoire_tests.hpp"
 int main(int argc,char** argv){
+ grimoireTests();
  shieldGuardTests();
  combatTimingTests();
  combatOrderTests();
@@ -138,13 +140,23 @@ int main(int argc,char** argv){
  g.addGround(item(Kind::Sword,1),{7.2f,18.2f});g.addGround(item(Kind::Health,0,2),{8.2f,18.1f});g.addGround(item(Kind::Helmet),{9,18.7f});
  int n=total(g);int id=g.ground[0].id,potionId=g.ground[1].id;
  check(g.transfer({Place::Ground,id},{Place::Bag,5}),"ground to backpack");check(total(g)==n,"item conservation");
- check(g.ground.size()==3&&g.get({Place::Ground,id})&&g.get({Place::Ground,id})->kind==Kind::Arrow&&
-       g.get({Place::Ground,id})->count==20,"swapping into an occupied bag slot leaves its arrows on the ground");
- int oldDamage=g.damage();check(g.transfer({Place::Bag,5},{Place::Equip,0}),"equip weapon swap");check(g.damage()>oldDamage,"weapon changes damage");check(total(g)==n,"swap conservation");
+ check(g.ground.size()==2&&!g.get({Place::Ground,id})&&g.bag[5].kind==Kind::Arrow&&
+       g.bag[5].count==20&&g.bag[6].kind==Kind::Sword,"occupied pickup target keeps its arrows and stores the sword in the first hole");
+ {
+  Game pack=g;
+  for(auto& slot:pack.bag)if(slot.empty())slot=item(Kind::Axe);
+  const Slot helm{Place::Ground,pack.ground.back().id};
+  check(!pack.planTransfer(helm,{Place::Bag,1}).allowed()&&!pack.transfer(helm,{Place::Bag,1})&&
+        pack.message=="Brak miejsca w plecaku."&&pack.get(helm)->kind==Kind::Helmet&&pack.bag[1].kind==Kind::Mana,"full pack cannot exchange ground loot");
+  check(!pack.takeGroundStack({Place::Ground,potionId},{Place::Bag,1},2)&&pack.bag[0].count==5,"full pack leaves the picked stack untouched");
+  pack.bag[9]={};pack.bag[18]={};
+  check(pack.transfer(helm,{Place::Bag,18})&&pack.bag[9].kind==Kind::Helmet&&pack.bag[18].empty(),"earliest empty slot wins even over another empty slot");
+ }
+ int oldDamage=g.damage();check(g.transfer({Place::Bag,6},{Place::Equip,0}),"equip weapon swap");check(g.damage()>oldDamage,"weapon changes damage");check(total(g)==n,"swap conservation");
  check(!g.transfer({Place::Bag,0},{Place::Equip,0}),"reject potion in weapon slot");check(total(g)==n,"rejection preserves inventory");
  g.addGround(item(Kind::Health),{25,25});check(!g.transfer({Place::Ground,g.ground.back().id},{Place::Bag,6}),"reject distant loot");
  check(g.transfer({Place::Ground,potionId},{Place::Bag,0}),"stack health potions by stable ID");check(g.bag[0].count==7,"stack count");
- check(g.ground.size()==3&&!g.get({Place::Ground,potionId}),"complete pickup removes only the emptied ground slot");
+ check(g.ground.size()==2&&!g.get({Place::Ground,potionId}),"complete pickup removes only the emptied ground slot");
  g.hp=20;check(g.use({Place::Bag,0}),"use potion");check(g.hp==70&&g.bag[0].count==6,"heal and consume");check(!g.use({Place::Bag,0}),"potion cooldown");
  g.potionCd=0;g.hp=g.maxHp();check(!g.use({Place::Bag,0}),"no waste at full health");
  int oldTotal=total(g);check(g.drop({Place::Bag,2},g.player),"drop inventory item");check(total(g)==oldTotal,"drop conservation");

@@ -39,9 +39,15 @@ inline void buildForestCreature(Rig& r,int type,const AnimationState& s,float at
  Color bone=flash?Text:rgb(203,199,159);
  if(type==5){
   Color shell=flash?Text:rgb(62,77,67),venom=rgb(168,192,92);float z=18+bob;
+  // Four alternating pairs. While grounded the tip moves exactly opposite
+  // the measured stride, including sideways movement around an obstacle.
+  const auto axis=desert_motion::scarabStepAxis(s);
   for(int i=0;i<4;i++)for(float side:{-1.f,1.f}){
-   auto k=creature_motion::sample(3,s.phase+i*.25f+(side>0?.5f:0));float f=-16+i*10.f;
-   P3 root{side*10,f,z-4},joint{side*24,f-4+k.travel*walk*2,z+4},foot{side*34,f-8+k.travel*walk*6,1.5f+k.lift*walk*5};
+   auto k=spider_step::sample(s.phase+(i%2)*.5f+(i/2)*.075f+(side>0?.5f:0));
+   const float f=-16+i*10.f;
+   const P3 step{axis.x*k.travel*walk,axis.y*k.travel*walk,k.lift*walk};
+   const P3 root{side*10,f,z-4},joint=P3{side*24,f-4,z+4}+step*.42f;
+   const P3 foot=P3{side*34,f-8,1.5f}+step;
    creatureJoint(r,root,joint,4.3f,shell,.72f,flash?-1:5);creatureJoint(r,joint,foot,3.2f,shade(shell,.88f),.35f);
    r.rounded(joint,{4.5f,4.5f,4.5f},shade(shell,1.15f));
   }

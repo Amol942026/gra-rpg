@@ -119,7 +119,7 @@ inline void owlWarnings(){
   }
   if(warning&&e.owlFlight!=Flight::Rise){
    const auto aim=screen(e.owlTarget);
-   ellipseOutline(aim.x,aim.y,30,14,rgb(199,180,139,145));
+   combat_markers::oval(aim.x,aim.y,30,14,rgb(199,180,139,145));
   }
  }
 }

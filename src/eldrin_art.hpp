@@ -3,16 +3,24 @@
 #include "tower_idle.hpp"
 
 namespace eldrin_art {
-inline Texture2D paint{};
+inline Texture2D paint{},chamber{};
 inline Shader robeFilter{};
 inline int alphaBias=-1;
 inline std::vector<unsigned char> opacity;
 constexpr float Scale=.316f;
+// Keep the authored scale for the cinematic close-ups.
+constexpr float WorldSize=.76f;
 constexpr Vector2 Pivot{125.f,398.f};
 // The soles are staggered in the painted pose. Each one bears on the floor.
 constexpr std::array<Vector2,3> Contacts{{{85.f,396.f},{161.f,400.f},{57.f,392.f}}};
 
 inline void load(){
+ chamber=LoadTexture("assets/media/prolog-obserwatorium/sala.png");
+ if(chamber.id){
+  GenTextureMipmaps(&chamber);
+  SetTextureFilter(chamber,TEXTURE_FILTER_TRILINEAR);
+  SetTextureWrap(chamber,TEXTURE_WRAP_CLAMP);
+ }
  paint=tower_atmosphere::texture("eldrin.png",true);
  if(!paint.id)return;
  // The painted silhouette already has filtered alpha mipmaps. Increasing
@@ -45,6 +53,7 @@ void main(){
  UnloadImage(image);
 }
 inline void unload(){
+ if(chamber.id)UnloadTexture(chamber);chamber={};
  if(paint.id)UnloadTexture(paint);
  if(robeFilter.id)UnloadShader(robeFilter);
  robeFilter={};alphaBias=-1;paint={};opacity.clear();
@@ -70,16 +79,17 @@ inline void drawContact(Vector2 foot,float size){
 inline void draw(Vector2 foot,float size,float time,float casting,bool light=true){
  if(!paint.id){intro_art::mage(foot.x,foot.y,size,time,casting);return;}
  const auto area=bounds(foot,size);
+ const auto& rig=size==WorldSize?tower_idle_data::HallEldrin:tower_idle_data::Eldrin;
  const auto render=[&](int grid=1){
   const bool filtered=grid>1&&alphaBias>=0;
   if(filtered){
    const float bias=grid==4?2.f:1.f;
    BeginShaderMode(robeFilter);SetShaderValue(robeFilter,alphaBias,&bias,SHADER_UNIFORM_FLOAT);
   }
-  tower_idle::draw(tower_idle_data::Eldrin,paint,area,false,time,WHITE);
+  tower_idle::draw(rig,paint,area,false,time,WHITE);
   if(filtered)EndShaderMode();
  };
- if(light)tower_idle::drawFiltered(tower_idle_data::Eldrin,paint,area,time,false,render);
+ if(light)tower_idle::drawFiltered(rig,paint,area,time,false,render);
  else render(); // The shadow mask uses its own projection and shader.
  if(!light||casting<.01f)return;
  const Vector2 crystal=contactPoint(foot,size,{57.f,42.f});
@@ -92,12 +102,14 @@ inline void draw(Vector2 foot,float size,float time,float casting,bool light=tru
 }
 inline bool contains(Vector2 foot,Vector2 point,float time=0){
  if(opacity.empty()){
-  const float dx=(point.x-foot.x+4)/30,dy=(point.y-foot.y+62)/62;
-  return dx*dx+dy*dy<=1||CheckCollisionPointRec(point,{foot.x-47,foot.y-112,12,112});
+  const Vector2 local{(point.x-foot.x)/WorldSize,(point.y-foot.y)/WorldSize};
+  const float dx=(local.x+4)/30,dy=(local.y+62)/62;
+  return dx*dx+dy*dy<=1||CheckCollisionPointRec(local,{-47,-112,12,112});
  }
- const auto b=bounds(foot,1);
+ const auto b=bounds(foot,WorldSize);
+ constexpr float scale=Scale*WorldSize;
  Vector2 source;
- if(!tower_idle::sourceAt(tower_idle_data::Eldrin,time,{(point.x-b.x)/Scale,(point.y-b.y)/Scale},source))return false;
+ if(!tower_idle::sourceAt(tower_idle_data::HallEldrin,time,{(point.x-b.x)/scale,(point.y-b.y)/scale},source))return false;
  const int x=int(std::floor(source.x)),y=int(std::floor(source.y));
  for(int dy:{-4,0,4})for(int dx:{-4,0,4}){
   const int u=x+dx,v=y+dy;

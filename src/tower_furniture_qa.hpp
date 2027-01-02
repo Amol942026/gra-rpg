@@ -4,7 +4,7 @@ bool runTowerFurnitureQA(){
  using namespace tower_furniture;
  fs::create_directories("qa-v32");std::ofstream report("qa-v32/tower-art-tests.txt");int checks=0,failures=0;
  auto check=[&](bool ok,const std::string& label){checks++;failures+=!ok;report<<(ok?"PASS: ":"FAIL: ")<<label<<'\n';report.flush();};
- auto reset=[](){game=Game{};intro={};towerStory={};clearStoryMenus();developerActive=developerMenuOpen=false;game.enterMageTower();game.dawnQuest=DawnQuest::AtTower;game.messageTime=0;game.player={12,15};game.time=2.7f;mouse={0,0};};
+ auto reset=[](){game=Game{};intro={};towerStory={};clearStoryMenus();developerActive=developerMenuOpen=false;game.enterMageTower();game.dawnQuest=DawnQuest::AtTower;game.messageTime=0;game.player={12,14.7f};game.time=2.7f;mouse={0,0};};
  auto shot=[](const std::string& name){renderScene();saveTexture(canvas,"qa-v32/"+name+".png");};
  reset();refreshDisplayLayout();check(!audioSystem.available,"furniture diagnostic opens no audio device");
  for(int id=0;id<SpriteCount;id++){
@@ -53,7 +53,7 @@ bool runTowerFurnitureQA(){
  }
  reset();
  for(int floor=0;floor<TowerFloorCount;floor++){
-  game.towerFloor=floor;game.player={12,15};game.time=2.7f;
+  game.towerFloor=floor;game.player={12,14.7f};game.time=2.7f;
   for(int index=0;index<int(towerFurnishings(floor).size());index++){
    auto object=towerFurnishings(floor)[index];Vector2 base=screen(object.pos);bool found=false;
    for(int y=-230;y<=40&&!found;y+=3)for(int x=-110;x<=110;x+=3){Vector2 point{base.x+x,base.y+y};auto hit=pickWorld(point);if(hit.kind==HoverKind::TowerObject&&hit.index==index){mouse=point;found=true;break;}}

@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\sprites\\emberfall-szlak-20270101-1710\\manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\zaspy",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\zaspy\\drifts.png",
+      "sha256": "0ab3f74a8cea0c74bd13332195ace8ea97515a6f90f6c3c3333308f1eab17792",
+      "bytes": 368363,
+      "role": "Wind-carved snowdrifts on high shelves of Eclipse Ridge"
+    }
+  ],
+  "provenance": {
+    "concept": "Original Emberfall snowdrifts, GPT Image, ComfyUI RealESRGAN_x2plus and Krita.",
+    "source_hash": "b37a253b500bc273383fda4f751a39ae8119ebbaa463d54d1ad8fdbda17d9269",
+    "master": "9efaa5878b43a9a476e1c1213148146ff597491a5e980476ba65233ff2d743ad",
+    "project": "686045e336e101f12a918df6008d9a1fa5d9532deaa062b054769dcbce51f88e",
+    "assembly": "tools/media/ridge_snow_layers.py"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

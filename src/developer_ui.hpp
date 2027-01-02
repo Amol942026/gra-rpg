@@ -10,6 +10,7 @@ bool clickDeveloperSummonHud(){return false;}
 constexpr WorldLocation DeveloperTabs[]={WorldLocation::Forest,WorldLocation::Desert,WorldLocation::Volcano,WorldLocation::Swamp,WorldLocation::Ridge,WorldLocation::MageTower};
 constexpr const char* DeveloperTabNames[]={"Wielka Knieja","Morze Piasków","Kaldera Popiołu","Mokradła","Grań Zaćmienia","Wieża Eldrina"};
 WorldLocation developerTab=WorldLocation::Forest;
+#include "developer_items_ui.hpp"
 bool developerSummonMenu=false;
 int developerSummonPage=0;
 constexpr int DeveloperSummonPageSize=24;
@@ -23,11 +24,14 @@ const auto DeveloperSummonTypes=[]{
 }();
 std::string developerSummonNotice;
 bool developerSummonSucceeded=false;
+int developerLastCard=-1;
+double developerCardTime=0;
 Rectangle developerSummonTab(){return {974,142,222,36};}
 Rectangle developerSummonHudRect(){
  const Rectangle map=minimapRect();
  return {map.x,map.y+map.height+9,map.width,34};
 }
+Rectangle developerItemHudRect(){auto r=developerSummonHudRect();r.y+=r.height+6;return r;}
 Rectangle developerSummonCard(int slot){return {180.f+(slot%3)*367,222.f+(slot/3)*51,346,44};}
 Rectangle developerSummonPageButton(bool next){return {next?969.f:180.f,659,133,34};}
 Rectangle developerSummonReturn(){return {533.5f,677,373,42};}
@@ -42,30 +46,34 @@ Rectangle developerNewButton(){return {welcome?533.5f:330.f,667,373,47};}
 Rectangle developerMoveButton(){return {737,667,373,47};}
 Rectangle developerCloseButton(){return {1230,116,40,35};}
 void openDeveloperMenu(){
+ developerLastCard=-1;
  quickPickerSlot=-1;game.cancelBow();dragging={};audioDragging=-1;merchantClicks.clear();
- developerSummonMenu=false;developerSummonPage=0;developerSummonNotice.clear();
+ developer_items::active=false;developerSummonMenu=false;developerSummonPage=0;developerSummonNotice.clear();
  if(developerSelection>=0&&developerSelection<DeveloperDestinationCount)
   developerTab=DeveloperDestinations[developerSelection].location;
  developerMenuOpen=true;
 }
-void closeDeveloperMenu(){developerMenuOpen=false;developerError.clear();}
+void closeDeveloperMenu(){developer_items::active=false;developerMenuOpen=false;developerError.clear();}
 bool developerSummonHudHit(Vector2 point){
- return game.developerSession&&gameplayInputAllowed()&&CheckCollisionPointRec(point,developerSummonHudRect());
+ return game.developerSession&&gameplayInputAllowed()&&(CheckCollisionPointRec(point,developerSummonHudRect())||CheckCollisionPointRec(point,developerItemHudRect()));
 }
 bool clickDeveloperSummonHud(){
  if(!developerSummonHudHit(mouse))return false;
  inventoryClicks.clear();
  game.cancelMeleeHold();
  openDeveloperMenu();
- developerSummonMenu=true;
+ if(inside(developerItemHudRect()))developer_items::open();
+ else developerSummonMenu=true;
  return true;
 }
 void drawDeveloperSummonHud(){
  if(!game.developerSession||!gameplayInputAllowed())return;
- const Rectangle button=developerSummonHudRect();
+ for(bool items:{false,true}){
+ const Rectangle button=items?developerItemHudRect():developerSummonHudRect();
  panel(button,inside(button)?rgb(75,61,38):rgb(48,41,29));
  uiFrameBorder(button,1,Gold);
- center("PRZYZYWANIE BESTII",button.x+button.width/2,button.y+8,15,Gold);
+ center(items?"PRZYZWANIE PRZEDMIOTU":"PRZYZYWANIE BESTII",button.x+button.width/2,button.y+8,items?13:15,Gold);
+ }
 }
 bool startDeveloperSession(bool reset){
  if(welcome&&!reset)return false;
@@ -92,10 +100,13 @@ bool clickDeveloperSummonMenu(){
  }
  return true;
 }
-bool clickDeveloperMenu(){
+bool clickDeveloperMenu(double now=GetTime()){
+ const int previous=developerLastCard;
+ developerLastCard=-1;
  if(inside(developerCloseButton())){closeDeveloperMenu();return true;}
- if(game.developerSession&&!welcome&&inside(developerSummonTab())){
-  developerSummonMenu=!developerSummonMenu;
+ if(developer_items::active){if(inside(developer_items::back))closeDeveloperMenu();else developer_items::click();return true;}
+ if(developerSummonMenu&&inside(developerSummonTab())){
+  developerSummonMenu=false;
   developerSummonNotice.clear();
   return true;
  }
@@ -107,17 +118,21 @@ bool clickDeveloperMenu(){
   return true;
  }
  for(int i=0;i<DeveloperDestinationCount;i++)if(DeveloperDestinations[i].location==developerTab&&inside(developerCard(i))){
-  developerSelection=i;developerError.clear();game.sound(Cue::Ui,game.player);return true;
+  developerSelection=i;developerError.clear();
+  if(previous==i&&now>=developerCardTime&&now-developerCardTime<=InventoryClicks::Interval)
+   return startDeveloperSession(welcome);
+  developerLastCard=i;developerCardTime=now;game.sound(Cue::Ui,game.player);return true;
  }
  if(inside(developerNewButton()))return startDeveloperSession(true);
  if(!welcome&&inside(developerMoveButton()))return startDeveloperSession(false);
  return true;
 }
 bool developerInput(){
- if(!IsWindowFocused())return developerMenuOpen;
+ if(!IsWindowFocused()){developerLastCard=-1;return developerMenuOpen;}
  if(IsKeyPressed(KEY_F3)){if(developerMenuOpen)closeDeveloperMenu();else openDeveloperMenu();return true;}
  if(developerMenuOpen){
   if(IsKeyPressed(KEY_ESCAPE)){closeDeveloperMenu();return true;}
+  if(developer_items::active){developer_items::input();if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT))clickDeveloperMenu();return true;}
   if(IsKeyPressed(KEY_ENTER)&&!developerSummonMenu){startDeveloperSession(true);return true;}
   if(IsMouseButtonPressed(MOUSE_BUTTON_LEFT))clickDeveloperMenu();return true;
  }
@@ -152,12 +167,13 @@ void drawDeveloperSummonMenu(){
 void drawDeveloperUi(){
  if(!developerMenuOpen)return;
  shadeScreen(rgb(6,12,18,224));panel({140,100,1160,681},rgb(21,30,36));line(180,122,1210,122,Gold);
- center(developerSummonMenu?"PRZYZYWANIE POTWORÓW":"TRYB DEWELOPERSKI",720,143,30,Text,true);
+ center(developer_items::active?"PRZYZWANIE PRZEDMIOTU":developerSummonMenu?"PRZYZYWANIE POTWORÓW":"TRYB DEWELOPERSKI",720,143,30,Text,true);
  panel(developerCloseButton(),inside(developerCloseButton())?Card:Panel);center("X",1250,123,18,Gold);
- if(game.developerSession&&!welcome){
+ if(developer_items::active){developer_items::draw();return;}
+ if(developerSummonMenu){
   const Rectangle tab=developerSummonTab();
   panel(tab,inside(tab)?Card:Panel);uiFrameBorder(tab,1,Gold);
-  center(developerSummonMenu?"LOKACJE":"PRZYZWIJ POTWORA",tab.x+tab.width/2,tab.y+9,16,Gold);
+  center("LOKACJE",tab.x+tab.width/2,tab.y+9,16,Gold);
  }
  if(developerSummonMenu){drawDeveloperSummonMenu();return;}
  for(int i=0;i<int(std::size(DeveloperTabs));i++){

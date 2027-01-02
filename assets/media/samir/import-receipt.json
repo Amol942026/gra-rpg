@@ -1,0 +1,29 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\sprites\\emberfall-zaklinacz-20270101-0227\\manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\samir",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\samir\\samir-face.png",
+      "sha256": "6983c85e21ca8b634a0518b1a47fc0447a85df2e3f69626e50d3236f2594dd65",
+      "bytes": 257470,
+      "role": "speaking portrait"
+    },
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\samir\\samir-idle.png",
+      "sha256": "dbff6fe8b345ea3c0068a5805691a44c929a8c83784a3b167f60f2705b36c165",
+      "bytes": 97738,
+      "role": "four hinged RGBA layers"
+    }
+  ],
+  "provenance": {
+    "concept": "Emberfall, Samir. Original GPT Image design, ComfyUI RealESRGAN_x2plus and Krita.",
+    "source_hash": "32b53a012c6038d7fc84618a93458336809d2ad03fe6a5a9967e6a86ae8f50b1",
+    "master": "ea43a8665448000f3c63e9a2064a2cf9af6371468a39cd06a27de61ede38b295",
+    "project": "e4d33549772797e66e7c85a736f31e2bb4ee3456da92bc4635512ac32619a73e",
+    "assembly": "tools/media/samir_layers.py",
+    "motion": "tools/media/samir_motion.py"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

@@ -23,7 +23,7 @@ inline std::vector<std::vector<Tap>> kernel(int source,int dest){
  }
  return table;
 }
-inline Texture2D reduced(const Image& image,int w,int h){
+inline Texture2D reduced(const Image& image,int w,int h,float sharpen=0){
  const auto horizontal=kernel(image.width,w),vertical=kernel(image.height,h);
  const Color* src=static_cast<Color*>(image.data);
  std::vector<Vector4> rows(w*image.height);
@@ -45,6 +45,19 @@ inline Texture2D reduced(const Image& image,int w,int h){
   const int a=std::clamp(int(sum.w+.5f),0,255);
   const auto channel=[&](float v){return static_cast<unsigned char>(std::clamp(int(v+.5f),0,a));};
   pixels[w*y+x]={channel(sum.x),channel(sum.y),channel(sum.z),channel(sum.w)};
+ }
+ // Apply bounded luminance detail at the actual display resolution.
+ // The portrait is opaque. Leave premultiplied and transparent edges alone.
+ if(sharpen>0){
+  const auto original=pixels;
+  const auto luma=[&](int i){auto c=original[i];return .25f*c.r+.625f*c.g+.125f*c.b;};
+  for(int y=1;y<h-1;++y)for(int x=1;x<w-1;++x){
+   int i=y*w+x;Color& c=pixels[i];
+   if(c.a!=255||original[i-1].a!=255||original[i+1].a!=255||original[i-w].a!=255||original[i+w].a!=255)continue;
+   float surround=.25f*(luma(i-1)+luma(i+1)+luma(i-w)+luma(i+w));
+   int delta=int(std::round(std::clamp(sharpen*(luma(i)-surround),-13.f,13.f)));
+   for(auto channel:{&c.r,&c.g,&c.b})*channel=static_cast<unsigned char>(std::clamp(*channel+delta,0,255));
+  }
  }
  auto tex=LoadTextureFromImage({pixels.data(),w,h,1,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8});
  if(tex.id)SetTextureFilter(tex,TEXTURE_FILTER_BILINEAR);

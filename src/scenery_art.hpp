@@ -5,6 +5,7 @@
 
 inline float propArtScale(int type){
  if(type==MarshFishingHut)return marsh::HutArtScale;
+ if(type==MarshSilentBell)return marsh::BellArtScale;
  return forest_tree_art::scale(type)*desert_plant_art::scale(type);
 }
 inline float propArtSize(const Prop& prop){

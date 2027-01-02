@@ -3,10 +3,21 @@
 // comes from the map's world coordinates, including its junctions and glades.
 namespace terrain_paint {
 inline constexpr const char* Directory="assets/media/terrain-paint-20261114/";
-inline Texture2D load(const char* name,bool repeat=false){
+inline Texture2D load(const char* name,bool repeat=false,bool* opaque=nullptr){
+ if(opaque)*opaque=false;
  const std::string path=std::string(Directory)+name;
  if(!FileExists(path.c_str()))return {};
- auto texture=LoadTexture(path.c_str());
+ Texture2D texture{};
+ if(opaque){
+  Image image=LoadImage(path.c_str());
+  if(!image.data)return {};
+  texture=LoadTextureFromImage(image);
+  if(texture.id&&image.format==PIXELFORMAT_UNCOMPRESSED_R8G8B8A8){
+   const auto* pixels=static_cast<const Color*>(image.data);
+   *opaque=std::all_of(pixels,pixels+size_t(image.width)*image.height,[](Color p){return p.a==255;});
+  }
+  UnloadImage(image);
+ }else texture=LoadTexture(path.c_str());
  if(texture.id){SetTextureFilter(texture,TEXTURE_FILTER_BILINEAR);SetTextureWrap(texture,repeat?TEXTURE_WRAP_REPEAT:TEXTURE_WRAP_CLAMP);}
  return texture;
 }
@@ -24,7 +35,7 @@ inline void drawPanorama(Texture2D image){
  if(image.id)DrawTexturePro(image,panoramaCrop(image),{0,0,WorldW,WorldH},{0,0},0,WHITE);
 }
 inline constexpr int Samples=6,MaskSize=MapSize*Samples;
-inline constexpr const char* ForestTurf="assets/media/sceneria-trawa-kniei/trawa.png";
+inline constexpr const char* ForestTurf="assets/media/kronika-kniei/trawa.png";
 inline constexpr const char* GrassClumps="assets/media/sceneria-kepy-kniei/kepy.png";
 inline constexpr const char* GroundMaterial=R"GLSL(
 float groundVariation(vec2 p){
@@ -120,14 +131,14 @@ uniform vec2 walkBounds;
 uniform int isForest;
 uniform int hasTurf;
 out vec4 finalColor;
-)GLSL")+GroundMaterial+forest_shore::Material+R"GLSL(
+)GLSL")+GroundMaterial+forest_shore::Material+terrain_surface::GrassCoordinates+R"GLSL(
 vec3 grassyUndergrowth(vec2 p,vec3 earth,float variation){
  // Project the painted tufts at the same aspect as the isometric ground.
- vec2 uv=vec2(p.x-p.y,(p.x+p.y)*.50)/11.25;
+ vec2 uv=grassUV(vec2(p.x-p.y,(p.x+p.y)*.50));
  vec4 growth=texture(turfDetail,uv,-.95);
  vec4 mat=texture(turfDetail,mat2(.91,-.41,.41,.91)*uv*.67+vec2(.34,.48),-.75);
- float cover=smoothstep(.22,.80,.58*mat.a+.42*variation);
- vec3 grass=mix(growth.rgb,mat.rgb,.22)*vec3(1.17,1.18,1.27)+vec3(.035,.035,.038);
+ float cover=smoothstep(.27,.67,.40*mat.a+.60*variation);
+ vec3 grass=mix(growth.rgb,mat.rgb,.16)*vec3(1.12,1.09,1.17)+vec3(.031,.033,.031);
  // Height is baked from the same painted blades. Their rooted hollows and
  // upper left tips catch different light without editing the walkable mesh.
  vec2 sun=vec2(.0038,.0058);
@@ -143,9 +154,9 @@ vec3 grassyUndergrowth(vec2 p,vec3 earth,float variation){
  grass+=vec3(.147,.149,.061)*rim*(1.-occ*.42);
  vec3 neighborhood=(texture(turfDetail,uv+vec2(.007,0.)).rgb+texture(turfDetail,uv-vec2(.007,0.)).rgb+
                     texture(turfDetail,uv+vec2(0.,.007)).rgb+texture(turfDetail,uv-vec2(0.,.007)).rgb)*.25;
- grass+=.88*(growth.rgb-neighborhood);
+ grass+=.52*(growth.rgb-neighborhood);
  grass+=vec3(.015,.018,.005)*smoothstep(.59,.92,growth.a);
- return mix(earth,grass,mix(.59,.94,cover));
+ return mix(earth,grass,mix(.29,.76,cover));
 }
 void main(){
  vec2 p=fragTexCoord;

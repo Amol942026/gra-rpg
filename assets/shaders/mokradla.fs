@@ -14,6 +14,8 @@ uniform vec4 waterMotion;
 uniform vec4 mistMotion;
 uniform vec3 mistColor;
 uniform int waterfowlPass;
+uniform sampler2D noiseLattice;
+uniform int useLattice;
 const int MaxGroundLamps=8;
 uniform int groundLampCount;
 uniform vec3 groundLamps[MaxGroundLamps];
@@ -79,15 +81,24 @@ vec2 lanternOnSprite(vec2 pixel,vec2 base){
 }
 
 float wispNoise(vec2 p){
- uvec2 cell=uvec2(ivec2(floor(p)));
+ ivec2 tile=ivec2(floor(p));
  vec2 f=fract(p);
  f=f*f*(3.-2.*f);
- // Adjacent cells must get identical corner values even after shader optimization.
- uvec4 x=cell.x+uvec4(0u,1u,0u,1u),y=cell.y+uvec4(0u,0u,1u,1u);
- uvec4 hash=(x*1597334677u)^(y*3812015801u);
- hash=(hash^(hash>>16u))*0x7feb352du;
- hash=(hash^(hash>>15u))*0x846ca68bu;
- vec4 knots=vec4((hash^(hash>>16u))>>8u)*(1./16777215.);
+ vec4 knots;
+ // One lookup holds all four corners, with the original interpolation below.
+ // The unsigned bounds check also rejects negative texel coordinates.
+ ivec2 at=tile+ivec2(112,16);
+ if(useLattice!=0&&all(lessThan(uvec2(at),uvec2(256u))))
+  knots=texelFetch(noiseLattice,at,0);
+ else{
+  uvec2 cell=uvec2(tile);
+  // Adjacent cells must get identical corner values even after shader optimization.
+  uvec4 x=cell.x+uvec4(0u,1u,0u,1u),y=cell.y+uvec4(0u,0u,1u,1u);
+  uvec4 hash=(x*1597334677u)^(y*3812015801u);
+  hash=(hash^(hash>>16u))*0x7feb352du;
+  hash=(hash^(hash>>15u))*0x846ca68bu;
+  knots=vec4((hash^(hash>>16u))>>8u)*(1./16777215.);
+ }
  float low=mix(knots.x,knots.y,f.x),high=mix(knots.z,knots.w,f.x);
  return mix(low,high,f.y);
 }
@@ -233,41 +244,8 @@ vec3 sedge(vec3 under,vec2 s,float strength,float light){
  return mix(under,color,smoothstep(0.,.16,strength-rnd.x));
 }
 
-void main(){
- if(lanternReceiverPass!=0){
-  vec4 pigment=texture(texture0,fragTexCoord);
-  if(pigment.a<=.001)discard;
-  vec3 base=clamp(pigment.rgb/pigment.a,0.,1.);
-  vec3 gain=litGround(base,lanternOnSprite(scenePixel-origin,receiverBase))-base;
-  vec3 headroom=max(1.-base,vec3(.006));
-  // Keep the detail in bright metal and preserve the original edge coverage.
-  finalColor=vec4((base+gain*headroom/(headroom+gain))*pigment.a,pigment.a);
-  return;
- }
- if(waterfowlPass!=0){
-  vec4 pigment=texture(texture0,fragTexCoord,waterfowlPass==2?-.30:0.)*fragColor;
-  if(pigment.a<.002)discard;
-  vec2 s=scenePixel-origin;
-  vec2 p=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
-  // The peat texture unit holds the terrain depth map during the wildlife pass.
-  float depth=textureLod(peat,p/mapSize,0.).r;
-  float boundary=min(min(p.x,p.y),mapSize-1.-max(p.x,p.y));
-  vec4 vapor=floatingMist(s,p,8.*(depth-.5),boundary);
-  if(waterfowlPass==2){
-   // The atlas waterline is at 65/88 of each species row. Head and back
-   // emerge from the lowest vapor while the hull and wake sit in it.
-   float elevation=1.-smoothstep(.15,65./88.,fract(fragTexCoord.y*3.));
-   vapor.a*=1.-.38*elevation;
-  }
-  if(waterfowlPass==3)vapor.a*=.74;
-  finalColor=vec4(mix(pigment.rgb,vapor.rgb,vapor.a),pigment.a);
-  return;
- }
- vec2 s=soilLayer==1?(floor(scenePixel)+.5+scroll.xy)*scroll.z:scenePixel-origin;
- vec2 p=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
- vec4 m=texture(texture0,p/mapSize);
- float boundary=min(min(p.x,p.y),mapSize-1.-max(p.x,p.y));
- float basin=8.*(m.x-.5);
+// Shade land and water first so cached and uncached pixels share one mist pass.
+vec4 groundColor(vec2 s,vec2 p,vec4 m,float basin,float boundary,out vec2 lamp){
  float basinDepth=max(0.,-basin);
  float edgeWidth=min(.08,fwidth(basinDepth));
  vec2 macroUV=s/vec2(545.,258.);
@@ -282,11 +260,15 @@ void main(){
  vec2 crossDx=dFdx(crossPaint),crossDy=dFdy(crossPaint);
  vec2 grainDx=dFdx(grainUV)*4.,grainDy=dFdy(grainUV)*4.;
  vec3 haze=vec3(0.);
+ // RGBA16F alpha 1 marks dry ground. On the other pixels store
+ // luminance relative to wet peat to keep detail around its mean.
+ // The interval [-.26, .74] cannot collide with the dry marker.
+ const float peatCentre=.26;
  vec4 soil=vec4(0.);
- vec2 lamp=vec2(0.);
+ lamp=vec2(0.);
  if(soilLayer!=1){
   haze=vec3(.65,.92,.80)*(.010+.007*sin((p.x+p.y)*.51+sin(p.y*.25)+waterMotion.w*.44));
-  lamp=lanternLight(s)*smoothstep(.34,.54,m.x);
+  if(m.x>.34)lamp=lanternLight(s)*smoothstep(.34,.54,m.x);
  }
  if(soilLayer==2){
   // Keep the four extra texture units. The baked layer replaces the road
@@ -296,17 +278,24 @@ void main(){
   if(uv.x>=size.x)uv.x-=size.x;
   if(uv.y>=size.y)uv.y-=size.y;
   soil=texelFetch(roadDetail,ivec2(uv.x,size.y-1-uv.y),0);
-  if(soil.a>0.){
-   finalColor=finishSurface(soil.rgb+haze,lamp,s,p,basin,boundary);
-   return;
+  if(soil.a==1.){
+   return vec4(soil.rgb+haze,1.);
   }
  }
- float peatPatch=sin(dot(p,vec2(.34,.15)))+.67*sin(dot(p,vec2(-.14,.42))+.9);
- vec4 peatFine=textureGrad(peat,paint,fineDx,fineDy);
- vec4 peatBroad=textureGrad(peat,crossPaint,crossDx,crossDy);
- float patchBlend=smoothstep(-.36,.41,peatPatch);
- vec3 peatColor=mix(peatFine.rgb,peatBroad.rgb,patchBlend);
- float grit=dot(peatColor,vec3(.25,.58,.17));
+ // Reuse both peat samples from the cache even on the moving
+ // waterline. The direct path also covers unsupported cache formats.
+ vec4 peatBroad=vec4(0.);
+ float patchBlend=0.;
+ vec3 peatColor=vec3(0.);
+ float grit=soil.a+peatCentre;
+ if(soilLayer!=2){
+  float peatPatch=sin(dot(p,vec2(.34,.15)))+.67*sin(dot(p,vec2(-.14,.42))+.9);
+  vec4 peatFine=textureGrad(peat,paint,fineDx,fineDy);
+  peatBroad=textureGrad(peat,crossPaint,crossDx,crossDy);
+  patchBlend=smoothstep(-.36,.41,peatPatch);
+  peatColor=mix(peatFine.rgb,peatBroad.rgb,patchBlend);
+  grit=dot(peatColor,vec3(.25,.58,.17));
+ }
  float grain=dot(textureGrad(peat,grainUV,grainDx,grainDy).rgb,vec3(.27,.55,.18));
  float mottling=clamp((grit-.23)*2.9+(grain-.26)*.7+.5,0.,1.);
  vec3 mud=peatColor*(.95+.17*grain)+vec3(.035,.044,.023)*(grain-.26);
@@ -383,12 +372,10 @@ void main(){
  vec3 wetSoil=land*vec3(.79,.85,.82)+vec3(.010,.012,.010);
  vec3 shoreSoil=mix(land,wetSoil,wetness);
  if(soilLayer==1){
-  finalColor=bank>=1.?vec4(shoreSoil,1.):vec4(land,0.);
-  return;
+  return bank>=1.?vec4(shoreSoil,1.):vec4(land,grit-peatCentre);
  }
  if(bank>=1.){
-  finalColor=finishSurface(shoreSoil+haze,lamp,s,p,basin,boundary);
-  return;
+  return vec4(shoreSoil+haze,1.);
  }
  vec2 swell=vec2(sin(s.y*.018-waterMotion.x),cos(s.x*.012+s.y*.021-waterMotion.x));
  vec2 chop=vec2(cos(dot(s,vec2(.014,-.023))+waterMotion.y),sin(s.x*.018+waterMotion.y));
@@ -420,16 +407,61 @@ void main(){
  }
  // Small rafts of duckweed only grow where there is shallow, sheltered water.
  vec2 plantCell=floor(p*.84);
- float cluster=seed(plantCell);
- if(m.x>.08 && m.x<.53 && cluster>.54){
-  vec2 uv=fract(p*.84)-.5;
-  for(int i=0;i<4;i++){
-   float id=float(i);vec2 offset=vec2(seed(plantCell+id+2.),seed(plantCell.yx+id+4.))*.58-.29;
-   vec2 leaf=(uv-offset)*vec2(1.,1.4);
-   float radius=.032+.047*seed(plantCell+id+9.);
-   float pad=1.-smoothstep(radius*.74,radius,length(leaf));
-   shore=mix(shore,mix(vec3(.21,.27,.14),vec3(.36,.39,.19),cluster),pad*.88*(1.-bank));
+ // A pad centre lies within .29. Its radius is at most .079
+ // horizontally and .079/1.4 vertically. Reject empty margins.
+ if(m.x>.08 && m.x<.53&&all(lessThan(abs(fract(p*.84)-.5),vec2(.370,.347)))){
+  float cluster=seed(plantCell);
+  if(cluster>.54){
+   vec2 uv=fract(p*.84)-.5;
+   for(int i=0;i<4;i++){
+    float id=float(i);vec2 offset=vec2(seed(plantCell+id+2.),seed(plantCell.yx+id+4.))*.58-.29;
+    vec2 leaf=(uv-offset)*vec2(1.,1.4);
+    float radius=.032+.047*seed(plantCell+id+9.);
+    float pad=1.-smoothstep(radius*.74,radius,length(leaf));
+    shore=mix(shore,mix(vec3(.21,.27,.14),vec3(.36,.39,.19),cluster),pad*.88*(1.-bank));
+   }
   }
  }
- finalColor=finishSurface(shore+haze,lamp,s,p,basin,boundary);
+ return vec4(shore+haze,1.);
+}
+
+void main(){
+ if(lanternReceiverPass!=0){
+  vec4 pigment=texture(texture0,fragTexCoord);
+  if(pigment.a<=.001)discard;
+  vec3 base=clamp(pigment.rgb/pigment.a,0.,1.);
+  vec3 gain=litGround(base,lanternOnSprite(scenePixel-origin,receiverBase))-base;
+  vec3 headroom=max(1.-base,vec3(.006));
+  // Keep the detail in bright metal and preserve the original edge coverage.
+  finalColor=vec4((base+gain*headroom/(headroom+gain))*pigment.a,pigment.a);
+  return;
+ }
+ if(waterfowlPass!=0){
+  vec4 pigment=texture(texture0,fragTexCoord,waterfowlPass==2?-.30:0.)*fragColor;
+  if(pigment.a<.002)discard;
+  vec2 s=scenePixel-origin;
+  vec2 p=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
+  // The peat texture unit holds the terrain depth map during the wildlife pass.
+  float depth=textureLod(peat,p/mapSize,0.).r;
+  float boundary=min(min(p.x,p.y),mapSize-1.-max(p.x,p.y));
+  vec4 vapor=floatingMist(s,p,8.*(depth-.5),boundary);
+  if(waterfowlPass==2){
+   // The atlas waterline is at 65/88 of each species row. Head and back
+   // emerge from the lowest vapor while the hull and wake sit in it.
+   float elevation=1.-smoothstep(.15,65./88.,fract(fragTexCoord.y*3.));
+   vapor.a*=1.-.38*elevation;
+  }
+  if(waterfowlPass==3)vapor.a*=.74;
+  finalColor=vec4(mix(pigment.rgb,vapor.rgb,vapor.a),pigment.a);
+  return;
+ }
+ vec2 s=soilLayer==1?(floor(scenePixel)+.5+scroll.xy)*scroll.z:scenePixel-origin;
+ vec2 p=vec2(s.x/80.+s.y/40.,s.y/40.-s.x/80.);
+ vec4 m=texture(texture0,p/mapSize);
+ float boundary=min(min(p.x,p.y),mapSize-1.-max(p.x,p.y));
+ float basin=8.*(m.x-.5);
+ vec2 lamp;
+ vec4 ground=groundColor(s,p,m,basin,boundary,lamp);
+ if(soilLayer==1)finalColor=ground;
+ else finalColor=finishSurface(ground.rgb,lamp,s,p,basin,boundary);
 }

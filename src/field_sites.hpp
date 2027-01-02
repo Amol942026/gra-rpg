@@ -15,7 +15,7 @@ inline constexpr FieldSite FieldSites[]={
  {"desert-boss","Tron Żywej Wydmy",WorldLocation::Desert,{57,49}},
  {"volcano","Brama Popiołu",WorldLocation::Volcano,VolcanoArrival},
  {"volcano-forges","Obsydianowe Kuźnie",WorldLocation::Volcano,{91,56}},
- {"volcano-boss","Tron Serca Kaldery",WorldLocation::Volcano,{56,15}},
+ {"volcano-boss","Tron Serca Kaldery",WorldLocation::Volcano,VolcanoBossHome},
  {"forest-eastern-ruins","Wschodnie Ruiny",WorldLocation::Forest,{83,14}},
  {"forest-ford","Ruiny Kamiennego Brodu",WorldLocation::Forest,{107,15}},
  {"forest-deep","Głęboka Knieja",WorldLocation::Forest,{80,55}},

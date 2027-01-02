@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "source_manifest": "C:\\AI2D\\sprites\\emberfall-grimuar-20270101-0324\\manifest.json",
+  "destination": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\grimuar",
+  "files": [
+    {
+      "path": "C:\\Users\\Amol\\Documents\\GitHub\\gra-rpg\\assets\\media\\grimuar\\codices.png",
+      "sha256": "a485284d515c30033073e5504c2f3f628bf2c339d6439a181e52e0ea28786b9b",
+      "bytes": 394098,
+      "role": "Open spellbooks in inventory, item selection, shop and off-hand"
+    }
+  ],
+  "provenance": {
+    "concept": "Original Emberfall spellbooks, GPT Image, ComfyUI RealESRGAN_x2plus and Krita.",
+    "source_hash": "9ca0264caa5ef1441e3d6f57b9853025a9e31448b6b91008ada4269589de8de0",
+    "master": "25d157367d67fbe6262a8e8b7fba73e5907bd91c5409e89f5d0b48aa9b2a1339",
+    "project": "eb6a52f43d4d1342019f2205ef11be9e04d2c47aef1059ad7591cda232d905f8",
+    "assembly": "tools/media/grimuar_layers.py"
+  },
+  "game_rebuilt": false,
+  "runtime_audio_bindings_changed": false
+}

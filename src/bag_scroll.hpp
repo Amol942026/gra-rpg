@@ -7,7 +7,12 @@ struct BagScroll {
  int row=0;
  float wheelRest=0,grab=0,position=0;
  bool held=false,shop=false;
- int last()const{return std::max(0,(int(game.bag.size())+Columns-1)/Columns-Rows);}
+ int last()const{
+  int used=0;
+  for(const auto& item:game.bag)if(!item.empty()&&++used>BagSize)
+   return (int(game.bag.size())+Columns-1)/Columns-Rows;
+  return 0;
+ }
  int first()const{return std::clamp(row,0,last())*Columns;}
  Rectangle area(bool trade)const{
   return trade?Rectangle{735,308,558,252}:Rectangle{extraWidth()+1078,346,324,237};
@@ -75,7 +80,17 @@ struct BagScroll {
  }
 };
 BagScroll bagScroll;
-int bagIndex(int slot){return bagScroll.first()+slot;}
+int bagIndex(int slot){
+ const int first=bagScroll.first();
+ if(first||!game.bag[slot].empty()||bagScroll.last())return first+slot;
+ // A sale or a drop can leave an item in the hidden rows. Project only
+ // those items into holes, keeping the real slot for clicks and dragging.
+ int gap=0;
+ for(int i=0;i<slot;++i)gap+=game.bag[i].empty();
+ for(int i=BagSize;i<int(game.bag.size());++i)
+  if(!game.bag[i].empty()&&gap--==0)return i;
+ return slot;
+}
 Rectangle bagRect(int i){
  const bool bar=bagScroll.last()>0;
  return {extraWidth()+1080.f+(i%5)*(bar?61:65),366.f+(i/5)*44,bar?54.f:57.f,40};

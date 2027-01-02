@@ -1,5 +1,7 @@
 #pragma once
+#include <algorithm>
 #include <array>
+#include <cmath>
 
 // OpenGL 3.3 timer queries. Never wait for the GPU or add the presentation
 // interval to rendering time. A driver without timers falls back to CPU time.
@@ -43,6 +45,14 @@ struct RenderTimer {
  }
  void end(){
   if(recording){endQuery(Elapsed);++pending;recording=false;}
+ }
+ // The final surface handoff may wait for the display driver even when
+ // the world is inexpensive. Measure scene submission and GPU execution
+ // independently. Until a timestamp is available (or if the query ring
+ // is backed up), keep the conservative whole submission time.
+ double workMs(double sceneMs,double submittedMs)const{
+  if(!(latestMs>0)||!std::isfinite(latestMs))return submittedMs;
+  return std::max(pending<queries.size()?sceneMs:submittedMs,latestMs);
  }
  void unload(){
   if(queries[0])destroy(int(queries.size()),queries.data());

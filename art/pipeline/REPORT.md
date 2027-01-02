@@ -1,5 +1,212 @@
 # Raport konfiguracji — 19.10.2026
 
+**Płomienie Varkhora, sygnalizacja walki i bieg bez pancerza, 02.01.2027**
+
+Krzywe ruchu ramion, zgięcia łokci i siły wyrzutu ognia powstały w Blenderze 5.3 przez lokalny serwer MCP.
+Projekt `C:\AI2D\animations\emberfall-zar-20270102-0148\wiatr.blend` odtwarza skrypt `tools/media/sun_wind.py`.
+Eksport do `src/generated/sun_wind.hpp` zachowuje wszystkie wcześniejsze kanały bez zmian.
+Ruch przechodzi na wolne dłonie w fazie biegu. Sprawdzono długości obu odcinków kończyny w 120 fazach dla każdej strony.
+
+Shader `assets/shaders/wybuch-varkhora.fs` stosuje istniejącą teksturę płomienia z pakietu `iskry-kniei`.
+Obrysy ostrzeżeń wykorzystują wspólną geometrię z wygładzanymi brzegami w `src/combat_markers.hpp`.
+Pasek życia wyświetla bąbelki w płynie. Zmiany graficzne działają w rendererze bez dodatkowych atlasów.
+Kontrola narzędzi i 301 sprawdzeń scen zakończyły się powodzeniem. W 28 pomiarach do glFinish
+mediana wyniosła 7,80 ms przy 1440 × 900 w ukrytym oknie, bez eksportu. Nie mierzono wyświetlanego FPS.
+Materiały porównawcze, kopie i wyniki znajdują się w `C:\AI2D\pipeline\runs\emberfall-zar-20270102-0148`.
+
+**Wskaźniki bohatera, pieczęć Varkhora i ataki obszarowe, 02.01.2027**
+
+Projekt 2D z Blendera 5.3 zapisano w `C:\AI2D\animations\emberfall-imie-20270102-0051\wiatr.blend`.
+Skrypt `tools/media/sun_wind.py` odtwarza krzywe i eksportuje je do
+`src/generated/sun_wind.hpp`. Poprzednie kanały zachowały identyczne próbki.
+
+Wskaźniki życia, many i PD w `src/hud_gauges.hpp` korzystają z jednego
+wywołania shadera. Kolor i światło poruszają się wewnątrz słupka.
+Granica wypełnienia odpowiada bieżącej wartości. Pieczęć i znaczniki
+Varkhora w `src/varkhor_seal.hpp` przylegają do siatki wysokości terenu.
+Zasięg ostrzeżenia wynika z promienia trafienia. Kula Upiora i wybuch
+korzystają z tej samej wysokości w punkcie kontaktu.
+Fala Skarabeusza narasta przez 0,58 s po 0,85 s przygotowania.
+Pomiary i ujęcia z gry są w `C:\AI2D\pipeline\runs\emberfall-imie-20270102-0051`.
+
+**Miedziana fala, Żywa Wydma i prolog, 02.01.2027**
+
+Krzywe 2D z Blendera 5.3 są w `C:\AI2D\animations\emberfall-piasek-20270101-2348/wiatr.blend`.
+Narzędzie `tools/media/sun_wind.py` eksportuje je do `src/generated/sun_wind.hpp`.
+Dla Wydmy chwila trafienia odpowiada klatce 42 z 64. Dla Skarabeusza
+uderzenie przednich odnóży w piasek wyznacza początek fali po 0,85 s.
+Zasięg obrażeń nadal wynika z reguł walki. Otwieranie ust bohatera
+wykorzystuje ten sam czas wypowiedzi co animacja portretu.
+
+Silnik wyznacza grubość leżącego sprzętu z jego rodzaju. Górna powierzchnia
+i dolna krawędź korzystają z tych samych próbek wysokości gruntu. Cienie
+na wysokich i najwyższych ustawieniach korzystają z rozdzielczości sceny.
+Minimapa pól ma mapę źródłową 1080 × 672. Dokumentacja prób i pomiary
+są w `C:\AI2D\pipeline\runs\emberfall-piasek-20270101-2348`.
+
+**Ekwipunek Wędrowca, mowa w profilu i odwilż na Grani, 01.01.2027**
+
+Atlas `assets/media/zestaw-zwiadowcy/wyprawa.png` zawiera sześć ilustracji
+po 512 × 512 px. Oryginał GPT Image, warstwy Krity w `wyprawa.kra` i manifest
+pochodzenia są w `C:\AI2D\sprites\emberfall-podmuch-20270101-2250`.
+Wspólne ikony trafiają do HUD, plecaka i sklepu. Na ziemi kształt i wysokość
+terenu określają położenie sprzętu oraz obszar kliknięcia.
+
+Projekt Blendera 5.3 `C:\AI2D\animations\emberfall-podmuch-20270101-2250\wiatr.blend`
+zawiera krzywe ruchu ust widzianych z boku oraz zaniku lodu pod urwiskiem.
+Skrypt `tools/media/sun_wind.py` eksportuje je do `src/generated/sun_wind.hpp`.
+Oba fragmenty ściany korzystają ze wspólnego zegara topnienia. Pomiary i próby
+z gry są w `C:\AI2D\pipeline\runs\emberfall-podmuch-20270101-2250`.
+
+**Prolog, Przesieka Wędrowca i podmuch Sowy, 01.01.2027**
+
+Panorama Obserwatorium pochodzi z wbudowanego generatora obrazów. Projekt
+Krity jest w `C:\AI2D\sprites\emberfall-pieczec-20270101-1947\sala.kra`. Gra
+wczytuje `assets/media/prolog-obserwatorium/sala.png` wraz z grafiką Eldrina
+z wieży. Portrety i sylwetki korzystają z tych samych czasów głosek.
+Położenie ust uwzględnia ruch głowy, a cień Eldrina korzysta z jego nowej pozy.
+
+Projekt 2D `C:\AI2D\animations\emberfall-pieczec-20270101-1947\wiatr.blend`
+powstał w Blenderze 5.3 przez MCP. Krzywe szczęki, lądowania, skrzydeł
+i topnienia odtwarza `tools/media/sun_wind.py`. Dane gry są w
+`src/generated/sun_wind.hpp`. Strumień śledzi bohatera przez pięć sekund.
+W Grani za zanik ściany odpowiada shader `podstawa-lodu.fs`. Podczas zapisu
+gra zachowuje pozostały czas podmuchu i topnienia każdej ściany.
+
+Wielkość łupu wynika z profilu broni i obrysu ikony. Pomiar odbywa się przy
+wczytaniu. Wygładzanie skóry uwzględnia pokrycie piksela na konturze, a filtr
+pancerza Obsydianowego Wojownika działa wewnątrz jego sylwetki.
+Pod Żywą Wydmą spod piasku wystają fragmenty kamiennej róży słonecznej.
+Ujęcia z gry i wyniki prób są w
+`C:\AI2D\pipeline\runs\emberfall-pieczec-20270101-1947`.
+
+**Wieża, leśny pająk i Grań Zaćmienia, 01.01.2027**
+
+Eldrin ma osobną animację w Sali Przybycia. Porusza głową, klatką
+piersiową i dłonią, a laska i stopy mają stałe punkty podparcia.
+Skala Mirona wzrosła z 0,625 do 0,69. Krok Leśnego Pająka wynika
+z drogi przebytej w rzucie izometrycznym. Sowa szybciej wraca do lotu
+po nurkowaniu. Osobna, dłuższa przerwa po trafieniu światłem pozwala
+bohaterowi wykorzystać ogłuszenie.
+
+W Blenderze 5.3 przez lokalne MCP powstały projekty 2D
+`sala.blend`, `pajak.blend` i `Obserwatorium.blend`. Są w
+`C:/AI2D/animations/emberfall-sakwy-20270101-1854` razem z klatkami
+RGBA Eldrina. Odpowiadają im skrypty `tower_idle_blender.py`,
+`spider_step.py` i `observatory_curves.py` w `tools/media`.
+Dane w `src/generated` trafiają do gry przy kompilacji.
+
+Renderer łączy odsłonięte barki bohatera z klatką piersiową i mocuje
+płaszcze przy kołnierzu. Śnieg ma białe grzbiety i miękką podstawę.
+Światło zwierciadeł pada na wierzch sceny przed warstwą interfejsu.
+Wskaźnik łupu korzysta ze wspólnej tekstury z wygładzonym obrysem.
+Wyniki i podglądy gry są w `C:/AI2D/pipeline/runs/emberfall-sakwy-20270101-1854`.
+
+**Postacie, schody i kontakt z podłożem, 01.01.2027**
+
+Nowy prawy prosty ma klatkę kontaktu po 0,15 s i zasięg 1,38 pola.
+Projekt Blendera 5.3 z lokalnego MCP oraz klatki RGBA są w
+`C:/AI2D/animations/emberfall-styki-20270101-1800`. Skrypt
+`tools/media/scout_motion.py` eksportuje krzywe do
+`src/generated/scout_motion.hpp`. W spoczynku, ruchu i przy uderzeniu
+bez broni silnik uwzględnia zwrot osi poprzecznej postaci. Otwarta księga
+opiera się dalej na dłoni. Odsłonięte ręce mają wspólny obrys od nadgarstka
+przez łokieć i bark aż pod obojczyk.
+
+Gra wykorzystuje dotychczasowe atlasy. Pysk, ogon i łapy wilka korzystają
+z półtonów sierści z boku tułowia. W Grani osłabienie kontrastu i wtopienie
+podstaw zasp odbywa się przy wczytaniu tekstury. Po przygotowaniu ikon
+silnik mierzy dolną krawędź każdej z nich. Łup, cień i wykrywanie kursora
+korzystają z tego samego punktu oparcia na zboczu.
+
+Skala postaci w wieży obejmuje sylwetki, podpisy, cienie i obszary wyboru.
+Zbliżenia fabularne Eldrina zachowują własny kadr. Stare zapisy z pozycji
+przy słupkach są korygowane na piętrze, na którym je wykonano.
+Próby gry i przebiegi diagnostyczne są w
+`C:/AI2D/pipeline/runs/emberfall-styki-20270101-1800`.
+
+**Strój zwiadowcy, gesty i zaspy Grani, 01.01.2027**
+
+Projekt `zaspy.kra` i warstwy RGBA zapisano w
+`C:/AI2D/sprites/emberfall-szlak-20270101-1710`. Cztery autorskie zaspy
+z GPT Image opracowano w ComfyUI z RealESRGAN x2plus oraz w Kricie.
+`tools/media/ridge_snow_layers.py` pakuje je przez `game_import.py` do
+`assets/media/zaspy/drifts.png` (1024 × 512 px, 2 MiB RGBA8 przed mipmapami).
+Gra wybiera miejsca na półkach z dala od trasy. Zaspy są przechodnie.
+
+W Blenderze 5.3 przez MCP zapisano projekt `ruch-zwiadowcy.blend`
+i klatki RGBA w `C:/AI2D/animations/emberfall-szlak-20270101-1710`.
+`tools/media/scout_motion.py` wypala krzywe gestu rzucania czarów, ciosu
+i prowadzenia księgi do `src/generated/scout_motion.hpp`. Silnik wylicza
+łokcie przy stałych długościach kości. Kontakt pięści wypada w 9. klatce
+przy 60 Hz. Model bez sprzętu, ikona butów, maski emblematów i futro dzika
+korzystają z renderera gry. Raporty i kopie sprzed zmian znajdują się w
+`C:/AI2D/pipeline/runs/emberfall-szlak-20270101-1710`.
+
+**Księgi, podszerstek i ogień draka, 01.01.2027**
+
+Oryginalne ilustracje GPT Image opracowano w ComfyUI z RealESRGAN x2plus
+i na osobnych warstwach w Kricie 5.3. Pliki `grimuar.kra`, `siersc.kra`,
+eksporty i manifesty są w `C:/AI2D/sprites/emberfall-grimuar-20270101-0324`.
+Skrypty `tools/media/grimuar_layers.py` i `tools/media/pelt_layers.py`
+pakują komórki i importują je przez `game_import.py`. Atlas czterech ksiąg
+`assets/media/grimuar/codices.png` ma 512 × 512 px, a materiały wilka
+i dzika w `assets/media/podszerstek/pelts.png` mają 1024 × 512 px.
+Łącznie to 3 MiB RGBA8 przed mipmapami. Rozkład włosków jest stały
+i związany z powierzchnią zwierzęcia. Otwarta księga korzysta z kotwicy
+dłoni i osobnych stron, które uczestniczą w sortowaniu głębi postaci.
+
+W pustej scenie Blendera 5.3 przez lokalny MCP funkcja `bake` ze skryptu
+`tools/media/drake_jet_motion.py` przyjmuje atlas `assets/volcano/caldera-attack-fx.png`
+i nowy katalog docelowy. Projekt VSE z trzema falami ognia, klatki RGBA
+i 64 próbki ruchu zachowano w `C:/AI2D/animations/emberfall-grimuar-20270101-0324`.
+Plik `zarowy-wydech-osiowanie.blend` jest źródłem `src/generated/drake_jet.hpp`.
+Oddech bierze początek z bieżącej pozy pyska. Zasięg obrażeń i ich
+rytm wyznacza dotychczasowa logika walki.
+
+Kontrole `doctor` przeszły dla wszystkich sześciu narzędzi. Wyniki,
+kopie sprzed zmian oraz ujęcia z gry są w
+`C:/AI2D/pipeline/runs/emberfall-grimuar-20270101-0324`.
+
+**Samir, Zarodnik i sierść zwierząt, 01.01.2027**
+
+Portret i sylwetka Samira pochodzą z oryginalnej ilustracji GPT Image.
+Detal opracowano lokalnie za pomocą RealESRGAN x2plus w ComfyUI i warstwy
+w Kricie. Plik KRA, źródła i manifest zachowano w
+`C:/AI2D/sprites/emberfall-zaklinacz-20270101-0227`. Skrypt
+`tools/media/samir_layers.py` pakuje portret 384 × 384 i cztery płaskie
+warstwy postaci 928 × 348. Razem zajmują 1,79 MiB RGBA8 bez mipmap.
+Import do `assets/media/samir` korzysta z `game_import.py`.
+
+Projekt `C:/AI2D/animations/emberfall-zaklinacz-20270101-0227/gotowe/samir-i-zarodnik.blend`
+zawiera ruch nakrycia głowy, kaftana, ręki z fletem i krzywe obu łap Zarodnika.
+Funkcja `bake` w `tools/media/samir_motion.py` używa pustej sceny Blendera 5.3
+przez lokalny MCP. Przyjmuje katalog źródeł i osobny katalog wynikowy.
+Po odtworzeniu przenieś `charmer_motion.hpp` z wyników do `src/generated`.
+Klatka 35 odpowiada trafieniu. Stopy Samira i koszyk pozostają nieruchome.
+Portret korzysta z tej samej artykulacji co pozostałe rozmowy w wieży.
+
+Warstwa włosów okrywowych wilka i szczeciny dzika korzysta z punktów okrywy
+w `forest_pelts.hpp` oraz istniejącego atlasu `kronika-kniei/okrywa.png`.
+Kontury symboli menu są próbkowane przy wczytaniu, a następnie używane
+jako jeden atlas z przezroczystością. Materiały kontrolne, czasy ukończenia
+renderu i dokumentacja prób są w
+`C:/AI2D/pipeline/runs/emberfall-zaklinacz-20270101-0227`.
+
+**Początek wyprawy i Wielka Knieja, 01.01.2027**
+
+Paczka `assets/media/kronika-kniei` zawiera malowaną panoramę Wieży Eldrina
+1920 × 1200, kafel trawy 1024 × 1024 z wysokością w kanale alfa i atlas
+1024 × 512. Sześć pól atlasu tworzy okrywę wilka i dzika. Kość i metal
+są identyczne z poprzednią wersją. Ruch kamery i animacje zwierząt pozostały
+bez zmian. Niemy dzwon i jego podpory korzystają ze wspólnej skali.
+
+Ilustracje powstały w GPT Image, lokalnym węźle ComfyUI RealESRGAN x2plus
+i Kricie 5.3.4.1. Warstwy bazowe i detale są w trzech plikach KRA w
+`C:\AI2D\sprites\emberfall-dziennik-20270101-0136`. Skrypty pakowania,
+pomiary, manifest i zrzuty z gry są w
+`C:\AI2D\pipeline\runs\emberfall-dziennik-20270101-0136`.
+
 **Miron, wyposażenie Wieży Eldrina i leśne runo, 20.12.2026**
 
 W `assets/media/pracownia-eldrina` są 21 grafik wyposażenia, atlas Mirona

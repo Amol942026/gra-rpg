@@ -25,19 +25,19 @@ struct RouteObstacles {
   return false;
  }
 };
-bool clearEnemyTerrain(V from,V to,float padding)const{
+bool clearEnemyTerrain(V from,V to,float padding,bool fromDry=false)const{
  if(inMarsh()){
   if(marsh::crossesWater(from,to,padding))return false;
- }else if(blockedGround(from,padding)||groundStepBlocked(from,to,padding))return false;
+ }else if((!fromDry&&blockedGround(from,padding))||groundStepBlocked(from,to,padding))return false;
  if(inDesert()&&segmentCircle(from,to-from,DesertOasis,OasisRadius+padding)<=1)return false;
  return true;
 }
 bool clearEnemySegment(V from,V to,float padding,const std::vector<const Prop*>* nearby=nullptr,
-                       const RouteObstacles* obstacles=nullptr)const{
+                       const RouteObstacles* obstacles=nullptr,bool fromDry=false)const{
  V delta=to-from;
  const bool local=obstacles&&padding<=obstacles->reach&&
                   std::abs(delta.x)<=RouteObstacles::MaxAxis&&std::abs(delta.y)<=RouteObstacles::MaxAxis;
- if(!clearEnemyTerrain(from,to,padding))return false;
+ if(!clearEnemyTerrain(from,to,padding,fromDry))return false;
  if(!local||obstacles->sites.contains(from)){
   if(shrineContact(from,delta,padding)<=1)return false;
   if(hasFountains())for(V f:fountains())if(segmentCircle(from,delta,f,FountainRadius+padding)<=1)return false;
@@ -154,10 +154,11 @@ void ensureEnemyFooting(){
 }
 // A queue needs time to drain. Only preserve the last sighting while an
 // actual pursuer is in the way, and never extend a lost trail indefinitely.
+static constexpr float BridgeQueueBudget=20.f;
 void waitInQueue(Enemy& e,float dt,bool visible)const{
  // At the single-file crossing a full pack can wait through several
  // volleys and charge recoveries. Leaving the last-seen area still ends it.
- const float allowance=inBridgeQueue(e)?20.f:8.f;
+ const float allowance=inBridgeQueue(e)?BridgeQueueBudget:8.f;
  if(visible||e.detour.queueDelay>=allowance)return;
  e.patrolWait+=dt;
  e.detour.queueDelay+=dt;
@@ -203,7 +204,9 @@ V chaseVelocity(Enemy& enemy,V aim,float speed,float dt,bool visible)const{
  // Once off the deck, follow the planned leg between the posts. A second
  // sideways avoidance steer here can turn the leader back into the queue.
  // Body and post contacts still resolve normally in moveEnemies.
- constexpr float railExit=1.3f;
+ // Let the queue spread as soon as the hindmost part clears
+ // the rail. Small creatures can fan out sooner than an ibex.
+ const float railExit=enemy.radius()+ridge::BridgePostRadius;
  if(visible&&inRidge()&&ridge::nearBridgeLanding(enemy.pos,2)&&!ridge::bridgeDeck(enemy.pos)){
   const float edge=ridge::bridge(enemy.pos);
   if(edge<=railExit&&ridge::bridge(enemy.patrolGoal)>edge)return forward*speed;

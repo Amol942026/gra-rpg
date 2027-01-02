@@ -44,7 +44,7 @@ inline void storeSprite(Sprite& sprite,const Image& source,Vector2 anchor){
  sprite.body=LoadTextureFromImage(image);SetTextureFilter(sprite.body,TEXTURE_FILTER_BILINEAR);
  ImageFormat(&image,PIXELFORMAT_UNCOMPRESSED_R8G8B8A8);
  const auto* pixels=static_cast<const Color*>(image.data);sprite.mask.resize(image.width*image.height);
- Image rim=GenImageColor(image.width,image.height,BLANK);
+ sprite_outline::Rim rim(image.width,image.height);
  int left=image.width,right=-1,top=image.height,bottom=-1;
  for(int y=0;y<image.height;y++)for(int x=0;x<image.width;x++){
   int n=y*image.width+x;sprite.mask[n]=pixels[n].a>=128;
@@ -52,11 +52,11 @@ inline void storeSprite(Sprite& sprite,const Image& source,Vector2 anchor){
    left=std::min(left,x);right=std::max(right,x);top=std::min(top,y);bottom=std::max(bottom,y);continue;
   }
  }
- sprite_outline::paint(static_cast<Color*>(rim.data),image.width,image.width,image.height,
+ sprite_outline::paint(rim.pixels.data(),image.width,image.width,image.height,
                        sprite_outline::Corpse,[&](int i){return pixels[i].a;});
  if(right>=left)sprite.footprint={float(left)/Density-sprite.origin.x,float(top)/Density-sprite.origin.y,
                                  float(right-left+1)/Density,float(bottom-top+1)/Density};
- sprite.edge=sprite_outline::uploadMask(rim);SetTextureFilter(sprite.edge,TEXTURE_FILTER_BILINEAR);UnloadImage(rim);UnloadImage(image);prepared++;
+ sprite.edge=rim.upload(sprite_outline::Corpse.opacity);SetTextureFilter(sprite.edge,TEXTURE_FILTER_BILINEAR);UnloadImage(image);prepared++;
 }
 inline void buildRestRig(actor_art::Rig& rig,int type,int side){
  if(type>=8)actor_art::buildDesertCorpse(rig,type,side);

@@ -35,7 +35,16 @@ void verifyAndAlignWorldExpansion(saves::Snapshot& original,const saves::Snapsho
   check(x.size()>=a.size(),"migration never removes an original enemy or corpse");
   for(size_t i=0;i<a.size();i++){
    auto projected=x[i];projectLegacyHealth(projected,a[i]);
-   check(field(a[i])==field(projected),"each original enemy keeps its position, combat clocks and corpse loot exactly");
+   if(realm==WorldLocation::Volcano&&a[i].id==VolcanoBossId&&distance(a[i].home,{60,15})<.01f){
+    check(distance(projected.home,VolcanoBossHome)==0,"old guardian belongs to the new plateau");
+    projected.home=a[i].home;
+    if(distance(projected.pos,a[i].pos)>0){
+     check(a[i].alive&&a[i].behavior!=EnemyBehavior::Chase&&distance(a[i].pos,a[i].home)<.1f&&
+           distance(projected.pos,VolcanoBossHome)==0,"only a waiting guardian moves with the seal");
+     projected.pos=a[i].pos;
+    }
+   }
+   check(field(a[i])==field(projected),"migration preserves combat, loot and positions outside the relocated arena");
   }
   check(field(plants)==field(grown),"migration preserves all original gathered and ungathered plants exactly");
   if(realm!=WorldLocation::Volcano){
@@ -75,6 +84,11 @@ void verifyAndAlignWorldExpansion(saves::Snapshot& original,const saves::Snapsho
        distance(b.chests[ForestCircleChestId].pos,ForestRitualCircle)==0,
        "original forest circle chest keeps its ID at the ritual center");
  a.chests[ForestCircleChestId].pos=b.chests[ForestCircleChestId].pos;
+ auto& bank=a.chests[RedPassChestId];
+ check(bank.id==RedPassChestId&&distance(bank.pos,{55,52})==0&&
+       distance(b.chests[RedPassChestId].pos,TreasureLayout[RedPassChestId].pos)==0,
+       "legacy Caldera chest moves away from the lava with unchanged ID");
+ bank.pos=TreasureLayout[RedPassChestId].pos;
  projectLegacyShrines(a);
 }
 void worldExpansionSaveTests(){
@@ -111,16 +125,16 @@ void worldExpansionSaveTests(){
         "the change preserves the saved hero and loose items");
   roundtrip(loaded);
  }
- // V25 and V26 have eight chests with only the original three slots.
+ // V25 and V26 have six chests with only the original three slots.
  // Verify the bonus explicitly before the byte comparison of everything else.
  auto alignLocalTreasure=[](saves::Snapshot& before,const saves::Snapshot& after){
   projectLegacyShrines(before.game);
   auto local=before.game.rng;
-  for(int n=0;n<TreasureCount;n++){
+  for(int n=0;n<6;n++){
    const auto bonus=rollBonusAmmo(local,before.game.difficulty);
    before.game.chests[n].loot[AmmoChestSlot]=before.game.chests[n].opened?Item{}:bonus;
   }
-  for(int n=0;n<MarshFerryChestId;n++){
+  for(int n=0;n<6;n++){
    const auto& chest=after.game.chests[n];
    const auto bonus=chest.loot[RegionalChestSlot];
    check(chest.opened?bonus.empty():(regionalGear(bonus.kind)&&regionalRealm(bonus.kind)==regionIndex(chest.location)),

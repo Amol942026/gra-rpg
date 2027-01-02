@@ -12,7 +12,7 @@ inline bool ready(){return fuel.id&&fuel.width==768&&fuel.height==288&&timeLoc>=
 inline void load(){
  fuel=tower_atmosphere::texture("kominek.png");
  if(!fuel.id)return;
- flame=LoadShader(nullptr,"assets/shaders/kominek.fs");
+ flame=startup_shaders::files("hearth",nullptr,"assets/shaders/kominek.fs");
  if(!IsShaderValid(flame)||flame.id==rlGetShaderIdDefault())return;
  motionLoc=GetShaderLocation(flame,"breath");
  timeLoc=GetShaderLocation(flame,"flowTime");

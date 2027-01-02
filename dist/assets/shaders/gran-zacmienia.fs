@@ -179,7 +179,7 @@ void main() {
                 // Pressed ice continues over the same rock lip as the ridge-top seal.
                 for(int k=0;k<3;k++){
                     vec2 offset=top-iceToes[k].xy;
-                    if(iceToes[k].z<.5||dot(offset,offset)>7.)continue;
+                    if(iceToes[k].z<=0.||dot(offset,offset)>7.)continue;
                     float h=clamp(depth/foot,0.,1.);
                     float lateral=40.*(offset.x-offset.y)+3.*h*sin(x*2.7+1.6*h);
                     float cut=noiseAt(vec2(lateral*.063+float(k)*13.,depth*.026));
@@ -188,7 +188,14 @@ void main() {
                     float flow=noiseAt(vec2(lateral*.092+float(k)*2.1,2.4));
                     float runnel=1.-smoothstep(.24,.80,abs(lateral)*.051);
                     float reach=clamp(.65+.37*flow+.21*runnel,.67,1.05);
-                    coverage*=1.-smoothstep(reach*foot-1.8,reach*foot+1.0,depth);
+                    // Each stream recedes from the tip. Slender veins soften
+                    // and break up sooner than the thick centre of the fall.
+                    float melt=1.-iceToes[k].z;
+                    float open=clamp(melt*(1.+(1.-melt)*(.65-.42*runnel-.48*flow)),0.,1.);
+                    float tip=reach*foot*(1.-open);
+                    coverage*=1.-smoothstep(tip-1.8-3.*melt,tip+1.0,depth);
+                    coverage*=1.-smoothstep(.76,1.,open);
+                    coverage*=1.-smoothstep(.52,1.,abs(lateral)/width)*(open*.94);
                     float vein=noiseAt(vec2(lateral*.056+float(k)*6.,depth*.017));
                     float plane=fract(lateral*.088+.83*vein+.22*slab.r+.10*sin(depth*.052+lateral*.15));
                     float glint=smoothstep(.72,.94,plane)*(1.-smoothstep(.96,1.,plane));
@@ -196,6 +203,7 @@ void main() {
                     ice+=glint*vec3(.19,.20,.18)+smoothstep(.59,.87,cut)*.11;
                     float breakLine=fract(depth*.041+lateral*.074+1.18*vein);
                     ice+=vec3(.11,.12,.12)*(1.-smoothstep(.015,.068,breakLine))*smoothstep(.28,.65,cut);
+                    ice+=vec3(.17,.18,.16)*melt*(1.-smoothstep(0.,3.5,abs(depth-tip)));
                     face=mix(face,ice*(1.-.33*h),coverage*.94);
                 }
                 opacity=1.-smoothstep(foot-.75,foot+.75,depth);
